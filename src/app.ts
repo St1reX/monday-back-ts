@@ -12,6 +12,7 @@ import { loadRoutes } from './shared/utils/loadRoutes.js';
 
 export async function createApp() {
     const app = express();
+    const sessionMiddleware = await createSessionMiddleware();
 
     app.disable('x-powered-by');
     app.set('trust proxy', 1);
@@ -20,7 +21,7 @@ export async function createApp() {
     app.use(securityMiddleware);
     app.use(cors({ origin: true, credentials: true }));
     app.use(cookieParser());
-    app.use(await createSessionMiddleware());
+    app.use(sessionMiddleware);
     app.use(rateLimitMiddleware);
     app.use(trafficLog);
     app.use(express.json({ limit: '50mb' }));
@@ -34,5 +35,5 @@ export async function createApp() {
     app.use(notFound);
     app.use(errorHandler);
 
-    return app;
+    return { app, sessionMiddleware };
 }

@@ -5,12 +5,15 @@ import { appLogger } from './config/logger/appLogger.js';
 import { closeRedisClient } from './config/redisClient.js';
 import { prisma } from './config/prisma.js';
 import { setupGracefulShutdown } from './shared/utils/gracefulShutdown.js';
+import { SocketClient } from './sockets/SocketClient.js';
 
-const app = await createApp();
+const { app, sessionMiddleware } = await createApp();
 const server = http.createServer(app);
+const socketClient = new SocketClient(server, sessionMiddleware);
 
 server.listen(apiPort, () => {
     appLogger.info(`Server is running on ${apiUrl}:${apiPort}`);
+    appLogger.info(`Socket.IO server is ready on /socket.io/`);
 });
 
 setupGracefulShutdown({
@@ -23,6 +26,12 @@ setupGracefulShutdown({
                     if (error) reject(error);
                     else resolve();
                 });
+            }),
+        },
+        {
+            name: 'socket.io',
+            close: () => new Promise<void>((resolve) => {
+                socketClient.getServer().close(() => resolve());
             }),
         },
         {
