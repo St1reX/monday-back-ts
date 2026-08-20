@@ -11,29 +11,33 @@ enum PalletType {
   Skrzynia
 }
 
-model SheetRoll {
-  id                          Int       @id @default(autoincrement())
-  tabKey                      String    @map("tab_key")
-  number                      String
-  receivedDate                String?   @map("received_date")
-  weight                      Float?
-  width                       Float?
-  thickness                   Float?
-  grade                       String?
-  hardness                    Float?
-  status                      String?
-  installDate                 String?   @map("install_date")
-  machine                     String?
-  installedAt                 DateTime? @map("installed_at")
-  partialInstall              Boolean   @default(false) @map("partial_install")
-  originalWeightBeforePartial Float?    @map("original_weight_before_partial")
-  laserId                     Int?      @map("laser_id")
-  sortOrder                   Int       @default(0) @map("sort_order")
-  createdAt                   DateTime  @default(now()) @map("created_at")
-  updatedAt                   DateTime  @default(now()) @updatedAt @map("updated_at")
-  laser                       Laser?    @relation(fields: [laserId], references: [id], onDelete: SetNull)
+enum SheetRollMachine {
+  Laser
+  GilotynaDuza @map("Gilotyna Duża")
+  GilotynaMala @map("Gilotyna Mała")
 
-  @@index([tabKey, sortOrder])
+  @@map("sheet_roll_machine")
+}
+
+model SheetRoll {
+  id                          Int               @id @default(autoincrement())
+  number                      String
+  receivedDate                DateTime          @map("received_date")
+  weight                      Float
+  width                       Float
+  thickness                   Float
+  grade                       String?
+  hardness                    Float
+  installDate                 String?           @map("install_date")
+  machine                     SheetRollMachine?
+  installedAt                 DateTime?         @map("installed_at")
+  partialInstall              Boolean           @default(false) @map("partial_install")
+  originalWeightBeforePartial Float?            @map("original_weight_before_partial")
+  laserId                     Int               @map("laser_id")
+  createdAt                   DateTime          @default(now()) @map("created_at")
+  updatedAt                   DateTime          @default(now()) @updatedAt @map("updated_at")
+  laser                       Laser             @relation(fields: [laserId], references: [id], onDelete: Restrict)
+
   @@index([laserId])
   @@index([number])
   @@map("sheet_rolls")

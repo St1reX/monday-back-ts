@@ -1,0 +1,99 @@
+import type { Prisma, SheetRollMachine } from '@prisma/client';
+import { prisma } from '../../../config/prisma.js';
+import type { AddRollRequest, PatchRollRequest } from '../types/materialInventory.request.types.js';
+
+const sheetRollInclude = {
+    laser: true,
+} satisfies Prisma.SheetRollInclude;
+
+export type SheetRollWithLaser = Prisma.SheetRollGetPayload<{
+    include: typeof sheetRollInclude;
+}>;
+
+export class MaterialInventoryRepository {
+    async findRolls(): Promise<SheetRollWithLaser[]> {
+        return prisma.sheetRoll.findMany({
+            include: sheetRollInclude,
+            orderBy: [{ laser: { name: 'asc' } }, { id: 'asc' }],
+        });
+    }
+
+    async findRollById(id: number): Promise<SheetRollWithLaser | null> {
+        return prisma.sheetRoll.findUnique({
+            where: { id },
+            include: sheetRollInclude,
+        });
+    }
+
+    async createRoll(data: AddRollRequest): Promise<SheetRollWithLaser> {
+        return prisma.sheetRoll.create({
+            data: {
+                ...data,
+                grade: data.grade || null,
+            },
+            include: sheetRollInclude,
+        });
+    }
+
+    async updateRoll(id: number, data: PatchRollRequest): Promise<SheetRollWithLaser> {
+        return prisma.sheetRoll.update({
+            where: { id },
+            data,
+            include: sheetRollInclude,
+        });
+    }
+
+    async deleteRoll(id: number): Promise<void> {
+        await prisma.sheetRoll.delete({
+            where: { id },
+        });
+    }
+
+    async installRoll(id: number, data: {
+        machine: SheetRollMachine;
+        installDate: string;
+        installedAt: Date;
+        partialInstall: boolean;
+        originalWeightBeforePartial: number | null;
+    }): Promise<SheetRollWithLaser> {
+        return prisma.sheetRoll.update({
+            where: { id },
+            data,
+            include: sheetRollInclude,
+        });
+    }
+
+    async installRollPartially(input: {
+        sourceRollId: number;
+        sourceWeight: number;
+        installedRoll: AddRollRequest & {
+            grade: string | null;
+            machine: SheetRollMachine;
+            installDate: string;
+            installedAt: Date;
+            partialInstall: boolean;
+            originalWeightBeforePartial: number;
+        };
+    }): Promise<SheetRollWithLaser> {
+        return prisma.$transaction(async (tx) => {
+            await tx.sheetRoll.update({
+                where: { id: input.sourceRollId },
+                data: { weight: input.sourceWeight },
+            });
+
+            return tx.sheetRoll.create({
+                data: input.installedRoll,
+                include: sheetRollInclude,
+            });
+        });
+    }
+
+    async laserExists(laserId: number): Promise<boolean> {
+        const laser = await prisma.laser.findUnique({
+            where: { id: laserId },
+            select: { id: true },
+        });
+
+        return Boolean(laser);
+    }
+}

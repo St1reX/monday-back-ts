@@ -1,0 +1,90 @@
+import type { NextFunction, Request, Response } from 'express';
+import {
+    addRollSchema,
+    installRollSchema,
+    patchRollSchema,
+    rollIdSchema,
+} from './schemas/materialInventory.schema.js';
+import { MaterialInventoryService } from './materialInventory.service.js';
+import type { DeleteRollResponse, MaterialRollResponse } from './types/materialInventory.response.types.js';
+
+const materialInventoryService = new MaterialInventoryService();
+
+export class MaterialInventoryController {
+    async getRolls(
+        _req: Request,
+        res: Response<MaterialRollResponse[]>,
+        next: NextFunction,
+    ): Promise<void> {
+        try {
+            const rolls = await materialInventoryService.getRolls();
+
+            res.json(rolls);
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async addRoll(
+        req: Request,
+        res: Response<MaterialRollResponse>,
+        next: NextFunction,
+    ): Promise<void> {
+        try {
+            const input = addRollSchema.parse(req.body);
+            const roll = await materialInventoryService.addRoll(input);
+
+            res.status(201).json(roll);
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async patchRoll(
+        req: Request,
+        res: Response<MaterialRollResponse>,
+        next: NextFunction,
+    ): Promise<void> {
+        try {
+            const params = rollIdSchema.parse(req.params);
+            const input = patchRollSchema.parse(req.body);
+            const roll = await materialInventoryService.patchRoll(params.id, input);
+
+            res.json(roll);
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async deleteRoll(
+        req: Request,
+        res: Response<DeleteRollResponse>,
+        next: NextFunction,
+    ): Promise<void> {
+        try {
+            const params = rollIdSchema.parse(req.params);
+
+            await materialInventoryService.deleteRoll(params.id);
+
+            res.json({ message: 'Roll successfully deleted.' });
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async installRoll(
+        req: Request,
+        res: Response<MaterialRollResponse>,
+        next: NextFunction,
+    ): Promise<void> {
+        try {
+            const params = rollIdSchema.parse(req.params);
+            const input = installRollSchema.parse(req.body);
+            const roll = await materialInventoryService.installRoll(params.id, input);
+
+            res.json(roll);
+        } catch (error) {
+            next(error);
+        }
+    }
+}
