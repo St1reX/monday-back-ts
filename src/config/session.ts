@@ -5,14 +5,7 @@ import { env, isProduction } from './env.js';
 
 const oneDayMs = 24 * 60 * 60 * 1000;
 const oneDaySeconds = oneDayMs / 1000;
-const sessionCookieName = 'monday.sid';
-
-export type SessionUser = {
-    id: number;
-    username: string;
-    department: string | null;
-    avatar: string | null;
-};
+export const sessionCookieName = 'monday.sid';
 
 export async function createSessionMiddleware() {
     const redisClient = await getRedisClient();

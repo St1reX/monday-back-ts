@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { RequestHandler } from 'express';
 import type { Session, SessionData } from 'express-session';
-import type { SessionUser } from '../../config/session.js';
+import type { AppUser } from '../../modules/auth/types/appUser.types.js';
 
 export type SocketRequest = IncomingMessage & {
     session?: Session & Partial<SessionData>;
@@ -33,7 +33,7 @@ export type BroadcastOptions = {
 };
 
 export type SocketData = {
-    user?: SessionUser;
+    user?: AppUser;
     presence?: SocketPresence | null;
     presenceSubscriptions?: SocketPresence[];
     clientInstanceId?: string | null;

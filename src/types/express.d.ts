@@ -1,4 +1,4 @@
-import type { SessionUser } from '../config/session.js';
+import type { AppUser } from '../modules/auth/types/appUser.types.js';
 
 declare global {
     namespace Express {
@@ -10,7 +10,7 @@ declare global {
 
 declare module 'express-session' {
     interface SessionData {
-        user?: SessionUser;
+        user?: AppUser;
     }
 }
 
