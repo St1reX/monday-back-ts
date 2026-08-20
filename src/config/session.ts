@@ -1,7 +1,7 @@
 import session from 'express-session';
 import { RedisStore } from 'connect-redis';
-import { getRedisClient } from '../../config/redis/redisClient.js';
-import { env, isProduction } from '../../config/env.js';
+import { getRedisClient } from './redisClient.js';
+import { env, isProduction } from './env.js';
 
 const oneDayMs = 24 * 60 * 60 * 1000;
 const oneDaySeconds = oneDayMs / 1000;

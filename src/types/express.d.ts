@@ -1,4 +1,4 @@
-import type { SessionUser } from '../shared/session/session.js';
+import type { SessionUser } from '../config/session.js';
 
 declare global {
     namespace Express {

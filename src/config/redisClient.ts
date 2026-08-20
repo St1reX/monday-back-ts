@@ -1,7 +1,7 @@
 import { createClient, type RedisClientType } from 'redis';
-import { env } from '../env.js';
-import { appLogger } from '../logger/appLogger.js';
-import { errorLogger } from '../logger/errorLogger.js';
+import { env } from './env.js';
+import { appLogger } from './logger/appLogger.js';
+import { errorLogger } from './logger/errorLogger.js';
 
 let redisClient: RedisClientType | null = null;
 
