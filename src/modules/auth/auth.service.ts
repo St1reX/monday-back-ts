@@ -1,19 +1,16 @@
 import bcrypt from 'bcrypt';
-import { prisma } from '../../config/prisma.js';
 import { AppError, ErrorNames } from '../../errors/errors.js';
 import { toAppUser } from './mappers/appUser.mapper.js';
-import { userAccessInclude } from './types/appUser.types.js';
+import { AuthRepository } from './repository/auth.repository.js';
 import type { AppUser } from './types/appUser.types.js';
 import type { LoginInput, RegisterInput } from './types/auth.types.js';
 
 const passwordSaltRounds = 10;
+const authRepository = new AuthRepository();
 
 export class AuthService {
     async register(input: RegisterInput): Promise<AppUser> {
-        const existingUser = await prisma.appUser.findUnique({
-            where: { username: input.username },
-            select: { id: true },
-        });
+        const existingUser = await authRepository.findUserIdByUsername(input.username);
 
         if (existingUser) {
             throw new AppError(
@@ -24,23 +21,16 @@ export class AuthService {
         }
 
         const passwordHash = await bcrypt.hash(input.password, passwordSaltRounds);
-        const user = await prisma.appUser.create({
-            data: {
-                username: input.username,
-                passwordHash,
-                department: null,
-            },
-            include: userAccessInclude,
+        const user = await authRepository.createUser({
+            username: input.username,
+            passwordHash,
         });
 
         return toAppUser(user);
     }
 
     async login(input: LoginInput): Promise<AppUser> {
-        const user = await prisma.appUser.findUnique({
-            where: { username: input.username },
-            include: userAccessInclude,
-        });
+        const user = await authRepository.findUserByUsername(input.username);
 
         if (!user) {
             throw new AppError(
@@ -63,10 +53,7 @@ export class AuthService {
     }
 
     async getCurrentUser(userId: number): Promise<AppUser> {
-        const user = await prisma.appUser.findUnique({
-            where: { id: userId },
-            include: userAccessInclude,
-        });
+        const user = await authRepository.findUserById(userId);
 
         if (!user) {
             throw new AppError(

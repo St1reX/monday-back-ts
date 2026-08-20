@@ -1,4 +1,5 @@
-import type { AccessLevel, AppUser, DepartmentAccess, ModuleAccess, UserWithAccess } from '../types/appUser.types.js';
+import type { UserWithAccess } from '../repository/auth.repository.js';
+import type { AccessLevel, AppUser, DepartmentAccess, ModuleAccess } from '../types/appUser.types.js';
 
 const defaultScopeKey = 'global';
 

@@ -7,6 +7,11 @@ export type LoginInput = {
 
 export type RegisterInput = LoginInput;
 
+export type CreateUserData = {
+    username: string;
+    passwordHash: string;
+};
+
 export type AuthUserResponse = {
     user: AppUser;
 };
