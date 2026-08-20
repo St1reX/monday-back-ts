@@ -8,7 +8,7 @@ import { rateLimitMiddleware } from './middleware/rateLimit.js';
 import { metricsHandler, metricsMiddleware } from './middleware/metrics.js';
 import { trafficLog } from './middleware/trafficLog.js';
 import { errorHandler, notFound } from './errors/errors.js';
-import { healthRouter } from './modules/health/health.routes.js';
+import { loadRoutes } from './shared/utils/loadRoutes.js';
 
 export async function createApp() {
     const app = express();
@@ -27,7 +27,7 @@ export async function createApp() {
     app.use(express.urlencoded({ extended: true, limit: '50mb' }));
     app.use(metricsMiddleware);
 
-    app.use('/health', healthRouter);
+    await loadRoutes(app);
 
     app.get('/metrics', metricsHandler);
 

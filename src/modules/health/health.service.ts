@@ -1,18 +1,6 @@
 import { prisma } from '../../config/prisma.js';
 import { getRedisClient } from '../../config/redisClient.js';
-
-type ComponentStatus = 'ok' | 'error';
-
-export type HealthResponse = {
-    status: ComponentStatus;
-};
-
-export type ReadinessResponse = HealthResponse & {
-    components: {
-        database: ComponentStatus;
-        redis: ComponentStatus;
-    };
-};
+import type { HealthResponse, ReadinessResponse } from './types/health.types.js';
 
 export function getLiveStatus(): HealthResponse {
     return { status: 'ok' };
