@@ -1,0 +1,4 @@
+ALTER TABLE "products"
+ADD COLUMN "moq" INTEGER,
+ADD COLUMN "min_stock" INTEGER,
+ADD COLUMN "max_stock" INTEGER;

@@ -1,0 +1,9 @@
+DROP TABLE IF EXISTS "orders";
+DROP TABLE IF EXISTS "fileInfo";
+DROP TABLE IF EXISTS "pallets";
+DROP TABLE IF EXISTS "cutting_pallets";
+DROP TABLE IF EXISTS "orders_list";
+DROP TABLE IF EXISTS "archive_orders";
+DROP TABLE IF EXISTS "braki_archive_orders";
+DROP TABLE IF EXISTS "tasks";
+DROP TABLE IF EXISTS "accounting";
