@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import type { AppUser } from '../auth/types/appUser.types.js';
+import type { AppUser } from '../../types/appUser.types.js';
 import { AppError, ErrorNames } from '../../errors/errors.js';
 import { accessLevels, hasRequiredAccessLevel } from '../../shared/constants/accessLevels.js';
 import { modules } from '../../shared/constants/modules.js';

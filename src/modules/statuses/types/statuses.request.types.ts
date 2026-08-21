@@ -1,20 +1,12 @@
-export type AddStatusRequest = {
-    scope: string;
-    code: string;
-    label: string;
-    color?: string | null;
-    icon?: string | null;
-    sortOrder?: number;
-    isDefault?: boolean;
-    isTerminal?: boolean;
-    active?: boolean;
-    departmentId?: number | null;
-};
+import type { z } from 'zod';
+import type {
+    addStatusSchema,
+    getStatusesQuerySchema,
+    patchStatusSchema,
+} from '../schemas/statuses.schema.js';
 
-export type PatchStatusRequest = Partial<AddStatusRequest>;
+export type AddStatusRequest = z.infer<typeof addStatusSchema>;
 
-export type GetStatusesQuery = {
-    scope?: string;
-    departmentId?: number | null;
-    active?: boolean;
-};
+export type PatchStatusRequest = z.infer<typeof patchStatusSchema>;
+
+export type GetStatusesQuery = z.infer<typeof getStatusesQuerySchema>;

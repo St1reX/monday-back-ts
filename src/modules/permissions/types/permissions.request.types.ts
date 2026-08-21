@@ -1,13 +1,12 @@
-export type GetPermissionModulesQuery = {
-    active: boolean;
-};
+import type { z } from 'zod';
+import type {
+    addPermissionModuleSchema,
+    getPermissionModulesQuerySchema,
+    patchPermissionModuleSchema,
+} from '../schemas/permissions.schema.js';
 
-export type AddPermissionModuleRequest = {
-    slug: string;
-    name: string;
-    description?: string | null;
-    sortOrder?: number;
-    active?: boolean;
-};
+export type GetPermissionModulesQuery = z.infer<typeof getPermissionModulesQuerySchema>;
 
-export type PatchPermissionModuleRequest = Partial<AddPermissionModuleRequest>;
+export type AddPermissionModuleRequest = z.infer<typeof addPermissionModuleSchema>;
+
+export type PatchPermissionModuleRequest = z.infer<typeof patchPermissionModuleSchema>;

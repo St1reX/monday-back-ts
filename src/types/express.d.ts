@@ -1,4 +1,4 @@
-import type { AppUser } from '../modules/auth/types/appUser.types.js';
+import type { AppUser } from './appUser.types.js';
 
 declare global {
     namespace Express {

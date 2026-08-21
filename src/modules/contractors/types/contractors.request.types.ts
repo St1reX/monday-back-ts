@@ -1,22 +1,12 @@
-import type { OrderContractorCourier } from '../../../shared/constants/orderContractors.js';
+import type { z } from 'zod';
+import type {
+    addContractorSchema,
+    getContractorsQuerySchema,
+    patchContractorSchema,
+} from '../schemas/contractors.schema.js';
 
-export type GetContractorsQuery = {
-    active: boolean;
-};
+export type GetContractorsQuery = z.infer<typeof getContractorsQuerySchema>;
 
-export type AddContractorRequest = {
-    name: string;
-    photo?: string | null;
-    email?: string | null;
-    phone?: string | null;
-    street?: string | null;
-    buildingNumber?: string | null;
-    city?: string | null;
-    postalCode?: string | null;
-    country?: string;
-    preferredCourier?: OrderContractorCourier;
-    sortOrder?: number;
-    active?: boolean;
-};
+export type AddContractorRequest = z.infer<typeof addContractorSchema>;
 
-export type PatchContractorRequest = Partial<AddContractorRequest>;
+export type PatchContractorRequest = z.infer<typeof patchContractorSchema>;

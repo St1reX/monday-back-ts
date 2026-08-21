@@ -6,6 +6,7 @@
 - `routes`: tylko endpointy i middleware. `controller`: Zod dla `params/query/body`, `req/res`, `try/catch next(error)`. `service`: logika biznesowa i ręczne `AppError`. `repository`: Prisma, include/select, transakcje. `mapper`: tylko DB -> response.
 - Jeśli moduł ma tylko jeden controller/service, trzymaj `module.routes.ts`, `module.controller.ts`, `module.service.ts` na wierzchu modułu. Foldery `/controllers` i `/services` rób dopiero przy kilku plikach.
 - Typy requestów i response’ów rozdzielaj w `/types`, np. `module.request.types.ts` i `module.response.types.ts`.
+- Typy requestów wynikające ze schem Zoda deklaruj przez `z.infer<typeof schema>`, nie przepisuj ręcznie pól ze schemy. Ręczne typy zostaw tylko dla danych, które nie pochodzą bezpośrednio z walidowanego inputu, np. upload adapter albo dane repozytorium.
 - Kontrakt API: create/update/get zwracają obiekt, getAll listę obiektów, delete `{ message: string }`. Nie opakowuj pojedynczego zasobu w `{ item }`.
 - Nie twórz pustych wrapperów i funkcji, które tylko zmieniają nazwę istniejącej funkcji. Helper ma mieć realną logikę albo usuń go.
 - Backend nie buduje fallbacków pod UI typu `"Brak"`; brak wartości to `null`.

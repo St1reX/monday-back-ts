@@ -1,21 +1,12 @@
-import type { SheetRollMachine } from '@prisma/client';
+import type { z } from 'zod';
+import type {
+    addRollSchema,
+    installRollSchema,
+    patchRollSchema,
+} from '../schemas/materialInventory.schema.js';
 
-export type AddRollRequest = {
-    number: string;
-    receivedDate: Date;
-    weight: number;
-    width: number;
-    thickness: number;
-    grade?: string | null;
-    hardness: number;
-    laserId: number;
-};
+export type AddRollRequest = z.infer<typeof addRollSchema>;
 
-export type PatchRollRequest = Partial<AddRollRequest>;
+export type PatchRollRequest = z.infer<typeof patchRollSchema>;
 
-export type InstallRollRequest = {
-    machine: SheetRollMachine;
-    installDate: string;
-    isPartial: boolean;
-    partialWeight?: number;
-};
+export type InstallRollRequest = z.infer<typeof installRollSchema>;

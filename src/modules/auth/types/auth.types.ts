@@ -1,9 +1,8 @@
-import type { AppUser } from './appUser.types.js';
+import type { AppUser } from '../../../types/appUser.types.js';
+import type { z } from 'zod';
+import type { authCredentialsSchema } from '../schemas/auth.schema.js';
 
-export type LoginInput = {
-    username: string;
-    password: string;
-};
+export type LoginInput = z.infer<typeof authCredentialsSchema>;
 
 export type RegisterInput = LoginInput;
 

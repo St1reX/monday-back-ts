@@ -1,8 +1,9 @@
-export type AddLaserRequest = {
-    name: string;
-    description?: string | null;
-    active?: boolean;
-    sortOrder?: number;
-};
+import type { z } from 'zod';
+import type {
+    addLaserSchema,
+    patchLaserSchema,
+} from '../schemas/lasers.schema.js';
 
-export type PatchLaserRequest = Partial<AddLaserRequest>;
+export type AddLaserRequest = z.infer<typeof addLaserSchema>;
+
+export type PatchLaserRequest = z.infer<typeof patchLaserSchema>;

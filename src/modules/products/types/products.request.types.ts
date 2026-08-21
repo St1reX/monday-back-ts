@@ -1,31 +1,17 @@
 import type { UploadedFile } from '../../../types/upload.types.js';
+import type { z } from 'zod';
+import type {
+    addProductSchema,
+    getProductsQuerySchema,
+    patchProductSchema,
+    setProductAssignmentSchema,
+} from '../schemas/products.schema.js';
 
-export type GetProductsQuery = {
-    departmentId?: number;
-    departmentSlug?: string;
-    search?: string;
-};
+export type GetProductsQuery = z.infer<typeof getProductsQuerySchema>;
 
-export type AddProductRequest = {
-    departmentId: number;
-    skuCode: string;
-    model: string;
-    manualDimensions?: string | null;
-    manufacturing?: string | null;
-    heightCm?: number | null;
-    lengthCm?: number | null;
-    widthCm?: number | null;
-    warehousePosition?: string | null;
-    moq?: number | null;
-    minStock?: number | null;
-    maxStock?: number | null;
-    thumbnailPath?: string | null;
-    imagePath?: string | null;
-    weightKg?: number | null;
-    assignedToId?: number | null;
-};
+export type AddProductRequest = z.infer<typeof addProductSchema>;
 
-export type PatchProductRequest = Partial<AddProductRequest>;
+export type PatchProductRequest = z.infer<typeof patchProductSchema>;
 
 export type AddProductFilesRequest = {
     imagePath?: string | null;
@@ -33,6 +19,4 @@ export type AddProductFilesRequest = {
     manufacturingFiles: UploadedFile[];
 };
 
-export type SetProductAssignmentRequest = {
-    assignedToId: number | null;
-};
+export type SetProductAssignmentRequest = z.infer<typeof setProductAssignmentSchema>;

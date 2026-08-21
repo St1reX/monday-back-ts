@@ -2,7 +2,7 @@ import bcrypt from 'bcrypt';
 import { AppError, ErrorNames } from '../../errors/errors.js';
 import { toAppUser } from './mappers/appUser.mapper.js';
 import { AuthRepository } from './repository/auth.repository.js';
-import type { AppUser } from './types/appUser.types.js';
+import type { AppUser } from '../../types/appUser.types.js';
 import type { LoginInput, RegisterInput } from './types/auth.types.js';
 
 const passwordSaltRounds = 10;
