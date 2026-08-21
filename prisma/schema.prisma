@@ -612,6 +612,7 @@ model Product {
   skuCode             String               @unique @map("sku_code")
   model               String
   manualDimensions    String?              @map("manual_dimensions")
+  manufacturing       String?
   heightCm            Float?               @map("height_cm")
   lengthCm            Float?               @map("length_cm")
   widthCm             Float?               @map("width_cm")
@@ -632,9 +633,36 @@ model Product {
   warehouseOrderItems WarehouseOrderItem[]
   brakiShortages      BrakiShortage[]
   stats               ProductStats?
+  dxfFiles            ProductDxfFile[]
+  manufacturingFiles  ProductManufacturingFile[]
 
   @@index([assignedToId])
   @@map("products")
+}
+
+model ProductDxfFile {
+  id           Int      @id @default(autoincrement())
+  productId    Int      @map("product_id")
+  filePath     String   @map("file_path")
+  originalName String?  @map("original_name")
+  createdAt    DateTime @default(now()) @map("created_at")
+  product      Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+  @@map("product_dxf_files")
+}
+
+model ProductManufacturingFile {
+  id           Int      @id @default(autoincrement())
+  productId    Int      @map("product_id")
+  filePath     String   @map("file_path")
+  originalName String?  @map("original_name")
+  mimeType     String?  @map("mime_type")
+  createdAt    DateTime @default(now()) @map("created_at")
+  product      Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+  @@map("product_manufacturing_files")
 }
 
 model ProductStats {

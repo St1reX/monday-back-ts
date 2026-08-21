@@ -1,4 +1,4 @@
-import type { Prisma, Product } from '@prisma/client';
+import type { Prisma, Product, ProductDxfFile, ProductManufacturingFile } from '@prisma/client';
 import { prisma } from '../../../config/prisma.js';
 import type {
     AddProductRequest,
@@ -27,6 +27,12 @@ const productInclude = {
             totalFromShortages: true,
             totalFromWholesale: true,
         },
+    },
+    dxfFiles: {
+        orderBy: { createdAt: 'asc' },
+    },
+    manufacturingFiles: {
+        orderBy: { createdAt: 'asc' },
     },
 } satisfies Prisma.ProductInclude;
 
@@ -100,6 +106,7 @@ export class ProductsRepository {
                 skuCode: data.skuCode,
                 model: data.model,
                 manualDimensions: data.manualDimensions || null,
+                manufacturing: data.manufacturing || null,
                 heightCm: data.heightCm ?? null,
                 lengthCm: data.lengthCm ?? null,
                 widthCm: data.widthCm ?? null,
@@ -130,6 +137,87 @@ export class ProductsRepository {
             where: { id },
             data: { assignedToId },
             include: productInclude,
+        });
+    }
+
+    async setProductImage(id: number, imagePath: string): Promise<ProductWithDetails> {
+        return prisma.product.update({
+            where: { id },
+            data: {
+                imagePath,
+                thumbnailPath: imagePath,
+            },
+            include: productInclude,
+        });
+    }
+
+    async clearProductImage(id: number): Promise<ProductWithDetails> {
+        return prisma.product.update({
+            where: { id },
+            data: {
+                imagePath: null,
+                thumbnailPath: null,
+            },
+            include: productInclude,
+        });
+    }
+
+    async createDxfFile(input: {
+        productId: number;
+        filePath: string;
+        originalName?: string | null;
+    }): Promise<ProductDxfFile> {
+        return prisma.productDxfFile.create({
+            data: input,
+        });
+    }
+
+    async findDxfFileById(id: number): Promise<ProductDxfFile | null> {
+        return prisma.productDxfFile.findUnique({
+            where: { id },
+        });
+    }
+
+    async findDxfFiles(productId: number): Promise<ProductDxfFile[]> {
+        return prisma.productDxfFile.findMany({
+            where: { productId },
+            orderBy: { createdAt: 'asc' },
+        });
+    }
+
+    async deleteDxfFile(id: number): Promise<void> {
+        await prisma.productDxfFile.delete({
+            where: { id },
+        });
+    }
+
+    async createManufacturingFile(input: {
+        productId: number;
+        filePath: string;
+        originalName?: string | null;
+        mimeType?: string | null;
+    }): Promise<ProductManufacturingFile> {
+        return prisma.productManufacturingFile.create({
+            data: input,
+        });
+    }
+
+    async findManufacturingFileById(id: number): Promise<ProductManufacturingFile | null> {
+        return prisma.productManufacturingFile.findUnique({
+            where: { id },
+        });
+    }
+
+    async findManufacturingFiles(productId: number): Promise<ProductManufacturingFile[]> {
+        return prisma.productManufacturingFile.findMany({
+            where: { productId },
+            orderBy: { createdAt: 'asc' },
+        });
+    }
+
+    async deleteManufacturingFile(id: number): Promise<void> {
+        await prisma.productManufacturingFile.delete({
+            where: { id },
         });
     }
 

@@ -1,0 +1,144 @@
+import fs from 'node:fs/promises';
+import type { NextFunction, Request, Response } from 'express';
+import { productFileIdSchema, productIdSchema } from '../schemas/products.schema.js';
+import { ProductFilesService } from '../services/productFiles.service.js';
+import type {
+    DeleteProductFileResponse,
+    ProductFileResponse,
+    ProductResponse,
+} from '../types/products.response.types.js';
+
+const productFilesService = new ProductFilesService();
+
+export class ProductFilesController {
+    async setProductImage(
+        req: Request,
+        res: Response<ProductResponse>,
+        next: NextFunction,
+    ): Promise<void> {
+        try {
+            const params = productIdSchema.parse(req.params);
+            const product = await productFilesService.setProductImage(params.id, req.file);
+
+            res.json(product);
+        } catch (error) {
+            await deleteUploadedFile(req.file);
+            next(error);
+        }
+    }
+
+    async deleteProductImage(
+        req: Request,
+        res: Response<ProductResponse>,
+        next: NextFunction,
+    ): Promise<void> {
+        try {
+            const params = productIdSchema.parse(req.params);
+            const product = await productFilesService.deleteProductImage(params.id);
+
+            res.json(product);
+        } catch (error) {
+            await deleteUploadedFile(req.file);
+            next(error);
+        }
+    }
+
+    async addDxfFile(
+        req: Request,
+        res: Response<ProductFileResponse>,
+        next: NextFunction,
+    ): Promise<void> {
+        try {
+            const params = productIdSchema.parse(req.params);
+            const file = await productFilesService.addDxfFile(params.id, req.file);
+
+            res.status(201).json(file);
+        } catch (error) {
+            await deleteUploadedFile(req.file);
+            next(error);
+        }
+    }
+
+    async getDxfFiles(
+        req: Request,
+        res: Response<ProductFileResponse[]>,
+        next: NextFunction,
+    ): Promise<void> {
+        try {
+            const params = productIdSchema.parse(req.params);
+            const files = await productFilesService.getDxfFiles(params.id);
+
+            res.json(files);
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async deleteDxfFile(
+        req: Request,
+        res: Response<DeleteProductFileResponse>,
+        next: NextFunction,
+    ): Promise<void> {
+        try {
+            const params = productIdSchema.merge(productFileIdSchema).parse(req.params);
+
+            await productFilesService.deleteDxfFile(params.id, params.fileId);
+
+            res.json({ message: 'Product DXF file successfully deleted.' });
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async addManufacturingFile(
+        req: Request,
+        res: Response<ProductFileResponse>,
+        next: NextFunction,
+    ): Promise<void> {
+        try {
+            const params = productIdSchema.parse(req.params);
+            const file = await productFilesService.addManufacturingFile(params.id, req.file);
+
+            res.status(201).json(file);
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async getManufacturingFiles(
+        req: Request,
+        res: Response<ProductFileResponse[]>,
+        next: NextFunction,
+    ): Promise<void> {
+        try {
+            const params = productIdSchema.parse(req.params);
+            const files = await productFilesService.getManufacturingFiles(params.id);
+
+            res.json(files);
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async deleteManufacturingFile(
+        req: Request,
+        res: Response<DeleteProductFileResponse>,
+        next: NextFunction,
+    ): Promise<void> {
+        try {
+            const params = productIdSchema.merge(productFileIdSchema).parse(req.params);
+
+            await productFilesService.deleteManufacturingFile(params.id, params.fileId);
+
+            res.json({ message: 'Product manufacturing file successfully deleted.' });
+        } catch (error) {
+            next(error);
+        }
+    }
+}
+
+async function deleteUploadedFile(file?: Express.Multer.File): Promise<void> {
+    if (!file?.path) return;
+
+    await fs.unlink(file.path).catch(() => undefined);
+}

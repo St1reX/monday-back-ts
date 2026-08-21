@@ -1,3 +1,4 @@
+import { deleteUploadFileByPublicPath } from '../../../config/multer.js';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import { toProductResponse } from '../mappers/product.mapper.js';
 import { ProductsRepository } from '../repository/products.repository.js';
@@ -60,7 +61,7 @@ export class ProductsService {
     }
 
     async deleteProduct(id: number): Promise<void> {
-        await this.ensureProductExists(id);
+        const product = await this.ensureProductExists(id);
 
         const usageCount = await productsRepository.countProductUsage(id);
         if (usageCount > 0) {
@@ -72,6 +73,11 @@ export class ProductsService {
         }
 
         await productsRepository.deleteProduct(id);
+        await Promise.all([
+            deleteUploadFileByPublicPath(product.imagePath),
+            ...product.dxfFiles.map((file) => deleteUploadFileByPublicPath(file.filePath)),
+            ...product.manufacturingFiles.map((file) => deleteUploadFileByPublicPath(file.filePath)),
+        ]);
     }
 
     private async ensureProductExists(id: number) {

@@ -16,12 +16,21 @@ export type ProductStatsResponse = {
     totalFromWholesale: number;
 };
 
+export type ProductFileResponse = {
+    id: number;
+    filePath: string;
+    originalName: string | null;
+    mimeType?: string | null;
+    createdAt: string;
+};
+
 export type ProductResponse = {
     id: number;
     departmentId: number;
     skuCode: string;
     model: string;
     manualDimensions: string | null;
+    manufacturing: string | null;
     heightCm: number | null;
     lengthCm: number | null;
     widthCm: number | null;
@@ -37,6 +46,8 @@ export type ProductResponse = {
     department: ProductDepartmentResponse;
     assignedTo: ProductAssigneeResponse | null;
     stats: ProductStatsResponse | null;
+    dxfFiles: ProductFileResponse[];
+    manufacturingFiles: ProductFileResponse[];
     createdAt: string;
     updatedAt: string;
 };
@@ -47,5 +58,9 @@ export type ProductAssignmentResponse = {
 };
 
 export type DeleteProductResponse = {
+    message: string;
+};
+
+export type DeleteProductFileResponse = {
     message: string;
 };

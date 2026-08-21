@@ -3,7 +3,13 @@ import { requireModule } from '../../middleware/auth/access.middleware.js';
 import { accessLevels } from '../../shared/constants/accessLevels.js';
 import { modules } from '../../shared/constants/modules.js';
 import { ProductAssignmentsController } from './controllers/productAssignments.controller.js';
+import { ProductFilesController } from './controllers/productFiles.controller.js';
 import { ProductsController } from './controllers/products.controller.js';
+import {
+    productDxfUpload,
+    productManufacturingUpload,
+    productPhotoUpload,
+} from './uploads/products.upload.js';
 
 const canReadProducts = requireModule([
     { module: modules.products, level: accessLevels.read },
@@ -18,6 +24,7 @@ const canManageProducts = requireModule([
 const productsRouter = Router();
 const productsController = new ProductsController();
 const productAssignmentsController = new ProductAssignmentsController();
+const productFilesController = new ProductFilesController();
 
 productsRouter.get('/', canReadProducts, productsController.getProducts);
 productsRouter.get('/:id', canReadProducts, productsController.getProduct);
@@ -27,5 +34,35 @@ productsRouter.delete('/:id', canManageProducts, productsController.deleteProduc
 
 productsRouter.get('/:id/assignment', canReadProducts, productAssignmentsController.getSkuAssignment);
 productsRouter.put('/:id/assignment', canWriteProducts, productAssignmentsController.setSkuAssignment);
+
+productsRouter.post(
+    '/:id/images',
+    canWriteProducts,
+    productPhotoUpload.single('image'),
+    productFilesController.setProductImage,
+);
+productsRouter.delete('/:id/images', canWriteProducts, productFilesController.deleteProductImage);
+
+productsRouter.get('/:id/dxf', canReadProducts, productFilesController.getDxfFiles);
+productsRouter.post(
+    '/:id/dxf',
+    canWriteProducts,
+    productDxfUpload.single('dxf'),
+    productFilesController.addDxfFile,
+);
+productsRouter.delete('/:id/dxf/:fileId', canWriteProducts, productFilesController.deleteDxfFile);
+
+productsRouter.get('/:id/manufacturing-files', canReadProducts, productFilesController.getManufacturingFiles);
+productsRouter.post(
+    '/:id/manufacturing-files',
+    canWriteProducts,
+    productManufacturingUpload.single('file'),
+    productFilesController.addManufacturingFile,
+);
+productsRouter.delete(
+    '/:id/manufacturing-files/:fileId',
+    canWriteProducts,
+    productFilesController.deleteManufacturingFile,
+);
 
 export default productsRouter;

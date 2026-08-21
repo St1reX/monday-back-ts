@@ -9,6 +9,7 @@ export type AddProductRequest = {
     skuCode: string;
     model: string;
     manualDimensions?: string | null;
+    manufacturing?: string | null;
     heightCm?: number | null;
     lengthCm?: number | null;
     widthCm?: number | null;

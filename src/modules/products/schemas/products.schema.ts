@@ -35,6 +35,7 @@ export const addProductSchema = z.object({
     skuCode: z.string().trim().min(1),
     model: z.string().trim().min(1),
     manualDimensions: optionalTextSchema.optional(),
+    manufacturing: optionalTextSchema.optional(),
     heightCm: optionalNumberSchema.optional(),
     lengthCm: optionalNumberSchema.optional(),
     widthCm: optionalNumberSchema.optional(),
@@ -53,4 +54,8 @@ export const patchProductSchema = addProductSchema.partial();
 
 export const setProductAssignmentSchema = z.object({
     assignedToId: z.coerce.number().int().positive().nullable(),
+});
+
+export const productFileIdSchema = z.object({
+    fileId: z.coerce.number().int().positive(),
 });
