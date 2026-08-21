@@ -9,6 +9,7 @@ import { metricsHandler, metricsMiddleware } from './middleware/metrics.js';
 import { trafficLog } from './middleware/trafficLog.js';
 import { errorHandler, notFound } from './errors/errors.js';
 import { loadRoutes } from './shared/utils/loadRoutes.js';
+import { uploadsStaticMiddleware } from './config/multer.js';
 
 export async function createApp() {
     const app = express();
@@ -26,6 +27,7 @@ export async function createApp() {
     app.use(trafficLog);
     app.use(express.json({ limit: '50mb' }));
     app.use(express.urlencoded({ extended: true, limit: '50mb' }));
+    app.use('/uploads', uploadsStaticMiddleware());
     app.use(metricsMiddleware);
 
     await loadRoutes(app);

@@ -1,0 +1,42 @@
+import type { NextFunction, Request, Response } from 'express';
+import {
+    productIdSchema,
+    setProductAssignmentSchema,
+} from '../schemas/products.schema.js';
+import { ProductAssignmentsService } from '../services/productAssignments.service.js';
+import type { ProductAssignmentResponse } from '../types/products.response.types.js';
+
+const productAssignmentsService = new ProductAssignmentsService();
+
+export class ProductAssignmentsController {
+    async getSkuAssignment(
+        req: Request,
+        res: Response<ProductAssignmentResponse>,
+        next: NextFunction,
+    ): Promise<void> {
+        try {
+            const params = productIdSchema.parse(req.params);
+            const assignment = await productAssignmentsService.getSkuAssignment(params.id);
+
+            res.json(assignment);
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async setSkuAssignment(
+        req: Request,
+        res: Response<ProductAssignmentResponse>,
+        next: NextFunction,
+    ): Promise<void> {
+        try {
+            const params = productIdSchema.parse(req.params);
+            const input = setProductAssignmentSchema.parse(req.body);
+            const assignment = await productAssignmentsService.setSkuAssignment(params.id, input);
+
+            res.json(assignment);
+        } catch (error) {
+            next(error);
+        }
+    }
+}

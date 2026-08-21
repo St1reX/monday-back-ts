@@ -18,6 +18,7 @@ const envSchema = z.object({
     SMTP_PORT: z.coerce.number().int().positive().max(65535),
     SMTP_LOGIN: z.string().min(1),
     SMTP_PASSWORD: z.string().min(1),
+    UPLOADS_ROOT_PATH: z.string().min(1).default('public/uploads'),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);

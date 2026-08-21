@@ -1,0 +1,82 @@
+import type { OrderContractor } from '@prisma/client';
+import { prisma } from '../../../config/prisma.js';
+import type {
+    AddContractorRequest,
+    GetContractorsQuery,
+    PatchContractorRequest,
+} from '../types/contractors.request.types.js';
+
+export class ContractorsRepository {
+    async findContractors(query: GetContractorsQuery): Promise<OrderContractor[]> {
+        return prisma.orderContractor.findMany({
+            where: {
+                active: query.active,
+            },
+            orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+        });
+    }
+
+    async findContractorById(id: number): Promise<OrderContractor | null> {
+        return prisma.orderContractor.findUnique({
+            where: { id },
+        });
+    }
+
+    async findContractorByName(name: string): Promise<OrderContractor | null> {
+        return prisma.orderContractor.findUnique({
+            where: { name },
+        });
+    }
+
+    async countActiveOrders(id: number, name: string): Promise<number> {
+        const [departmentOrders, warehouseOrders] = await Promise.all([
+            prisma.order.count({
+                where: {
+                    contractorId: id,
+                    isArchived: false,
+                },
+            }),
+            prisma.warehouseOrder.count({
+                where: {
+                    company: name,
+                    archivedAt: null,
+                },
+            }),
+        ]);
+
+        return departmentOrders + warehouseOrders;
+    }
+
+    async createContractor(data: AddContractorRequest): Promise<OrderContractor> {
+        return prisma.orderContractor.create({
+            data: {
+                name: data.name,
+                photo: data.photo || null,
+                email: data.email || null,
+                phone: data.phone || null,
+                street: data.street || null,
+                buildingNumber: data.buildingNumber || null,
+                city: data.city || null,
+                postalCode: data.postalCode || null,
+                country: data.country || 'PL',
+                preferredCourier: data.preferredCourier || 'gls',
+                active: data.active ?? true,
+                sortOrder: data.sortOrder ?? 0,
+            },
+        });
+    }
+
+    async updateContractor(id: number, data: PatchContractorRequest): Promise<OrderContractor> {
+        return prisma.orderContractor.update({
+            where: { id },
+            data,
+        });
+    }
+
+    async deactivateContractor(id: number): Promise<void> {
+        await prisma.orderContractor.update({
+            where: { id },
+            data: { active: false },
+        });
+    }
+}

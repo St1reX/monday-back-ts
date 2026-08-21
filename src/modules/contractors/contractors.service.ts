@@ -1,0 +1,90 @@
+import { AppError, ErrorNames } from '../../errors/errors.js';
+import { toContractorResponse } from './mappers/contractor.mapper.js';
+import { ContractorsRepository } from './repository/contractors.repository.js';
+import type {
+    AddContractorRequest,
+    GetContractorsQuery,
+    PatchContractorRequest,
+} from './types/contractors.request.types.js';
+import type { ContractorResponse } from './types/contractors.response.types.js';
+
+const contractorsRepository = new ContractorsRepository();
+
+export class ContractorsService {
+    async getContractors(query: GetContractorsQuery): Promise<ContractorResponse[]> {
+        const contractors = await contractorsRepository.findContractors(query);
+
+        return contractors.map(toContractorResponse);
+    }
+
+    async getContractor(id: number): Promise<ContractorResponse> {
+        const contractor = await this.ensureContractorExists(id);
+
+        return toContractorResponse(contractor);
+    }
+
+    async addContractor(input: AddContractorRequest): Promise<ContractorResponse> {
+        await this.ensureContractorNameIsAvailable(input.name);
+
+        const contractor = await contractorsRepository.createContractor(input);
+
+        return toContractorResponse(contractor);
+    }
+
+    async patchContractor(id: number, input: PatchContractorRequest): Promise<ContractorResponse> {
+        const currentContractor = await this.ensureContractorExists(id);
+
+        if (Object.keys(input).length === 0) {
+            throw new AppError(
+                ErrorNames.VALIDATION_ERROR,
+                422,
+                'Nie podano danych do aktualizacji kontrahenta.',
+            );
+        }
+
+        if (input.name && input.name !== currentContractor.name) {
+            await this.ensureContractorNameIsAvailable(input.name);
+        }
+
+        const contractor = await contractorsRepository.updateContractor(id, input);
+
+        return toContractorResponse(contractor);
+    }
+
+    async deleteContractor(id: number): Promise<void> {
+        const contractor = await this.ensureContractorExists(id);
+        const activeOrdersCount = await contractorsRepository.countActiveOrders(contractor.id, contractor.name);
+
+        if (activeOrdersCount > 0) {
+            throw new AppError(
+                ErrorNames.CONFLICT,
+                409,
+                'Kontrahenta można usunąć dopiero, gdy wszystkie jego zamówienia są w archiwum.',
+            );
+        }
+
+        await contractorsRepository.deactivateContractor(id);
+    }
+
+    private async ensureContractorExists(id: number) {
+        const contractor = await contractorsRepository.findContractorById(id);
+        if (contractor) return contractor;
+
+        throw new AppError(
+            ErrorNames.RESOURCE_NOT_FOUND,
+            404,
+            'Kontrahent nie istnieje.',
+        );
+    }
+
+    private async ensureContractorNameIsAvailable(name: string): Promise<void> {
+        const contractor = await contractorsRepository.findContractorByName(name);
+        if (!contractor) return;
+
+        throw new AppError(
+            ErrorNames.CONFLICT,
+            409,
+            'Kontrahent o takiej nazwie już istnieje.',
+        );
+    }
+}
