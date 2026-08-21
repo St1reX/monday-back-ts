@@ -624,7 +624,6 @@ model Product {
   imagePath           String?              @map("image_path")
   weightKg            Float?               @map("weight_kg")
   assignedToId        Int?                 @map("assigned_to_id")
-  isSs                Boolean              @default(false) @map("is_ss")
   createdAt           DateTime             @default(now()) @map("created_at")
   updatedAt           DateTime             @default(now()) @updatedAt @map("updated_at")
   department          Department           @relation(fields: [departmentId], references: [id])

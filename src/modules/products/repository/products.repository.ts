@@ -6,6 +6,15 @@ import type {
     PatchProductRequest,
 } from '../types/products.request.types.js';
 
+type ProductFileCreateData = {
+    filePath: string;
+    originalName?: string | null;
+};
+
+type ProductManufacturingFileCreateData = ProductFileCreateData & {
+    mimeType?: string | null;
+};
+
 const productInclude = {
     department: {
         select: {
@@ -118,9 +127,63 @@ export class ProductsRepository {
                 imagePath: data.imagePath || null,
                 weightKg: data.weightKg ?? null,
                 assignedToId: data.assignedToId ?? null,
-                isSs: data.isSs ?? false,
             },
             include: productInclude,
+        });
+    }
+
+    async createProductWithFiles(input: {
+        product: AddProductRequest;
+        dxfFiles: ProductFileCreateData[];
+        manufacturingFiles: ProductManufacturingFileCreateData[];
+    }): Promise<ProductWithDetails> {
+        return prisma.$transaction(async (transaction) => {
+            const product = await transaction.product.create({
+                data: {
+                    departmentId: input.product.departmentId,
+                    skuCode: input.product.skuCode,
+                    model: input.product.model,
+                    manualDimensions: input.product.manualDimensions || null,
+                    manufacturing: input.product.manufacturing || null,
+                    heightCm: input.product.heightCm ?? null,
+                    lengthCm: input.product.lengthCm ?? null,
+                    widthCm: input.product.widthCm ?? null,
+                    warehousePosition: input.product.warehousePosition || null,
+                    moq: input.product.moq ?? null,
+                    minStock: input.product.minStock ?? null,
+                    maxStock: input.product.maxStock ?? null,
+                    thumbnailPath: input.product.thumbnailPath || null,
+                    imagePath: input.product.imagePath || null,
+                    weightKg: input.product.weightKg ?? null,
+                    assignedToId: input.product.assignedToId ?? null,
+                },
+            });
+
+            if (input.dxfFiles.length) {
+                await transaction.productDxfFile.createMany({
+                    data: input.dxfFiles.map((file) => ({
+                        productId: product.id,
+                        filePath: file.filePath,
+                        originalName: file.originalName,
+                    })),
+                });
+            }
+
+            if (input.manufacturingFiles.length) {
+                await transaction.productManufacturingFile.createMany({
+                    data: input.manufacturingFiles.map((file) => ({
+                        productId: product.id,
+                        filePath: file.filePath,
+                        originalName: file.originalName,
+                        mimeType: file.mimeType,
+                    })),
+                });
+            }
+
+            return transaction.product.findUniqueOrThrow({
+                where: { id: product.id },
+                include: productInclude,
+            });
         });
     }
 

@@ -1,3 +1,4 @@
+import { deleteUploadFileByPublicPath } from '../../config/multer.js';
 import { AppError, ErrorNames } from '../../errors/errors.js';
 import { toContractorResponse } from './mappers/contractor.mapper.js';
 import { ContractorsRepository } from './repository/contractors.repository.js';
@@ -23,18 +24,28 @@ export class ContractorsService {
         return toContractorResponse(contractor);
     }
 
-    async addContractor(input: AddContractorRequest): Promise<ContractorResponse> {
+    async addContractor(
+        input: AddContractorRequest,
+        photo?: string | null,
+    ): Promise<ContractorResponse> {
         await this.ensureContractorNameIsAvailable(input.name);
 
-        const contractor = await contractorsRepository.createContractor(input);
+        const contractor = await contractorsRepository.createContractor({
+            ...input,
+            photo: photo || input.photo,
+        });
 
         return toContractorResponse(contractor);
     }
 
-    async patchContractor(id: number, input: PatchContractorRequest): Promise<ContractorResponse> {
+    async patchContractor(
+        id: number,
+        input: PatchContractorRequest,
+        photo?: string | null,
+    ): Promise<ContractorResponse> {
         const currentContractor = await this.ensureContractorExists(id);
 
-        if (Object.keys(input).length === 0) {
+        if (Object.keys(input).length === 0 && !photo) {
             throw new AppError(
                 ErrorNames.VALIDATION_ERROR,
                 422,
@@ -46,7 +57,14 @@ export class ContractorsService {
             await this.ensureContractorNameIsAvailable(input.name);
         }
 
-        const contractor = await contractorsRepository.updateContractor(id, input);
+        const contractor = await contractorsRepository.updateContractor(id, {
+            ...input,
+            photo: photo || input.photo,
+        });
+
+        if (photo) {
+            await deleteUploadFileByPublicPath(currentContractor.photo);
+        }
 
         return toContractorResponse(contractor);
     }
@@ -64,6 +82,7 @@ export class ContractorsService {
         }
 
         await contractorsRepository.deactivateContractor(id);
+        await deleteUploadFileByPublicPath(contractor.photo);
     }
 
     private async ensureContractorExists(id: number) {

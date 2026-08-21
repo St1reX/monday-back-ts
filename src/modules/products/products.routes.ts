@@ -6,6 +6,7 @@ import { ProductAssignmentsController } from './controllers/productAssignments.c
 import { ProductFilesController } from './controllers/productFiles.controller.js';
 import { ProductsController } from './controllers/products.controller.js';
 import {
+    productCreateUpload,
     productDxfUpload,
     productManufacturingUpload,
     productPhotoUpload,
@@ -28,7 +29,16 @@ const productFilesController = new ProductFilesController();
 
 productsRouter.get('/', canReadProducts, productsController.getProducts);
 productsRouter.get('/:id', canReadProducts, productsController.getProduct);
-productsRouter.post('/', canWriteProducts, productsController.addProduct);
+productsRouter.post(
+    '/',
+    canWriteProducts,
+    productCreateUpload.fields([
+        { name: 'image', maxCount: 1 },
+        { name: 'dxf', maxCount: 10 },
+        { name: 'manufacturingFiles', maxCount: 10 },
+    ]),
+    productsController.addProduct,
+);
 productsRouter.patch('/:id', canWriteProducts, productsController.patchProduct);
 productsRouter.delete('/:id', canManageProducts, productsController.deleteProduct);
 

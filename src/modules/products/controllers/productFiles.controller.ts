@@ -1,5 +1,9 @@
-import fs from 'node:fs/promises';
 import type { NextFunction, Request, Response } from 'express';
+import {
+    deleteUploadedFile,
+    toUploadedFile,
+    toUploadPublicPath,
+} from '../../../config/multer.js';
 import { productFileIdSchema, productIdSchema } from '../schemas/products.schema.js';
 import { ProductFilesService } from '../services/productFiles.service.js';
 import type {
@@ -18,7 +22,8 @@ export class ProductFilesController {
     ): Promise<void> {
         try {
             const params = productIdSchema.parse(req.params);
-            const product = await productFilesService.setProductImage(params.id, req.file);
+            const imagePath = req.file ? toUploadPublicPath(req.file.path) : null;
+            const product = await productFilesService.setProductImage(params.id, imagePath);
 
             res.json(product);
         } catch (error) {
@@ -38,7 +43,6 @@ export class ProductFilesController {
 
             res.json(product);
         } catch (error) {
-            await deleteUploadedFile(req.file);
             next(error);
         }
     }
@@ -50,7 +54,8 @@ export class ProductFilesController {
     ): Promise<void> {
         try {
             const params = productIdSchema.parse(req.params);
-            const file = await productFilesService.addDxfFile(params.id, req.file);
+            const uploadedFile = req.file ? toUploadedFile(req.file) : null;
+            const file = await productFilesService.addDxfFile(params.id, uploadedFile);
 
             res.status(201).json(file);
         } catch (error) {
@@ -97,10 +102,12 @@ export class ProductFilesController {
     ): Promise<void> {
         try {
             const params = productIdSchema.parse(req.params);
-            const file = await productFilesService.addManufacturingFile(params.id, req.file);
+            const uploadedFile = req.file ? toUploadedFile(req.file) : null;
+            const file = await productFilesService.addManufacturingFile(params.id, uploadedFile);
 
             res.status(201).json(file);
         } catch (error) {
+            await deleteUploadedFile(req.file);
             next(error);
         }
     }
@@ -135,10 +142,4 @@ export class ProductFilesController {
             next(error);
         }
     }
-}
-
-async function deleteUploadedFile(file?: Express.Multer.File): Promise<void> {
-    if (!file?.path) return;
-
-    await fs.unlink(file.path).catch(() => undefined);
 }

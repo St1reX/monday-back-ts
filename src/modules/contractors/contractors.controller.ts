@@ -1,5 +1,9 @@
 import type { NextFunction, Request, Response } from 'express';
 import {
+    deleteUploadedFile,
+    toUploadPublicPath,
+} from '../../config/multer.js';
+import {
     addContractorSchema,
     contractorIdSchema,
     getContractorsQuerySchema,
@@ -39,10 +43,12 @@ export class ContractorsController {
     async addContractor(req: Request, res: Response<ContractorResponse>, next: NextFunction): Promise<void> {
         try {
             const input = addContractorSchema.parse(req.body);
-            const contractor = await contractorsService.addContractor(input);
+            const photo = req.file ? toUploadPublicPath(req.file.path) : null;
+            const contractor = await contractorsService.addContractor(input, photo);
 
             res.status(201).json(contractor);
         } catch (error) {
+            await deleteUploadedFile(req.file);
             next(error);
         }
     }
@@ -51,10 +57,12 @@ export class ContractorsController {
         try {
             const params = contractorIdSchema.parse(req.params);
             const input = patchContractorSchema.parse(req.body);
-            const contractor = await contractorsService.patchContractor(params.id, input);
+            const photo = req.file ? toUploadPublicPath(req.file.path) : null;
+            const contractor = await contractorsService.patchContractor(params.id, input, photo);
 
             res.json(contractor);
         } catch (error) {
+            await deleteUploadedFile(req.file);
             next(error);
         }
     }

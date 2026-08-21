@@ -7,6 +7,10 @@ import {
 } from '../schemas/products.schema.js';
 import { ProductsService } from '../services/products.service.js';
 import type { DeleteProductResponse, ProductResponse } from '../types/products.response.types.js';
+import {
+    deleteProductCreateUploads,
+    parseProductCreateUploads,
+} from '../uploads/products.upload.js';
 
 const productsService = new ProductsService();
 
@@ -36,10 +40,12 @@ export class ProductsController {
     async addProduct(req: Request, res: Response<ProductResponse>, next: NextFunction): Promise<void> {
         try {
             const input = addProductSchema.parse(req.body);
-            const product = await productsService.addProduct(input);
+            const uploadedFiles = parseProductCreateUploads(req);
+            const product = await productsService.addProduct(input, uploadedFiles);
 
             res.status(201).json(product);
         } catch (error) {
+            await deleteProductCreateUploads(req);
             next(error);
         }
     }

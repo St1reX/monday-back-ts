@@ -5,14 +5,15 @@ import { randomUUID } from 'node:crypto';
 import express from 'express';
 import multer from 'multer';
 import { AppError, ErrorNames } from '../errors/errors.js';
+import type { UploadedFile } from '../types/upload.types.js';
 import { env } from './env.js';
 
 export const uploadsRootPath = path.resolve(process.cwd(), env.UPLOADS_ROOT_PATH);
 export const uploadsPublicPath = '/uploads';
 
 type CreateMulterUploadOptions = {
-    directory: string;
-    allowedExtensions: string[];
+    directory: string | ((file: Express.Multer.File) => string);
+    allowedExtensions: string[] | ((file: Express.Multer.File) => string[]);
     maxFileSizeMb?: number;
 };
 
@@ -21,12 +22,14 @@ function sanitizeFilename(filename: string): string {
 }
 
 export function createMulterUpload(options: CreateMulterUploadOptions) {
-    const allowedExtensions = options.allowedExtensions.map((extension) => extension.toLowerCase());
-
     const storage = multer.diskStorage({
         destination: (_req, _file, callback) => {
-            fs.mkdirSync(options.directory, { recursive: true });
-            callback(null, options.directory);
+            const directory = typeof options.directory === 'function'
+                ? options.directory(_file)
+                : options.directory;
+
+            fs.mkdirSync(directory, { recursive: true });
+            callback(null, directory);
         },
         filename: (_req, file, callback) => {
             const extension = path.extname(file.originalname).toLowerCase();
@@ -43,6 +46,11 @@ export function createMulterUpload(options: CreateMulterUploadOptions) {
         },
         fileFilter: (_req, file, callback) => {
             const extension = path.extname(file.originalname).toLowerCase();
+            const allowedExtensions = (
+                typeof options.allowedExtensions === 'function'
+                    ? options.allowedExtensions(file)
+                    : options.allowedExtensions
+            ).map((allowedExtension) => allowedExtension.toLowerCase());
 
             if (allowedExtensions.includes(extension)) {
                 callback(null, true);
@@ -72,6 +80,14 @@ export function toUploadPublicPath(filePath: string): string {
     return `${uploadsPublicPath}/${relativePath}`;
 }
 
+export function toUploadedFile(file: Express.Multer.File): UploadedFile {
+    return {
+        filePath: toUploadPublicPath(file.path),
+        originalName: file.originalname,
+        mimeType: file.mimetype,
+    };
+}
+
 export async function deleteUploadFileByPublicPath(publicPath: string | null): Promise<void> {
     if (!publicPath?.startsWith(`${uploadsPublicPath}/`)) return;
 
@@ -82,4 +98,14 @@ export async function deleteUploadFileByPublicPath(publicPath: string | null): P
     if (relativeTargetPath.startsWith('..') || path.isAbsolute(relativeTargetPath)) return;
 
     await fsPromises.unlink(filePath).catch(() => undefined);
+}
+
+export async function deleteUploadedFile(file?: Express.Multer.File): Promise<void> {
+    if (!file?.path) return;
+
+    await fsPromises.unlink(file.path).catch(() => undefined);
+}
+
+export async function deleteUploadedFiles(files: Express.Multer.File[]): Promise<void> {
+    await Promise.all(files.map((file) => deleteUploadedFile(file)));
 }

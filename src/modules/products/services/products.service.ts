@@ -4,6 +4,7 @@ import { toProductResponse } from '../mappers/product.mapper.js';
 import { ProductsRepository } from '../repository/products.repository.js';
 import type {
     AddProductRequest,
+    AddProductFilesRequest,
     GetProductsQuery,
     PatchProductRequest,
 } from '../types/products.request.types.js';
@@ -24,12 +25,21 @@ export class ProductsService {
         return toProductResponse(product);
     }
 
-    async addProduct(input: AddProductRequest): Promise<ProductResponse> {
+    async addProduct(input: AddProductRequest, files?: AddProductFilesRequest): Promise<ProductResponse> {
         await this.ensureDepartmentExists(input.departmentId);
         await this.ensureUserExists(input.assignedToId);
         await this.ensureSkuCodeIsAvailable(input.skuCode);
 
-        const product = await productsRepository.createProduct(input);
+        const imagePath = files?.imagePath || input.imagePath;
+        const product = await productsRepository.createProductWithFiles({
+            product: {
+                ...input,
+                imagePath,
+                thumbnailPath: imagePath || input.thumbnailPath,
+            },
+            dxfFiles: files?.dxfFiles || [],
+            manufacturingFiles: files?.manufacturingFiles || [],
+        });
 
         return toProductResponse(product);
     }

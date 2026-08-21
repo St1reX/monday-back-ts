@@ -42,7 +42,6 @@ export type ProductResponse = {
     imagePath: string | null;
     weightKg: number | null;
     assignedToId: number | null;
-    isSs: boolean;
     department: ProductDepartmentResponse;
     assignedTo: ProductAssigneeResponse | null;
     stats: ProductStatsResponse | null;

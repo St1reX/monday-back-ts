@@ -1,21 +1,18 @@
-import {
-    deleteUploadFileByPublicPath,
-    toUploadPublicPath,
-} from '../../../config/multer.js';
+import { deleteUploadFileByPublicPath } from '../../../config/multer.js';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import {
-    toProductDxfFileResponse,
-    toProductManufacturingFileResponse,
+    toProductFileResponse,
     toProductResponse,
 } from '../mappers/product.mapper.js';
 import { ProductsRepository } from '../repository/products.repository.js';
+import type { UploadedFile } from '../../../types/upload.types.js';
 import type { ProductFileResponse, ProductResponse } from '../types/products.response.types.js';
 
 const productsRepository = new ProductsRepository();
 
 export class ProductFilesService {
-    async setProductImage(productId: number, file: Express.Multer.File | undefined): Promise<ProductResponse> {
-        if (!file) {
+    async setProductImage(productId: number, imagePath: string | null): Promise<ProductResponse> {
+        if (!imagePath) {
             throw new AppError(
                 ErrorNames.VALIDATION_ERROR,
                 422,
@@ -26,7 +23,6 @@ export class ProductFilesService {
         const currentProduct = await this.ensureProductExists(productId);
         await deleteUploadFileByPublicPath(currentProduct.imagePath);
 
-        const imagePath = toUploadPublicPath(file.path);
         const product = await productsRepository.setProductImage(productId, imagePath);
 
         return toProductResponse(product);
@@ -42,7 +38,7 @@ export class ProductFilesService {
         return toProductResponse(product);
     }
 
-    async addDxfFile(productId: number, file: Express.Multer.File | undefined): Promise<ProductFileResponse> {
+    async addDxfFile(productId: number, file: UploadedFile | null): Promise<ProductFileResponse> {
         if (!file) {
             throw new AppError(
                 ErrorNames.VALIDATION_ERROR,
@@ -55,11 +51,11 @@ export class ProductFilesService {
 
         const dxfFile = await productsRepository.createDxfFile({
             productId,
-            filePath: toUploadPublicPath(file.path),
-            originalName: file.originalname,
+            filePath: file.filePath,
+            originalName: file.originalName,
         });
 
-        return toProductDxfFileResponse(dxfFile);
+        return toProductFileResponse(dxfFile);
     }
 
     async getDxfFiles(productId: number): Promise<ProductFileResponse[]> {
@@ -67,7 +63,7 @@ export class ProductFilesService {
 
         const files = await productsRepository.findDxfFiles(productId);
 
-        return files.map(toProductDxfFileResponse);
+        return files.map(toProductFileResponse);
     }
 
     async deleteDxfFile(productId: number, fileId: number): Promise<void> {
@@ -88,7 +84,7 @@ export class ProductFilesService {
 
     async addManufacturingFile(
         productId: number,
-        file: Express.Multer.File | undefined,
+        file: UploadedFile | null,
     ): Promise<ProductFileResponse> {
         if (!file) {
             throw new AppError(
@@ -102,12 +98,12 @@ export class ProductFilesService {
 
         const manufacturingFile = await productsRepository.createManufacturingFile({
             productId,
-            filePath: toUploadPublicPath(file.path),
-            originalName: file.originalname,
-            mimeType: file.mimetype,
+            filePath: file.filePath,
+            originalName: file.originalName,
+            mimeType: file.mimeType,
         });
 
-        return toProductManufacturingFileResponse(manufacturingFile);
+        return toProductFileResponse(manufacturingFile);
     }
 
     async getManufacturingFiles(productId: number): Promise<ProductFileResponse[]> {
@@ -115,7 +111,7 @@ export class ProductFilesService {
 
         const files = await productsRepository.findManufacturingFiles(productId);
 
-        return files.map(toProductManufacturingFileResponse);
+        return files.map(toProductFileResponse);
     }
 
     async deleteManufacturingFile(productId: number, fileId: number): Promise<void> {

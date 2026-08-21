@@ -1,3 +1,5 @@
+import type { UploadedFile } from '../../../types/upload.types.js';
+
 export type GetProductsQuery = {
     departmentId?: number;
     departmentSlug?: string;
@@ -21,10 +23,15 @@ export type AddProductRequest = {
     imagePath?: string | null;
     weightKg?: number | null;
     assignedToId?: number | null;
-    isSs?: boolean;
 };
 
 export type PatchProductRequest = Partial<AddProductRequest>;
+
+export type AddProductFilesRequest = {
+    imagePath?: string | null;
+    dxfFiles: UploadedFile[];
+    manufacturingFiles: UploadedFile[];
+};
 
 export type SetProductAssignmentRequest = {
     assignedToId: number | null;

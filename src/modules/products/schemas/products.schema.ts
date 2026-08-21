@@ -47,7 +47,6 @@ export const addProductSchema = z.object({
     imagePath: optionalTextSchema.optional(),
     weightKg: optionalNumberSchema.optional(),
     assignedToId: z.coerce.number().int().positive().nullable().optional(),
-    isSs: z.boolean().optional(),
 });
 
 export const patchProductSchema = addProductSchema.partial();
