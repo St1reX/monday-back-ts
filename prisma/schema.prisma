@@ -120,7 +120,6 @@ model AppUser {
   projectAssignees            ProjectAssignee[]              @relation("ProjectAssigneeUser")
   projectAssignedBy           ProjectAssignee[]              @relation("ProjectAssigneeAssignedBy")
   projectComments             ProjectComment[]
-  projectActivity             ProjectActivityLog[]
   projectTaskReads            ProjectTaskRead[]
   createdTickets              Ticket[]                       @relation("TicketCreator")
   ticketMessages              TicketMessage[]
@@ -313,6 +312,7 @@ model WorkflowStatus {
   warehouseOrderPackages WarehouseOrderPackage[] @relation("WarehouseOrderPackageWorkflowStatus")
   pallets                Pallet[]                @relation("PalletWorkflowStatus")
   tickets                Ticket[]                @relation("TicketWorkflowStatus")
+  projectTasks           ProjectTask[]           @relation("ProjectTaskWorkflowStatus")
 
   @@index([scope, active, sortOrder])
   @@index([departmentId])
@@ -401,19 +401,19 @@ model ProjectTask {
   title       String
   description String?
   categoryId  String?              @map("category_id")
-  status      String?              @default("todo")
-  priority    String?              @default("medium")
-  isTicket    Int                  @default(0) @map("is_ticket")
+  statusId    Int                  @map("status_id")
   createdBy   Int                  @map("created_by")
   createdAt   DateTime             @default(now()) @map("created_at")
   updatedAt   DateTime             @default(now()) @updatedAt @map("updated_at")
   creator     AppUser              @relation("ProjectTaskCreator", fields: [createdBy], references: [id], onDelete: Cascade)
   category    ProjectCategory?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  workflowStatus WorkflowStatus    @relation("ProjectTaskWorkflowStatus", fields: [statusId], references: [id])
   assignees   ProjectAssignee[]
   comments    ProjectComment[]
-  activity    ProjectActivityLog[]
   reads       ProjectTaskRead[]
 
+  @@index([statusId, updatedAt])
+  @@index([categoryId, statusId])
   @@map("projects_tasks")
 }
 
@@ -441,19 +441,6 @@ model ProjectComment {
   user      AppUser     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("projects_comments")
-}
-
-model ProjectActivityLog {
-  id        Int         @id @default(autoincrement())
-  taskId    String      @map("task_id")
-  userId    Int         @map("user_id")
-  action    String
-  details   String?
-  createdAt DateTime    @default(now()) @map("created_at")
-  task      ProjectTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
-  user      AppUser     @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@map("projects_activity_log")
 }
 
 model ProjectTaskRead {
