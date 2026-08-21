@@ -1,4 +1,10 @@
-import type { AccessLevel } from '../../modules/auth/types/appUser.types.js';
+export const accessLevels = {
+    read: 'read',
+    write: 'write',
+    manage: 'manage',
+} as const;
+
+export type AccessLevel = typeof accessLevels[keyof typeof accessLevels];
 
 const accessRank: Record<AccessLevel, number> = {
     read: 1,

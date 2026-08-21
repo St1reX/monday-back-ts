@@ -1,4 +1,4 @@
-export type AccessLevel = 'read' | 'write' | 'manage';
+import type { AccessLevel } from '../../../shared/constants/accessLevels.js';
 
 export type DepartmentAccess = {
     departmentId: number;
