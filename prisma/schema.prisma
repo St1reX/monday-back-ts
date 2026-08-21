@@ -283,6 +283,7 @@ model Department {
   userAccesses              UserDepartmentAccess[]
   userModuleAccesses        UserModuleAccess[]
   workflowStatuses          WorkflowStatus[]
+  tickets                   Ticket[]
 
   @@map("departments")
 }
@@ -311,6 +312,7 @@ model WorkflowStatus {
   warehouseOrderItems    WarehouseOrderItem[]    @relation("WarehouseOrderItemWorkflowStatus")
   warehouseOrderPackages WarehouseOrderPackage[] @relation("WarehouseOrderPackageWorkflowStatus")
   pallets                Pallet[]                @relation("PalletWorkflowStatus")
+  tickets                Ticket[]                @relation("TicketWorkflowStatus")
 
   @@index([scope, active, sortOrder])
   @@index([departmentId])
@@ -466,19 +468,21 @@ model ProjectTaskRead {
 }
 
 model Ticket {
-  id         String          @id
-  title      String
-  department String          @default("Inne")
-  status     String          @default("Nowe")
-  createdBy  Int             @map("created_by")
-  createdAt  DateTime        @default(now()) @map("created_at")
-  updatedAt  DateTime        @default(now()) @updatedAt @map("updated_at")
-  closedAt   DateTime?       @map("closed_at")
-  creator    AppUser         @relation("TicketCreator", fields: [createdBy], references: [id], onDelete: Cascade)
-  messages   TicketMessage[]
+  id             String          @id
+  title          String
+  departmentId   Int?            @map("department_id")
+  statusId       Int             @map("status_id")
+  createdBy      Int             @map("created_by")
+  createdAt      DateTime        @default(now()) @map("created_at")
+  updatedAt      DateTime        @default(now()) @updatedAt @map("updated_at")
+  closedAt       DateTime?       @map("closed_at")
+  department     Department?     @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  creator        AppUser         @relation("TicketCreator", fields: [createdBy], references: [id], onDelete: Cascade)
+  workflowStatus WorkflowStatus  @relation("TicketWorkflowStatus", fields: [statusId], references: [id])
+  messages       TicketMessage[]
 
-  @@index([status, createdAt])
-  @@index([department, status])
+  @@index([statusId, createdAt])
+  @@index([departmentId, statusId])
   @@map("tickets")
 }
 
