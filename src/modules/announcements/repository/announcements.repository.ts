@@ -1,5 +1,4 @@
 import type {
-    Announcement,
     AnnouncementComment,
     AnnouncementReaction as PrismaAnnouncementReaction,
     AnnouncementRead,
@@ -14,6 +13,17 @@ const announcementInclude = {
         select: {
             username: true,
         },
+    },
+    targets: {
+        include: {
+            user: {
+                select: {
+                    username: true,
+                    avatar: true,
+                },
+            },
+        },
+        orderBy: { createdAt: 'asc' },
     },
 } satisfies Prisma.AnnouncementInclude;
 
@@ -64,8 +74,11 @@ export class AnnouncementsRepository {
         });
     }
 
-    async findAnnouncementById(id: number): Promise<Announcement | null> {
-        return prisma.announcement.findUnique({ where: { id } });
+    async findAnnouncementById(id: number): Promise<AnnouncementWithAuthor | null> {
+        return prisma.announcement.findUnique({
+            where: { id },
+            include: announcementInclude,
+        });
     }
 
     async findUnreadAnnouncements(userId: number): Promise<AnnouncementWithAuthor[]> {
@@ -83,17 +96,14 @@ export class AnnouncementsRepository {
     async createAnnouncement(input: {
         userId: number;
         data: AnnouncementRequest;
-        target: string;
     }): Promise<AnnouncementWithAuthor> {
         return prisma.$transaction(async (transaction) => {
             const announcement = await transaction.announcement.create({
                 data: {
                     title: input.data.title,
                     content: input.data.content,
-                    target: input.target,
                     createdBy: input.userId,
                 },
-                include: announcementInclude,
             });
 
             await transaction.announcementRead.create({
@@ -103,23 +113,62 @@ export class AnnouncementsRepository {
                 },
             });
 
-            return announcement;
+            if (input.data.targetUserIds.length > 0) {
+                await transaction.announcementTarget.createMany({
+                    data: input.data.targetUserIds.map((userId) => ({
+                        announcementId: announcement.id,
+                        userId,
+                    })),
+                    skipDuplicates: true,
+                });
+            }
+
+            return transaction.announcement.findUniqueOrThrow({
+                where: { id: announcement.id },
+                include: announcementInclude,
+            });
         });
     }
 
     async updateAnnouncement(input: {
         id: number;
         data: AnnouncementRequest;
-        target: string;
     }): Promise<AnnouncementWithAuthor> {
-        return prisma.announcement.update({
-            where: { id: input.id },
-            data: {
-                title: input.data.title,
-                content: input.data.content,
-                target: input.target,
-            },
-            include: announcementInclude,
+        return prisma.$transaction(async (transaction) => {
+            await transaction.announcement.update({
+                where: { id: input.id },
+                data: {
+                    title: input.data.title,
+                    content: input.data.content,
+                },
+            });
+
+            await transaction.announcementTarget.deleteMany({
+                where: { announcementId: input.id },
+            });
+
+            if (input.data.targetUserIds.length > 0) {
+                await transaction.announcementTarget.createMany({
+                    data: input.data.targetUserIds.map((userId) => ({
+                        announcementId: input.id,
+                        userId,
+                    })),
+                    skipDuplicates: true,
+                });
+            }
+
+            return transaction.announcement.findUniqueOrThrow({
+                where: { id: input.id },
+                include: announcementInclude,
+            });
+        });
+    }
+
+    async countUsersByIds(ids: number[]): Promise<number> {
+        if (ids.length === 0) return 0;
+
+        return prisma.appUser.count({
+            where: { id: { in: ids } },
         });
     }
 
@@ -229,11 +278,17 @@ export class AnnouncementsRepository {
         });
     }
 
-    async findStatsUsers(announcementId: number): Promise<AnnouncementStatsUser[]> {
+    async findStatsUsers(input: {
+        announcementId: number;
+        targetUserIds: number[];
+    }): Promise<AnnouncementStatsUser[]> {
         return prisma.appUser.findMany({
+            where: input.targetUserIds.length > 0
+                ? { id: { in: input.targetUserIds } }
+                : undefined,
             include: {
                 announcementReads: {
-                    where: { announcementId },
+                    where: { announcementId: input.announcementId },
                     select: { readAt: true },
                 },
             },

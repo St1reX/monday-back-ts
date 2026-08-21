@@ -110,6 +110,7 @@ model AppUser {
   createdAt                   DateTime                       @default(now()) @map("created_at")
   settings                    AppUserSetting[]
   announcements               Announcement[]                 @relation("AnnouncementAuthor")
+  announcementTargets         AnnouncementTarget[]
   announcementReads           AnnouncementRead[]
   announcementComments        AnnouncementComment[]
   announcementReactions       AnnouncementReaction[]
@@ -214,15 +215,27 @@ model Announcement {
   id        Int                    @id @default(autoincrement())
   title     String
   content   String
-  target    String?                @default("all")
   createdBy Int?                   @map("created_by")
   createdAt DateTime               @default(now()) @map("created_at")
   author    AppUser?               @relation("AnnouncementAuthor", fields: [createdBy], references: [id], onDelete: SetNull)
+  targets   AnnouncementTarget[]
   reads     AnnouncementRead[]
   comments  AnnouncementComment[]
   reactions AnnouncementReaction[]
 
   @@map("announcements")
+}
+
+model AnnouncementTarget {
+  announcementId Int          @map("announcement_id")
+  userId         Int          @map("user_id")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  announcement   Announcement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  user           AppUser      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([announcementId, userId])
+  @@index([userId])
+  @@map("announcement_targets")
 }
 
 model AnnouncementRead {

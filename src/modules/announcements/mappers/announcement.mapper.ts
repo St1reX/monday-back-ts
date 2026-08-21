@@ -15,9 +15,14 @@ export function toAnnouncementResponse(announcement: AnnouncementWithAuthor): An
         id: announcement.id,
         title: announcement.title,
         content: announcement.content,
-        target: announcement.target,
         createdBy: announcement.createdBy,
         creatorName: announcement.author?.username || null,
+        isForAll: announcement.targets.length === 0,
+        targetUsers: announcement.targets.map((target) => ({
+            id: target.userId,
+            username: target.user.username,
+            avatar: target.user.avatar,
+        })),
         createdAt: announcement.createdAt.toISOString(),
     };
 }

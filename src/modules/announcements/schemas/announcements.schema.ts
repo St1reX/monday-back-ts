@@ -8,7 +8,7 @@ export const announcementIdSchema = z.object({
 export const announcementSchema = z.object({
     title: z.string().trim().min(1),
     content: z.string().trim().min(1),
-    targets: z.array(z.string().trim().min(1)).optional().default([]),
+    targetUserIds: z.array(z.coerce.number().int().positive()).optional().default([]),
 });
 
 export const addAnnouncementCommentSchema = z.object({

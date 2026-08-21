@@ -1,4 +1,3 @@
-import type { Announcement } from '@prisma/client';
 import type { AppUser } from '../../../types/appUser.types.js';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import { accessLevels, hasRequiredAccessLevel } from '../../../shared/constants/accessLevels.js';
@@ -10,15 +9,18 @@ import {
     toAnnouncementStatsResponse,
     toAnnouncementWithReadResponse,
 } from '../mappers/announcement.mapper.js';
-import { AnnouncementsRepository } from '../repository/announcements.repository.js';
+import {
+    type AnnouncementWithAuthor,
+    AnnouncementsRepository,
+} from '../repository/announcements.repository.js';
 import {
     broadcastAnnouncementCreated,
     broadcastAnnouncementDeleted,
 } from '../sockets/announcementSockets.js';
 import type { AnnouncementRequest } from '../types/announcements.request.types.js';
 import type {
-    AnnouncementMarkAllReadResponse,
     AnnouncementCommentResponse,
+    AnnouncementMarkAllReadResponse,
     AnnouncementReactionCountsResponse,
     AnnouncementResponse,
     AnnouncementStatsResponse,
@@ -45,15 +47,11 @@ export class AnnouncementsService {
             userReactions.map((reaction) => [reaction.announcementId, reaction.reaction]),
         );
         const commentsMap = new Map<number, AnnouncementCommentResponse[]>();
-        const mappedComments = comments.map((comment) => ({
-            announcementId: comment.announcementId,
-            response: toAnnouncementCommentResponse(comment),
-        }));
 
-        mappedComments.forEach((comment) => {
+        comments.forEach((comment) => {
             commentsMap.set(comment.announcementId, [
                 ...(commentsMap.get(comment.announcementId) || []),
-                comment.response,
+                toAnnouncementCommentResponse(comment),
             ]);
         });
 
@@ -88,10 +86,11 @@ export class AnnouncementsService {
         input: AnnouncementRequest,
         user: AppUser,
     ): Promise<AnnouncementResponse> {
+        await this.ensureTargetUsersExist(input.targetUserIds);
+
         const announcement = await announcementsRepository.createAnnouncement({
             userId: user.id,
             data: input,
-            target: input.targets.length > 0 ? JSON.stringify(input.targets) : 'all',
         });
         const response = {
             ...toAnnouncementResponse(announcement),
@@ -105,11 +104,11 @@ export class AnnouncementsService {
 
     async updateAnnouncement(id: number, input: AnnouncementRequest): Promise<AnnouncementResponse> {
         await this.ensureAnnouncementExists(id);
+        await this.ensureTargetUsersExist(input.targetUserIds);
 
         const announcement = await announcementsRepository.updateAnnouncement({
             id,
             data: input,
-            target: input.targets.length > 0 ? JSON.stringify(input.targets) : 'all',
         });
 
         return toAnnouncementResponse(announcement);
@@ -140,9 +139,11 @@ export class AnnouncementsService {
     }
 
     async getAnnouncementStats(id: number): Promise<AnnouncementStatsResponse[]> {
-        await this.ensureAnnouncementExists(id);
-
-        const users = await announcementsRepository.findStatsUsers(id);
+        const announcement = await this.ensureAnnouncementExists(id);
+        const users = await announcementsRepository.findStatsUsers({
+            announcementId: id,
+            targetUserIds: announcement.targets.map((target) => target.userId),
+        });
 
         return users
             .map(toAnnouncementStatsResponse)
@@ -172,7 +173,7 @@ export class AnnouncementsService {
         return reactions;
     }
 
-    async ensureUserCanSeeAnnouncement(id: number, user: AppUser): Promise<Announcement> {
+    async ensureUserCanSeeAnnouncement(id: number, user: AppUser): Promise<AnnouncementWithAuthor> {
         const announcement = await this.ensureAnnouncementExists(id);
         if (this.isAnnouncementVisibleForUser(announcement, user)) return announcement;
 
@@ -183,7 +184,7 @@ export class AnnouncementsService {
         );
     }
 
-    isAnnouncementVisibleForUser(announcement: Pick<Announcement, 'target'>, user: AppUser): boolean {
+    isAnnouncementVisibleForUser(announcement: Pick<AnnouncementWithAuthor, 'targets'>, user: AppUser): boolean {
         const canManageAnnouncements = user.access.modules.some(
             (access) =>
                 access.moduleSlug === modules.announcements &&
@@ -192,17 +193,11 @@ export class AnnouncementsService {
 
         if (canManageAnnouncements) return true;
 
-        if (!announcement.target || announcement.target === 'all') return true;
-
-        try {
-            const targets = JSON.parse(announcement.target) as unknown;
-            return Array.isArray(targets) && targets.includes(user.username);
-        } catch {
-            return announcement.target === user.username;
-        }
+        return announcement.targets.length === 0 ||
+            announcement.targets.some((target) => target.userId === user.id);
     }
 
-    private async getVisibleUnreadAnnouncements(user: AppUser) {
+    private async getVisibleUnreadAnnouncements(user: AppUser): Promise<AnnouncementWithAuthor[]> {
         const unreadAnnouncements = await announcementsRepository.findUnreadAnnouncements(user.id);
 
         return unreadAnnouncements.filter((announcement) =>
@@ -210,7 +205,7 @@ export class AnnouncementsService {
         );
     }
 
-    private async ensureAnnouncementExists(id: number): Promise<Announcement> {
+    private async ensureAnnouncementExists(id: number): Promise<AnnouncementWithAuthor> {
         const announcement = await announcementsRepository.findAnnouncementById(id);
         if (announcement) return announcement;
 
@@ -218,6 +213,20 @@ export class AnnouncementsService {
             ErrorNames.RESOURCE_NOT_FOUND,
             404,
             'Ogłoszenie nie istnieje.',
+        );
+    }
+
+    private async ensureTargetUsersExist(targetUserIds: number[]): Promise<void> {
+        if (targetUserIds.length === 0) return;
+
+        const uniqueTargetUserIds = [...new Set(targetUserIds)];
+        const usersCount = await announcementsRepository.countUsersByIds(uniqueTargetUserIds);
+        if (usersCount === uniqueTargetUserIds.length) return;
+
+        throw new AppError(
+            ErrorNames.BAD_REQUEST,
+            400,
+            'Wybrany odbiorca ogłoszenia nie istnieje.',
         );
     }
 }

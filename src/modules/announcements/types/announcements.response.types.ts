@@ -18,13 +18,20 @@ export type AnnouncementCommentResponse = {
     createdAt: string;
 };
 
+export type AnnouncementTargetUserResponse = {
+    id: number;
+    username: string;
+    avatar: string | null;
+};
+
 export type AnnouncementResponse = {
     id: number;
     title: string;
     content: string;
-    target: string | null;
     createdBy: number | null;
     creatorName: string | null;
+    isForAll: boolean;
+    targetUsers: AnnouncementTargetUserResponse[];
     isRead?: boolean;
     reactions?: AnnouncementReactionCountsResponse;
     userReaction?: string | null;
