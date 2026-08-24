@@ -12,6 +12,7 @@ import { appLogger } from '../config/logger/appLogger.js';
 import { AppError, ErrorNames } from '../errors/errors.js';
 import { normalizeRooms } from './helpers/normalizeRooms.js';
 import { runSocketMiddleware } from './helpers/runSocketMiddleware.js';
+import { presenceActions } from './socket.constants.js';
 import { departmentPage, pageRoom, presenceRooms, userRoom, viewRoom } from './socketRooms.js';
 
 export class SocketClient {
@@ -216,7 +217,7 @@ export class SocketClient {
      * Replaces the socket active presence with a new page/tab view.
      */
     private updateSocketPresence(socket: Socket, presenceUpdate: PresenceUpdate): SocketPresence | null {
-        const action = presenceUpdate.action === 'leave' ? 'leave' : 'enter';
+        const action = presenceUpdate.action === presenceActions.leave ? presenceActions.leave : presenceActions.enter;
         const page = String(presenceUpdate.page || '');
         const tab = String(presenceUpdate.tab || '');
         const clientId = String(presenceUpdate.clientId || '');
@@ -224,7 +225,7 @@ export class SocketClient {
         socket.data.clientInstanceId = clientId || socket.data.clientInstanceId || null;
         this.clearSocketPresence(socket);
 
-        if (action === 'leave' || !page || !tab) {
+        if (action === presenceActions.leave || !page || !tab) {
             return null;
         }
 

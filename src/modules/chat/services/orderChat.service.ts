@@ -1,5 +1,6 @@
 import type { AppUser } from '../../../types/appUser.types.js';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
+import { chatOrderTypes } from '../constants/chat.const.js';
 import { toChatOrderMessageResponse } from '../mappers/chat.mapper.js';
 import {
     type ChatOrderMessageWithDetails,
@@ -35,7 +36,7 @@ export class OrderChatService {
                     name: order.product?.model || order.productName,
                     customer: null,
                     department: order.department.slug,
-                    type: 'braki',
+                    type: chatOrderTypes.shortages,
                 };
             }
 
@@ -44,7 +45,7 @@ export class OrderChatService {
                 name: order.name,
                 customer: order.company,
                 department: order.department.slug,
-                type: 'hurt',
+                type: chatOrderTypes.orders,
             };
         });
     }

@@ -2,12 +2,13 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { RequestHandler } from 'express';
 import type { Session, SessionData } from 'express-session';
 import type { AppUser } from '../../types/appUser.types.js';
+import type { presenceActions } from '../socket.constants.js';
 
 export type SocketRequest = IncomingMessage & {
     session?: Session & Partial<SessionData>;
 };
 
-export type PresenceAction = 'enter' | 'leave';
+export type PresenceAction = typeof presenceActions[keyof typeof presenceActions];
 
 export type PresenceUpdate = {
     action?: PresenceAction;

@@ -1,3 +1,5 @@
+import type { PublicWarehouseItemReadiness } from '../constants/warehouse.const.js';
+
 export type PublicWarehouseOrderResponse = {
     orderNumber: string;
     company: string | null;
@@ -25,7 +27,7 @@ export type PublicWarehouseOrderResponse = {
         warehousePosition: string | null;
         departmentName: string | null;
         quantity: number;
-        readiness: 'ready' | 'production';
+        readiness: PublicWarehouseItemReadiness;
         palletName: string | null;
         packageName: string | null;
     }>;

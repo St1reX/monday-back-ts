@@ -1,3 +1,5 @@
+import type { InpostLabelFormat } from '../inpost.const.js';
+
 export type InpostShipmentRequest = Record<string, unknown>;
 
 export type InpostShipmentResponse = {
@@ -8,5 +10,5 @@ export type InpostShipmentResponse = {
 };
 
 export type InpostLabelOptions = {
-    format?: 'pdf' | 'zpl' | 'epl';
+    format?: InpostLabelFormat;
 };

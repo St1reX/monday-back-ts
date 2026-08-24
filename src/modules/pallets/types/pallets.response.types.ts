@@ -1,4 +1,5 @@
 import type { PalletType } from '@prisma/client';
+import type { PalletItemSourceType } from '../constants/pallets.const.js';
 import type { StatusResponse } from '../../statuses/types/statuses.response.types.js';
 
 type PalletUserResponse = {
@@ -8,7 +9,7 @@ type PalletUserResponse = {
 
 export type PalletItemResponse = {
     id: number;
-    sourceType: 'order' | 'warehouse';
+    sourceType: PalletItemSourceType;
     orderId: number | null;
     warehouseOrderId: number | null;
     productId: number | null;

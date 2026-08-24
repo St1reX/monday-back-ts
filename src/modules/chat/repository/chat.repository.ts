@@ -10,6 +10,7 @@ import type {
     CreateChatGroupRequest,
     PatchChatGroupRequest,
 } from '../types/chat.request.types.js';
+import { chatOrderTypes } from '../constants/chat.const.js';
 
 const chatUserSelect = {
     id: true,
@@ -390,7 +391,7 @@ export class ChatRepository {
     }
 
     async findChatOrders(query: ChatOrdersQuery) {
-        if (query.type === 'hurt') {
+        if (query.type === chatOrderTypes.orders) {
             return prisma.order.findMany({
                 where: {
                     isArchived: false,

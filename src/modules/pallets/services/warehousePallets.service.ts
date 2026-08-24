@@ -13,7 +13,7 @@ import {
     type PalletWithDetails,
     type WarehousePalletContext,
 } from '../repository/pallets.repository.js';
-import { palletStatusCodes } from '../constants/pallets.const.js';
+import { palletItemSourceTypes, palletStatusCodes } from '../constants/pallets.const.js';
 import { broadcastWarehousePalletChanged } from '../sockets/warehousePalletSockets.js';
 import type {
     AddWarehousePalletItemRequest,
@@ -128,7 +128,7 @@ export class WarehousePalletsService {
 
         broadcastWarehousePalletChanged(orderId, user?.id ?? null);
 
-        return toPalletItemResponse(item, 'warehouse');
+        return toPalletItemResponse(item, palletItemSourceTypes.warehouse);
     }
 
     async removeItem(
@@ -153,7 +153,7 @@ export class WarehousePalletsService {
 
         broadcastWarehousePalletChanged(orderId, user?.id ?? null);
 
-        return toPalletItemResponse(updatedItem, 'warehouse');
+        return toPalletItemResponse(updatedItem, palletItemSourceTypes.warehouse);
     }
 
     async finalizePalletsTransport(

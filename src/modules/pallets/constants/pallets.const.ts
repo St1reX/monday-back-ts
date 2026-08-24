@@ -6,3 +6,10 @@ export const palletStatusCodes = {
     pickedUpByDriver: 'picked_up_by_driver',
     deliveredByDriver: 'delivered_by_driver',
 } as const;
+
+export const palletItemSourceTypes = {
+    order: 'order',
+    warehouse: 'warehouse',
+} as const;
+
+export type PalletItemSourceType = typeof palletItemSourceTypes[keyof typeof palletItemSourceTypes];

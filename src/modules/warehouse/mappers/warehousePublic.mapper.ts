@@ -1,4 +1,5 @@
 import {
+    publicWarehouseItemReadiness,
     warehouseItemStatusCodes,
     warehouseOrderTypes,
     warehousePackageStatusCodes,
@@ -44,7 +45,9 @@ export function toPublicWarehouseOrderResponse(order: PublicWarehouseOrder): Pub
             warehousePosition: item.product.warehousePosition,
             departmentName: item.product.department.name,
             quantity: item.quantity,
-            readiness: readyItems.includes(item) ? 'ready' : 'production',
+            readiness: readyItems.includes(item)
+                ? publicWarehouseItemReadiness.ready
+                : publicWarehouseItemReadiness.production,
             palletName: item.pallet?.name ?? null,
             packageName: item.package?.name ?? null,
         })),

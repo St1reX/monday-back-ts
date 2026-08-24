@@ -31,4 +31,10 @@ export const warehouseOrderTypes = {
     small: 'SMALL',
 } as const;
 
+export const publicWarehouseItemReadiness = {
+    ready: 'ready',
+    production: 'production',
+} as const;
+
 export type WarehouseOrderType = typeof warehouseOrderTypes[keyof typeof warehouseOrderTypes];
+export type PublicWarehouseItemReadiness = typeof publicWarehouseItemReadiness[keyof typeof publicWarehouseItemReadiness];

@@ -1,6 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { env } from '../../../../config/env.js';
 import { AppError, ErrorNames } from '../../../../errors/errors.js';
+import { inpostLabelFormats } from './inpost.const.js';
 import type {
     InpostLabelOptions,
     InpostShipmentRequest,
@@ -38,7 +39,7 @@ export class InpostClient {
     async getLabel(shipmentId: string | number, options: InpostLabelOptions = {}): Promise<string> {
         this.ensureConfig();
 
-        const params = new URLSearchParams({ format: options.format || 'pdf' });
+        const params = new URLSearchParams({ format: options.format || inpostLabelFormats.pdf });
         const url = `${this.apiUrl}/shipments/${encodeURIComponent(shipmentId)}/label?${params.toString()}`;
         let lastPayload: unknown = null;
 

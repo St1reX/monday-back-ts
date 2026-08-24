@@ -1,5 +1,9 @@
 import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
-import { palletStatusCodes } from '../constants/pallets.const.js';
+import {
+    palletItemSourceTypes,
+    palletStatusCodes,
+    type PalletItemSourceType,
+} from '../constants/pallets.const.js';
 import type {
     PalletOrderItem,
     PalletWarehouseItem,
@@ -17,7 +21,7 @@ function toIsoString(date: Date | null): string | null {
 
 export function toPalletItemResponse(
     item: PalletOrderItem | PalletWarehouseItem,
-    sourceType: 'order' | 'warehouse',
+    sourceType: PalletItemSourceType,
 ): PalletItemResponse {
     const weightKg = item.product?.weightKg ?? null;
 
@@ -48,13 +52,13 @@ function toPalletAssignmentResponse(assignment: PalletWithDetails['assignments']
 }
 
 export function toPalletResponse(pallet: PalletWithDetails): PalletResponse {
-    const orderItems = pallet.items.map((item) => toPalletItemResponse(item, 'order'));
-    const warehouseItems = pallet.warehouseItems.map((item) => toPalletItemResponse(item, 'warehouse'));
+    const orderItems = pallet.items.map((item) => toPalletItemResponse(item, palletItemSourceTypes.order));
+    const warehouseItems = pallet.warehouseItems.map((item) => toPalletItemResponse(item, palletItemSourceTypes.warehouse));
     const items = [...warehouseItems, ...orderItems];
     const availableItems = (pallet.availableItems || []).map((item) => (
         'warehouseOrderId' in item
-            ? toPalletItemResponse(item, 'warehouse')
-            : toPalletItemResponse(item, 'order')
+            ? toPalletItemResponse(item, palletItemSourceTypes.warehouse)
+            : toPalletItemResponse(item, palletItemSourceTypes.order)
     ));
     const productsWeightKg = items.reduce((sum, item) => sum + item.totalWeightKg, 0);
     const manualWeightKg = pallet.manualWeightKg;

@@ -1,3 +1,7 @@
+import type { chatOrderTypes } from '../constants/chat.const.js';
+
+export type ChatOrderType = typeof chatOrderTypes[keyof typeof chatOrderTypes];
+
 export type ChatUserResponse = {
     id: number;
     username: string;
@@ -41,7 +45,7 @@ export type ChatOrderResponse = {
     name: string | null;
     customer: string | null;
     department: string;
-    type: 'hurt' | 'braki';
+    type: ChatOrderType;
 };
 
 export type ChatOrderMessageResponse = {
