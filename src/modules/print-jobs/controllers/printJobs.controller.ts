@@ -1,27 +1,21 @@
 import type { NextFunction, Request, Response } from 'express';
 import { deleteUploadedFile } from '../../../config/multer.js';
 import {
-    createPrintClientSchema,
     createPrintJobSchema,
     listPrintJobsQuerySchema,
     patchPrintJobStatusSchema,
-    printClientIdSchema,
     printJobIdSchema,
 } from '../schemas/printJobs.schema.js';
-import { PrintClientsService } from '../services/printClients.service.js';
 import { PrintJobsService } from '../services/printJobs.service.js';
 import type {
     ClaimPrintJobsResponse,
-    PrintClientResponse,
     PrintDepartmentResponse,
-    PrintJobActionResponse,
     PrintJobResponse,
 } from '../types/printJobs.response.types.js';
 import type { StatusResponse } from '../../statuses/types/statuses.response.types.js';
 import { parsePrintJobUpload } from '../uploads/printJobs.upload.js';
 
 const printJobsService = new PrintJobsService();
-const printClientsService = new PrintClientsService();
 
 export class PrintJobsController {
     async listDepartments(
@@ -47,81 +41,6 @@ export class PrintJobsController {
             const statuses = await printJobsService.listStatuses();
 
             res.json(statuses);
-        } catch (error) {
-            next(error);
-        }
-    }
-
-    async listClients(
-        _req: Request,
-        res: Response<PrintClientResponse[]>,
-        next: NextFunction,
-    ): Promise<void> {
-        try {
-            const clients = await printClientsService.listClients();
-
-            res.json(clients);
-        } catch (error) {
-            next(error);
-        }
-    }
-
-    async getClient(
-        req: Request,
-        res: Response<PrintClientResponse>,
-        next: NextFunction,
-    ): Promise<void> {
-        try {
-            const params = printClientIdSchema.parse(req.params);
-            const client = await printClientsService.getClient(params.clientId);
-
-            res.json(client);
-        } catch (error) {
-            next(error);
-        }
-    }
-
-    async createClient(
-        req: Request,
-        res: Response<PrintClientResponse>,
-        next: NextFunction,
-    ): Promise<void> {
-        try {
-            const input = createPrintClientSchema.parse(req.body);
-            const client = await printClientsService.createClient(input);
-
-            res.status(201).json(client);
-        } catch (error) {
-            next(error);
-        }
-    }
-
-    async deleteClient(
-        req: Request,
-        res: Response<PrintJobActionResponse>,
-        next: NextFunction,
-    ): Promise<void> {
-        try {
-            const params = printClientIdSchema.parse(req.params);
-
-            await printClientsService.deleteClient(params.clientId);
-
-            res.json({ message: 'Print client successfully deleted.' });
-        } catch (error) {
-            next(error);
-        }
-    }
-
-    async listClientJobs(
-        req: Request,
-        res: Response<PrintJobResponse[]>,
-        next: NextFunction,
-    ): Promise<void> {
-        try {
-            const params = printClientIdSchema.parse(req.params);
-            const jobs = await printClientsService.listClientJobs(params.clientId);
-
-            res.json(jobs);
         } catch (error) {
             next(error);
         }

@@ -1,0 +1,47 @@
+import type { StatusResponse } from '../../statuses/types/statuses.response.types.js';
+
+export type OrderDepartmentResponse = {
+    id: number;
+    slug: string;
+    name: string;
+    shortcut: string | null;
+};
+
+export type OrderContractorResponse = {
+    id: number;
+    name: string;
+    photo: string | null;
+    email: string | null;
+    phone: string | null;
+    street: string | null;
+    buildingNumber: string | null;
+    city: string | null;
+    postalCode: string | null;
+    country: string;
+    preferredCourier: string;
+};
+
+export type OrderResponse = {
+    id: number;
+    departmentId: number;
+    department: OrderDepartmentResponse;
+    contractorId: number | null;
+    contractor: OrderContractorResponse | null;
+    sourceWarehouseOrderId: number | null;
+    status: StatusResponse | null;
+    type: string;
+    name: string | null;
+    company: string | null;
+    isArchived: boolean;
+    dateFrom: string | null;
+    dateTo: string | null;
+    notes: string | null;
+    createdBy: string | null;
+    itemsCount: number;
+    createdAt: string;
+    updatedAt: string;
+};
+
+export type DeleteOrderResponse = {
+    message: string;
+};

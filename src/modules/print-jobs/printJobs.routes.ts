@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { requireModule } from '../../middleware/auth/access.middleware.js';
 import { accessLevels } from '../../shared/constants/accessLevels.js';
 import { modules } from '../../shared/constants/modules.js';
+import { PrintClientsController } from './controllers/printClients.controller.js';
 import { PrintJobsController } from './controllers/printJobs.controller.js';
 import { requirePrintClientApiKey } from './middleware/printClientAuth.middleware.js';
 import { printJobFileUpload } from './uploads/printJobs.upload.js';
@@ -18,15 +19,16 @@ const canManagePrintJobs = requireModule([
 
 const printJobsRouter = Router();
 const printJobsController = new PrintJobsController();
+const printClientsController = new PrintClientsController();
 
 printJobsRouter.get('/departments', canReadPrintJobs, printJobsController.listDepartments);
 printJobsRouter.get('/statuses', canReadPrintJobs, printJobsController.listStatuses);
 
-printJobsRouter.get('/clients', canReadPrintJobs, printJobsController.listClients);
-printJobsRouter.post('/clients', canManagePrintJobs, printJobsController.createClient);
-printJobsRouter.get('/clients/:clientId', canReadPrintJobs, printJobsController.getClient);
-printJobsRouter.delete('/clients/:clientId', canManagePrintJobs, printJobsController.deleteClient);
-printJobsRouter.get('/clients/:clientId/jobs', canReadPrintJobs, printJobsController.listClientJobs);
+printJobsRouter.get('/clients', canReadPrintJobs, printClientsController.listClients);
+printJobsRouter.post('/clients', canManagePrintJobs, printClientsController.createClient);
+printJobsRouter.get('/clients/:clientId', canReadPrintJobs, printClientsController.getClient);
+printJobsRouter.delete('/clients/:clientId', canManagePrintJobs, printClientsController.deleteClient);
+printJobsRouter.get('/clients/:clientId/jobs', canReadPrintJobs, printClientsController.listClientJobs);
 
 printJobsRouter.get('/jobs', canReadPrintJobs, printJobsController.listJobs);
 printJobsRouter.post('/jobs', canWritePrintJobs, printJobFileUpload.single('file'), printJobsController.createJob);

@@ -1,0 +1,95 @@
+import type { NextFunction, Request, Response } from 'express';
+import {
+    createOrderSchema,
+    getOrdersQuerySchema,
+    orderIdSchema,
+    patchOrderSchema,
+} from '../schemas/orders.schema.js';
+import { OrdersService } from '../services/orders.service.js';
+import type { StatusResponse } from '../../statuses/types/statuses.response.types.js';
+import type {
+    DeleteOrderResponse,
+    OrderContractorResponse,
+    OrderResponse,
+} from '../types/orders.response.types.js';
+
+const ordersService = new OrdersService();
+
+export class OrdersController {
+    async getOrders(req: Request, res: Response<OrderResponse[]>, next: NextFunction): Promise<void> {
+        try {
+            const query = getOrdersQuerySchema.parse(req.query);
+            const orders = await ordersService.getOrders(query);
+
+            res.json(orders);
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async getOrder(req: Request, res: Response<OrderResponse>, next: NextFunction): Promise<void> {
+        try {
+            const params = orderIdSchema.parse(req.params);
+            const order = await ordersService.getOrder(params.id);
+
+            res.json(order);
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async getStatuses(_req: Request, res: Response<StatusResponse[]>, next: NextFunction): Promise<void> {
+        try {
+            const statuses = await ordersService.getStatuses();
+
+            res.json(statuses);
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async getContractors(_req: Request, res: Response<OrderContractorResponse[]>, next: NextFunction): Promise<void> {
+        try {
+            const contractors = await ordersService.getContractors();
+
+            res.json(contractors);
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async createOrder(req: Request, res: Response<OrderResponse>, next: NextFunction): Promise<void> {
+        try {
+            const input = createOrderSchema.parse(req.body);
+            const order = await ordersService.createOrder(input, req.session.user!);
+
+            res.status(201).json(order);
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async patchOrder(req: Request, res: Response<OrderResponse>, next: NextFunction): Promise<void> {
+        try {
+            const params = orderIdSchema.parse(req.params);
+            const input = patchOrderSchema.parse(req.body);
+            const order = await ordersService.patchOrder(params.id, input, req.session.user!);
+
+            res.json(order);
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async deleteOrder(req: Request, res: Response<DeleteOrderResponse>, next: NextFunction): Promise<void> {
+        try {
+            const params = orderIdSchema.parse(req.params);
+
+            await ordersService.deleteOrder(params.id, req.session.user!);
+
+            res.json({ message: 'Order successfully deleted.' });
+        } catch (error) {
+            next(error);
+        }
+    }
+}

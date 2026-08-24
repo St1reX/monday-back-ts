@@ -1,0 +1,142 @@
+import type { WorkflowStatus } from '@prisma/client';
+import { AppError, ErrorNames } from '../../../errors/errors.js';
+import type { AppUser } from '../../../types/appUser.types.js';
+import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
+import { orderStatusCodes } from '../constants/orders.const.js';
+import {
+    toOrderContractorResponse,
+    toOrderResponse,
+} from '../mappers/order.mapper.js';
+import { OrdersRepository } from '../repository/orders.repository.js';
+import {
+    broadcastOrderArchived,
+    broadcastOrderCreated,
+    broadcastOrderUpdated,
+} from '../sockets/orderSockets.js';
+import type {
+    CreateOrderRequest,
+    GetOrdersQuery,
+    PatchOrderRequest,
+} from '../types/orders.request.types.js';
+import type {
+    OrderContractorResponse,
+    OrderResponse,
+} from '../types/orders.response.types.js';
+import type { StatusResponse } from '../../statuses/types/statuses.response.types.js';
+
+const ordersRepository = new OrdersRepository();
+
+export class OrdersService {
+    async getOrders(query: GetOrdersQuery): Promise<OrderResponse[]> {
+        const orders = await ordersRepository.findOrders(query);
+
+        return orders.map(toOrderResponse);
+    }
+
+    async getOrder(id: number): Promise<OrderResponse> {
+        const order = await this.ensureOrderExists(id);
+
+        return toOrderResponse(order);
+    }
+
+    async getStatuses(): Promise<StatusResponse[]> {
+        const statuses = await ordersRepository.findStatuses();
+
+        return statuses.map(toStatusResponse);
+    }
+
+    async getContractors(): Promise<OrderContractorResponse[]> {
+        const contractors = await ordersRepository.findContractors();
+
+        return contractors.map(toOrderContractorResponse);
+    }
+
+    async createOrder(input: CreateOrderRequest, user: AppUser): Promise<OrderResponse> {
+        await this.ensureDepartmentExists(input.departmentId);
+        if (input.contractorId) {
+            await this.ensureContractorExists(input.contractorId);
+        }
+
+        const status = await this.ensureStatusExists(input.status);
+        const order = await ordersRepository.createOrder(input, status.id, user.username || null);
+
+        broadcastOrderCreated(order.id, user.id);
+
+        return toOrderResponse(order);
+    }
+
+    async patchOrder(id: number, input: PatchOrderRequest, user: AppUser): Promise<OrderResponse> {
+        await this.ensureOrderExists(id);
+
+        if (input.departmentId) {
+            await this.ensureDepartmentExists(input.departmentId);
+        }
+
+        if (input.contractorId) {
+            await this.ensureContractorExists(input.contractorId);
+        }
+
+        const status = input.status ? await this.ensureStatusExists(input.status) : null;
+        const order = await ordersRepository.updateOrder(id, {
+            ...input,
+            statusId: status?.id,
+        });
+
+        broadcastOrderUpdated(order.id, user.id);
+
+        return toOrderResponse(order);
+    }
+
+    async deleteOrder(id: number, user: AppUser): Promise<void> {
+        await this.ensureOrderExists(id);
+
+        const archivedStatus = await ordersRepository.findStatusByCode(orderStatusCodes.archived);
+        const order = await ordersRepository.archiveOrder(id, archivedStatus?.id || null);
+
+        broadcastOrderArchived(order.id, user.id);
+    }
+
+    private async ensureOrderExists(id: number) {
+        const order = await ordersRepository.findOrderById(id);
+        if (order) return order;
+
+        throw new AppError(
+            ErrorNames.RESOURCE_NOT_FOUND,
+            404,
+            'Zamówienie nie istnieje.',
+        );
+    }
+
+    private async ensureDepartmentExists(id: number): Promise<void> {
+        const exists = await ordersRepository.departmentExists(id);
+        if (exists) return;
+
+        throw new AppError(
+            ErrorNames.BAD_REQUEST,
+            400,
+            'Dział nie istnieje.',
+        );
+    }
+
+    private async ensureContractorExists(id: number): Promise<void> {
+        const exists = await ordersRepository.contractorExists(id);
+        if (exists) return;
+
+        throw new AppError(
+            ErrorNames.BAD_REQUEST,
+            400,
+            'Kontrahent nie istnieje.',
+        );
+    }
+
+    private async ensureStatusExists(code: string): Promise<WorkflowStatus> {
+        const status = await ordersRepository.findStatusByCode(code);
+        if (status) return status;
+
+        throw new AppError(
+            ErrorNames.BAD_REQUEST,
+            400,
+            'Status zamówienia nie istnieje.',
+        );
+    }
+}
