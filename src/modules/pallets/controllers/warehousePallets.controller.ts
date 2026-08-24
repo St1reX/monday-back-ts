@@ -1,0 +1,108 @@
+import type { NextFunction, Request, Response } from 'express';
+import {
+    addWarehousePalletItemSchema,
+    createPalletSchema,
+    patchPalletSchema,
+    patchPalletStatusSchema,
+    warehouseOrderPalletIdSchema,
+    warehouseOrderPalletsOrderIdSchema,
+    warehousePalletItemParamsSchema,
+} from '../schemas/pallets.schema.js';
+import { WarehousePalletsService } from '../services/warehousePallets.service.js';
+import type { DeletePalletResponse, PalletItemResponse, PalletResponse } from '../types/pallets.response.types.js';
+
+const warehousePalletsService = new WarehousePalletsService();
+
+export class WarehousePalletsController {
+    async getPallets(req: Request, res: Response<PalletResponse[]>, next: NextFunction): Promise<void> {
+        try {
+            const params = warehouseOrderPalletsOrderIdSchema.parse(req.params);
+            const pallets = await warehousePalletsService.getPallets(params.id);
+
+            res.json(pallets);
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async getPallet(req: Request, res: Response<PalletResponse>, next: NextFunction): Promise<void> {
+        try {
+            const params = warehouseOrderPalletIdSchema.parse(req.params);
+            const pallet = await warehousePalletsService.getPallet(params.id, params.palletId);
+
+            res.json(pallet);
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async addPallet(req: Request, res: Response<PalletResponse>, next: NextFunction): Promise<void> {
+        try {
+            const params = warehouseOrderPalletsOrderIdSchema.parse(req.params);
+            const input = createPalletSchema.parse(req.body);
+            const pallet = await warehousePalletsService.addPallet(params.id, input, req.session.user ?? null);
+
+            res.status(201).json(pallet);
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async patchPallet(req: Request, res: Response<PalletResponse>, next: NextFunction): Promise<void> {
+        try {
+            const params = warehouseOrderPalletIdSchema.parse(req.params);
+            const input = patchPalletSchema.parse(req.body);
+            const pallet = await warehousePalletsService.patchPallet(params.id, params.palletId, input, req.session.user ?? null);
+
+            res.json(pallet);
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async patchPalletStatus(req: Request, res: Response<PalletResponse>, next: NextFunction): Promise<void> {
+        try {
+            const params = warehouseOrderPalletIdSchema.parse(req.params);
+            const input = patchPalletStatusSchema.parse(req.body);
+            const pallet = await warehousePalletsService.patchPalletStatus(params.id, params.palletId, input, req.session.user ?? null);
+
+            res.json(pallet);
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async deletePallet(req: Request, res: Response<DeletePalletResponse>, next: NextFunction): Promise<void> {
+        try {
+            const params = warehouseOrderPalletIdSchema.parse(req.params);
+            const result = await warehousePalletsService.deletePallet(params.id, params.palletId, req.session.user ?? null);
+
+            res.json(result);
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async addItem(req: Request, res: Response<PalletItemResponse>, next: NextFunction): Promise<void> {
+        try {
+            const params = warehouseOrderPalletIdSchema.parse(req.params);
+            const input = addWarehousePalletItemSchema.parse(req.body);
+            const item = await warehousePalletsService.addItem(params.id, params.palletId, input, req.session.user ?? null);
+
+            res.json(item);
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async removeItem(req: Request, res: Response<PalletItemResponse>, next: NextFunction): Promise<void> {
+        try {
+            const params = warehousePalletItemParamsSchema.parse(req.params);
+            const item = await warehousePalletsService.removeItem(params.id, params.palletId, params.itemId, req.session.user ?? null);
+
+            res.json(item);
+        } catch (error) {
+            next(error);
+        }
+    }
+}

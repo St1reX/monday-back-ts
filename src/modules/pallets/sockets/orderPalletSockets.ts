@@ -1,5 +1,5 @@
 import { socketClient } from '../../../sockets/socketClientInstance.js';
-import { orderSocketPages } from './orderSocketPages.js';
+import { orderSocketPages } from '../../orders/sockets/orderSocketPages.js';
 
 export function broadcastOrderPalletCreated(orderId: number, palletId: number, createdBy: number): void {
     socketClient?.broadcastToPages(orderSocketPages, 'orders_pallet_created', { orderId, palletId, createdBy });

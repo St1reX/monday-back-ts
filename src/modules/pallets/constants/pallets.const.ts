@@ -1,0 +1,8 @@
+export const palletStatusScope = 'pallet';
+
+export const palletStatusCodes = {
+    inProgress: 'in_progress',
+    waitingForDriverPickup: 'waiting_for_driver_pickup',
+    pickedUpByDriver: 'picked_up_by_driver',
+    deliveredByDriver: 'delivered_by_driver',
+} as const;

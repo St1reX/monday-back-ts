@@ -1,23 +1,20 @@
 import type { NextFunction, Request, Response } from 'express';
 import {
     assignOrderItemPalletSchema,
-    createOrderPalletSchema,
+    createPalletSchema,
+    orderItemPalletParamsSchema,
     orderPalletIdSchema,
     orderPalletsOrderIdSchema,
-    patchOrderPalletSchema,
-    patchOrderPalletStatusSchema,
-    setOrderItemPalletSchema,
-} from '../schemas/orderPallets.schema.js';
+    patchPalletSchema,
+    patchPalletStatusSchema,
+} from '../schemas/pallets.schema.js';
 import { OrderPalletsService } from '../services/orderPallets.service.js';
-import type {
-    DeleteOrderPalletResponse,
-    OrderPalletResponse,
-} from '../types/orderPallets.response.types.js';
+import type { DeletePalletResponse, PalletResponse } from '../types/pallets.response.types.js';
 
 const orderPalletsService = new OrderPalletsService();
 
 export class OrderPalletsController {
-    async getPallets(req: Request, res: Response<OrderPalletResponse[]>, next: NextFunction): Promise<void> {
+    async getPallets(req: Request, res: Response<PalletResponse[]>, next: NextFunction): Promise<void> {
         try {
             const params = orderPalletsOrderIdSchema.parse(req.params);
             const pallets = await orderPalletsService.getPallets(params.orderId);
@@ -28,10 +25,10 @@ export class OrderPalletsController {
         }
     }
 
-    async addPallet(req: Request, res: Response<OrderPalletResponse>, next: NextFunction): Promise<void> {
+    async addPallet(req: Request, res: Response<PalletResponse>, next: NextFunction): Promise<void> {
         try {
             const params = orderPalletsOrderIdSchema.parse(req.params);
-            const input = createOrderPalletSchema.parse(req.body);
+            const input = createPalletSchema.parse(req.body);
             const pallet = await orderPalletsService.addPallet(params.orderId, input, req.session.user!);
 
             res.status(201).json(pallet);
@@ -40,10 +37,10 @@ export class OrderPalletsController {
         }
     }
 
-    async patchPallet(req: Request, res: Response<OrderPalletResponse>, next: NextFunction): Promise<void> {
+    async patchPallet(req: Request, res: Response<PalletResponse>, next: NextFunction): Promise<void> {
         try {
             const params = orderPalletIdSchema.parse(req.params);
-            const input = patchOrderPalletSchema.parse(req.body);
+            const input = patchPalletSchema.parse(req.body);
             const pallet = await orderPalletsService.patchPallet(params.orderId, params.palletId, input, req.session.user!);
 
             res.json(pallet);
@@ -52,16 +49,11 @@ export class OrderPalletsController {
         }
     }
 
-    async patchPalletStatus(req: Request, res: Response<OrderPalletResponse>, next: NextFunction): Promise<void> {
+    async patchPalletStatus(req: Request, res: Response<PalletResponse>, next: NextFunction): Promise<void> {
         try {
             const params = orderPalletIdSchema.parse(req.params);
-            const input = patchOrderPalletStatusSchema.parse(req.body);
-            const pallet = await orderPalletsService.patchPalletStatus(
-                params.orderId,
-                params.palletId,
-                input,
-                req.session.user!,
-            );
+            const input = patchPalletStatusSchema.parse(req.body);
+            const pallet = await orderPalletsService.patchPalletStatus(params.orderId, params.palletId, input, req.session.user!);
 
             res.json(pallet);
         } catch (error) {
@@ -69,7 +61,7 @@ export class OrderPalletsController {
         }
     }
 
-    async markPalletReady(req: Request, res: Response<OrderPalletResponse>, next: NextFunction): Promise<void> {
+    async markPalletReady(req: Request, res: Response<PalletResponse>, next: NextFunction): Promise<void> {
         try {
             const params = orderPalletIdSchema.parse(req.params);
             const pallet = await orderPalletsService.markPalletReady(params.orderId, params.palletId, req.session.user!);
@@ -80,13 +72,13 @@ export class OrderPalletsController {
         }
     }
 
-    async deletePallet(req: Request, res: Response<DeleteOrderPalletResponse>, next: NextFunction): Promise<void> {
+    async deletePallet(req: Request, res: Response<DeletePalletResponse>, next: NextFunction): Promise<void> {
         try {
             const params = orderPalletIdSchema.parse(req.params);
 
             await orderPalletsService.deletePallet(params.orderId, params.palletId, req.session.user!);
 
-            res.json({ message: 'Order pallet successfully deleted.' });
+            res.json({ message: 'Paleta została usunięta.' });
         } catch (error) {
             next(error);
         }
@@ -94,7 +86,7 @@ export class OrderPalletsController {
 
     async assignItemPallet(req: Request, res: Response<void>, next: NextFunction): Promise<void> {
         try {
-            const params = setOrderItemPalletSchema.parse(req.params);
+            const params = orderItemPalletParamsSchema.parse(req.params);
             const input = assignOrderItemPalletSchema.parse(req.body);
 
             await orderPalletsService.assignItemPallet(params.orderId, params.itemId, input, req.session.user!);

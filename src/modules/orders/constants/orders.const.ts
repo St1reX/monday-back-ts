@@ -1,7 +1,6 @@
 export const orderStatusScope = 'department_order';
 export const orderItemStatusScope = 'department_item';
 export const laserStatusScope = 'laser';
-export const palletStatusScope = 'pallet';
 export const warehouseItemStatusScope = 'warehouse_item';
 
 export const orderStatusCodes = {
@@ -32,13 +31,6 @@ const readyItemStatusByDepartment: Record<string, string> = {
 export function getReadyItemStatusCode(departmentSlug: string): string {
     return readyItemStatusByDepartment[departmentSlug]!;
 }
-
-export const palletStatusCodes = {
-    inProgress: 'in_progress',
-    waitingForDriverPickup: 'waiting_for_driver_pickup',
-    pickedUpByDriver: 'picked_up_by_driver',
-    deliveredByDriver: 'delivered_by_driver',
-} as const;
 
 export const warehouseItemStatusCodes = {
     productionReady: 'PRODUCTION_READY',

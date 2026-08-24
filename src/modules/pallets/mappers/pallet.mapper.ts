@@ -1,0 +1,95 @@
+import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
+import { palletStatusCodes } from '../constants/pallets.const.js';
+import type {
+    PalletOrderItem,
+    PalletWarehouseItem,
+    PalletWithDetails,
+} from '../repository/pallets.repository.js';
+import type {
+    PalletAssignmentResponse,
+    PalletItemResponse,
+    PalletResponse,
+} from '../types/pallets.response.types.js';
+
+function toIsoString(date: Date | null): string | null {
+    return date ? date.toISOString() : null;
+}
+
+export function toPalletItemResponse(
+    item: PalletOrderItem | PalletWarehouseItem,
+    sourceType: 'order' | 'warehouse',
+): PalletItemResponse {
+    const weightKg = item.product?.weightKg ?? null;
+
+    return {
+        id: item.id,
+        sourceType,
+        orderId: 'orderId' in item ? item.orderId : null,
+        warehouseOrderId: 'warehouseOrderId' in item ? item.warehouseOrderId : null,
+        productId: item.productId,
+        skuCode: item.product?.skuCode ?? null,
+        model: item.product?.model ?? null,
+        quantity: item.quantity,
+        weightKg,
+        totalWeightKg: (weightKg ?? 0) * item.quantity,
+        status: item.workflowStatus ? toStatusResponse(item.workflowStatus) : null,
+        sortOrder: item.sortOrder,
+        createdAt: item.createdAt.toISOString(),
+        updatedAt: item.updatedAt.toISOString(),
+    };
+}
+
+function toPalletAssignmentResponse(assignment: PalletWithDetails['assignments'][number]): PalletAssignmentResponse {
+    return {
+        orderId: assignment.orderId,
+        assignedAt: assignment.assignedAt.toISOString(),
+        assignedBy: assignment.assignedBy,
+    };
+}
+
+export function toPalletResponse(pallet: PalletWithDetails): PalletResponse {
+    const orderItems = pallet.items.map((item) => toPalletItemResponse(item, 'order'));
+    const warehouseItems = pallet.warehouseItems.map((item) => toPalletItemResponse(item, 'warehouse'));
+    const items = [...warehouseItems, ...orderItems];
+    const availableItems = (pallet.availableItems || []).map((item) => (
+        'warehouseOrderId' in item
+            ? toPalletItemResponse(item, 'warehouse')
+            : toPalletItemResponse(item, 'order')
+    ));
+    const productsWeightKg = items.reduce((sum, item) => sum + item.totalWeightKg, 0);
+    const manualWeightKg = pallet.manualWeightKg;
+    const totalWeightKg = manualWeightKg ?? productsWeightKg + (pallet.extraWeight ?? 0);
+
+    return {
+        id: pallet.id,
+        warehouseOrderId: pallet.warehouseOrderId,
+        ownerDepartmentId: pallet.ownerDepartmentId,
+        name: pallet.name,
+        type: pallet.type,
+        weight: pallet.weight,
+        extraWeight: pallet.extraWeight,
+        manualWeightKg,
+        ready: pallet.ready,
+        locked: pallet.workflowStatus.code !== palletStatusCodes.inProgress,
+        status: toStatusResponse(pallet.workflowStatus),
+        readyForTransportAt: toIsoString(pallet.readyForTransportAt),
+        pickedUpAt: toIsoString(pallet.pickedUpAt),
+        deliveredAt: toIsoString(pallet.deliveredAt),
+        finishedAt: toIsoString(pallet.finishedAt),
+        sortOrder: pallet.sortOrder,
+        ownerUser: pallet.ownerUser,
+        pickedUpBy: pallet.pickedUpBy,
+        deliveredBy: pallet.deliveredBy,
+        assignments: pallet.assignments.map(toPalletAssignmentResponse),
+        items,
+        availableItems,
+        summary: {
+            itemCount: items.length,
+            quantity: items.reduce((sum, item) => sum + item.quantity, 0),
+            productsWeightKg,
+            manualWeightKg,
+            totalWeightKg,
+            isManualWeight: manualWeightKg !== null,
+        },
+    };
+}

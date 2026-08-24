@@ -2,8 +2,8 @@ import { Router } from 'express';
 import { requireModule } from '../../middleware/auth/access.middleware.js';
 import { accessLevels } from '../../shared/constants/accessLevels.js';
 import { modules } from '../../shared/constants/modules.js';
+import { OrderPalletsController } from '../pallets/controllers/orderPallets.controller.js';
 import { OrderItemsController } from './controllers/orderItems.controller.js';
-import { OrderPalletsController } from './controllers/orderPallets.controller.js';
 import { OrdersController } from './controllers/orders.controller.js';
 
 const canReadOrders = requireModule([

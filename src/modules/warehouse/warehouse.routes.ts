@@ -3,6 +3,7 @@ import { env } from '../../config/env.js';
 import { requireModuleOrEnvApiKey } from '../../middleware/auth/access.middleware.js';
 import { accessLevels } from '../../shared/constants/accessLevels.js';
 import { modules } from '../../shared/constants/modules.js';
+import { WarehousePalletsController } from '../pallets/controllers/warehousePallets.controller.js';
 import { WarehouseOrdersController } from './controllers/warehouseOrders.controller.js';
 import { WarehousePackagesController } from './controllers/warehousePackages.controller.js';
 
@@ -17,6 +18,7 @@ const canWriteWarehouse = requireModuleOrEnvApiKey([
 const warehouseRouter = Router();
 const warehouseOrdersController = new WarehouseOrdersController();
 const warehousePackagesController = new WarehousePackagesController();
+const warehousePalletsController = new WarehousePalletsController();
 
 warehouseRouter.get('/orders', canReadWarehouse, warehouseOrdersController.getOrders);
 warehouseRouter.get('/orders/statuses', canReadWarehouse, warehouseOrdersController.getOrderStatuses);
@@ -32,6 +34,14 @@ warehouseRouter.post('/orders/:id/packages/:packageId/finish', canWriteWarehouse
 warehouseRouter.post('/orders/:id/packages/:packageId/label', canWriteWarehouse, warehousePackagesController.generateLabel);
 warehouseRouter.post('/orders/:id/packages/:packageId/print-label', canWriteWarehouse, warehousePackagesController.printLabel);
 warehouseRouter.post('/orders/:id/packages/:packageId/finish-with-label-print', canWriteWarehouse, warehousePackagesController.finishWithLabelPrint);
+warehouseRouter.get('/orders/:id/pallets', canReadWarehouse, warehousePalletsController.getPallets);
+warehouseRouter.post('/orders/:id/pallets', canWriteWarehouse, warehousePalletsController.addPallet);
+warehouseRouter.get('/orders/:id/pallets/:palletId', canReadWarehouse, warehousePalletsController.getPallet);
+warehouseRouter.patch('/orders/:id/pallets/:palletId/status', canWriteWarehouse, warehousePalletsController.patchPalletStatus);
+warehouseRouter.patch('/orders/:id/pallets/:palletId', canWriteWarehouse, warehousePalletsController.patchPallet);
+warehouseRouter.delete('/orders/:id/pallets/:palletId', canWriteWarehouse, warehousePalletsController.deletePallet);
+warehouseRouter.post('/orders/:id/pallets/:palletId/items', canWriteWarehouse, warehousePalletsController.addItem);
+warehouseRouter.delete('/orders/:id/pallets/:palletId/items/:itemId', canWriteWarehouse, warehousePalletsController.removeItem);
 warehouseRouter.get('/orders/:id', canReadWarehouse, warehouseOrdersController.getOrder);
 warehouseRouter.post('/orders', canWriteWarehouse, warehouseOrdersController.createOrder);
 warehouseRouter.patch('/orders/:id/status', canWriteWarehouse, warehouseOrdersController.patchOrderStatus);
