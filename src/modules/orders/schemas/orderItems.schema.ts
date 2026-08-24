@@ -43,3 +43,11 @@ export const patchOrderItemSchema = createOrderItemSchema.partial().refine(
     (input) => Object.keys(input).length > 0,
     { message: 'Brak danych do aktualizacji.' },
 );
+
+export const patchOrderItemStatusSchema = z.object({
+    status: z.string().trim().min(1),
+});
+
+export const patchOrderItemLaserStatusSchema = z.object({
+    laserStatus: z.string().trim().min(1),
+});

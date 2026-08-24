@@ -12,3 +12,7 @@ export function broadcastOrderUpdated(orderId: number, updatedBy: number): void 
 export function broadcastOrderArchived(orderId: number, archivedBy: number): void {
     socketClient?.broadcastToPages(orderSocketPages, 'orders_order_archived', { orderId, archivedBy });
 }
+
+export function broadcastOrderReadyForWarehouse(orderId: number, updatedBy: number): void {
+    socketClient?.broadcastToPages(orderSocketPages, 'orders_order_ready_for_warehouse', { orderId, updatedBy });
+}

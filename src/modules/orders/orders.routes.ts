@@ -3,6 +3,7 @@ import { requireModule } from '../../middleware/auth/access.middleware.js';
 import { accessLevels } from '../../shared/constants/accessLevels.js';
 import { modules } from '../../shared/constants/modules.js';
 import { OrderItemsController } from './controllers/orderItems.controller.js';
+import { OrderPalletsController } from './controllers/orderPallets.controller.js';
 import { OrdersController } from './controllers/orders.controller.js';
 
 const canReadOrders = requireModule([
@@ -18,15 +19,26 @@ const canManageOrders = requireModule([
 const ordersRouter = Router();
 const ordersController = new OrdersController();
 const orderItemsController = new OrderItemsController();
+const orderPalletsController = new OrderPalletsController();
 
 ordersRouter.get('/statuses', canReadOrders, ordersController.getStatuses);
 ordersRouter.get('/item-statuses', canReadOrders, orderItemsController.getStatuses);
 ordersRouter.get('/laser-statuses', canReadOrders, orderItemsController.getLaserStatuses);
 ordersRouter.get('/contractors', canReadOrders, ordersController.getContractors);
+ordersRouter.post('/:id/ready-for-warehouse', canWriteOrders, ordersController.markReadyForWarehouse);
 ordersRouter.get('/:orderId/items', canReadOrders, orderItemsController.getItems);
 ordersRouter.post('/:orderId/items', canWriteOrders, orderItemsController.addItem);
+ordersRouter.patch('/:orderId/items/:itemId/status', canWriteOrders, orderItemsController.patchItemStatus);
+ordersRouter.patch('/:orderId/items/:itemId/laser-status', canWriteOrders, orderItemsController.patchItemLaserStatus);
+ordersRouter.put('/:orderId/items/:itemId/pallet', canWriteOrders, orderPalletsController.assignItemPallet);
 ordersRouter.patch('/:orderId/items/:itemId', canWriteOrders, orderItemsController.patchItem);
 ordersRouter.delete('/:orderId/items/:itemId', canManageOrders, orderItemsController.deleteItem);
+ordersRouter.get('/:orderId/pallets', canReadOrders, orderPalletsController.getPallets);
+ordersRouter.post('/:orderId/pallets', canWriteOrders, orderPalletsController.addPallet);
+ordersRouter.patch('/:orderId/pallets/:palletId/status', canWriteOrders, orderPalletsController.patchPalletStatus);
+ordersRouter.post('/:orderId/pallets/:palletId/ready', canWriteOrders, orderPalletsController.markPalletReady);
+ordersRouter.patch('/:orderId/pallets/:palletId', canWriteOrders, orderPalletsController.patchPallet);
+ordersRouter.delete('/:orderId/pallets/:palletId', canManageOrders, orderPalletsController.deletePallet);
 ordersRouter.get('/', canReadOrders, ordersController.getOrders);
 ordersRouter.get('/:id', canReadOrders, ordersController.getOrder);
 ordersRouter.post('/', canWriteOrders, ordersController.createOrder);

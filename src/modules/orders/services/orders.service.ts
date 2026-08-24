@@ -2,7 +2,11 @@ import type { WorkflowStatus } from '@prisma/client';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import type { AppUser } from '../../../types/appUser.types.js';
 import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
-import { orderStatusCodes } from '../constants/orders.const.js';
+import {
+    getReadyItemStatusCode,
+    orderStatusCodes,
+    warehouseItemStatusCodes,
+} from '../constants/orders.const.js';
 import {
     toOrderContractorResponse,
     toOrderResponse,
@@ -11,6 +15,7 @@ import { OrdersRepository } from '../repository/orders.repository.js';
 import {
     broadcastOrderArchived,
     broadcastOrderCreated,
+    broadcastOrderReadyForWarehouse,
     broadcastOrderUpdated,
 } from '../sockets/orderSockets.js';
 import type {
@@ -96,6 +101,27 @@ export class OrdersService {
         broadcastOrderArchived(order.id, user.id);
     }
 
+    async markReadyForWarehouse(id: number, user: AppUser): Promise<OrderResponse> {
+        const order = await this.ensureOrderReadyForWarehouse(id);
+        const readyOrderStatus = await this.ensureStatusExists(orderStatusCodes.sentToWarehouse);
+        const warehouseReadyStatus = await ordersRepository.findWarehouseItemStatusByCode(
+            warehouseItemStatusCodes.productionReady,
+        );
+        const sourceWarehouseOrderItemIds = order.items
+            .map((item) => item.sourceWarehouseOrderItemId)
+            .filter((itemId): itemId is number => Number.isInteger(itemId));
+        const updatedOrder = await ordersRepository.markReadyForWarehouse({
+            orderId: order.id,
+            orderStatusId: readyOrderStatus.id,
+            warehouseItemStatusId: warehouseReadyStatus?.id || null,
+            sourceWarehouseOrderItemIds,
+        });
+
+        broadcastOrderReadyForWarehouse(order.id, user.id);
+
+        return toOrderResponse(updatedOrder);
+    }
+
     private async ensureOrderExists(id: number) {
         const order = await ordersRepository.findOrderById(id);
         if (order) return order;
@@ -138,5 +164,52 @@ export class OrdersService {
             400,
             'Status zamówienia nie istnieje.',
         );
+    }
+
+    private async ensureOrderReadyForWarehouse(id: number) {
+        const order = await ordersRepository.findOrderReadySummary(id);
+        if (!order) {
+            throw new AppError(
+                ErrorNames.RESOURCE_NOT_FOUND,
+                404,
+                'Zamówienie nie istnieje.',
+            );
+        }
+
+        if (order.isArchived) {
+            throw new AppError(
+                ErrorNames.BAD_REQUEST,
+                400,
+                'Nie można zgłosić archiwalnego zamówienia.',
+            );
+        }
+
+        const readyStatusCode = getReadyItemStatusCode(order.department.slug);
+        const notReadyItems = order.items.filter((item) =>
+            item.workflowStatus?.code !== readyStatusCode || !item.finishedAt,
+        );
+        const unassignedItems = order.items.filter((item) => !item.palletId);
+        const visiblePallets = await ordersRepository.findVisiblePallets(order);
+        const notReadyPallets = visiblePallets.filter((pallet) =>
+            pallet.ownerDepartmentId === order.departmentId &&
+            pallet.warehouseOrderId === order.sourceWarehouseOrderId &&
+            !pallet.workflowStatus.isTerminal &&
+            pallet.workflowStatus.code === 'in_progress',
+        );
+
+        if (
+            order.items.length === 0 ||
+            notReadyItems.length > 0 ||
+            unassignedItems.length > 0 ||
+            notReadyPallets.length > 0
+        ) {
+            throw new AppError(
+                ErrorNames.CONFLICT,
+                409,
+                'Zamówienie nie jest gotowe do przekazania do magazynu.',
+            );
+        }
+
+        return order;
     }
 }

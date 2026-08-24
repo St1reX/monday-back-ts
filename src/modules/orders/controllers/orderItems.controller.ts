@@ -4,6 +4,8 @@ import {
     getOrderItemStatusesQuerySchema,
     orderItemIdSchema,
     orderItemsOrderIdSchema,
+    patchOrderItemLaserStatusSchema,
+    patchOrderItemStatusSchema,
     patchOrderItemSchema,
 } from '../schemas/orderItems.schema.js';
 import { OrderItemsService } from '../services/orderItems.service.js';
@@ -65,6 +67,35 @@ export class OrderItemsController {
             const params = orderItemIdSchema.parse(req.params);
             const input = patchOrderItemSchema.parse(req.body);
             const item = await orderItemsService.patchItem(params.orderId, params.itemId, input, req.session.user!);
+
+            res.json(item);
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async patchItemStatus(req: Request, res: Response<OrderItemResponse>, next: NextFunction): Promise<void> {
+        try {
+            const params = orderItemIdSchema.parse(req.params);
+            const input = patchOrderItemStatusSchema.parse(req.body);
+            const item = await orderItemsService.patchItemStatus(params.orderId, params.itemId, input, req.session.user!);
+
+            res.json(item);
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async patchItemLaserStatus(req: Request, res: Response<OrderItemResponse>, next: NextFunction): Promise<void> {
+        try {
+            const params = orderItemIdSchema.parse(req.params);
+            const input = patchOrderItemLaserStatusSchema.parse(req.body);
+            const item = await orderItemsService.patchItemLaserStatus(
+                params.orderId,
+                params.itemId,
+                input,
+                req.session.user!,
+            );
 
             res.json(item);
         } catch (error) {

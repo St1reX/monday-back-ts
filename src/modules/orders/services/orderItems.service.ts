@@ -2,6 +2,12 @@ import type { WorkflowStatus } from '@prisma/client';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import type { AppUser } from '../../../types/appUser.types.js';
 import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
+import type { StatusResponse } from '../../statuses/types/statuses.response.types.js';
+import {
+    getReadyItemStatusCode,
+    laserStatusCodes,
+    orderItemStatusCodes,
+} from '../constants/orders.const.js';
 import { toOrderItemResponse } from '../mappers/orderItem.mapper.js';
 import { OrderItemsRepository } from '../repository/orderItems.repository.js';
 import {
@@ -12,10 +18,11 @@ import {
 import type {
     CreateOrderItemRequest,
     GetOrderItemStatusesQuery,
+    PatchOrderItemLaserStatusRequest,
     PatchOrderItemRequest,
+    PatchOrderItemStatusRequest,
 } from '../types/orderItems.request.types.js';
 import type { OrderItemResponse } from '../types/orderItems.response.types.js';
-import type { StatusResponse } from '../../statuses/types/statuses.response.types.js';
 
 const orderItemsRepository = new OrderItemsRepository();
 
@@ -40,7 +47,11 @@ export class OrderItemsService {
         return statuses.map(toStatusResponse);
     }
 
-    async addItem(orderId: number, input: CreateOrderItemRequest, user: AppUser): Promise<OrderItemResponse> {
+    async addItem(
+        orderId: number,
+        input: CreateOrderItemRequest,
+        user: AppUser,
+    ): Promise<OrderItemResponse> {
         const order = await this.ensureOrderExists(orderId);
         await this.ensureProductMatchesOrderDepartment(input.productId, order.departmentId);
         if (input.laserId) {
@@ -49,12 +60,16 @@ export class OrderItemsService {
 
         const status = await this.ensureStatusExists(input.status, order.departmentId);
         const laserStatus = await this.ensureLaserStatusExists(input.laserStatus);
+        const isFinished = this.isFinishedStatus(status, order.department.slug);
         const item = await orderItemsRepository.createItem(
             orderId,
-            input,
+            {
+                ...input,
+                finishedAt: isFinished ? input.finishedAt || new Date() : input.finishedAt,
+            },
             status.id,
             laserStatus.id,
-            input.finishedAt ? user.id : null,
+            isFinished || input.finishedAt ? user.id : null,
         );
 
         broadcastOrderItemCreated(orderId, item.id, user.id);
@@ -69,7 +84,7 @@ export class OrderItemsService {
         user: AppUser,
     ): Promise<OrderItemResponse> {
         const order = await this.ensureOrderExists(orderId);
-        await this.ensureItemExists(orderId, itemId);
+        const currentItem = await this.ensureItemExists(orderId, itemId);
 
         if (input.productId) {
             await this.ensureProductMatchesOrderDepartment(input.productId, order.departmentId);
@@ -85,11 +100,67 @@ export class OrderItemsService {
         const laserStatus = input.laserStatus
             ? await this.ensureLaserStatusExists(input.laserStatus)
             : null;
+        const workflowData = status
+            ? await this.getStatusWorkflowData(status, currentItem, order.department.slug, user.id)
+            : null;
+        const laserCutAt = laserStatus?.isTerminal && !currentItem.cutAt ? new Date() : undefined;
         const item = await orderItemsRepository.updateItem(orderId, itemId, {
             ...input,
             statusId: status?.id,
-            laserStatusId: laserStatus?.id,
-            finishedById: input.finishedAt === undefined ? undefined : input.finishedAt ? user.id : null,
+            laserStatusId: laserStatus?.id ?? workflowData?.laserStatusId,
+            cutAt: workflowData?.cutAt ?? laserCutAt ?? input.cutAt,
+            finishedAt: workflowData ? workflowData.finishedAt : input.finishedAt,
+            finishedById: workflowData
+                ? workflowData.finishedById
+                : input.finishedAt === undefined
+                  ? undefined
+                  : input.finishedAt
+                    ? user.id
+                    : null,
+        });
+
+        broadcastOrderItemUpdated(orderId, item.id, user.id);
+
+        return toOrderItemResponse(item);
+    }
+
+    async patchItemStatus(
+        orderId: number,
+        itemId: number,
+        input: PatchOrderItemStatusRequest,
+        user: AppUser,
+    ): Promise<OrderItemResponse> {
+        const order = await this.ensureOrderExists(orderId);
+        const currentItem = await this.ensureItemExists(orderId, itemId);
+        const status = await this.ensureStatusExists(input.status, order.departmentId);
+        const workflowData = await this.getStatusWorkflowData(
+            status,
+            currentItem,
+            order.department.slug,
+            user.id,
+        );
+        const item = await orderItemsRepository.updateItemStatus(orderId, itemId, {
+            statusId: status.id,
+            ...workflowData,
+        });
+
+        broadcastOrderItemUpdated(orderId, item.id, user.id);
+
+        return toOrderItemResponse(item);
+    }
+
+    async patchItemLaserStatus(
+        orderId: number,
+        itemId: number,
+        input: PatchOrderItemLaserStatusRequest,
+        user: AppUser,
+    ): Promise<OrderItemResponse> {
+        await this.ensureOrderExists(orderId);
+        const currentItem = await this.ensureItemExists(orderId, itemId);
+        const laserStatus = await this.ensureLaserStatusExists(input.laserStatus);
+        const item = await orderItemsRepository.updateItemLaserStatus(orderId, itemId, {
+            laserStatusId: laserStatus.id,
+            cutAt: laserStatus.isTerminal && !currentItem.cutAt ? new Date() : undefined,
         });
 
         broadcastOrderItemUpdated(orderId, item.id, user.id);
@@ -105,77 +176,87 @@ export class OrderItemsService {
         broadcastOrderItemDeleted(orderId, itemId, user.id);
     }
 
-    private async ensureOrderExists(orderId: number): Promise<{ departmentId: number }> {
-        const order = await orderItemsRepository.findOrderDepartmentId(orderId);
+    private async ensureOrderExists(
+        orderId: number,
+    ): Promise<{ departmentId: number; department: { slug: string } }> {
+        const order = await orderItemsRepository.findOrderDepartment(orderId);
         if (order) return order;
 
-        throw new AppError(
-            ErrorNames.RESOURCE_NOT_FOUND,
-            404,
-            'Zamówienie nie istnieje.',
-        );
+        throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Zamówienie nie istnieje.');
     }
 
     private async ensureItemExists(orderId: number, itemId: number) {
         const item = await orderItemsRepository.findItemById(orderId, itemId);
         if (item) return item;
 
-        throw new AppError(
-            ErrorNames.RESOURCE_NOT_FOUND,
-            404,
-            'Pozycja zamówienia nie istnieje.',
-        );
+        throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Pozycja zamówienia nie istnieje.');
     }
 
-    private async ensureProductMatchesOrderDepartment(productId: number, departmentId: number): Promise<void> {
+    private async ensureProductMatchesOrderDepartment(
+        productId: number,
+        departmentId: number,
+    ): Promise<void> {
         const product = await orderItemsRepository.findProductById(productId);
         if (!product) {
-            throw new AppError(
-                ErrorNames.BAD_REQUEST,
-                400,
-                'Produkt nie istnieje.',
-            );
+            throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Produkt nie istnieje.');
         }
 
         if (product.departmentId === departmentId) return;
 
-        throw new AppError(
-            ErrorNames.BAD_REQUEST,
-            400,
-            'Produkt nie należy do działu zamówienia.',
-        );
+        throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Produkt nie należy do działu zamówienia.');
     }
 
     private async ensureLaserExists(id: number): Promise<void> {
         const exists = await orderItemsRepository.laserExists(id);
         if (exists) return;
 
-        throw new AppError(
-            ErrorNames.BAD_REQUEST,
-            400,
-            'Laser nie istnieje.',
-        );
+        throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Laser nie istnieje.');
     }
 
     private async ensureStatusExists(code: string, departmentId: number): Promise<WorkflowStatus> {
         const status = await orderItemsRepository.findStatusByCode(code, departmentId);
         if (status) return status;
 
-        throw new AppError(
-            ErrorNames.BAD_REQUEST,
-            400,
-            'Status pozycji zamówienia nie istnieje.',
-        );
+        throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Status pozycji zamówienia nie istnieje.');
     }
 
     private async ensureLaserStatusExists(code: string): Promise<WorkflowStatus> {
         const status = await orderItemsRepository.findLaserStatusByCode(code);
         if (status) return status;
 
-        throw new AppError(
-            ErrorNames.BAD_REQUEST,
-            400,
-            'Status lasera nie istnieje.',
-        );
+        throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Status lasera nie istnieje.');
     }
+
+    private isFinishedStatus(status: WorkflowStatus, departmentSlug: string): boolean {
+        return status.isTerminal || status.code === getReadyItemStatusCode(departmentSlug);
+    }
+
+    private async getStatusWorkflowData(
+        status: WorkflowStatus,
+        item: { laserId: number | null; cutAt: Date | null; workflowStatus: WorkflowStatus | null },
+        departmentSlug: string,
+        userId: number,
+    ): Promise<{
+        laserStatusId?: number;
+        cutAt?: Date;
+        finishedAt: Date | null;
+        finishedById: number | null;
+    }> {
+        const statusChanged = status.code !== item.workflowStatus?.code;
+        const laserCutStatus =
+            item.laserId && !item.cutAt && statusChanged
+                ? await this.ensureLaserStatusExists(laserStatusCodes.cut)
+                : null;
+        const cutAt =
+            status.code === orderItemStatusCodes.cut || laserCutStatus ? new Date() : undefined;
+        const isFinished = this.isFinishedStatus(status, departmentSlug);
+
+        return {
+            laserStatusId: laserCutStatus?.id,
+            cutAt,
+            finishedAt: isFinished ? new Date() : null,
+            finishedById: isFinished ? userId : null,
+        };
+    }
+
 }

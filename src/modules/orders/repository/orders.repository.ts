@@ -1,6 +1,9 @@
 import type { OrderContractor, Prisma, WorkflowStatus } from '@prisma/client';
 import { prisma } from '../../../config/prisma.js';
-import { orderStatusScope } from '../constants/orders.const.js';
+import {
+    orderStatusScope,
+    warehouseItemStatusScope,
+} from '../constants/orders.const.js';
 import type {
     CreateOrderRequest,
     GetOrdersQuery,
@@ -25,8 +28,45 @@ const orderInclude = {
     },
 } satisfies Prisma.OrderInclude;
 
+const orderReadyInclude = {
+    department: {
+        select: {
+            id: true,
+            slug: true,
+            name: true,
+        },
+    },
+    workflowStatus: true,
+    items: {
+        include: {
+            product: {
+                select: {
+                    id: true,
+                    skuCode: true,
+                    model: true,
+                },
+            },
+            workflowStatus: true,
+        },
+        orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+    },
+    palletAssignments: {
+        include: {
+            pallet: {
+                include: {
+                    workflowStatus: true,
+                },
+            },
+        },
+    },
+} satisfies Prisma.OrderInclude;
+
 export type OrderWithDetails = Prisma.OrderGetPayload<{
     include: typeof orderInclude;
+}>;
+
+export type OrderReadySummary = Prisma.OrderGetPayload<{
+    include: typeof orderReadyInclude;
 }>;
 
 type PatchOrderData = PatchOrderRequest & {
@@ -60,6 +100,13 @@ export class OrdersRepository {
         });
     }
 
+    async findOrderReadySummary(id: number): Promise<OrderReadySummary | null> {
+        return prisma.order.findUnique({
+            where: { id },
+            include: orderReadyInclude,
+        });
+    }
+
     async findStatuses(): Promise<WorkflowStatus[]> {
         return prisma.workflowStatus.findMany({
             where: {
@@ -79,6 +126,38 @@ export class OrdersRepository {
                 active: true,
                 departmentId: null,
             },
+        });
+    }
+
+    async findWarehouseItemStatusByCode(code: string): Promise<WorkflowStatus | null> {
+        return prisma.workflowStatus.findFirst({
+            where: {
+                scope: warehouseItemStatusScope,
+                code,
+                active: true,
+                departmentId: null,
+            },
+        });
+    }
+
+    async findVisiblePallets(order: Pick<OrderReadySummary, 'id' | 'departmentId' | 'sourceWarehouseOrderId'>) {
+        const filters: Prisma.PalletWhereInput[] = [
+            { assignments: { some: { orderId: order.id } } },
+        ];
+
+        if (order.sourceWarehouseOrderId) {
+            filters.push({
+                warehouseOrderId: order.sourceWarehouseOrderId,
+                ownerDepartmentId: order.departmentId,
+            });
+        }
+
+        return prisma.pallet.findMany({
+            where: { OR: filters },
+            include: {
+                workflowStatus: true,
+            },
+            orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
         });
     }
 
@@ -157,6 +236,32 @@ export class OrdersRepository {
                 statusId: statusId ?? undefined,
             },
             include: orderInclude,
+        });
+    }
+
+    async markReadyForWarehouse(input: {
+        orderId: number;
+        orderStatusId: number;
+        warehouseItemStatusId: number | null;
+        sourceWarehouseOrderItemIds: number[];
+    }): Promise<OrderWithDetails> {
+        return prisma.$transaction(async (transaction) => {
+            await transaction.order.update({
+                where: { id: input.orderId },
+                data: { statusId: input.orderStatusId },
+            });
+
+            if (input.warehouseItemStatusId && input.sourceWarehouseOrderItemIds.length > 0) {
+                await transaction.warehouseOrderItem.updateMany({
+                    where: { id: { in: input.sourceWarehouseOrderItemIds } },
+                    data: { statusId: input.warehouseItemStatusId },
+                });
+            }
+
+            return transaction.order.findUniqueOrThrow({
+                where: { id: input.orderId },
+                include: orderInclude,
+            });
         });
     }
 }

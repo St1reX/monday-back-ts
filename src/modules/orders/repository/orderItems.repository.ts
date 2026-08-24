@@ -43,6 +43,8 @@ export type OrderItemWithDetails = Prisma.OrderItemGetPayload<{
 type PatchOrderItemData = PatchOrderItemRequest & {
     statusId?: number | null;
     laserStatusId?: number;
+    cutAt?: Date | null;
+    finishedAt?: Date | null;
     finishedById?: number | null;
 };
 
@@ -122,10 +124,17 @@ export class OrderItemsRepository {
         });
     }
 
-    async findOrderDepartmentId(orderId: number): Promise<{ departmentId: number } | null> {
+    async findOrderDepartment(orderId: number): Promise<{ departmentId: number; department: { slug: string } } | null> {
         return prisma.order.findUnique({
             where: { id: orderId },
-            select: { departmentId: true },
+            select: {
+                departmentId: true,
+                department: {
+                    select: {
+                        slug: true,
+                    },
+                },
+            },
         });
     }
 
@@ -191,6 +200,31 @@ export class OrderItemsRepository {
                 finishedAt: input.finishedAt,
                 finishedById: input.finishedById,
             },
+            include: orderItemInclude,
+        });
+    }
+
+    async updateItemStatus(orderId: number, itemId: number, input: {
+        statusId: number;
+        laserStatusId?: number;
+        cutAt?: Date;
+        finishedAt: Date | null;
+        finishedById: number | null;
+    }): Promise<OrderItemWithDetails> {
+        return prisma.orderItem.update({
+            where: { id: itemId, orderId },
+            data: input,
+            include: orderItemInclude,
+        });
+    }
+
+    async updateItemLaserStatus(orderId: number, itemId: number, input: {
+        laserStatusId: number;
+        cutAt?: Date;
+    }): Promise<OrderItemWithDetails> {
+        return prisma.orderItem.update({
+            where: { id: itemId, orderId },
+            data: input,
             include: orderItemInclude,
         });
     }

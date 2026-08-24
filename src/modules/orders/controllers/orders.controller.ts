@@ -92,4 +92,15 @@ export class OrdersController {
             next(error);
         }
     }
+
+    async markReadyForWarehouse(req: Request, res: Response<OrderResponse>, next: NextFunction): Promise<void> {
+        try {
+            const params = orderIdSchema.parse(req.params);
+            const order = await ordersService.markReadyForWarehouse(params.id, req.session.user!);
+
+            res.json(order);
+        } catch (error) {
+            next(error);
+        }
+    }
 }
