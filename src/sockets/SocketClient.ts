@@ -12,7 +12,7 @@ import { appLogger } from '../config/logger/appLogger.js';
 import { AppError, ErrorNames } from '../errors/errors.js';
 import { normalizeRooms } from './helpers/normalizeRooms.js';
 import { runSocketMiddleware } from './helpers/runSocketMiddleware.js';
-import { departmentPage, pageRoom, presenceRooms, viewRoom } from './socketRooms.js';
+import { departmentPage, pageRoom, presenceRooms, userRoom, viewRoom } from './socketRooms.js';
 
 export class SocketClient {
     private readonly io: Server;
@@ -186,6 +186,7 @@ export class SocketClient {
             socket.data.presence = null;
             socket.data.presenceSubscriptions = [];
             socket.data.clientInstanceId = null;
+            socket.join(userRoom(socket.data.user.id));
 
             socket.on('page_presence', (presenceUpdate: PresenceUpdate, acknowledge?: (result: unknown) => void) => {
                 const presence = this.updateSocketPresence(socket, presenceUpdate || {});

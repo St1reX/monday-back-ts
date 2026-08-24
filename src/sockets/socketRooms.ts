@@ -29,6 +29,13 @@ export function viewRoom(page: string, tab: string): string {
 }
 
 /**
+ * Room joined by every socket owned by one authenticated user.
+ */
+export function userRoom(userId: number): string {
+    return `user:${userId}`;
+}
+
+/**
  * Builds the legacy-compatible department page key, for example `progi-orders-menu`.
  */
 export function departmentPage(department: string, page: string): string {
