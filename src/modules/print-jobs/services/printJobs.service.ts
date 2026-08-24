@@ -1,0 +1,186 @@
+import { AppError, ErrorNames } from '../../../errors/errors.js';
+import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
+import { printJobStatusCodes } from '../constants/printJobs.const.js';
+import {
+    toPrintDepartmentResponse,
+    toPrintJobResponse,
+} from '../mappers/printJob.mapper.js';
+import {
+    type PrintClientWithDepartment,
+    type PrintJobWithDetails,
+    PrintJobsRepository,
+} from '../repository/printJobs.repository.js';
+import type {
+    CreatePrintJobRequest,
+    ListPrintJobsQuery,
+    PatchPrintJobStatusRequest,
+} from '../types/printJobs.request.types.js';
+import type {
+    ClaimPrintJobsResponse,
+    PrintDepartmentResponse,
+    PrintJobResponse,
+} from '../types/printJobs.response.types.js';
+import type { StatusResponse } from '../../statuses/types/statuses.response.types.js';
+
+const printJobsRepository = new PrintJobsRepository();
+
+export class PrintJobsService {
+    async listDepartments(): Promise<PrintDepartmentResponse[]> {
+        const departments = await printJobsRepository.findDepartments();
+
+        return departments.map(toPrintDepartmentResponse);
+    }
+
+    async listStatuses(): Promise<StatusResponse[]> {
+        const statuses = await printJobsRepository.findStatuses();
+
+        return statuses.map(toStatusResponse);
+    }
+
+    async listJobs(query: ListPrintJobsQuery): Promise<PrintJobResponse[]> {
+        const jobs = await printJobsRepository.findJobs(query);
+
+        return jobs.map(toPrintJobResponse);
+    }
+
+    async createJob(input: CreatePrintJobRequest, uploadedFilePath?: string | null): Promise<PrintJobResponse> {
+        await this.ensureActiveDepartmentExists(input.departmentId);
+
+        if (!input.skuCode && !input.filePath && !uploadedFilePath) {
+            throw new AppError(
+                ErrorNames.BAD_REQUEST,
+                400,
+                'Podaj SKU albo plik do druku.',
+            );
+        }
+
+        const printClientId = (await this.ensureClientExists(input.printClientId)).id;
+        const pendingStatus = await this.ensureStatusExists(printJobStatusCodes.pending);
+        const productName = await this.resolveProductName(input);
+        const job = await printJobsRepository.createJob({
+            data: input,
+            productName,
+            filePath: uploadedFilePath || input.filePath || null,
+            printClientId,
+            statusId: pendingStatus.id,
+        });
+
+        return toPrintJobResponse(job);
+    }
+
+    async updateJobStatus(
+        jobId: number,
+        input: PatchPrintJobStatusRequest,
+    ): Promise<PrintJobResponse> {
+        await this.ensureJobExists(jobId);
+
+        const status = await this.ensureStatusExists(input.status);
+        const updatedJob = await printJobsRepository.updateJobStatus({
+            jobId,
+            statusId: status.id,
+            completedAt: input.status === printJobStatusCodes.completed ? new Date() : undefined,
+            claimedAt: input.status === printJobStatusCodes.claimed ? new Date() : undefined,
+        });
+
+        return toPrintJobResponse(updatedJob);
+    }
+
+    async claimJobs(client: PrintClientWithDepartment): Promise<ClaimPrintJobsResponse> {
+        const pendingStatus = await this.ensureStatusExists(printJobStatusCodes.pending);
+        const claimedStatus = await this.ensureStatusExists(printJobStatusCodes.claimed);
+        const jobs = await printJobsRepository.claimJobs({
+            client,
+            pendingStatusId: pendingStatus.id,
+            claimedStatusId: claimedStatus.id,
+        });
+
+        return {
+            client: {
+                id: client.id,
+                name: client.name,
+                department: client.department.name,
+                departmentSlug: client.department.slug,
+            },
+            count: jobs.length,
+            jobs: jobs.map(toPrintJobResponse),
+        };
+    }
+
+    async completeJob(jobId: number, client: PrintClientWithDepartment): Promise<PrintJobResponse> {
+        return this.updateClientJobStatus(jobId, printJobStatusCodes.completed, client);
+    }
+
+    async failJob(jobId: number, client: PrintClientWithDepartment): Promise<PrintJobResponse> {
+        return this.updateClientJobStatus(jobId, printJobStatusCodes.failed, client);
+    }
+
+    private async updateClientJobStatus(
+        jobId: number,
+        statusCode: PatchPrintJobStatusRequest['status'],
+        client: PrintClientWithDepartment,
+    ): Promise<PrintJobResponse> {
+        const job = await this.ensureJobExists(jobId);
+        if (job.claimedByClientId !== client.id) {
+            throw new AppError(
+                ErrorNames.FORBIDDEN,
+                403,
+                'Zadanie druku nie należy do tego klienta.',
+            );
+        }
+
+        return this.updateJobStatus(jobId, { status: statusCode });
+    }
+
+    private async resolveProductName(input: CreatePrintJobRequest): Promise<string> {
+        if (input.productName) return input.productName;
+        if (!input.skuCode) return 'Plik do druku';
+
+        const product = await printJobsRepository.findProductBySkuCode(input.skuCode);
+
+        return product?.model || input.skuCode;
+    }
+
+    private async ensureActiveDepartmentExists(id: number) {
+        const department = await printJobsRepository.findActiveDepartmentById(id);
+        if (department) return department;
+
+        throw new AppError(
+            ErrorNames.RESOURCE_NOT_FOUND,
+            404,
+            'Nie znaleziono działu.',
+        );
+    }
+
+    private async ensureClientExists(id: number): Promise<PrintClientWithDepartment> {
+        const client = await printJobsRepository.findClientById(id);
+        if (client) return client;
+
+        throw new AppError(
+            ErrorNames.RESOURCE_NOT_FOUND,
+            404,
+            'Nie znaleziono klienta druku.',
+        );
+    }
+
+    private async ensureJobExists(id: number): Promise<PrintJobWithDetails> {
+        const job = await printJobsRepository.findJobById(id);
+        if (job) return job;
+
+        throw new AppError(
+            ErrorNames.RESOURCE_NOT_FOUND,
+            404,
+            'Nie znaleziono zadania druku.',
+        );
+    }
+
+    private async ensureStatusExists(code: string) {
+        const status = await printJobsRepository.findStatusByCode(code);
+        if (status) return status;
+
+        throw new AppError(
+            ErrorNames.BAD_REQUEST,
+            400,
+            'Status zadania druku nie istnieje.',
+        );
+    }
+}

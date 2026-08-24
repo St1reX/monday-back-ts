@@ -1,0 +1,66 @@
+import type { StatusResponse } from '../../statuses/types/statuses.response.types.js';
+
+export type PrintDepartmentResponse = {
+    id: number;
+    slug: string;
+    name: string;
+    active: boolean;
+    clientsCount: number;
+};
+
+export type PrintClientResponse = {
+    id: number;
+    name: string;
+    apiKey: string;
+    active: boolean;
+    department: {
+        id: number;
+        slug: string;
+        name: string;
+        active: boolean;
+    };
+    jobsCount: number;
+    pendingCount: number;
+    claimedCount: number;
+    completedCount: number;
+    failedCount: number;
+    createdAt: string;
+    updatedAt: string;
+};
+
+export type PrintJobResponse = {
+    id: number;
+    departmentId: number | null;
+    departmentSlug: string | null;
+    departmentName: string | null;
+    printClientId: number | null;
+    printClientName: string | null;
+    claimedByClientId: number | null;
+    claimedByClientName: string | null;
+    skuCode: string | null;
+    productName: string | null;
+    quantity: number | null;
+    isColor: boolean;
+    printSize: string;
+    filePath: string | null;
+    status: StatusResponse;
+    claimedAt: string | null;
+    completedAt: string | null;
+    createdAt: string;
+    updatedAt: string;
+};
+
+export type ClaimPrintJobsResponse = {
+    client: {
+        id: number;
+        name: string;
+        department: string;
+        departmentSlug: string;
+    };
+    count: number;
+    jobs: PrintJobResponse[];
+};
+
+export type PrintJobActionResponse = {
+    message: string;
+};

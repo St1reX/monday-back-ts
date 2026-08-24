@@ -1,0 +1,39 @@
+import { Router } from 'express';
+import { requireModule } from '../../middleware/auth/access.middleware.js';
+import { accessLevels } from '../../shared/constants/accessLevels.js';
+import { modules } from '../../shared/constants/modules.js';
+import { PrintJobsController } from './controllers/printJobs.controller.js';
+import { requirePrintClientApiKey } from './middleware/printClientAuth.middleware.js';
+import { printJobFileUpload } from './uploads/printJobs.upload.js';
+
+const canReadPrintJobs = requireModule([
+    { module: modules.printJobs, level: accessLevels.read },
+]);
+const canWritePrintJobs = requireModule([
+    { module: modules.printJobs, level: accessLevels.write },
+]);
+const canManagePrintJobs = requireModule([
+    { module: modules.printJobs, level: accessLevels.manage },
+]);
+
+const printJobsRouter = Router();
+const printJobsController = new PrintJobsController();
+
+printJobsRouter.get('/departments', canReadPrintJobs, printJobsController.listDepartments);
+printJobsRouter.get('/statuses', canReadPrintJobs, printJobsController.listStatuses);
+
+printJobsRouter.get('/clients', canReadPrintJobs, printJobsController.listClients);
+printJobsRouter.post('/clients', canManagePrintJobs, printJobsController.createClient);
+printJobsRouter.get('/clients/:clientId', canReadPrintJobs, printJobsController.getClient);
+printJobsRouter.delete('/clients/:clientId', canManagePrintJobs, printJobsController.deleteClient);
+printJobsRouter.get('/clients/:clientId/jobs', canReadPrintJobs, printJobsController.listClientJobs);
+
+printJobsRouter.get('/jobs', canReadPrintJobs, printJobsController.listJobs);
+printJobsRouter.post('/jobs', canWritePrintJobs, printJobFileUpload.single('file'), printJobsController.createJob);
+printJobsRouter.patch('/jobs/:jobId/status', canWritePrintJobs, printJobsController.patchJobStatus);
+
+printJobsRouter.get('/claim', requirePrintClientApiKey, printJobsController.claimJobs);
+printJobsRouter.post('/jobs/:jobId/complete', requirePrintClientApiKey, printJobsController.completeJob);
+printJobsRouter.post('/jobs/:jobId/failed', requirePrintClientApiKey, printJobsController.failJob);
+
+export default printJobsRouter;
