@@ -2,6 +2,8 @@ import type { NextFunction, Request, Response } from 'express';
 import {
     addWarehousePalletItemSchema,
     createPalletSchema,
+    finalizeWarehouseNoPalletsTransportSchema,
+    finalizeWarehousePalletsTransportSchema,
     patchPalletSchema,
     patchPalletStatusSchema,
     warehouseOrderPalletIdSchema,
@@ -101,6 +103,30 @@ export class WarehousePalletsController {
             const item = await warehousePalletsService.removeItem(params.id, params.palletId, params.itemId, req.session.user ?? null);
 
             res.json(item);
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async finalizePalletsTransport(req: Request, res: Response, next: NextFunction): Promise<void> {
+        try {
+            const params = warehouseOrderPalletsOrderIdSchema.parse(req.params);
+            const input = finalizeWarehousePalletsTransportSchema.parse(req.body);
+            const order = await warehousePalletsService.finalizePalletsTransport(params.id, input, req.session.user ?? null);
+
+            res.json(order);
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async finalizeNoPalletsTransport(req: Request, res: Response, next: NextFunction): Promise<void> {
+        try {
+            const params = warehouseOrderPalletsOrderIdSchema.parse(req.params);
+            const input = finalizeWarehouseNoPalletsTransportSchema.parse(req.body);
+            const order = await warehousePalletsService.finalizeNoPalletsTransport(params.id, input, req.session.user ?? null);
+
+            res.json(order);
         } catch (error) {
             next(error);
         }

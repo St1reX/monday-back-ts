@@ -1,0 +1,297 @@
+import type { Prisma, WorkflowStatus } from '@prisma/client';
+import { prisma } from '../../../config/prisma.js';
+import {
+    laserStatusScope,
+    orderStatusScope,
+} from '../../orders/constants/orders.const.js';
+import { warehouseItemStatusCodes, warehouseItemStatusScope } from '../constants/warehouse.const.js';
+
+const warehouseItemInclude = {
+    workflowStatus: true,
+    product: {
+        select: {
+            id: true,
+            skuCode: true,
+            model: true,
+            warehousePosition: true,
+            department: {
+                select: {
+                    id: true,
+                    slug: true,
+                    name: true,
+                },
+            },
+        },
+    },
+    pallet: {
+        select: {
+            id: true,
+            name: true,
+        },
+    },
+    package: {
+        select: {
+            id: true,
+            name: true,
+        },
+    },
+} satisfies Prisma.WarehouseOrderItemInclude;
+
+const errorWarehouseItemInclude = {
+    ...warehouseItemInclude,
+    warehouseOrder: {
+        select: {
+            id: true,
+            orderNumber: true,
+            company: true,
+            dateTo: true,
+            createdBy: true,
+        },
+    },
+} satisfies Prisma.WarehouseOrderItemInclude;
+
+export type WarehouseItemWithDetails = Prisma.WarehouseOrderItemGetPayload<{
+    include: typeof warehouseItemInclude;
+}>;
+
+export type ErrorWarehouseItemWithDetails = Prisma.WarehouseOrderItemGetPayload<{
+    include: typeof errorWarehouseItemInclude;
+}>;
+
+export class WarehouseItemsRepository {
+    async findItemById(orderId: number, itemId: number): Promise<WarehouseItemWithDetails | null> {
+        return prisma.warehouseOrderItem.findFirst({
+            where: {
+                id: itemId,
+                warehouseOrderId: orderId,
+            },
+            include: warehouseItemInclude,
+        });
+    }
+
+    async findErrorItemById(orderId: number, itemId: number): Promise<ErrorWarehouseItemWithDetails | null> {
+        return prisma.warehouseOrderItem.findFirst({
+            where: {
+                id: itemId,
+                warehouseOrderId: orderId,
+            },
+            include: errorWarehouseItemInclude,
+        });
+    }
+
+    async findStatusByCode(code: string): Promise<WorkflowStatus | null> {
+        return prisma.workflowStatus.findFirst({
+            where: {
+                scope: warehouseItemStatusScope,
+                code,
+                active: true,
+                departmentId: null,
+            },
+        });
+    }
+
+    async findDepartmentOrderStatusByCode(code: string): Promise<WorkflowStatus | null> {
+        return prisma.workflowStatus.findFirst({
+            where: {
+                scope: orderStatusScope,
+                code,
+                active: true,
+                departmentId: null,
+            },
+        });
+    }
+
+    async findLaserStatusByCode(code: string): Promise<WorkflowStatus | null> {
+        return prisma.workflowStatus.findFirst({
+            where: {
+                scope: laserStatusScope,
+                code,
+                active: true,
+                departmentId: null,
+            },
+        });
+    }
+
+    async updateItemStatus(input: {
+        item: WarehouseItemWithDetails;
+        statusId: number;
+        statusCode: string;
+        quantity?: number;
+        errorReason?: string;
+    }): Promise<WarehouseItemWithDetails> {
+        return prisma.$transaction(async (transaction) => {
+            if (
+                input.quantity &&
+                input.quantity < input.item.quantity
+            ) {
+                await transaction.warehouseOrderItem.create({
+                    data: {
+                        warehouseOrderId: input.item.warehouseOrderId,
+                        productId: input.item.productId,
+                        statusId: input.statusId,
+                        quantity: input.quantity,
+                        palletId: input.item.palletId,
+                        packageId: input.item.packageId,
+                        sortOrder: input.item.sortOrder,
+                        errorReason: input.statusCode === warehouseItemStatusCodes.error ? input.errorReason ?? null : null,
+                    },
+                });
+
+                return transaction.warehouseOrderItem.update({
+                    where: { id: input.item.id },
+                    data: {
+                        quantity: input.item.quantity - input.quantity,
+                    },
+                    include: warehouseItemInclude,
+                });
+            }
+
+            return transaction.warehouseOrderItem.update({
+                where: { id: input.item.id },
+                data: {
+                    statusId: input.statusId,
+                    palletId: input.statusCode === warehouseItemStatusCodes.notCollected ? null : input.item.palletId,
+                    packageId: input.statusCode === warehouseItemStatusCodes.notCollected ? null : input.item.packageId,
+                    errorReason: input.statusCode === warehouseItemStatusCodes.error ? input.errorReason ?? input.item.errorReason : null,
+                },
+                include: warehouseItemInclude,
+            });
+        });
+    }
+
+    async deleteErrorItem(item: ErrorWarehouseItemWithDetails): Promise<WarehouseItemWithDetails> {
+        await prisma.$transaction(async (transaction) => {
+            await transaction.orderItem.deleteMany({
+                where: { sourceWarehouseOrderItemId: item.id },
+            });
+            await transaction.warehouseOrderItem.delete({
+                where: { id: item.id },
+            });
+        });
+
+        return item;
+    }
+
+    async sendErrorItemToDepartment(input: {
+        item: ErrorWarehouseItemWithDetails;
+        departmentOrderStatusId: number;
+        laserStatusId: number;
+        warehouseInProductionStatusId: number;
+        createIfMissing: boolean;
+    }) {
+        return prisma.$transaction(async (transaction) => {
+            const department = input.item.product.department;
+            let departmentOrder = await transaction.order.findFirst({
+                where: {
+                    sourceWarehouseOrderId: input.item.warehouseOrderId,
+                    departmentId: department.id,
+                    isArchived: false,
+                },
+                include: {
+                    department: {
+                        select: {
+                            slug: true,
+                            name: true,
+                        },
+                    },
+                },
+                orderBy: { id: 'asc' },
+            });
+            let created = false;
+
+            if (!departmentOrder && input.createIfMissing) {
+                const orderNumber = `${input.item.warehouseOrder.orderNumber}-${department.slug}`;
+
+                departmentOrder = await transaction.order.create({
+                    data: {
+                        departmentId: department.id,
+                        sourceWarehouseOrderId: input.item.warehouseOrderId,
+                        statusId: input.departmentOrderStatusId,
+                        type: 'standard',
+                        name: orderNumber,
+                        company: input.item.warehouseOrder.company,
+                        dateTo: input.item.warehouseOrder.dateTo,
+                        createdBy: input.item.warehouseOrder.createdBy,
+                    },
+                    include: {
+                        department: {
+                            select: {
+                                slug: true,
+                                name: true,
+                            },
+                        },
+                    },
+                });
+                created = true;
+            }
+
+            if (!departmentOrder) return null;
+
+            await transaction.orderItem.upsert({
+                where: {
+                    sourceWarehouseOrderItemId: input.item.id,
+                },
+                create: {
+                    orderId: departmentOrder.id,
+                    productId: input.item.productId,
+                    sourceWarehouseOrderItemId: input.item.id,
+                    quantity: input.item.quantity,
+                    statusId: null,
+                    laserStatusId: input.laserStatusId,
+                    sortOrder: input.item.sortOrder,
+                },
+                update: {
+                    orderId: departmentOrder.id,
+                    productId: input.item.productId,
+                    quantity: input.item.quantity,
+                    statusId: null,
+                    laserStatusId: input.laserStatusId,
+                    sortOrder: input.item.sortOrder,
+                },
+            });
+
+            const item = await transaction.warehouseOrderItem.update({
+                where: { id: input.item.id },
+                data: {
+                    palletId: null,
+                    packageId: null,
+                    statusId: input.warehouseInProductionStatusId,
+                    errorReason: null,
+                },
+                include: warehouseItemInclude,
+            });
+
+            return { item, departmentOrder, created };
+        });
+    }
+
+    async addErrorItemToPallet(input: {
+        item: ErrorWarehouseItemWithDetails;
+        palletId: number;
+        collectedStatusId: number;
+    }): Promise<WarehouseItemWithDetails> {
+        return prisma.warehouseOrderItem.update({
+            where: { id: input.item.id },
+            data: {
+                palletId: input.palletId,
+                packageId: null,
+                statusId: input.collectedStatusId,
+                errorReason: null,
+            },
+            include: warehouseItemInclude,
+        });
+    }
+
+    async warehousePalletExists(orderId: number, palletId: number): Promise<boolean> {
+        const pallet = await prisma.pallet.findFirst({
+            where: {
+                id: palletId,
+                warehouseOrderId: orderId,
+                ownerDepartmentId: null,
+            },
+            select: { id: true },
+        });
+
+        return Boolean(pallet);
+    }
+}

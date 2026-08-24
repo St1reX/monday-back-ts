@@ -58,3 +58,22 @@ export const assignOrderItemPalletSchema = z.object({
 export const addWarehousePalletItemSchema = z.object({
     itemId: z.coerce.number().int().positive(),
 });
+
+export const warehousePalletWeightSchema = z.object({
+    palletId: z.coerce.number().int().positive().optional(),
+    palletName: z.string().trim().min(1).optional(),
+    manualWeightKg: z.coerce.number().nonnegative(),
+}).refine(
+    (input) => Boolean(input.palletId || input.palletName),
+    { message: 'Podaj palletId albo palletName.' },
+);
+
+export const finalizeWarehousePalletsTransportSchema = z.object({
+    pallets: z.array(warehousePalletWeightSchema).min(1),
+});
+
+export const finalizeWarehouseNoPalletsTransportSchema = z.object({
+    pallets: z.array(z.object({
+        manualWeightKg: z.coerce.number().nonnegative(),
+    })).min(1),
+});

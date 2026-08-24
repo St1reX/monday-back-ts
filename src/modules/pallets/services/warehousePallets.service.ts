@@ -3,8 +3,10 @@ import { AppError, ErrorNames } from '../../../errors/errors.js';
 import type { AppUser } from '../../../types/appUser.types.js';
 import {
     warehouseItemStatusCodes,
+    warehouseOrderStatusCodes,
     warehouseOrderTypes,
 } from '../../warehouse/constants/warehouse.const.js';
+import { toWarehouseOrderResponse } from '../../warehouse/mappers/warehouseOrder.mapper.js';
 import { toPalletItemResponse, toPalletResponse } from '../mappers/pallet.mapper.js';
 import {
     PalletsRepository,
@@ -16,6 +18,8 @@ import { broadcastWarehousePalletChanged } from '../sockets/warehousePalletSocke
 import type {
     AddWarehousePalletItemRequest,
     CreatePalletRequest,
+    FinalizeWarehouseNoPalletsTransportRequest,
+    FinalizeWarehousePalletsTransportRequest,
     PatchPalletRequest,
     PatchPalletStatusRequest,
 } from '../types/pallets.request.types.js';
@@ -152,6 +156,59 @@ export class WarehousePalletsService {
         return toPalletItemResponse(updatedItem, 'warehouse');
     }
 
+    async finalizePalletsTransport(
+        orderId: number,
+        input: FinalizeWarehousePalletsTransportRequest,
+        user: AppUser | null,
+    ) {
+        const order = await this.ensureWarehouseOrderCanUsePallets(orderId);
+
+        if (order.noPallets) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'To zamówienie jest w trybie bez palet.');
+        }
+
+        this.ensureWarehouseOrderReadyForTransportWeights(order);
+        await this.ensurePalletWeightsMatchOrder(orderId, input.pallets);
+        const deliveredStatus = await this.ensureStatusExists(palletStatusCodes.deliveredByDriver);
+        const waitingForTransportStatus = await this.ensureWarehouseOrderStatusExists(warehouseOrderStatusCodes.waitingForTransport);
+        const updatedOrder = await palletsRepository.finalizeWarehousePalletsTransport({
+            orderId,
+            weights: input.pallets,
+            deliveredStatusId: deliveredStatus.id,
+            waitingForTransportStatusId: waitingForTransportStatus.id,
+        });
+
+        broadcastWarehousePalletChanged(orderId, user?.id ?? null);
+
+        return toWarehouseOrderResponse(updatedOrder, true);
+    }
+
+    async finalizeNoPalletsTransport(
+        orderId: number,
+        input: FinalizeWarehouseNoPalletsTransportRequest,
+        user: AppUser | null,
+    ) {
+        const order = await this.ensureWarehouseOrderCanUsePallets(orderId);
+
+        if (!order.noPallets) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'To zamówienie nie jest w trybie bez palet.');
+        }
+
+        this.ensureWarehouseOrderReadyForTransportWeights(order);
+        const deliveredStatus = await this.ensureStatusExists(palletStatusCodes.deliveredByDriver);
+        const waitingForTransportStatus = await this.ensureWarehouseOrderStatusExists(warehouseOrderStatusCodes.waitingForTransport);
+        const updatedOrder = await palletsRepository.finalizeWarehouseNoPalletsTransport({
+            orderId,
+            weights: input.pallets.map((pallet) => pallet.manualWeightKg),
+            deliveredStatusId: deliveredStatus.id,
+            waitingForTransportStatusId: waitingForTransportStatus.id,
+        });
+
+        broadcastWarehousePalletChanged(orderId, user?.id ?? null);
+
+        return toWarehouseOrderResponse(updatedOrder, true);
+    }
+
     private async ensureWarehouseOrderCanUsePallets(orderId: number): Promise<WarehousePalletContext> {
         const order = await palletsRepository.findWarehouseContext(orderId);
 
@@ -164,6 +221,40 @@ export class WarehousePalletsService {
         }
 
         return order;
+    }
+
+    private ensureWarehouseOrderReadyForTransportWeights(order: WarehousePalletContext): void {
+        if (order.workflowStatus.code === warehouseOrderStatusCodes.inProductionShortages) return;
+
+        throw new AppError(
+            ErrorNames.CONFLICT,
+            409,
+            'Wagi transportowe można zapisać dopiero po etapie produkcji braków.',
+        );
+    }
+
+    private async ensurePalletWeightsMatchOrder(
+        orderId: number,
+        weights: Array<{ palletId?: number; palletName?: string }>,
+    ): Promise<void> {
+        const pallets = await palletsRepository.findPalletsForWarehouseOrder(orderId);
+        const weightKeys = new Set(weights.map((weight) => (
+            weight.palletId ? `id:${weight.palletId}` : `name:${weight.palletName!.toLowerCase()}`
+        )));
+        const palletKeys = new Set(pallets.map((pallet) => `id:${pallet.id}`));
+        const palletNameKeys = new Set(pallets.map((pallet) => `name:${pallet.name.toLowerCase()}`));
+        const missingWeights = pallets.filter((pallet) => (
+            !weightKeys.has(`id:${pallet.id}`) && !weightKeys.has(`name:${pallet.name.toLowerCase()}`)
+        ));
+        const unknownWeights = weights.filter((weight) => (
+            weight.palletId
+                ? !palletKeys.has(`id:${weight.palletId}`)
+                : !palletNameKeys.has(`name:${weight.palletName!.toLowerCase()}`)
+        ));
+
+        if (missingWeights.length === 0 && unknownWeights.length === 0) return;
+
+        throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Wagi muszą odpowiadać istniejącym paletom.');
     }
 
     private async ensurePalletExists(orderId: number, palletId: number): Promise<PalletWithDetails> {
@@ -207,5 +298,12 @@ export class WarehousePalletsService {
         if (status) return status;
 
         throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Status pozycji magazynowej nie istnieje.');
+    }
+
+    private async ensureWarehouseOrderStatusExists(code: string): Promise<WorkflowStatus> {
+        const status = await palletsRepository.findWarehouseOrderStatusByCode(code);
+        if (status) return status;
+
+        throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Status zamówienia magazynowego nie istnieje.');
     }
 }

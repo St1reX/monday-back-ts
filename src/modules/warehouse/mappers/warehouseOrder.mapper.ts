@@ -58,7 +58,7 @@ export function toWarehouseOrderResponse(
     };
 }
 
-function toWarehouseOrderItemResponse(item: WarehouseOrderWithDetails['items'][number]): WarehouseOrderItemResponse {
+export function toWarehouseOrderItemResponse(item: WarehouseOrderWithDetails['items'][number]): WarehouseOrderItemResponse {
     return {
         id: item.id,
         warehouseOrderId: item.warehouseOrderId,

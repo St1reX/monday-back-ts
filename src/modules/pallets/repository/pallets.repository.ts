@@ -1,6 +1,9 @@
 import type { Prisma, WorkflowStatus } from '@prisma/client';
 import { prisma } from '../../../config/prisma.js';
-import { warehouseItemStatusScope } from '../../warehouse/constants/warehouse.const.js';
+import {
+    warehouseItemStatusScope,
+    warehouseOrderStatusScope,
+} from '../../warehouse/constants/warehouse.const.js';
 import { palletStatusScope } from '../constants/pallets.const.js';
 import type { CreatePalletRequest, PatchPalletRequest } from '../types/pallets.request.types.js';
 
@@ -88,8 +91,11 @@ export type OrderPalletContext = {
 
 export type WarehousePalletContext = {
     id: number;
+    statusId: number;
     orderType: string;
     noPallets: boolean;
+    readyAt: Date | null;
+    workflowStatus: WorkflowStatus;
 };
 
 type PatchPalletData = PatchPalletRequest & {
@@ -120,8 +126,11 @@ export class PalletsRepository {
             where: { id: orderId },
             select: {
                 id: true,
+                statusId: true,
                 orderType: true,
                 noPallets: true,
+                readyAt: true,
+                workflowStatus: true,
             },
         });
     }
@@ -218,6 +227,17 @@ export class PalletsRepository {
         });
     }
 
+    async findWarehouseOrderStatusByCode(code: string): Promise<WorkflowStatus | null> {
+        return prisma.workflowStatus.findFirst({
+            where: {
+                scope: warehouseOrderStatusScope,
+                code,
+                active: true,
+                departmentId: null,
+            },
+        });
+    }
+
     async createOrderPallet(
         order: OrderPalletContext,
         data: CreatePalletRequest,
@@ -291,6 +311,178 @@ export class PalletsRepository {
             where: { id: palletId },
             data,
             include: palletInclude,
+        });
+    }
+
+    async finalizeWarehousePalletsTransport(input: {
+        orderId: number;
+        weights: Array<{ palletId?: number; palletName?: string; manualWeightKg: number }>;
+        deliveredStatusId: number;
+        waitingForTransportStatusId: number;
+    }) {
+        return prisma.$transaction(async (transaction) => {
+            const pallets = await transaction.pallet.findMany({
+                where: { warehouseOrderId: input.orderId },
+                select: { id: true, name: true },
+            });
+            const palletsById = new Map(pallets.map((pallet) => [pallet.id, pallet]));
+            const palletsByName = new Map(pallets.map((pallet) => [pallet.name.toLowerCase(), pallet]));
+            const now = new Date();
+
+            for (const weight of input.weights) {
+                const pallet = weight.palletId
+                    ? palletsById.get(weight.palletId)
+                    : palletsByName.get(weight.palletName!.toLowerCase());
+
+                if (!pallet) continue;
+
+                await transaction.pallet.update({
+                    where: { id: pallet.id },
+                    data: {
+                        manualWeightKg: weight.manualWeightKg,
+                        statusId: input.deliveredStatusId,
+                        ready: true,
+                        readyForTransportAt: now,
+                        deliveredAt: now,
+                        finishedAt: now,
+                    },
+                });
+            }
+
+            return transaction.warehouseOrder.update({
+                where: { id: input.orderId },
+                data: {
+                    statusId: input.waitingForTransportStatusId,
+                    readyAt: now,
+                },
+                include: {
+                    workflowStatus: true,
+                    items: {
+                        include: {
+                            workflowStatus: true,
+                            product: {
+                                select: {
+                                    id: true,
+                                    skuCode: true,
+                                    model: true,
+                                    warehousePosition: true,
+                                    department: {
+                                        select: {
+                                            id: true,
+                                            slug: true,
+                                            name: true,
+                                        },
+                                    },
+                                },
+                            },
+                            pallet: { select: { id: true, name: true } },
+                            package: { select: { id: true, name: true } },
+                        },
+                        orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+                    },
+                    _count: {
+                        select: {
+                            pallets: true,
+                            packages: true,
+                            departmentOrders: {
+                                where: { isArchived: false },
+                            },
+                        },
+                    },
+                },
+            });
+        });
+    }
+
+    async finalizeWarehouseNoPalletsTransport(input: {
+        orderId: number;
+        weights: number[];
+        deliveredStatusId: number;
+        waitingForTransportStatusId: number;
+    }) {
+        return prisma.$transaction(async (transaction) => {
+            const now = new Date();
+
+            await transaction.warehouseOrderItem.updateMany({
+                where: { warehouseOrderId: input.orderId },
+                data: { palletId: null },
+            });
+            await transaction.orderItem.updateMany({
+                where: { order: { sourceWarehouseOrderId: input.orderId } },
+                data: { palletId: null },
+            });
+            await transaction.pallet.deleteMany({
+                where: { warehouseOrderId: input.orderId },
+            });
+
+            const createdPallets = [];
+
+            for (let index = 0; index < input.weights.length; index += 1) {
+                const pallet = await transaction.pallet.create({
+                    data: {
+                        warehouseOrderId: input.orderId,
+                        name: `M${String(index + 1).padStart(2, '0')}`,
+                        manualWeightKg: input.weights[index],
+                        sortOrder: index,
+                        statusId: input.deliveredStatusId,
+                        ready: true,
+                        readyForTransportAt: now,
+                        deliveredAt: now,
+                        finishedAt: now,
+                    },
+                    select: { id: true },
+                });
+
+                createdPallets.push(pallet);
+            }
+
+            await transaction.warehouseOrderItem.updateMany({
+                where: { warehouseOrderId: input.orderId },
+                data: { palletId: createdPallets[0]!.id },
+            });
+
+            return transaction.warehouseOrder.update({
+                where: { id: input.orderId },
+                data: {
+                    statusId: input.waitingForTransportStatusId,
+                    readyAt: now,
+                },
+                include: {
+                    workflowStatus: true,
+                    items: {
+                        include: {
+                            workflowStatus: true,
+                            product: {
+                                select: {
+                                    id: true,
+                                    skuCode: true,
+                                    model: true,
+                                    warehousePosition: true,
+                                    department: {
+                                        select: {
+                                            id: true,
+                                            slug: true,
+                                            name: true,
+                                        },
+                                    },
+                                },
+                            },
+                            pallet: { select: { id: true, name: true } },
+                            package: { select: { id: true, name: true } },
+                        },
+                        orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+                    },
+                    _count: {
+                        select: {
+                            pallets: true,
+                            packages: true,
+                            departmentOrders: {
+                                where: { isArchived: false },
+                            },
+                        },
+                    },
+                },
+            });
         });
     }
 

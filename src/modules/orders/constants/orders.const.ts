@@ -18,6 +18,7 @@ export const orderItemStatusCodes = {
 } as const;
 
 export const laserStatusCodes = {
+    waiting: 'LASER_WAITING',
     cut: 'LASER_CUT',
 } as const;
 
