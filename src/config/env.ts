@@ -20,6 +20,18 @@ const envSchema = z.object({
     SMTP_PASSWORD: z.string().min(1),
     UPLOADS_ROOT_PATH: z.string().min(1).default('public/uploads'),
     BRAKI_API_KEY: z.string().min(1).optional(),
+    BASELINKER_API_URL: z.string().url().default('https://api.baselinker.com/connector.php'),
+    BASELINKER_API_TOKEN: z.string().min(1).optional(),
+    BASELINKER_INVENTORY_ID: z.coerce.number().int().positive().optional(),
+    GLS_WSDL: z.string().min(1).optional(),
+    GLS_LOGIN: z.string().min(1).optional(),
+    GLS_PASSWORD: z.string().min(1).optional(),
+    INPOST_API_URL: z.string().url().optional(),
+    INPOST_TOKEN: z.string().min(1).optional(),
+    INPOST_ORGANIZATION_ID: z.string().min(1).optional(),
+    INPOST_SERVICE: z.string().min(1).default('inpost_courier_standard'),
+    INPOST_LABEL_RETRY_ATTEMPTS: z.coerce.number().int().positive().default(5),
+    INPOST_LABEL_RETRY_DELAY_MS: z.coerce.number().int().positive().default(1000),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);
