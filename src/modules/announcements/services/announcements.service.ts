@@ -36,8 +36,13 @@ export class AnnouncementsService {
     }
 
     async getAnnouncements(user: AppUser): Promise<AnnouncementResponse[]> {
+        const canManageAnnouncements = user.access.modules.some(
+            (access) =>
+                access.moduleSlug === modules.announcements &&
+                hasRequiredAccessLevel(access.accessLevel, accessLevels.manage),
+        );
         const [announcements, reactions, userReactions, comments] = await Promise.all([
-            announcementsRepository.findAnnouncements(user.id),
+            announcementsRepository.findAnnouncements({ userId: user.id, canManageAnnouncements }),
             this.getReactionCounts(),
             announcementsRepository.findUserReactions(user.id),
             announcementsRepository.findComments(),
@@ -55,29 +60,43 @@ export class AnnouncementsService {
             ]);
         });
 
-        return announcements
-            .filter((announcement) => this.isAnnouncementVisibleForUser(announcement, user))
-            .map((announcement) => {
-                const announcementComments = commentsMap.get(announcement.id) || [];
+        return announcements.map((announcement) => {
+            const announcementComments = commentsMap.get(announcement.id) || [];
 
-                return {
-                    ...toAnnouncementWithReadResponse(announcement),
-                    reactions: reactions[announcement.id] || { ...defaultAnnouncementReactionCounts },
-                    userReaction: userReactionMap.get(announcement.id) || null,
-                    comments: announcementComments,
-                    commentsCount: announcementComments.length,
-                };
-            });
+            return {
+                ...toAnnouncementWithReadResponse(announcement),
+                reactions: reactions[announcement.id] || { ...defaultAnnouncementReactionCounts },
+                userReaction: userReactionMap.get(announcement.id) || null,
+                comments: announcementComments,
+                commentsCount: announcementComments.length,
+            };
+        });
     }
 
     async getUnreadCount(user: AppUser): Promise<AnnouncementUnreadCountResponse> {
-        const unreadAnnouncements = await this.getVisibleUnreadAnnouncements(user);
+        const canManageAnnouncements = user.access.modules.some(
+            (access) =>
+                access.moduleSlug === modules.announcements &&
+                hasRequiredAccessLevel(access.accessLevel, accessLevels.manage),
+        );
+        const unreadAnnouncements = await announcementsRepository.findUnreadAnnouncements({
+            userId: user.id,
+            canManageAnnouncements,
+        });
 
         return { count: unreadAnnouncements.length };
     }
 
     async getUnreadAnnouncements(user: AppUser): Promise<AnnouncementResponse[]> {
-        const unreadAnnouncements = await this.getVisibleUnreadAnnouncements(user);
+        const canManageAnnouncements = user.access.modules.some(
+            (access) =>
+                access.moduleSlug === modules.announcements &&
+                hasRequiredAccessLevel(access.accessLevel, accessLevels.manage),
+        );
+        const unreadAnnouncements = await announcementsRepository.findUnreadAnnouncements({
+            userId: user.id,
+            canManageAnnouncements,
+        });
 
         return unreadAnnouncements.map(toAnnouncementResponse);
     }
@@ -127,7 +146,15 @@ export class AnnouncementsService {
     }
 
     async markAllAsRead(user: AppUser): Promise<AnnouncementMarkAllReadResponse> {
-        const unreadAnnouncements = await this.getVisibleUnreadAnnouncements(user);
+        const canManageAnnouncements = user.access.modules.some(
+            (access) =>
+                access.moduleSlug === modules.announcements &&
+                hasRequiredAccessLevel(access.accessLevel, accessLevels.manage),
+        );
+        const unreadAnnouncements = await announcementsRepository.findUnreadAnnouncements({
+            userId: user.id,
+            canManageAnnouncements,
+        });
         if (unreadAnnouncements.length === 0) return { marked: 0 };
 
         await announcementsRepository.markManyAsRead(
@@ -174,34 +201,24 @@ export class AnnouncementsService {
     }
 
     async ensureUserCanSeeAnnouncement(id: number, user: AppUser): Promise<AnnouncementWithAuthor> {
-        const announcement = await this.ensureAnnouncementExists(id);
-        if (this.isAnnouncementVisibleForUser(announcement, user)) return announcement;
-
-        throw new AppError(
-            ErrorNames.FORBIDDEN,
-            403,
-            'Brak dostępu do tego ogłoszenia.',
-        );
-    }
-
-    isAnnouncementVisibleForUser(announcement: Pick<AnnouncementWithAuthor, 'targets'>, user: AppUser): boolean {
         const canManageAnnouncements = user.access.modules.some(
             (access) =>
                 access.moduleSlug === modules.announcements &&
                 hasRequiredAccessLevel(access.accessLevel, accessLevels.manage),
         );
+        const announcement = await announcementsRepository.findVisibleAnnouncementById({
+            id,
+            userId: user.id,
+            canManageAnnouncements,
+        });
+        if (announcement) return announcement;
 
-        if (canManageAnnouncements) return true;
+        await this.ensureAnnouncementExists(id);
 
-        return announcement.targets.length === 0 ||
-            announcement.targets.some((target) => target.userId === user.id);
-    }
-
-    private async getVisibleUnreadAnnouncements(user: AppUser): Promise<AnnouncementWithAuthor[]> {
-        const unreadAnnouncements = await announcementsRepository.findUnreadAnnouncements(user.id);
-
-        return unreadAnnouncements.filter((announcement) =>
-            this.isAnnouncementVisibleForUser(announcement, user),
+        throw new AppError(
+            ErrorNames.FORBIDDEN,
+            403,
+            'Brak dostępu do tego ogłoszenia.',
         );
     }
 

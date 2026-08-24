@@ -59,6 +59,20 @@ export type AnnouncementStatsUser = AppUser & {
     announcementReads: Pick<AnnouncementRead, 'readAt'>[];
 };
 
+function visibleAnnouncementsWhere(input: {
+    userId: number;
+    canManageAnnouncements: boolean;
+}): Prisma.AnnouncementWhereInput {
+    if (input.canManageAnnouncements) return {};
+
+    return {
+        OR: [
+            { targets: { none: {} } },
+            { targets: { some: { userId: input.userId } } },
+        ],
+    };
+}
+
 export class AnnouncementsRepository {
     async findTargets() {
         return prisma.appUser.findMany({
@@ -67,9 +81,13 @@ export class AnnouncementsRepository {
         });
     }
 
-    async findAnnouncements(userId: number): Promise<AnnouncementWithRead[]> {
+    async findAnnouncements(input: {
+        userId: number;
+        canManageAnnouncements: boolean;
+    }): Promise<AnnouncementWithRead[]> {
         return prisma.announcement.findMany({
-            include: announcementWithReadInclude(userId),
+            where: visibleAnnouncementsWhere(input),
+            include: announcementWithReadInclude(input.userId),
             orderBy: { createdAt: 'desc' },
         });
     }
@@ -81,12 +99,30 @@ export class AnnouncementsRepository {
         });
     }
 
-    async findUnreadAnnouncements(userId: number): Promise<AnnouncementWithAuthor[]> {
+    async findVisibleAnnouncementById(input: {
+        id: number;
+        userId: number;
+        canManageAnnouncements: boolean;
+    }): Promise<AnnouncementWithAuthor | null> {
+        return prisma.announcement.findFirst({
+            where: {
+                id: input.id,
+                ...visibleAnnouncementsWhere(input),
+            },
+            include: announcementInclude,
+        });
+    }
+
+    async findUnreadAnnouncements(input: {
+        userId: number;
+        canManageAnnouncements: boolean;
+    }): Promise<AnnouncementWithAuthor[]> {
         return prisma.announcement.findMany({
             where: {
                 reads: {
-                    none: { userId },
+                    none: { userId: input.userId },
                 },
+                ...visibleAnnouncementsWhere(input),
             },
             include: announcementInclude,
             orderBy: { createdAt: 'desc' },
