@@ -19,6 +19,7 @@ const envSchema = z.object({
     SMTP_LOGIN: z.string().min(1),
     SMTP_PASSWORD: z.string().min(1),
     UPLOADS_ROOT_PATH: z.string().min(1).default('public/uploads'),
+    BRAKI_API_KEY: z.string().min(1).optional(),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);

@@ -1,0 +1,247 @@
+import { randomUUID } from 'node:crypto';
+import type { WorkflowStatus } from '@prisma/client';
+import { AppError, ErrorNames } from '../../errors/errors.js';
+import type { AppUser } from '../../types/appUser.types.js';
+import { warehouseItemStatusCodes } from '../orders/constants/orders.const.js';
+import { toStatusResponse } from '../statuses/mappers/status.mapper.js';
+import type { StatusResponse } from '../statuses/types/statuses.response.types.js';
+import {
+    recentShortageDuplicateWindowMs,
+    shortageStatusCodes,
+} from './constants/shortages.const.js';
+import { toShortageResponse } from './mappers/shortage.mapper.js';
+import {
+    ShortagesRepository,
+    type ShortageProduct,
+    type ShortageWithDetails,
+} from './repository/shortages.repository.js';
+import {
+    broadcastShortageArchived,
+    broadcastShortageCreated,
+    broadcastShortageUpdated,
+} from './sockets/shortageSockets.js';
+import type {
+    CreateShortageRequest,
+    GetShortagesQuery,
+    MoveShortageDepartmentRequest,
+    PatchShortageRequest,
+    PatchShortageStatusRequest,
+} from './types/shortages.request.types.js';
+import type { ShortageResponse } from './types/shortages.response.types.js';
+
+const shortagesRepository = new ShortagesRepository();
+
+export class ShortagesService {
+    async getShortages(query: GetShortagesQuery): Promise<ShortageResponse[]> {
+        const shortages = await shortagesRepository.findShortages(query);
+
+        return shortages.map(toShortageResponse);
+    }
+
+    async getShortage(id: number): Promise<ShortageResponse> {
+        const shortage = await this.ensureShortageExists(id);
+
+        return toShortageResponse(shortage);
+    }
+
+    async getStatuses(): Promise<StatusResponse[]> {
+        const statuses = await shortagesRepository.findStatuses();
+
+        return statuses.map(toStatusResponse);
+    }
+
+    async createShortage(input: CreateShortageRequest, user: AppUser | null): Promise<ShortageResponse> {
+        const product = await this.ensureProductExists({
+            productId: input.productId,
+            skuCode: input.skuCode,
+        });
+        const department = await this.ensureDepartmentExists({
+            departmentId: input.departmentId ?? product?.departmentId,
+            departmentSlug: input.departmentSlug,
+        });
+        const status = await this.ensureStatusExists(input.status);
+
+        this.ensureStatusCanBeSetManually(status);
+        await this.ensureLaserExists(input.laserId);
+
+        const skuCode = input.skuCode ?? product?.skuCode ?? null;
+        if (skuCode && !input.allowDuplicate) {
+            await this.ensureNoRecentDuplicate(skuCode);
+        }
+
+        const shortage = await shortagesRepository.createShortage({
+            data: input,
+            departmentId: department.id,
+            product,
+            statusId: status.id,
+            shortageId: `shortage_${Date.now()}_${randomUUID().slice(0, 8)}`,
+            createdBy: user?.username ?? null,
+            cutAt: status.code === shortageStatusCodes.cut ? new Date() : null,
+            finishedAt: status.isTerminal ? new Date() : null,
+        });
+
+        broadcastShortageCreated(shortage.department.slug, shortage.id, user?.id ?? null);
+
+        return toShortageResponse(shortage);
+    }
+
+    async patchShortage(id: number, input: PatchShortageRequest, user: AppUser | null): Promise<ShortageResponse> {
+        const shortage = await this.ensureShortageExists(id);
+        const product = input.productId || input.skuCode
+            ? await this.ensureProductExists({
+                productId: input.productId,
+                skuCode: input.skuCode,
+            })
+            : undefined;
+        const department = input.departmentId || input.departmentSlug
+            ? await this.ensureDepartmentExists(input)
+            : null;
+        const status = input.status
+            ? await this.ensureStatusExists(input.status)
+            : null;
+
+        if (shortage.isArchived) {
+            throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Nie można edytować zarchiwizowanego braku.');
+        }
+
+        if (status) this.ensureStatusCanBeSetManually(status);
+        await this.ensureLaserExists(input.laserId);
+
+        const statusChanged = status && status.code !== shortage.workflowStatus.code;
+        const updatedShortage = await shortagesRepository.updateShortage(id, {
+            ...input,
+            departmentId: department?.id,
+            product,
+            statusId: status?.id,
+            cutAt: statusChanged && status.code === shortageStatusCodes.cut && !shortage.cutAt
+                ? new Date()
+                : undefined,
+            finishedAt: statusChanged
+                ? status.isTerminal ? new Date() : null
+                : undefined,
+        });
+
+        broadcastShortageUpdated(updatedShortage.department.slug, updatedShortage.id, user?.id ?? null);
+
+        return toShortageResponse(updatedShortage);
+    }
+
+    async patchShortageStatus(
+        id: number,
+        input: PatchShortageStatusRequest,
+        user: AppUser | null,
+    ): Promise<ShortageResponse> {
+        return this.patchShortage(id, { status: input.status }, user);
+    }
+
+    async moveShortageDepartment(
+        id: number,
+        input: MoveShortageDepartmentRequest,
+        user: AppUser | null,
+    ): Promise<ShortageResponse> {
+        const shortage = await this.ensureShortageExists(id);
+        const department = await this.ensureDepartmentExists(input);
+
+        if (shortage.departmentId === department.id) {
+            throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Brak jest już w wybranym dziale.');
+        }
+
+        const updatedShortage = await shortagesRepository.moveShortageDepartment(id, department.id);
+
+        broadcastShortageUpdated(updatedShortage.department.slug, updatedShortage.id, user?.id ?? null);
+
+        return toShortageResponse(updatedShortage);
+    }
+
+    async archiveShortage(id: number, user: AppUser | null): Promise<ShortageResponse> {
+        const shortage = await this.ensureShortageExists(id);
+        if (shortage.isArchived) return toShortageResponse(shortage);
+
+        const archivedStatus = await this.ensureStatusExists(shortageStatusCodes.archived);
+        const warehouseReadyStatus = await shortagesRepository.findWarehouseItemStatusByCode(
+            warehouseItemStatusCodes.productionReady,
+        );
+        const archivedShortage = await shortagesRepository.archiveShortage({
+            shortage,
+            archivedStatusId: archivedStatus.id,
+            warehouseItemStatusId: warehouseReadyStatus?.id ?? null,
+        });
+
+        broadcastShortageArchived(archivedShortage.department.slug, archivedShortage.id, user?.id ?? null);
+
+        return toShortageResponse(archivedShortage);
+    }
+
+    private async ensureShortageExists(id: number): Promise<ShortageWithDetails> {
+        const shortage = await shortagesRepository.findShortageById(id);
+        if (shortage) return shortage;
+
+        throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Nie znaleziono braku.');
+    }
+
+    private async ensureDepartmentExists(
+        input: Pick<CreateShortageRequest | MoveShortageDepartmentRequest, 'departmentId' | 'departmentSlug'>,
+    ) {
+        if (!input.departmentId && !input.departmentSlug) {
+            throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Podaj dział braku.');
+        }
+
+        const department = await shortagesRepository.findDepartment(input);
+        if (department) return department;
+
+        throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Nie znaleziono działu.');
+    }
+
+    private async ensureStatusExists(code: string): Promise<WorkflowStatus> {
+        const status = await shortagesRepository.findStatusByCode(code);
+        if (status) return status;
+
+        throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Status braku nie istnieje.');
+    }
+
+    private ensureStatusCanBeSetManually(status: WorkflowStatus): void {
+        if (status.code !== shortageStatusCodes.archived) return;
+
+        throw new AppError(
+            ErrorNames.BAD_REQUEST,
+            400,
+            'Do archiwizacji użyj endpointu archive.',
+        );
+    }
+
+    private async ensureLaserExists(id?: number | null): Promise<void> {
+        if (!id) return;
+
+        const exists = await shortagesRepository.laserExists(id);
+        if (exists) return;
+
+        throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Nie znaleziono lasera.');
+    }
+
+    private async ensureNoRecentDuplicate(skuCode: string): Promise<void> {
+        const updatedAfter = new Date(Date.now() - recentShortageDuplicateWindowMs);
+        const duplicate = await shortagesRepository.findRecentDuplicate(skuCode, updatedAfter);
+        if (!duplicate) return;
+
+        throw new AppError(
+            ErrorNames.CONFLICT,
+            409,
+            'Ten brak został już niedawno dodany.',
+        );
+    }
+
+    private async ensureProductExists(input: { productId?: number; skuCode?: string }): Promise<ShortageProduct | null> {
+        const { productId, skuCode } = input;
+
+        if (productId) {
+            const product = await shortagesRepository.findProductById(productId);
+            if (product) return product;
+
+            throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Nie znaleziono produktu.');
+        }
+
+        if (!skuCode) return null;
+
+        return shortagesRepository.findProductBySkuCode(skuCode);
+    }
+}

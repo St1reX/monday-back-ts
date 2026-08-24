@@ -1,0 +1,294 @@
+import type { Department, Prisma, Product, WorkflowStatus } from '@prisma/client';
+import { prisma } from '../../../config/prisma.js';
+import { warehouseItemStatusScope } from '../../orders/constants/orders.const.js';
+import { shortageStatusCodes, shortageStatusScope } from '../constants/shortages.const.js';
+import type {
+    CreateShortageRequest,
+    GetShortagesQuery,
+    MoveShortageDepartmentRequest,
+    PatchShortageRequest,
+} from '../types/shortages.request.types.js';
+
+const shortageInclude = {
+    department: {
+        select: {
+            id: true,
+            slug: true,
+            name: true,
+            shortcut: true,
+        },
+    },
+    product: {
+        select: {
+            id: true,
+            skuCode: true,
+            model: true,
+            manualDimensions: true,
+            thumbnailPath: true,
+            imagePath: true,
+        },
+    },
+    laser: {
+        select: {
+            id: true,
+            name: true,
+        },
+    },
+    workflowStatus: true,
+} satisfies Prisma.BrakiShortageInclude;
+
+export type ShortageWithDetails = Prisma.BrakiShortageGetPayload<{
+    include: typeof shortageInclude;
+}>;
+
+export type ShortageProduct = Pick<Product, 'id' | 'departmentId' | 'skuCode' | 'model' | 'manualDimensions'>;
+
+export class ShortagesRepository {
+    async findShortages(query: GetShortagesQuery): Promise<ShortageWithDetails[]> {
+        return prisma.brakiShortage.findMany({
+            where: {
+                departmentId: query.departmentId,
+                isArchived: query.isArchived,
+                department: query.departmentSlug
+                    ? {
+                        slug: query.departmentSlug,
+                        active: 1,
+                    }
+                    : undefined,
+                workflowStatus: query.status
+                    ? {
+                        scope: shortageStatusScope,
+                        code: query.status,
+                    }
+                    : undefined,
+            },
+            include: shortageInclude,
+            orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+        });
+    }
+
+    async findShortageById(id: number): Promise<ShortageWithDetails | null> {
+        return prisma.brakiShortage.findUnique({
+            where: { id },
+            include: shortageInclude,
+        });
+    }
+
+    async findStatuses(): Promise<WorkflowStatus[]> {
+        return prisma.workflowStatus.findMany({
+            where: {
+                scope: shortageStatusScope,
+                active: true,
+                departmentId: null,
+                code: { not: shortageStatusCodes.archived },
+            },
+            orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+        });
+    }
+
+    async findStatusByCode(code: string): Promise<WorkflowStatus | null> {
+        return prisma.workflowStatus.findFirst({
+            where: {
+                scope: shortageStatusScope,
+                code,
+                active: true,
+                departmentId: null,
+            },
+        });
+    }
+
+    async findDepartment(
+        input: Pick<CreateShortageRequest | MoveShortageDepartmentRequest, 'departmentId' | 'departmentSlug'>,
+    ): Promise<Department | null> {
+        return prisma.department.findFirst({
+            where: {
+                id: input.departmentId,
+                slug: input.departmentSlug,
+                active: 1,
+            },
+        });
+    }
+
+    async findProductById(id: number): Promise<ShortageProduct | null> {
+        return prisma.product.findUnique({
+            where: { id },
+            select: {
+                id: true,
+                departmentId: true,
+                skuCode: true,
+                model: true,
+                manualDimensions: true,
+            },
+        });
+    }
+
+    async findProductBySkuCode(skuCode: string): Promise<ShortageProduct | null> {
+        return prisma.product.findFirst({
+            where: {
+                skuCode: {
+                    equals: skuCode,
+                    mode: 'insensitive',
+                },
+            },
+            select: {
+                id: true,
+                departmentId: true,
+                skuCode: true,
+                model: true,
+                manualDimensions: true,
+            },
+        });
+    }
+
+    async laserExists(id: number): Promise<boolean> {
+        const laser = await prisma.laser.findUnique({
+            where: { id },
+            select: { id: true },
+        });
+
+        return Boolean(laser);
+    }
+
+    async findRecentDuplicate(skuCode: string, updatedAfter: Date): Promise<ShortageWithDetails | null> {
+        return prisma.brakiShortage.findFirst({
+            where: {
+                skuCode: {
+                    equals: skuCode,
+                    mode: 'insensitive',
+                },
+                OR: [
+                    { isArchived: false },
+                    { archivedAt: { gte: updatedAfter } },
+                    { updatedAt: { gte: updatedAfter } },
+                ],
+            },
+            include: shortageInclude,
+            orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+        });
+    }
+
+    async createShortage(input: {
+        data: CreateShortageRequest;
+        departmentId: number;
+        product: ShortageProduct | null;
+        statusId: number;
+        shortageId: string;
+        createdBy: string | null;
+        cutAt: Date | null;
+        finishedAt: Date | null;
+    }): Promise<ShortageWithDetails> {
+        const shortage = await prisma.brakiShortage.create({
+            data: {
+                departmentId: input.departmentId,
+                productId: input.product?.id ?? input.data.productId ?? null,
+                laserId: input.data.laserId ?? null,
+                sourceWarehouseOrderId: input.data.sourceWarehouseOrderId ?? null,
+                sourceWarehouseOrderItemId: input.data.sourceWarehouseOrderItemId ?? null,
+                shortageId: input.shortageId,
+                productName: input.data.productName ?? input.product?.model ?? null,
+                skuCode: input.data.skuCode ?? input.product?.skuCode ?? null,
+                dimension: input.data.dimension ?? input.product?.manualDimensions ?? null,
+                quantity: input.data.quantity,
+                reason: input.data.reason ?? null,
+                imagePath: input.data.imagePath ?? null,
+                source: input.data.source ?? null,
+                orderId: input.data.orderId ?? input.shortageId,
+                timestamp: new Date().toISOString(),
+                createdBy: input.createdBy,
+                createdByNick: input.createdBy,
+                statusId: input.statusId,
+                cutAt: input.cutAt,
+                finishedAt: input.finishedAt,
+            },
+            select: { id: true },
+        });
+
+        return prisma.brakiShortage.findUniqueOrThrow({
+            where: { id: shortage.id },
+            include: shortageInclude,
+        });
+    }
+
+    async updateShortage(id: number, input: PatchShortageRequest & {
+        departmentId?: number;
+        product?: ShortageProduct | null;
+        statusId?: number;
+        cutAt?: Date | null;
+        finishedAt?: Date | null;
+    }): Promise<ShortageWithDetails> {
+        return prisma.brakiShortage.update({
+            where: { id },
+            data: {
+                departmentId: input.departmentId,
+                productId: input.product?.id ?? input.productId,
+                laserId: input.laserId,
+                sourceWarehouseOrderId: input.sourceWarehouseOrderId,
+                sourceWarehouseOrderItemId: input.sourceWarehouseOrderItemId,
+                productName: input.productName ?? input.product?.model,
+                skuCode: input.skuCode ?? input.product?.skuCode,
+                dimension: input.dimension ?? input.product?.manualDimensions,
+                quantity: input.quantity,
+                reason: input.reason,
+                imagePath: input.imagePath,
+                source: input.source,
+                orderId: input.orderId,
+                statusId: input.statusId,
+                cutAt: input.cutAt,
+                finishedAt: input.finishedAt,
+            },
+            include: shortageInclude,
+        });
+    }
+
+    async moveShortageDepartment(id: number, departmentId: number): Promise<ShortageWithDetails> {
+        return prisma.brakiShortage.update({
+            where: { id },
+            data: { departmentId },
+            include: shortageInclude,
+        });
+    }
+
+    async findWarehouseItemStatusByCode(code: string): Promise<WorkflowStatus | null> {
+        return prisma.workflowStatus.findFirst({
+            where: {
+                scope: warehouseItemStatusScope,
+                code,
+                active: true,
+                departmentId: null,
+            },
+        });
+    }
+
+    async archiveShortage(input: {
+        shortage: ShortageWithDetails;
+        archivedStatusId: number;
+        warehouseItemStatusId: number | null;
+    }): Promise<ShortageWithDetails> {
+        const now = new Date();
+
+        return prisma.$transaction(async (transaction) => {
+            await transaction.brakiShortage.update({
+                where: { id: input.shortage.id },
+                data: {
+                    isArchived: true,
+                    statusId: input.archivedStatusId,
+                    archivedAt: now,
+                    finishedAt: now,
+                    cutAt: input.shortage.cutAt ?? now,
+                },
+            });
+
+            if (input.shortage.sourceWarehouseOrderItemId && input.warehouseItemStatusId) {
+                await transaction.warehouseOrderItem.update({
+                    where: { id: input.shortage.sourceWarehouseOrderItemId },
+                    data: { statusId: input.warehouseItemStatusId },
+                });
+            }
+
+            return transaction.brakiShortage.findUniqueOrThrow({
+                where: { id: input.shortage.id },
+                include: shortageInclude,
+            });
+        });
+    }
+}

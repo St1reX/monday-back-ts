@@ -1,0 +1,35 @@
+import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
+import type { ShortageWithDetails } from '../repository/shortages.repository.js';
+import type { ShortageResponse } from '../types/shortages.response.types.js';
+
+export function toShortageResponse(shortage: ShortageWithDetails): ShortageResponse {
+    return {
+        id: shortage.id,
+        shortageId: shortage.shortageId,
+        departmentId: shortage.departmentId,
+        department: shortage.department,
+        productId: shortage.productId,
+        product: shortage.product,
+        laserId: shortage.laserId,
+        laser: shortage.laser,
+        sourceWarehouseOrderId: shortage.sourceWarehouseOrderId,
+        sourceWarehouseOrderItemId: shortage.sourceWarehouseOrderItemId,
+        productName: shortage.productName,
+        skuCode: shortage.skuCode,
+        dimension: shortage.dimension,
+        quantity: shortage.quantity,
+        reason: shortage.reason,
+        imagePath: shortage.imagePath,
+        source: shortage.source,
+        orderId: shortage.orderId,
+        timestamp: shortage.timestamp,
+        createdBy: shortage.createdBy,
+        createdByNick: shortage.createdByNick,
+        status: toStatusResponse(shortage.workflowStatus),
+        isArchived: shortage.isArchived,
+        cutAt: shortage.cutAt?.toISOString() || null,
+        finishedAt: shortage.finishedAt?.toISOString() || null,
+        archivedAt: shortage.archivedAt?.toISOString() || null,
+        updatedAt: shortage.updatedAt.toISOString(),
+    };
+}
