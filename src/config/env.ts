@@ -20,6 +20,7 @@ const envSchema = z.object({
     SMTP_PASSWORD: z.string().min(1),
     UPLOADS_ROOT_PATH: z.string().min(1).default('public/uploads'),
     BRAKI_API_KEY: z.string().min(1).optional(),
+    MAGAZYN_API_KEY: z.string().min(1).optional(),
     BASELINKER_API_URL: z.string().url().default('https://api.baselinker.com/connector.php'),
     BASELINKER_API_TOKEN: z.string().min(1).optional(),
     BASELINKER_INVENTORY_ID: z.coerce.number().int().positive().optional(),
