@@ -1,4 +1,6 @@
 export const orderStatusScope = 'department_order';
+export const orderItemStatusScope = 'department_item';
+export const laserStatusScope = 'laser';
 
 export const orderStatusCodes = {
     active: 'ACTIVE',

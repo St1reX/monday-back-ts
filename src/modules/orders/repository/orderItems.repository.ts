@@ -1,0 +1,203 @@
+import type { Prisma, Product, WorkflowStatus } from '@prisma/client';
+import { prisma } from '../../../config/prisma.js';
+import {
+    laserStatusScope,
+    orderItemStatusScope,
+} from '../constants/orders.const.js';
+import type {
+    CreateOrderItemRequest,
+    GetOrderItemStatusesQuery,
+    PatchOrderItemRequest,
+} from '../types/orderItems.request.types.js';
+
+const orderItemInclude = {
+    product: {
+        select: {
+            id: true,
+            skuCode: true,
+            model: true,
+            imagePath: true,
+            thumbnailPath: true,
+        },
+    },
+    laser: {
+        select: {
+            id: true,
+            name: true,
+        },
+    },
+    workflowStatus: true,
+    laserWorkflowStatus: true,
+    finishedBy: {
+        select: {
+            id: true,
+            username: true,
+        },
+    },
+} satisfies Prisma.OrderItemInclude;
+
+export type OrderItemWithDetails = Prisma.OrderItemGetPayload<{
+    include: typeof orderItemInclude;
+}>;
+
+type PatchOrderItemData = PatchOrderItemRequest & {
+    statusId?: number | null;
+    laserStatusId?: number;
+    finishedById?: number | null;
+};
+
+export class OrderItemsRepository {
+    async findItems(orderId: number): Promise<OrderItemWithDetails[]> {
+        return prisma.orderItem.findMany({
+            where: { orderId },
+            include: orderItemInclude,
+            orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+        });
+    }
+
+    async findItemById(orderId: number, itemId: number): Promise<OrderItemWithDetails | null> {
+        return prisma.orderItem.findFirst({
+            where: {
+                id: itemId,
+                orderId,
+            },
+            include: orderItemInclude,
+        });
+    }
+
+    async findStatuses(query: GetOrderItemStatusesQuery): Promise<WorkflowStatus[]> {
+        return prisma.workflowStatus.findMany({
+            where: {
+                scope: orderItemStatusScope,
+                active: true,
+                OR: query.departmentId
+                    ? [{ departmentId: query.departmentId }, { departmentId: null }]
+                    : [{ departmentId: null }],
+            },
+            orderBy: [{ departmentId: 'asc' }, { sortOrder: 'asc' }, { id: 'asc' }],
+        });
+    }
+
+    async findLaserStatuses(): Promise<WorkflowStatus[]> {
+        return prisma.workflowStatus.findMany({
+            where: {
+                scope: laserStatusScope,
+                active: true,
+                departmentId: null,
+            },
+            orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+        });
+    }
+
+    async findStatusByCode(code: string, departmentId: number): Promise<WorkflowStatus | null> {
+        const departmentStatus = await prisma.workflowStatus.findFirst({
+            where: {
+                scope: orderItemStatusScope,
+                code,
+                active: true,
+                departmentId,
+            },
+        });
+
+        if (departmentStatus) return departmentStatus;
+
+        return prisma.workflowStatus.findFirst({
+            where: {
+                scope: orderItemStatusScope,
+                code,
+                active: true,
+                departmentId: null,
+            },
+        });
+    }
+
+    async findLaserStatusByCode(code: string): Promise<WorkflowStatus | null> {
+        return prisma.workflowStatus.findFirst({
+            where: {
+                scope: laserStatusScope,
+                code,
+                active: true,
+                departmentId: null,
+            },
+        });
+    }
+
+    async findOrderDepartmentId(orderId: number): Promise<{ departmentId: number } | null> {
+        return prisma.order.findUnique({
+            where: { id: orderId },
+            select: { departmentId: true },
+        });
+    }
+
+    async findProductById(id: number): Promise<Pick<Product, 'id' | 'departmentId'> | null> {
+        return prisma.product.findUnique({
+            where: { id },
+            select: {
+                id: true,
+                departmentId: true,
+            },
+        });
+    }
+
+    async laserExists(id: number): Promise<boolean> {
+        const laser = await prisma.laser.findFirst({
+            where: {
+                id,
+                active: true,
+            },
+            select: { id: true },
+        });
+
+        return Boolean(laser);
+    }
+
+    async createItem(
+        orderId: number,
+        input: CreateOrderItemRequest,
+        statusId: number,
+        laserStatusId: number,
+        finishedById: number | null,
+    ): Promise<OrderItemWithDetails> {
+        return prisma.orderItem.create({
+            data: {
+                orderId,
+                productId: input.productId,
+                laserId: input.laserId ?? null,
+                statusId,
+                laserStatusId,
+                quantity: input.quantity,
+                notes: input.notes ?? null,
+                sortOrder: input.sortOrder ?? null,
+                cutAt: input.cutAt ?? null,
+                finishedAt: input.finishedAt ?? null,
+                finishedById,
+            },
+            include: orderItemInclude,
+        });
+    }
+
+    async updateItem(orderId: number, itemId: number, input: PatchOrderItemData): Promise<OrderItemWithDetails> {
+        return prisma.orderItem.update({
+            where: { id: itemId, orderId },
+            data: {
+                productId: input.productId,
+                laserId: input.laserId,
+                statusId: input.statusId,
+                laserStatusId: input.laserStatusId,
+                quantity: input.quantity,
+                notes: input.notes,
+                sortOrder: input.sortOrder,
+                cutAt: input.cutAt,
+                finishedAt: input.finishedAt,
+                finishedById: input.finishedById,
+            },
+            include: orderItemInclude,
+        });
+    }
+
+    async deleteItem(orderId: number, itemId: number): Promise<void> {
+        await prisma.orderItem.delete({
+            where: { id: itemId, orderId },
+        });
+    }
+}

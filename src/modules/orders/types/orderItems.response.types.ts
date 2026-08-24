@@ -1,0 +1,42 @@
+import type { StatusResponse } from '../../statuses/types/statuses.response.types.js';
+
+export type OrderItemProductResponse = {
+    id: number;
+    skuCode: string;
+    model: string;
+    imagePath: string | null;
+    thumbnailPath: string | null;
+};
+
+export type OrderItemLaserResponse = {
+    id: number;
+    name: string;
+};
+
+export type OrderItemResponse = {
+    id: number;
+    orderId: number;
+    productId: number;
+    product: OrderItemProductResponse;
+    palletId: number | null;
+    laserId: number | null;
+    laser: OrderItemLaserResponse | null;
+    sourceWarehouseOrderItemId: number | null;
+    status: StatusResponse | null;
+    laserStatus: StatusResponse;
+    quantity: number;
+    notes: string | null;
+    sortOrder: number | null;
+    cutAt: string | null;
+    finishedAt: string | null;
+    finishedBy: {
+        id: number;
+        username: string;
+    } | null;
+    createdAt: string;
+    updatedAt: string;
+};
+
+export type DeleteOrderItemResponse = {
+    message: string;
+};

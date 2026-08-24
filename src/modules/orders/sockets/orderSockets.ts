@@ -1,11 +1,5 @@
 import { socketClient } from '../../../sockets/socketClientInstance.js';
-
-const orderSocketPages = [
-    'orders',
-    'orders-menu',
-    'warehouse',
-    'warehouse-menu',
-];
+import { orderSocketPages } from './orderSocketPages.js';
 
 export function broadcastOrderCreated(orderId: number, createdBy: number): void {
     socketClient?.broadcastToPages(orderSocketPages, 'orders_order_created', { orderId, createdBy });
