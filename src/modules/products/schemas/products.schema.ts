@@ -1,60 +1,47 @@
 import { z } from 'zod';
-
-const optionalTextSchema = z.preprocess((value) => {
-    if (value === null || value === undefined) return null;
-
-    const text = String(value).trim();
-
-    return text || null;
-}, z.string().min(1).nullable());
-
-const optionalNumberSchema = z.preprocess((value) => {
-    if (value === null || value === undefined || value === '') return null;
-
-    return value;
-}, z.coerce.number().finite().nullable());
-
-const optionalIntSchema = z.preprocess((value) => {
-    if (value === null || value === undefined || value === '') return null;
-
-    return value;
-}, z.coerce.number().int().min(0).nullable());
+import {
+    nonEmptyStringSchema,
+    nullableNonNegativeIntSchema,
+    nullableNumberSchema,
+    nullableTextSchema,
+    positiveIntSchema,
+} from '../../../shared/schemas/common.schema.js';
 
 export const productIdSchema = z.object({
-    id: z.coerce.number().int().positive(),
+    id: positiveIntSchema,
 });
 
 export const getProductsQuerySchema = z.object({
-    departmentId: z.coerce.number().int().positive().optional(),
+    departmentId: positiveIntSchema.optional(),
     departmentSlug: z.string().trim().toLowerCase().min(1).optional(),
-    search: z.string().trim().min(1).optional(),
+    search: nonEmptyStringSchema.optional(),
 });
 
 export const addProductSchema = z.object({
-    departmentId: z.coerce.number().int().positive(),
-    skuCode: z.string().trim().min(1),
-    model: z.string().trim().min(1),
-    manualDimensions: optionalTextSchema.optional(),
-    manufacturing: optionalTextSchema.optional(),
-    heightCm: optionalNumberSchema.optional(),
-    lengthCm: optionalNumberSchema.optional(),
-    widthCm: optionalNumberSchema.optional(),
-    warehousePosition: optionalTextSchema.optional(),
-    moq: optionalIntSchema.optional(),
-    minStock: optionalIntSchema.optional(),
-    maxStock: optionalIntSchema.optional(),
-    thumbnailPath: optionalTextSchema.optional(),
-    imagePath: optionalTextSchema.optional(),
-    weightKg: optionalNumberSchema.optional(),
-    assignedToId: z.coerce.number().int().positive().nullable().optional(),
+    departmentId: positiveIntSchema,
+    skuCode: nonEmptyStringSchema,
+    model: nonEmptyStringSchema,
+    manualDimensions: nullableTextSchema.optional(),
+    manufacturing: nullableTextSchema.optional(),
+    heightCm: nullableNumberSchema.optional(),
+    lengthCm: nullableNumberSchema.optional(),
+    widthCm: nullableNumberSchema.optional(),
+    warehousePosition: nullableTextSchema.optional(),
+    moq: nullableNonNegativeIntSchema.optional(),
+    minStock: nullableNonNegativeIntSchema.optional(),
+    maxStock: nullableNonNegativeIntSchema.optional(),
+    thumbnailPath: nullableTextSchema.optional(),
+    imagePath: nullableTextSchema.optional(),
+    weightKg: nullableNumberSchema.optional(),
+    assignedToId: positiveIntSchema.nullable().optional(),
 });
 
 export const patchProductSchema = addProductSchema.partial();
 
 export const setProductAssignmentSchema = z.object({
-    assignedToId: z.coerce.number().int().positive().nullable(),
+    assignedToId: positiveIntSchema.nullable(),
 });
 
 export const productFileIdSchema = z.object({
-    fileId: z.coerce.number().int().positive(),
+    fileId: positiveIntSchema,
 });

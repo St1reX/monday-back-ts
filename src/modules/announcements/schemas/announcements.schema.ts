@@ -1,19 +1,20 @@
 import { z } from 'zod';
+import { nonEmptyStringSchema, positiveIntSchema } from '../../../shared/schemas/common.schema.js';
 import { announcementReactions } from '../constants/announcements.const.js';
 
 export const announcementIdSchema = z.object({
-    id: z.coerce.number().int().positive(),
+    id: positiveIntSchema,
 });
 
 export const announcementSchema = z.object({
-    title: z.string().trim().min(1),
-    content: z.string().trim().min(1),
-    targetUserIds: z.array(z.coerce.number().int().positive()).optional().default([]),
+    title: nonEmptyStringSchema,
+    content: nonEmptyStringSchema,
+    targetUserIds: z.array(positiveIntSchema).optional().default([]),
 });
 
 export const addAnnouncementCommentSchema = z.object({
-    comment: z.string().trim().min(1).max(1000),
-    parentCommentId: z.coerce.number().int().positive().nullable().optional(),
+    comment: nonEmptyStringSchema.max(1000),
+    parentCommentId: positiveIntSchema.nullable().optional(),
 });
 
 export const toggleAnnouncementReactionSchema = z.object({

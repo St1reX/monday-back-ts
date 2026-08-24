@@ -6,7 +6,7 @@ import type {
 } from '../types/announcements.response.types.js';
 
 const announcementListSocketPages = [
-    'auth-widget',
+    'global-widget',
 ];
 
 const announcementDetailsSocketPages = [

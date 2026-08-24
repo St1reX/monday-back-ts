@@ -5,7 +5,7 @@ const warehouseOrderSocketPages = [
     'warehouse-order-detail',
     'warehouse-pallets',
     'warehouse-packages',
-    'auth-widget',
+    'global-widget',
 ];
 
 export function broadcastWarehouseOrderCreated(orderId: number, createdBy: number | null): void {

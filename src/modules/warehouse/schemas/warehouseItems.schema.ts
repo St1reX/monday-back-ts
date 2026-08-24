@@ -1,20 +1,25 @@
 import { z } from 'zod';
+import {
+    nonEmptyStringSchema,
+    positiveIntSchema,
+    requestBooleanSchema,
+} from '../../../shared/schemas/common.schema.js';
 
 export const warehouseItemParamsSchema = z.object({
-    id: z.coerce.number().int().positive(),
-    itemId: z.coerce.number().int().positive(),
+    id: positiveIntSchema,
+    itemId: positiveIntSchema,
 });
 
 export const patchWarehouseItemStatusSchema = z.object({
-    status: z.string().trim().min(1),
-    quantity: z.coerce.number().int().positive().optional(),
-    errorReason: z.string().trim().min(1).optional(),
+    status: nonEmptyStringSchema,
+    quantity: positiveIntSchema.optional(),
+    errorReason: nonEmptyStringSchema.optional(),
 });
 
 export const sendWarehouseErrorItemToDepartmentSchema = z.object({
-    createIfMissing: z.coerce.boolean().optional().default(false),
+    createIfMissing: requestBooleanSchema.optional().default(false),
 });
 
 export const addWarehouseErrorItemToPalletSchema = z.object({
-    palletId: z.coerce.number().int().positive(),
+    palletId: positiveIntSchema,
 });

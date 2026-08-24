@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { SheetRollMachine } from '@prisma/client';
+import { nonEmptyStringSchema, positiveIntSchema } from '../../../shared/schemas/common.schema.js';
 
 const requiredNumberSchema = z.preprocess((value) => {
     if (value === null || value === undefined || value === '') return undefined;
@@ -23,34 +24,34 @@ const dateSchema = z.preprocess((value) => {
 }, z.date());
 
 const idSchema = z.object({
-    id: z.coerce.number().int().positive(),
+    id: positiveIntSchema,
 });
 
 export const addRollSchema = z.object({
-    number: z.string().trim().min(1),
+    number: nonEmptyStringSchema,
     receivedDate: dateSchema,
     weight: requiredNumberSchema,
     width: requiredNumberSchema,
     thickness: requiredNumberSchema,
-    grade: z.string().trim().min(1).nullable().optional(),
+    grade: nonEmptyStringSchema.nullable().optional(),
     hardness: requiredNumberSchema,
-    laserId: z.coerce.number().int().positive(),
+    laserId: positiveIntSchema,
 });
 
 export const patchRollSchema = z.object({
-    number: z.string().trim().min(1).optional(),
+    number: nonEmptyStringSchema.optional(),
     receivedDate: dateSchema.optional(),
     weight: optionalNumberSchema,
     width: optionalNumberSchema,
     thickness: optionalNumberSchema,
-    grade: z.string().trim().min(1).nullable().optional(),
+    grade: nonEmptyStringSchema.nullable().optional(),
     hardness: optionalNumberSchema,
-    laserId: z.coerce.number().int().positive().optional(),
+    laserId: positiveIntSchema.optional(),
 });
 
 export const installRollSchema = z.object({
     machine: z.enum(SheetRollMachine),
-    installDate: z.string().trim().min(1),
+    installDate: nonEmptyStringSchema,
     isPartial: z.boolean().default(false),
     partialWeight: optionalNumberSchema,
 });

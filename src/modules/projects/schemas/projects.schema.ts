@@ -1,39 +1,37 @@
 import { z } from 'zod';
+import { nonEmptyPatchSchema, nonEmptyStringSchema, positiveIntSchema } from '../../../shared/schemas/common.schema.js';
 
 export const projectTaskIdSchema = z.object({
-    id: z.string().trim().min(1),
+    id: nonEmptyStringSchema,
 });
 
 export const projectTaskCommentIdSchema = z.object({
-    commentId: z.coerce.number().int().positive(),
+    commentId: positiveIntSchema,
 });
 
 export const projectTaskAssigneeIdSchema = z.object({
-    userId: z.coerce.number().int().positive(),
+    userId: positiveIntSchema,
 });
 
 export const getProjectTasksQuerySchema = z.object({
-    category: z.string().trim().min(1).optional(),
-    status: z.string().trim().min(1).optional(),
+    category: nonEmptyStringSchema.optional(),
+    status: nonEmptyStringSchema.optional(),
 });
 
 export const createProjectTaskSchema = z.object({
-    title: z.string().trim().min(1),
+    title: nonEmptyStringSchema,
     description: z.string().trim().optional(),
-    categoryId: z.string().trim().min(1).nullable().optional(),
-    status: z.string().trim().min(1).optional(),
-    assignees: z.array(z.coerce.number().int().positive()).optional(),
+    categoryId: nonEmptyStringSchema.nullable().optional(),
+    status: nonEmptyStringSchema.optional(),
+    assignees: z.array(positiveIntSchema).optional(),
 });
 
-export const patchProjectTaskSchema = createProjectTaskSchema.partial().refine(
-    (input) => Object.keys(input).length > 0,
-    { message: 'Brak pól do aktualizacji.' },
-);
+export const patchProjectTaskSchema = nonEmptyPatchSchema(createProjectTaskSchema, 'Brak pól do aktualizacji.');
 
 export const addProjectCommentSchema = z.object({
-    comment: z.string().trim().min(1),
+    comment: nonEmptyStringSchema,
 });
 
 export const assignProjectTaskSchema = z.object({
-    userId: z.coerce.number().int().positive(),
+    userId: positiveIntSchema,
 });

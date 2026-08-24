@@ -1,31 +1,32 @@
 import { z } from 'zod';
+import { nonEmptyStringSchema, positiveIntSchema } from '../../../shared/schemas/common.schema.js';
 import { printJobStatusCodes, printSizes } from '../constants/printJobs.const.js';
 
 export const printClientIdSchema = z.object({
-    clientId: z.coerce.number().int().positive(),
+    clientId: positiveIntSchema,
 });
 
 export const printJobIdSchema = z.object({
-    jobId: z.coerce.number().int().positive(),
+    jobId: positiveIntSchema,
 });
 
 export const listPrintJobsQuerySchema = z.object({
-    departmentId: z.coerce.number().int().positive().optional(),
-    clientId: z.coerce.number().int().positive().optional(),
+    departmentId: positiveIntSchema.optional(),
+    clientId: positiveIntSchema.optional(),
 });
 
 export const createPrintClientSchema = z.object({
-    departmentId: z.coerce.number().int().positive(),
-    name: z.string().trim().min(1).optional(),
+    departmentId: positiveIntSchema,
+    name: nonEmptyStringSchema.optional(),
 });
 
 export const createPrintJobSchema = z.object({
-    departmentId: z.coerce.number().int().positive(),
-    printClientId: z.coerce.number().int().positive(),
-    skuCode: z.string().trim().min(1).nullable().optional(),
-    quantity: z.coerce.number().int().positive().optional(),
-    productName: z.string().trim().min(1).nullable().optional(),
-    filePath: z.string().trim().min(1).nullable().optional(),
+    departmentId: positiveIntSchema,
+    printClientId: positiveIntSchema,
+    skuCode: nonEmptyStringSchema.nullable().optional(),
+    quantity: positiveIntSchema.optional(),
+    productName: nonEmptyStringSchema.nullable().optional(),
+    filePath: nonEmptyStringSchema.nullable().optional(),
     isColor: z.union([
         z.boolean(),
         z.coerce.number().int(),

@@ -1,14 +1,15 @@
 import { z } from 'zod';
+import { nonEmptyStringSchema, nonNegativeIntSchema, positiveIntSchema } from '../../../shared/schemas/common.schema.js';
 
 export const laserIdSchema = z.object({
-    id: z.coerce.number().int().positive(),
+    id: positiveIntSchema,
 });
 
 export const addLaserSchema = z.object({
-    name: z.string().trim().min(1),
-    description: z.string().trim().min(1).nullable().optional(),
+    name: nonEmptyStringSchema,
+    description: nonEmptyStringSchema.nullable().optional(),
     active: z.boolean().optional(),
-    sortOrder: z.coerce.number().int().min(0).optional(),
+    sortOrder: nonNegativeIntSchema.optional(),
 });
 
 export const patchLaserSchema = addLaserSchema.partial();

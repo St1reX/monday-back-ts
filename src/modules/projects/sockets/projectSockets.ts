@@ -4,7 +4,7 @@ const projectSocketPages = [
     'projects',
     'admin-projects',
     'tickets-widget',
-    'auth-widget',
+    'global-widget',
 ];
 
 export function broadcastProjectTaskCreated(taskId: string, createdBy: number): void {

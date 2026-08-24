@@ -4,7 +4,7 @@ function shortagePages(departmentSlug: string): string[] {
     return [
         `${departmentSlug}-braki`,
         'all-braki',
-        'auth-widget',
+        'global-widget',
         'laser',
     ];
 }

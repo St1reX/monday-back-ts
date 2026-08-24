@@ -4,7 +4,7 @@ const warehousePackageSocketPages = [
     'warehouse-menu',
     'warehouse-order-detail',
     'warehouse-packages',
-    'auth-widget',
+    'global-widget',
 ];
 
 export function broadcastWarehousePackageChanged(orderId: number, changedBy: number | null): void {

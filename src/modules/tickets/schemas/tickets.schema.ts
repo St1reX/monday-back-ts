@@ -1,19 +1,20 @@
 import { z } from 'zod';
+import { nonEmptyStringSchema, positiveIntSchema } from '../../../shared/schemas/common.schema.js';
 
 export const ticketIdSchema = z.object({
-    id: z.string().trim().min(1),
+    id: nonEmptyStringSchema,
 });
 
 export const createTicketSchema = z.object({
-    title: z.string().trim().min(1),
-    description: z.string().trim().min(1),
-    departmentId: z.coerce.number().int().positive().optional(),
+    title: nonEmptyStringSchema,
+    description: nonEmptyStringSchema,
+    departmentId: positiveIntSchema.optional(),
 });
 
 export const addTicketMessageSchema = z.object({
-    text: z.string().trim().min(1),
+    text: nonEmptyStringSchema,
 });
 
 export const patchTicketStatusSchema = z.object({
-    status: z.string().trim().min(1),
+    status: nonEmptyStringSchema,
 });

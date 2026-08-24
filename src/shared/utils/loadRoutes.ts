@@ -7,6 +7,77 @@ import { toKebabCase } from './stringUtils.js';
 
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
 
+type RouteLayer = {
+    route?: {
+        methods: Record<string, boolean>;
+        path: string;
+        stack?: RouteLayer[];
+    };
+    name?: string;
+    regexp?: RegExp & {
+        fast_slash?: boolean;
+        fast_star?: boolean;
+    };
+    keys?: Array<{ name: string }>;
+    handle?: {
+        stack?: RouteLayer[];
+    };
+};
+
+function getRoutePath(file: string, modulesPath: string): string {
+    const [moduleName] = path.relative(modulesPath, file).split(path.sep);
+
+    if (!moduleName) {
+        throw new Error(`Invalid module route path: ${file}`);
+    }
+
+    return toKebabCase(moduleName);
+}
+
+function getLayerPath(layer: RouteLayer): string {
+    if (!layer.regexp || layer.regexp.fast_slash) return '';
+
+    const keys = [...(layer.keys || [])];
+    const routePath = layer.regexp.source
+        .replace(/^\^\\\//, '/')
+        .replace(/\\\/\?\(\?=\\\/\|\$\)$/, '')
+        .replace(/\\\//g, '/')
+        .replace(/\(\?:\(\[\^\/]\+\?\)\)/g, () => {
+            const key = keys.shift();
+
+            return key ? `:${key.name}` : '';
+        });
+
+    return routePath.startsWith('/') ? routePath : `/${routePath}`;
+}
+
+function joinUrlPath(...parts: string[]): string {
+    const urlPath = parts
+        .flatMap((part) => part.split('/'))
+        .filter(Boolean)
+        .join('/');
+
+    return `/${urlPath}`;
+}
+
+function logRoutes(layers: RouteLayer[], routePath: string, parentPath = ''): void {
+    layers.forEach((layer) => {
+        if (layer.route) {
+            const methods = Object.keys(layer.route.methods)
+                .map((method) => `[${method.toUpperCase()}]`)
+                .join(', ');
+            const fullPath = joinUrlPath(routePath, parentPath, layer.route.path);
+
+            appLogger.info(`Registering ${methods} ${fullPath}`);
+            return;
+        }
+
+        if (layer.name === 'router' && layer.handle?.stack) {
+            logRoutes(layer.handle.stack, routePath, `${parentPath}${getLayerPath(layer)}`);
+        }
+    });
+}
+
 export async function loadRoutes(app: Express) {
     const modulesPath = path.resolve(currentDir, '../../modules');
     const routeFiles = await fg('**/**.routes.{ts,js}', {
@@ -19,29 +90,13 @@ export async function loadRoutes(app: Express) {
             const moduleRoutes = await import(pathToFileURL(file).href);
 
             if (moduleRoutes.default) {
-                let routePath = path
-                    .relative(modulesPath, path.dirname(file))
-                    .split(path.sep)
-                    .join('/');
+                const routePath = getRoutePath(file, modulesPath);
                 const router = moduleRoutes.default;
 
                 if (!router.stack || router.stack.length === 0) continue;
 
-                routePath = toKebabCase(routePath);
-
                 app.use(`/${routePath}`, router);
-
-                router.stack.forEach((layer: { route?: { methods: Record<string, boolean>; path: string } }) => {
-                    if (layer.route) {
-                        const methods = Object.keys(layer.route.methods)
-                            .map((method) => `[${method.toUpperCase()}]`)
-                            .join(', ');
-                        const fullPath = path
-                            .join('/', routePath, layer.route.path)
-                            .replace(/\/$/, '');
-                        appLogger.info(`Registering ${methods} ${fullPath}`);
-                    }
-                });
+                logRoutes(router.stack, routePath);
 
                 appLogger.info('--------------------------------------------------------');
             }
