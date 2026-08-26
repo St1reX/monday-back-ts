@@ -1,22 +1,21 @@
 import type { NextFunction, Request, Response } from 'express';
 import { AppError, ErrorNames } from '../../errors/errors.js';
-import {
-    accessLevels,
-    hasRequiredAccessLevel,
-    type AccessLevel,
-} from '../../shared/constants/accessLevels.js';
-import { allDepartments } from '../../shared/constants/departments.js';
+import type { AccessLevel } from '../../shared/constants/accessLevels.js';
 import type { DepartmentSlug } from '../../shared/constants/departments.js';
 import type { ModuleSlug } from '../../shared/constants/modules.js';
+import {
+    hasDepartmentAccess,
+    hasModuleAccess,
+} from '../../shared/access/access.service.js';
 import { getApiKeyFromRequest } from '../../shared/utils/getApiKeyFromRequest.js';
 
-type ModuleAccessRequirement = {
+type MiddlewareModuleAccessRequirement = {
     module: ModuleSlug;
     level?: AccessLevel;
     department?: DepartmentSlug;
 };
 
-type DepartmentAccessRequirement = {
+type MiddlewareDepartmentAccessRequirement = {
     department: DepartmentSlug;
     level?: AccessLevel;
 };
@@ -28,7 +27,7 @@ function requireAuthenticatedUser(req: Request) {
     throw new AppError(ErrorNames.UNAUTHORIZED, 401, 'Zaloguj się, aby kontynuować.');
 }
 
-export function requireDepartment(requirements: DepartmentAccessRequirement[]) {
+export function requireDepartment(requirements: MiddlewareDepartmentAccessRequirement[]) {
     return (req: Request, _res: Response, next: NextFunction) => {
         try {
             const user = requireAuthenticatedUser(req);
@@ -47,7 +46,7 @@ export function requireDepartment(requirements: DepartmentAccessRequirement[]) {
     };
 }
 
-export function requireModule(requirements: ModuleAccessRequirement[]) {
+export function requireModule(requirements: MiddlewareModuleAccessRequirement[]) {
     return (req: Request, _res: Response, next: NextFunction) => {
         try {
             const user = requireAuthenticatedUser(req);
@@ -66,7 +65,7 @@ export function requireModule(requirements: ModuleAccessRequirement[]) {
     };
 }
 
-export function requireModuleOrEnvApiKey(requirements: ModuleAccessRequirement[], apiKeys: string[]) {
+export function requireModuleOrEnvApiKey(requirements: MiddlewareModuleAccessRequirement[], apiKeys: string[]) {
     return (req: Request, _res: Response, next: NextFunction) => {
         try {
             const user = req.session.user;
@@ -96,7 +95,7 @@ export function requireModuleOrEnvApiKey(requirements: ModuleAccessRequirement[]
     };
 }
 
-export function requireModuleAndApiKey(requirements: ModuleAccessRequirement[], apiKeys: string[]) {
+export function requireModuleAndApiKey(requirements: MiddlewareModuleAccessRequirement[], apiKeys: string[]) {
     return (req: Request, _res: Response, next: NextFunction) => {
         try {
             const user = requireAuthenticatedUser(req);
@@ -122,33 +121,4 @@ export function requireModuleAndApiKey(requirements: ModuleAccessRequirement[], 
             next(error);
         }
     };
-}
-
-function hasDepartmentAccess(
-    user: NonNullable<Request['session']['user']>,
-    requirement: DepartmentAccessRequirement,
-): boolean {
-    const requiredLevel = requirement.level || accessLevels.read;
-
-    return user.access.departments.some(
-        (access) =>
-            (access.departmentSlug === requirement.department ||
-                access.departmentSlug === allDepartments) &&
-            hasRequiredAccessLevel(access.accessLevel, requiredLevel),
-    );
-}
-
-function hasModuleAccess(
-    user: NonNullable<Request['session']['user']>,
-    requirement: ModuleAccessRequirement,
-): boolean {
-    const requiredLevel = requirement.level || accessLevels.read;
-
-    return user.access.modules.some((access) => {
-        if (access.moduleSlug !== requirement.module) return false;
-        if (!hasRequiredAccessLevel(access.accessLevel, requiredLevel)) return false;
-        if (!requirement.department) return access.departmentId === null;
-
-        return access.departmentId === null || access.departmentSlug === requirement.department;
-    });
 }
