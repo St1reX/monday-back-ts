@@ -1,6 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
 import { sessionCookieName } from '../../config/session.js';
-import { authCredentialsSchema } from './schemas/auth.schema.js';
+import { authCredentialsSchema, changePasswordSchema } from './schemas/auth.schema.js';
 import { AuthService } from './auth.service.js';
 import type { AuthSuccessResponse, AuthUserResponse } from './types/auth.types.js';
 
@@ -59,6 +59,18 @@ export class AuthController {
             await saveSession(req);
 
             res.json({ user });
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async changePassword(req: Request, res: Response<AuthSuccessResponse>, next: NextFunction): Promise<void> {
+        try {
+            const input = changePasswordSchema.parse(req.body);
+
+            await authService.changePassword(req.session.user!.id, input);
+
+            res.json({ success: true });
         } catch (error) {
             next(error);
         }

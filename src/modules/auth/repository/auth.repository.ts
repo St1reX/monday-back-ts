@@ -62,6 +62,13 @@ export class AuthRepository {
         });
     }
 
+    async updatePasswordHash(userId: number, passwordHash: string): Promise<void> {
+        await prisma.appUser.update({
+            where: { id: userId },
+            data: { passwordHash },
+        });
+    }
+
     async createUser(data: CreateUserData): Promise<UserWithAccess> {
         return prisma.appUser.create({
             data: {

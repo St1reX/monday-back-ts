@@ -3,7 +3,7 @@ import { AppError, ErrorNames } from '../../errors/errors.js';
 import { toAppUser } from './mappers/appUser.mapper.js';
 import { AuthRepository } from './repository/auth.repository.js';
 import type { AppUser } from '../../types/appUser.types.js';
-import type { LoginInput, RegisterInput } from './types/auth.types.js';
+import type { ChangePasswordInput, LoginInput, RegisterInput } from './types/auth.types.js';
 
 const passwordSaltRounds = 10;
 const authRepository = new AuthRepository();
@@ -64,5 +64,29 @@ export class AuthService {
         }
 
         return toAppUser(user);
+    }
+
+    async changePassword(userId: number, input: ChangePasswordInput): Promise<void> {
+        const user = await authRepository.findUserById(userId);
+
+        if (!user) {
+            throw new AppError(
+                ErrorNames.UNAUTHORIZED,
+                401,
+                'Sesja jest nieaktualna. Zaloguj się ponownie.',
+            );
+        }
+
+        const passwordMatches = await bcrypt.compare(input.currentPassword, user.passwordHash);
+        if (!passwordMatches) {
+            throw new AppError(
+                ErrorNames.UNAUTHORIZED,
+                401,
+                'Obecne hasło jest nieprawidłowe.',
+            );
+        }
+
+        const passwordHash = await bcrypt.hash(input.newPassword, passwordSaltRounds);
+        await authRepository.updatePasswordHash(userId, passwordHash);
     }
 }

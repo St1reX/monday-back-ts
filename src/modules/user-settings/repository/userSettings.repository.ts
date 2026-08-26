@@ -5,6 +5,10 @@ type UserSettingRow = {
     settingValue: string | null;
 };
 
+type UserAvatarRow = {
+    avatar: string | null;
+};
+
 export class UserSettingsRepository {
     async findSettingsByUserId(userId: number): Promise<UserSettingRow[]> {
         return prisma.appUserSetting.findMany({
@@ -37,6 +41,21 @@ export class UserSettingsRepository {
                 settingKey: true,
                 settingValue: true,
             },
+        });
+    }
+
+    async findUserAvatar(userId: number): Promise<UserAvatarRow | null> {
+        return prisma.appUser.findUnique({
+            where: { id: userId },
+            select: { avatar: true },
+        });
+    }
+
+    async updateUserAvatar(userId: number, avatar: string): Promise<UserAvatarRow> {
+        return prisma.appUser.update({
+            where: { id: userId },
+            data: { avatar },
+            select: { avatar: true },
         });
     }
 }

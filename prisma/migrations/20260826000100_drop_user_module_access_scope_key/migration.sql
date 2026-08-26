@@ -1,3 +1,10 @@
+UPDATE "user_module_access" access
+SET "department_id" = department."id"
+FROM "departments" department
+WHERE access."department_id" IS NULL
+    AND access."scope_key" LIKE 'department:%'
+    AND department."slug" = REPLACE(access."scope_key", 'department:', '');
+
 DELETE FROM "user_module_access" access
 USING (
     SELECT
