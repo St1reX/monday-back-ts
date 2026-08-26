@@ -14,7 +14,6 @@ export type ModuleAccess = {
     departmentId: number | null;
     departmentSlug: string | null;
     departmentName: string | null;
-    scopeKey: string;
     accessLevel: AccessLevel;
 };
 

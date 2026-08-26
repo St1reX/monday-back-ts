@@ -11,7 +11,7 @@ export function trafficLog(req: Request, res: Response, next: NextFunction) {
             statusCode: res.statusCode,
             durationMs: Date.now() - startedAt,
             ip: req.ip,
-            userId: req.session.user?.id ?? null,
+            userId: req.session?.user?.id ?? null,
             requestId: req.id,
             userAgent: req.headers['user-agent'] ?? null,
         });

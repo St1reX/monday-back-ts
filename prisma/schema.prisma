@@ -174,10 +174,10 @@ model UserDepartmentAccess {
 }
 
 model UserModuleAccess {
+  id           Int         @id @default(autoincrement())
   userId       Int         @map("user_id")
   moduleId     Int         @map("module_id")
   departmentId Int?        @map("department_id")
-  scopeKey     String      @default("global") @map("scope_key")
   accessLevel  String      @default("read") @map("access_level")
   createdAt    DateTime    @default(now()) @map("created_at")
   updatedAt    DateTime    @default(now()) @updatedAt @map("updated_at")
@@ -185,7 +185,7 @@ model UserModuleAccess {
   module       AppModule   @relation(fields: [moduleId], references: [id], onDelete: Cascade)
   department   Department? @relation(fields: [departmentId], references: [id], onDelete: Cascade)
 
-  @@id([userId, moduleId, scopeKey])
+  @@index([userId])
   @@index([moduleId])
   @@index([departmentId])
   @@map("user_module_access")

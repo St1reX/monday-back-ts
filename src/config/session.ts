@@ -21,7 +21,6 @@ export async function createSessionMiddleware() {
         resave: false,
         saveUninitialized: false,
         cookie: {
-            domain: env.COOKIE_DOMAIN,
             httpOnly: true,
             secure: isProduction,
             sameSite: 'lax',

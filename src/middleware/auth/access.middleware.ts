@@ -21,12 +21,6 @@ type DepartmentAccessRequirement = {
     level?: AccessLevel;
 };
 
-const globalScope = 'global';
-
-function departmentScopeKey(departmentSlug: string): string {
-    return `department:${departmentSlug}`;
-}
-
 function requireAuthenticatedUser(req: Request) {
     const user = req.session.user;
     if (user) return user;
@@ -149,15 +143,12 @@ function hasModuleAccess(
     requirement: ModuleAccessRequirement,
 ): boolean {
     const requiredLevel = requirement.level || accessLevels.read;
-    const requiredDepartmentScope = requirement.department
-        ? departmentScopeKey(requirement.department)
-        : null;
 
     return user.access.modules.some((access) => {
         if (access.moduleSlug !== requirement.module) return false;
         if (!hasRequiredAccessLevel(access.accessLevel, requiredLevel)) return false;
-        if (!requiredDepartmentScope) return access.scopeKey === globalScope;
+        if (!requirement.department) return access.departmentId === null;
 
-        return access.scopeKey === globalScope || access.scopeKey === requiredDepartmentScope;
+        return access.departmentId === null || access.departmentSlug === requirement.department;
     });
 }

@@ -32,7 +32,7 @@ const userAccessInclude = {
                 },
             },
         },
-        orderBy: [{ moduleId: 'asc' }, { scopeKey: 'asc' }],
+        orderBy: [{ moduleId: 'asc' }, { departmentId: 'asc' }],
     },
 } satisfies Prisma.AppUserInclude;
 
