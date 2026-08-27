@@ -1,6 +1,12 @@
 import type { WorkflowStatus } from '@prisma/client';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import type { AppUser } from '../../../types/appUser.types.js';
+import {
+    assertDepartmentAccess,
+    assertModuleAccess,
+} from '../../../shared/access/access.service.js';
+import { accessLevels } from '../../../shared/constants/accessLevels.js';
+import { modules } from '../../../shared/constants/modules.js';
 import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
 import {
     getReadyItemStatusCode,
@@ -21,6 +27,7 @@ import {
 import type {
     CreateOrderRequest,
     GetOrdersQuery,
+    PatchOrderMenuRequest,
     PatchOrderRequest,
 } from '../types/orders.request.types.js';
 import type {
@@ -92,6 +99,25 @@ export class OrdersService {
         return toOrderResponse(order);
     }
 
+    async patchOrderFromMenu(id: number, input: PatchOrderMenuRequest, user: AppUser): Promise<OrderResponse> {
+        const currentOrder = await this.ensureOrderExists(id);
+
+        assertModuleAccess(user, {
+            module: modules.orders,
+            department: currentOrder.department.slug,
+            level: accessLevels.write,
+        });
+
+        const order = await ordersRepository.updateOrder(id, {
+            dateTo: input.dateTo,
+            notes: input.notes,
+        });
+
+        broadcastOrderUpdated(order.id, user.id);
+
+        return toOrderResponse(order);
+    }
+
     async deleteOrder(id: number, user: AppUser): Promise<void> {
         await this.ensureOrderExists(id);
 
@@ -99,6 +125,23 @@ export class OrdersService {
         const order = await ordersRepository.archiveOrder(id, archivedStatus?.id || null);
 
         broadcastOrderArchived(order.id, user.id);
+    }
+
+    async deleteOrderPermanently(id: number, user: AppUser): Promise<void> {
+        const order = await this.ensureOrderExists(id);
+
+        assertDepartmentAccess(user, {
+            department: order.department.slug,
+            level: accessLevels.manage,
+        });
+        assertModuleAccess(user, {
+            module: modules.orders,
+            department: order.department.slug,
+            level: accessLevels.manage,
+        });
+
+        await ordersRepository.deleteOrderPermanently(id);
+        broadcastOrderArchived(id, user.id);
     }
 
     async markReadyForWarehouse(id: number, user: AppUser): Promise<OrderResponse> {

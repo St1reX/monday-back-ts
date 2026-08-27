@@ -3,6 +3,7 @@ import {
     createOrderSchema,
     getOrdersQuerySchema,
     orderIdSchema,
+    patchOrderMenuSchema,
     patchOrderSchema,
 } from '../schemas/orders.schema.js';
 import { OrdersService } from '../services/orders.service.js';
@@ -81,6 +82,18 @@ export class OrdersController {
         }
     }
 
+    async patchOrderFromMenu(req: Request, res: Response<OrderResponse>, next: NextFunction): Promise<void> {
+        try {
+            const params = orderIdSchema.parse(req.params);
+            const input = patchOrderMenuSchema.parse(req.body);
+            const order = await ordersService.patchOrderFromMenu(params.id, input, req.session.user!);
+
+            res.json(order);
+        } catch (error) {
+            next(error);
+        }
+    }
+
     async deleteOrder(req: Request, res: Response<DeleteOrderResponse>, next: NextFunction): Promise<void> {
         try {
             const params = orderIdSchema.parse(req.params);
@@ -88,6 +101,22 @@ export class OrdersController {
             await ordersService.deleteOrder(params.id, req.session.user!);
 
             res.json({ message: 'Order successfully deleted.' });
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async deleteOrderPermanently(
+        req: Request,
+        res: Response<DeleteOrderResponse>,
+        next: NextFunction,
+    ): Promise<void> {
+        try {
+            const params = orderIdSchema.parse(req.params);
+
+            await ordersService.deleteOrderPermanently(params.id, req.session.user!);
+
+            res.json({ message: 'Order permanently deleted.' });
         } catch (error) {
             next(error);
         }

@@ -30,6 +30,10 @@ export function hasDepartmentAccess(
     user: AppUser,
     requirement: DepartmentAccessRequirement,
 ): boolean {
+    if (user.department === allDepartments) {
+        return true;
+    }
+
     const requiredLevel = requirement.level || accessLevels.read;
 
     return user.access.departments.some(
@@ -55,6 +59,10 @@ export function hasModuleAccess(
     user: AppUser,
     requirement: ModuleAccessRequirement,
 ): boolean {
+    if (user.department === allDepartments) {
+        return true;
+    }
+
     const requiredLevel = requirement.level || accessLevels.read;
 
     return user.access.modules.some((access) => {

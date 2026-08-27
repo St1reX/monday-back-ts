@@ -33,3 +33,8 @@ export const createOrderSchema = z.object({
 });
 
 export const patchOrderSchema = nonEmptyPatchSchema(createOrderSchema);
+
+export const patchOrderMenuSchema = nonEmptyPatchSchema(z.object({
+    dateTo: nullableDateSchema,
+    notes: nullableTextSchema,
+}));
