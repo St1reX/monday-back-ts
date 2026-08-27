@@ -116,7 +116,6 @@ model AppUser {
   announcementReactions       AnnouncementReaction[]
   assignedProducts            Product[]                      @relation("ProductAssignee")
   finishedOrderItems          OrderItem[]                    @relation("OrderItemFinishedBy")
-  projectCategories           ProjectCategory[]
   createdTasks                ProjectTask[]                  @relation("ProjectTaskCreator")
   projectAssignees            ProjectAssignee[]              @relation("ProjectAssigneeUser")
   projectAssignedBy           ProjectAssignee[]              @relation("ProjectAssigneeAssignedBy")
@@ -397,36 +396,21 @@ model PrintJob {
   @@map("print_jobs")
 }
 
-model ProjectCategory {
-  id        String        @id
-  name      String
-  icon      String?       @default("folder")
-  userId    Int?          @map("user_id")
-  createdAt DateTime      @default(now()) @map("created_at")
-  user      AppUser?      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  tasks     ProjectTask[]
-
-  @@map("projects_categories")
-}
-
 model ProjectTask {
-  id          String               @id
-  title       String
-  description String?
-  categoryId  String?              @map("category_id")
-  statusId    Int                  @map("status_id")
-  createdBy   Int                  @map("created_by")
-  createdAt   DateTime             @default(now()) @map("created_at")
-  updatedAt   DateTime             @default(now()) @updatedAt @map("updated_at")
-  creator     AppUser              @relation("ProjectTaskCreator", fields: [createdBy], references: [id], onDelete: Cascade)
-  category    ProjectCategory?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  id             String            @id
+  title          String
+  description    String?
+  statusId       Int               @map("status_id")
+  createdBy      Int               @map("created_by")
+  createdAt      DateTime          @default(now()) @map("created_at")
+  updatedAt      DateTime          @default(now()) @updatedAt @map("updated_at")
+  creator        AppUser           @relation("ProjectTaskCreator", fields: [createdBy], references: [id], onDelete: Cascade)
   workflowStatus WorkflowStatus    @relation("ProjectTaskWorkflowStatus", fields: [statusId], references: [id])
-  assignees   ProjectAssignee[]
-  comments    ProjectComment[]
-  reads       ProjectTaskRead[]
+  assignees      ProjectAssignee[]
+  comments       ProjectComment[]
+  reads          ProjectTaskRead[]
 
   @@index([statusId, updatedAt])
-  @@index([categoryId, statusId])
   @@map("projects_tasks")
 }
 
@@ -611,27 +595,27 @@ model ChatGroupMessageRead {
 }
 
 model Product {
-  id                  Int                  @id @default(autoincrement())
-  departmentId        Int                  @map("department_id")
-  skuCode             String               @unique @map("sku_code")
+  id                  Int                        @id @default(autoincrement())
+  departmentId        Int                        @map("department_id")
+  skuCode             String                     @unique @map("sku_code")
   model               String
-  manualDimensions    String?              @map("manual_dimensions")
+  manualDimensions    String?                    @map("manual_dimensions")
   manufacturing       String?
-  heightCm            Float?               @map("height_cm")
-  lengthCm            Float?               @map("length_cm")
-  widthCm             Float?               @map("width_cm")
-  warehousePosition   String?              @map("warehouse_position")
-  moq                 Int?                 @map("moq")
-  minStock            Int?                 @map("min_stock")
-  maxStock            Int?                 @map("max_stock")
-  thumbnailPath       String?              @map("thumbnail_path")
-  imagePath           String?              @map("image_path")
-  weightKg            Float?               @map("weight_kg")
-  assignedToId        Int?                 @map("assigned_to_id")
-  createdAt           DateTime             @default(now()) @map("created_at")
-  updatedAt           DateTime             @default(now()) @updatedAt @map("updated_at")
-  department          Department           @relation(fields: [departmentId], references: [id])
-  assignedTo          AppUser?             @relation("ProductAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  heightCm            Float?                     @map("height_cm")
+  lengthCm            Float?                     @map("length_cm")
+  widthCm             Float?                     @map("width_cm")
+  warehousePosition   String?                    @map("warehouse_position")
+  moq                 Int?                       @map("moq")
+  minStock            Int?                       @map("min_stock")
+  maxStock            Int?                       @map("max_stock")
+  thumbnailPath       String?                    @map("thumbnail_path")
+  imagePath           String?                    @map("image_path")
+  weightKg            Float?                     @map("weight_kg")
+  assignedToId        Int?                       @map("assigned_to_id")
+  createdAt           DateTime                   @default(now()) @map("created_at")
+  updatedAt           DateTime                   @default(now()) @updatedAt @map("updated_at")
+  department          Department                 @relation(fields: [departmentId], references: [id])
+  assignedTo          AppUser?                   @relation("ProductAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
   orderItems          OrderItem[]
   warehouseOrderItems WarehouseOrderItem[]
   brakiShortages      BrakiShortage[]

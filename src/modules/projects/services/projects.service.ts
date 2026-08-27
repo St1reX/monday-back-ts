@@ -1,31 +1,31 @@
-import type { AppUser } from '../../../types/appUser.types.js';
-import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
-import {
-    toProjectCategoryResponse,
-} from '../mappers/project.mapper.js';
-import { ProjectsRepository } from '../repository/projects.repository.js';
-import type {
-    ProjectCategoryResponse,
-    ProjectUserResponse,
-} from '../types/projects.response.types.js';
-import type { StatusResponse } from '../../statuses/types/statuses.response.types.js';
+import { ProjectsRepository } from "../repository/projects.repository.js";
+import { toProjectStatusResponse } from "../mappers/project.mapper.js";
+import type { ProjectUserResponse } from "../types/projects.response.types.js";
+import type { StatusResponse } from "../../statuses/types/statuses.response.types.js";
 
 const projectsRepository = new ProjectsRepository();
 
 export class ProjectsService {
-    async getUsers(): Promise<ProjectUserResponse[]> {
-        return projectsRepository.findUsers();
-    }
+  async getUsers(): Promise<ProjectUserResponse[]> {
+    return projectsRepository.findUsers();
+  }
 
-    async getCategories(user: AppUser): Promise<ProjectCategoryResponse[]> {
-        const categories = await projectsRepository.findCategories(user.id);
+  async getStatuses(): Promise<StatusResponse[]> {
+    const statuses = await projectsRepository.findStatuses();
 
-        return categories.map(toProjectCategoryResponse);
-    }
+    const normalizedStatuses = new Map<string, StatusResponse>();
 
-    async getStatuses(): Promise<StatusResponse[]> {
-        const statuses = await projectsRepository.findStatuses();
+    statuses.map(toProjectStatusResponse).forEach((status) => {
+      const normalizedCode = status.code;
 
-        return statuses.map(toStatusResponse);
-    }
+      if (!normalizedStatuses.has(normalizedCode)) {
+        normalizedStatuses.set(normalizedCode, {
+          ...status,
+          code: normalizedCode,
+        });
+      }
+    });
+
+    return [...normalizedStatuses.values()];
+  }
 }
