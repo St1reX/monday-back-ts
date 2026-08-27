@@ -5,31 +5,31 @@ import {
   positiveIntSchema,
 } from "../../../shared/schemas/common.schema.js";
 
-export const projectTaskIdSchema = z.object({
+export const projectIdSchema = z.object({
   id: nonEmptyStringSchema,
 });
 
-export const projectTaskCommentIdSchema = z.object({
+export const projectCommentIdSchema = z.object({
   commentId: positiveIntSchema,
 });
 
-export const projectTaskAssigneeIdSchema = z.object({
+export const projectAssigneeIdSchema = z.object({
   userId: positiveIntSchema,
 });
 
-export const getProjectTasksQuerySchema = z.object({
+export const getProjectsQuerySchema = z.object({
   status: nonEmptyStringSchema.optional(),
 });
 
-export const createProjectTaskSchema = z.object({
+export const createProjectSchema = z.object({
   title: nonEmptyStringSchema,
   description: z.string().trim().optional(),
   status: nonEmptyStringSchema.optional(),
   assignees: z.array(positiveIntSchema).optional(),
 });
 
-export const patchProjectTaskSchema = nonEmptyPatchSchema(
-  createProjectTaskSchema,
+export const patchProjectSchema = nonEmptyPatchSchema(
+  createProjectSchema,
   "Brak pól do aktualizacji.",
 );
 
@@ -37,6 +37,6 @@ export const addProjectCommentSchema = z.object({
   comment: nonEmptyStringSchema,
 });
 
-export const assignProjectTaskSchema = z.object({
+export const assignProjectSchema = z.object({
   userId: positiveIntSchema,
 });

@@ -7,22 +7,22 @@ const projectSocketPages = [
     'global-widget',
 ];
 
-export function broadcastProjectTaskCreated(taskId: string, createdBy: number): void {
-    socketClient?.broadcastToPages(projectSocketPages, 'projects_task_created', { taskId, createdBy });
+export function broadcastProjectCreated(projectId: string, createdBy: number): void {
+    socketClient?.broadcastToPages(projectSocketPages, 'projects_created', { projectId, createdBy });
 }
 
-export function broadcastProjectTaskUpdated(taskId: string, updatedBy: number): void {
-    socketClient?.broadcastToPages(projectSocketPages, 'projects_task_updated', { taskId, updatedBy });
+export function broadcastProjectUpdated(projectId: string, updatedBy: number): void {
+    socketClient?.broadcastToPages(projectSocketPages, 'projects_updated', { projectId, updatedBy });
 }
 
-export function broadcastProjectTaskDeleted(taskId: string, deletedBy: number): void {
-    socketClient?.broadcastToPages(projectSocketPages, 'projects_task_deleted', { taskId, deletedBy });
+export function broadcastProjectDeleted(projectId: string, deletedBy: number): void {
+    socketClient?.broadcastToPages(projectSocketPages, 'projects_deleted', { projectId, deletedBy });
 }
 
-export function broadcastProjectTaskComment(taskId: string, userId: number, commentId: number): void {
-    socketClient?.broadcastToPages(projectSocketPages, 'projects_task_comment', { taskId, userId, commentId });
+export function broadcastProjectComment(projectId: string, userId: number, commentId: number): void {
+    socketClient?.broadcastToPages(projectSocketPages, 'projects_comment', { projectId, userId, commentId });
 }
 
-export function broadcastProjectTaskAssigned(taskId: string, assigneeId: number, assignedBy: number): void {
-    socketClient?.broadcastToPages(projectSocketPages, 'projects_task_assigned', { taskId, assigneeId, assignedBy });
+export function broadcastProjectAssigned(projectId: string, assigneeId: number, assignedBy: number): void {
+    socketClient?.broadcastToPages(projectSocketPages, 'projects_assigned', { projectId, assigneeId, assignedBy });
 }

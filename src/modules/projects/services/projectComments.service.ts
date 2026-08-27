@@ -3,50 +3,50 @@ import { AppError, ErrorNames } from '../../../errors/errors.js';
 import type { AppUser } from '../../../types/appUser.types.js';
 import { toProjectCommentResponse } from '../mappers/project.mapper.js';
 import { ProjectsRepository } from '../repository/projects.repository.js';
-import { ProjectTasksService } from './projectTasks.service.js';
+import { ProjectsService } from './projects.service.js';
 import {
-    broadcastProjectTaskComment,
-    broadcastProjectTaskUpdated,
+    broadcastProjectComment,
+    broadcastProjectUpdated,
 } from '../sockets/projectSockets.js';
 import type { AddProjectCommentRequest } from '../types/projects.request.types.js';
 import type { ProjectCommentResponse } from '../types/projects.response.types.js';
 
 const projectsRepository = new ProjectsRepository();
-const projectTasksService = new ProjectTasksService();
+const projectsService = new ProjectsService();
 
 export class ProjectCommentsService {
     async addComment(
-        taskId: string,
+        projectId: string,
         input: AddProjectCommentRequest,
         imagePath: string | null,
         user: AppUser,
     ): Promise<ProjectCommentResponse> {
-        await projectTasksService.ensureUserCanAccessTask(taskId, user);
+        await projectsService.ensureUserCanAccessProject(projectId, user);
 
         const comment = await projectsRepository.createComment({
-            taskId,
+            projectId,
             userId: user.id,
             comment: input.comment,
             image: imagePath,
         });
-        broadcastProjectTaskComment(taskId, user.id, comment.id);
+        broadcastProjectComment(projectId, user.id, comment.id);
 
         return toProjectCommentResponse(comment);
     }
 
-    async getComments(taskId: string, user: AppUser): Promise<ProjectCommentResponse[]> {
-        await projectTasksService.ensureUserCanAccessTask(taskId, user);
+    async getComments(projectId: string, user: AppUser): Promise<ProjectCommentResponse[]> {
+        await projectsService.ensureUserCanAccessProject(projectId, user);
 
-        const comments = await projectsRepository.findComments(taskId);
+        const comments = await projectsRepository.findComments(projectId);
 
         return comments.map(toProjectCommentResponse);
     }
 
-    async deleteComment(taskId: string, commentId: number, user: AppUser): Promise<void> {
-        await projectTasksService.ensureUserCanAccessTask(taskId, user);
+    async deleteComment(projectId: string, commentId: number, user: AppUser): Promise<void> {
+        await projectsService.ensureUserCanAccessProject(projectId, user);
 
         const comment = await projectsRepository.findCommentById(commentId);
-        if (!comment || comment.taskId !== taskId) {
+        if (!comment || comment.projectId !== projectId) {
             throw new AppError(
                 ErrorNames.RESOURCE_NOT_FOUND,
                 404,
@@ -54,7 +54,7 @@ export class ProjectCommentsService {
             );
         }
 
-        if (!projectTasksService.canManageProjects(user) && comment.userId !== user.id) {
+        if (!projectsService.hasProjectsManageAccess(user) && comment.userId !== user.id) {
             throw new AppError(
                 ErrorNames.FORBIDDEN,
                 403,
@@ -64,6 +64,6 @@ export class ProjectCommentsService {
 
         await projectsRepository.deleteComment(commentId);
         await deleteUploadFileByPublicPath(comment.image);
-        broadcastProjectTaskUpdated(taskId, user.id);
+        broadcastProjectUpdated(projectId, user.id);
     }
 }

@@ -3,32 +3,32 @@ import type { WorkflowStatus } from "@prisma/client";
 import type { StatusResponse } from "../../statuses/types/statuses.response.types.js";
 import type {
   ProjectCommentWithUser,
-  ProjectTaskWithDetails,
+  ProjectWithDetails,
 } from "../repository/projects.repository.js";
 import type {
   ProjectCommentResponse,
-  ProjectTaskResponse,
+  ProjectResponse,
 } from "../types/projects.response.types.js";
 
-export function toProjectTaskResponse(
-  task: ProjectTaskWithDetails,
-): ProjectTaskResponse {
+export function toProjectResponse(
+  project: ProjectWithDetails,
+): ProjectResponse {
   return {
-    id: task.id,
-    title: task.title,
-    description: task.description,
-    status: toProjectStatusResponse(task.workflowStatus),
-    createdBy: task.createdBy,
-    creatorName: task.creator?.username || null,
-    assignees: task.assignees.map((assignee) => ({
+    id: project.id,
+    title: project.title,
+    description: project.description,
+    status: toProjectStatusResponse(project.workflowStatus),
+    createdBy: project.createdBy,
+    creatorName: project.creator?.username || null,
+    assignees: project.assignees.map((assignee) => ({
       id: assignee.userId,
       username: assignee.user?.username || null,
       avatar: assignee.user?.avatar || null,
       assignedAt: assignee.assignedAt.toISOString(),
     })),
-    comments: task.comments?.map(toProjectCommentResponse),
-    createdAt: task.createdAt.toISOString(),
-    updatedAt: task.updatedAt.toISOString(),
+    comments: project.comments?.map(toProjectCommentResponse),
+    createdAt: project.createdAt.toISOString(),
+    updatedAt: project.updatedAt.toISOString(),
   };
 }
 
@@ -52,7 +52,7 @@ export function toProjectCommentResponse(
 ): ProjectCommentResponse {
   return {
     id: comment.id,
-    taskId: comment.taskId,
+    projectId: comment.projectId,
     userId: comment.userId,
     comment: comment.comment,
     image: comment.image,

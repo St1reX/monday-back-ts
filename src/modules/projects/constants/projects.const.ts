@@ -1,6 +1,6 @@
-export const projectTaskStatusScope = 'project_task';
+export const projectStatusScope = 'project';
 
-export const projectTaskStatusCodes = {
+export const projectStatusCodes = {
     todo: 'todo',
     inProgress: 'in_progress',
     done: 'done',

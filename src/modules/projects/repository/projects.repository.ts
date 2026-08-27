@@ -1,13 +1,13 @@
 import type { Prisma, ProjectComment, WorkflowStatus } from "@prisma/client";
 import { prisma } from "../../../config/prisma.js";
-import { projectTaskStatusScope } from "../constants/projects.const.js";
+import { projectStatusScope } from "../constants/projects.const.js";
 import type {
-  CreateProjectTaskRequest,
-  GetProjectTasksQuery,
-  PatchProjectTaskRequest,
+  CreateProjectRequest,
+  GetProjectsQuery,
+  PatchProjectRequest,
 } from "../types/projects.request.types.js";
 
-const projectTaskInclude = {
+const projectInclude = {
   workflowStatus: true,
   creator: {
     select: {
@@ -36,10 +36,10 @@ const projectTaskInclude = {
     },
     orderBy: { createdAt: "asc" },
   },
-} satisfies Prisma.ProjectTaskInclude;
+} satisfies Prisma.ProjectInclude;
 
-export type ProjectTaskWithDetails = Prisma.ProjectTaskGetPayload<{
-  include: typeof projectTaskInclude;
+export type ProjectWithDetails = Prisma.ProjectGetPayload<{
+  include: typeof projectInclude;
 }>;
 
 export type ProjectCommentWithUser = ProjectComment & {
@@ -60,7 +60,7 @@ export class ProjectsRepository {
   async findStatuses(): Promise<WorkflowStatus[]> {
     return prisma.workflowStatus.findMany({
       where: {
-        scope: projectTaskStatusScope,
+        scope: projectStatusScope,
         active: true,
         departmentId: null,
       },
@@ -71,7 +71,7 @@ export class ProjectsRepository {
   async findStatusByCode(code: string): Promise<WorkflowStatus | null> {
     return prisma.workflowStatus.findFirst({
       where: {
-        scope: projectTaskStatusScope,
+        scope: projectStatusScope,
         code,
         active: true,
         departmentId: null,
@@ -82,7 +82,7 @@ export class ProjectsRepository {
   async findDefaultStatus(): Promise<WorkflowStatus | null> {
     return prisma.workflowStatus.findFirst({
       where: {
-        scope: projectTaskStatusScope,
+        scope: projectStatusScope,
         isDefault: true,
         active: true,
         departmentId: null,
@@ -91,13 +91,12 @@ export class ProjectsRepository {
     });
   }
 
-  async findTasks(input: {
+  async findProjects(input: {
     userId: number;
     canManageProjects: boolean;
-    query: GetProjectTasksQuery;
-    recentFrom: Date;
-  }): Promise<ProjectTaskWithDetails[]> {
-    return prisma.projectTask.findMany({
+    query: GetProjectsQuery;
+  }): Promise<ProjectWithDetails[]> {
+    return prisma.project.findMany({
       where: {
         workflowStatus: {
           code:
@@ -114,23 +113,17 @@ export class ProjectsRepository {
                   { assignees: { some: { userId: input.userId } } },
                 ],
               },
-          {
-            OR: [
-              { workflowStatus: { isTerminal: false } },
-              { updatedAt: { gte: input.recentFrom } },
-            ],
-          },
         ],
       },
-      include: projectTaskInclude,
+      include: projectInclude,
       orderBy: { createdAt: "desc" },
     });
   }
 
-  async findTaskById(id: string): Promise<ProjectTaskWithDetails | null> {
-    return prisma.projectTask.findUnique({
+  async findProjectById(id: string): Promise<ProjectWithDetails | null> {
+    return prisma.project.findUnique({
       where: { id },
-      include: projectTaskInclude,
+      include: projectInclude,
     });
   }
 
@@ -143,14 +136,14 @@ export class ProjectsRepository {
     return Boolean(user);
   }
 
-  async createTask(input: {
+  async createProject(input: {
     id: string;
     userId: number;
     statusId: number;
-    data: CreateProjectTaskRequest;
-  }): Promise<ProjectTaskWithDetails> {
+    data: CreateProjectRequest;
+  }): Promise<ProjectWithDetails> {
     return prisma.$transaction(async (transaction) => {
-      await transaction.projectTask.create({
+      await transaction.project.create({
         data: {
           id: input.id,
           title: input.data.title,
@@ -160,14 +153,14 @@ export class ProjectsRepository {
         },
       });
 
-      await transaction.projectTaskRead.create({
-        data: { taskId: input.id, userId: input.userId },
+      await transaction.projectRead.create({
+        data: { projectId: input.id, userId: input.userId },
       });
 
       if (input.data.assignees?.length) {
         await transaction.projectAssignee.createMany({
           data: input.data.assignees.map((assigneeId) => ({
-            taskId: input.id,
+            projectId: input.id,
             userId: assigneeId,
             assignedBy: input.userId,
           })),
@@ -175,21 +168,21 @@ export class ProjectsRepository {
         });
       }
 
-      return transaction.projectTask.findUniqueOrThrow({
+      return transaction.project.findUniqueOrThrow({
         where: { id: input.id },
-        include: projectTaskInclude,
+        include: projectInclude,
       });
     });
   }
 
-  async updateTask(input: {
+  async updateProject(input: {
     id: string;
     userId: number;
-    data: PatchProjectTaskRequest;
+    data: PatchProjectRequest;
     statusId?: number;
-  }): Promise<ProjectTaskWithDetails> {
+  }): Promise<ProjectWithDetails> {
     return prisma.$transaction(async (transaction) => {
-      await transaction.projectTask.update({
+      await transaction.project.update({
         where: { id: input.id },
         data: {
           title: input.data.title,
@@ -198,20 +191,22 @@ export class ProjectsRepository {
         },
       });
 
-      await transaction.projectTaskRead.upsert({
-        where: { taskId_userId: { taskId: input.id, userId: input.userId } },
-        create: { taskId: input.id, userId: input.userId },
+      await transaction.projectRead.upsert({
+        where: {
+          projectId_userId: { projectId: input.id, userId: input.userId },
+        },
+        create: { projectId: input.id, userId: input.userId },
         update: { lastReadAt: new Date() },
       });
 
       if (input.data.assignees !== undefined) {
         await transaction.projectAssignee.deleteMany({
-          where: { taskId: input.id },
+          where: { projectId: input.id },
         });
         if (input.data.assignees.length) {
           await transaction.projectAssignee.createMany({
             data: input.data.assignees.map((assigneeId) => ({
-              taskId: input.id,
+              projectId: input.id,
               userId: assigneeId,
               assignedBy: input.userId,
             })),
@@ -220,19 +215,19 @@ export class ProjectsRepository {
         }
       }
 
-      return transaction.projectTask.findUniqueOrThrow({
+      return transaction.project.findUniqueOrThrow({
         where: { id: input.id },
-        include: projectTaskInclude,
+        include: projectInclude,
       });
     });
   }
 
-  async deleteTask(id: string): Promise<void> {
-    await prisma.projectTask.delete({ where: { id } });
+  async deleteProject(id: string): Promise<void> {
+    await prisma.project.delete({ where: { id } });
   }
 
   async createComment(input: {
-    taskId: string;
+    projectId: string;
     userId: number;
     comment: string;
     image: string | null;
@@ -250,11 +245,14 @@ export class ProjectsRepository {
         },
       });
 
-      await transaction.projectTaskRead.upsert({
+      await transaction.projectRead.upsert({
         where: {
-          taskId_userId: { taskId: input.taskId, userId: input.userId },
+          projectId_userId: {
+            projectId: input.projectId,
+            userId: input.userId,
+          },
         },
-        create: { taskId: input.taskId, userId: input.userId },
+        create: { projectId: input.projectId, userId: input.userId },
         update: { lastReadAt: new Date() },
       });
 
@@ -262,9 +260,9 @@ export class ProjectsRepository {
     });
   }
 
-  async findComments(taskId: string): Promise<ProjectCommentWithUser[]> {
+  async findComments(projectId: string): Promise<ProjectCommentWithUser[]> {
     return prisma.projectComment.findMany({
-      where: { taskId },
+      where: { projectId },
       include: {
         user: {
           select: {
@@ -286,57 +284,59 @@ export class ProjectsRepository {
   }
 
   async assignUser(input: {
-    taskId: string;
+    projectId: string;
     userId: number;
     assignedBy: number;
   }): Promise<void> {
     await prisma.projectAssignee.upsert({
-      where: { taskId_userId: { taskId: input.taskId, userId: input.userId } },
+      where: {
+        projectId_userId: { projectId: input.projectId, userId: input.userId },
+      },
       create: input,
       update: {},
     });
   }
 
-  async unassignUser(taskId: string, userId: number): Promise<void> {
+  async unassignUser(projectId: string, userId: number): Promise<void> {
     await prisma.projectAssignee.deleteMany({
-      where: { taskId, userId },
+      where: { projectId, userId },
     });
   }
 
-  async markTaskAsRead(taskId: string, userId: number): Promise<void> {
-    await prisma.projectTaskRead.upsert({
-      where: { taskId_userId: { taskId, userId } },
-      create: { taskId, userId },
+  async markProjectAsRead(projectId: string, userId: number): Promise<void> {
+    await prisma.projectRead.upsert({
+      where: { projectId_userId: { projectId, userId } },
+      create: { projectId, userId },
       update: { lastReadAt: new Date() },
     });
   }
 
   async findUnreadCounts(
-    taskIds: string[],
+    projectIds: string[],
     userId: number,
   ): Promise<Record<string, number>> {
-    if (taskIds.length === 0) return {};
+    if (projectIds.length === 0) return {};
 
-    const reads = await prisma.projectTaskRead.findMany({
-      where: { userId, taskId: { in: taskIds } },
-      select: { taskId: true, lastReadAt: true },
+    const reads = await prisma.projectRead.findMany({
+      where: { userId, projectId: { in: projectIds } },
+      select: { projectId: true, lastReadAt: true },
     });
     const readMap = new Map(
-      reads.map((read) => [read.taskId, read.lastReadAt]),
+      reads.map((read) => [read.projectId, read.lastReadAt]),
     );
     const unreadCounts: Record<string, number> = {};
 
     await Promise.all(
-      taskIds.map(async (taskId) => {
+      projectIds.map(async (projectId) => {
         const count = await prisma.projectComment.count({
           where: {
-            taskId,
+            projectId,
             userId: { not: userId },
-            createdAt: { gt: readMap.get(taskId) || new Date(0) },
+            createdAt: { gt: readMap.get(projectId) || new Date(0) },
           },
         });
 
-        if (count > 0) unreadCounts[taskId] = count;
+        if (count > 0) unreadCounts[projectId] = count;
       }),
     );
 
