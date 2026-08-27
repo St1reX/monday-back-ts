@@ -9,7 +9,9 @@
         "start": "node dist/index.js",
         "prisma:generate": "prisma generate",
         "prisma:migrate": "prisma migrate deploy",
-        "prisma:full": "prisma migrate deploy && prisma generate"
+        "prisma:full": "prisma migrate deploy && prisma generate",
+        "maintenance:sync-product-dxf": "tsx scripts/maintenance/sync-product-dxf-files.ts",
+        "maintenance:sync-product-dxf:apply": "tsx scripts/maintenance/sync-product-dxf-files.ts --apply"
     },
     "keywords": [],
     "author": "",
