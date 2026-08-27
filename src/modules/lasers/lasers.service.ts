@@ -1,8 +1,16 @@
+import type { Laser } from '@prisma/client';
 import { AppError, ErrorNames } from '../../errors/errors.js';
 import { toLaserResponse } from './mappers/laser.mapper.js';
+import {
+    toLaserOrderItemQueueResponse,
+    toLaserShortageQueueResponse,
+} from './mappers/laserQueue.mapper.js';
 import { LasersRepository } from './repository/lasers.repository.js';
 import type { AddLaserRequest, PatchLaserRequest } from './types/lasers.request.types.js';
-import type { LaserResponse } from './types/lasers.response.types.js';
+import type {
+    LaserQueueItemResponse,
+    LaserResponse,
+} from './types/lasers.response.types.js';
 
 const lasersRepository = new LasersRepository();
 
@@ -66,55 +74,45 @@ export class LasersService {
         await lasersRepository.deactivateLaser(id);
     }
 
-    /**
-     * Reserved for the old laser queue flow.
-     * Not mounted in routes until orders, shortages and workflow statuses are rewritten.
-     */
-    async getLaserOrders(): Promise<never> {
-        throw new AppError(
-            ErrorNames.RESOURCE_NOT_FOUND,
-            404,
-            'Laser queue is not implemented in the TypeScript rewrite yet.',
-        );
+    async getLaserOrders(laserId: number): Promise<LaserQueueItemResponse[]> {
+        await this.ensureActiveLaserExists(laserId);
+
+        const [items, shortages] = await Promise.all([
+            lasersRepository.findQueuedOrderItems(laserId),
+            lasersRepository.findQueuedShortages(laserId),
+        ]);
+
+        return [
+            ...items.map(toLaserOrderItemQueueResponse),
+            ...shortages.map(toLaserShortageQueueResponse),
+        ].sort((first, second) => second.updatedAt.localeCompare(first.updatedAt));
     }
 
-    /**
-     * Reserved for the old laser queue flow.
-     * Not mounted in routes until workflow statuses are rewritten.
-     */
-    async getLaserStatuses(): Promise<never> {
-        throw new AppError(
-            ErrorNames.RESOURCE_NOT_FOUND,
-            404,
-            'Laser statuses are not implemented in the TypeScript rewrite yet.',
-        );
+    async getLaserHistory(laserId: number, days: number): Promise<LaserQueueItemResponse[]> {
+        await this.ensureActiveLaserExists(laserId);
+
+        const cutoffDate = new Date();
+        cutoffDate.setDate(cutoffDate.getDate() - days);
+
+        const [items, shortages] = await Promise.all([
+            lasersRepository.findOrderItemHistory(laserId, cutoffDate),
+            lasersRepository.findShortageHistory(laserId, cutoffDate),
+        ]);
+
+        return [
+            ...items.map(toLaserOrderItemQueueResponse),
+            ...shortages.map(toLaserShortageQueueResponse),
+        ].sort((first, second) => (second.cutAt || second.updatedAt).localeCompare(first.cutAt || first.updatedAt));
     }
 
-    /**
-     * Reserved for the old laser queue flow.
-     * Not mounted in routes until status updates are rewritten.
-     */
-    async updateLaserStatus(): Promise<never> {
-        throw new AppError(
-            ErrorNames.RESOURCE_NOT_FOUND,
-            404,
-            'Laser status updates are not implemented in the TypeScript rewrite yet.',
-        );
+    private async ensureActiveLaserExists(id: number): Promise<Laser> {
+        const laser = await this.ensureLaserExists(id);
+        if (laser.active) return laser;
+
+        throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Laser nie istnieje.');
     }
 
-    /**
-     * Reserved for the old laser queue flow.
-     * Not mounted in routes until laser history is rewritten.
-     */
-    async getLaserHistory(): Promise<never> {
-        throw new AppError(
-            ErrorNames.RESOURCE_NOT_FOUND,
-            404,
-            'Laser history is not implemented in the TypeScript rewrite yet.',
-        );
-    }
-
-    private async ensureLaserExists(id: number) {
+    private async ensureLaserExists(id: number): Promise<Laser> {
         const laser = await lasersRepository.findLaserById(id);
         if (laser) return laser;
 

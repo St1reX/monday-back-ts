@@ -1,14 +1,28 @@
 import { Router } from 'express';
-import { requireAuth } from '../../middleware/auth/auth.middleware.js';
+import { requireModule } from '../../middleware/auth/access.middleware.js';
+import { accessLevels } from '../../shared/constants/accessLevels.js';
+import { modules } from '../../shared/constants/modules.js';
 import { LasersController } from './lasers.controller.js';
+
+const canReadLaser = requireModule([
+    { module: modules.laser, level: accessLevels.read },
+]);
+const canWriteLaser = requireModule([
+    { module: modules.laser, level: accessLevels.write },
+]);
+const canManageLaser = requireModule([
+    { module: modules.laser, level: accessLevels.manage },
+]);
 
 const lasersRouter = Router();
 const lasersController = new LasersController();
 
-lasersRouter.get('/', requireAuth, lasersController.getLasers);
-lasersRouter.get('/:id', requireAuth, lasersController.getLaser);
-lasersRouter.post('/', requireAuth, lasersController.addLaser);
-lasersRouter.patch('/:id', requireAuth, lasersController.patchLaser);
-lasersRouter.delete('/:id', requireAuth, lasersController.deleteLaser);
+lasersRouter.get('/:id/orders', canReadLaser, lasersController.getLaserOrders);
+lasersRouter.get('/:id/history', canReadLaser, lasersController.getLaserHistory);
+lasersRouter.get('/', canReadLaser, lasersController.getLasers);
+lasersRouter.get('/:id', canReadLaser, lasersController.getLaser);
+lasersRouter.post('/', canWriteLaser, lasersController.addLaser);
+lasersRouter.patch('/:id', canWriteLaser, lasersController.patchLaser);
+lasersRouter.delete('/:id', canManageLaser, lasersController.deleteLaser);
 
 export default lasersRouter;

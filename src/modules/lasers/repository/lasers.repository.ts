@@ -1,6 +1,67 @@
-import type { Laser } from '@prisma/client';
+import type { Laser, Prisma } from '@prisma/client';
 import { prisma } from '../../../config/prisma.js';
+import { shortageStatusScope } from '../../shortages/constants/shortages.const.js';
 import type { AddLaserRequest, PatchLaserRequest } from '../types/lasers.request.types.js';
+
+const laserOrderItemInclude = {
+    product: {
+        select: {
+            id: true,
+            skuCode: true,
+            model: true,
+            manualDimensions: true,
+            imagePath: true,
+            thumbnailPath: true,
+            dxfFiles: {
+                orderBy: { createdAt: 'asc' },
+            },
+        },
+    },
+    laser: true,
+    sourceWarehouseOrderItem: {
+        include: {
+            warehouseOrder: true,
+        },
+    },
+    order: {
+        include: {
+            department: true,
+            sourceWarehouseOrder: true,
+        },
+    },
+} satisfies Prisma.OrderItemInclude;
+
+const laserShortageInclude = {
+    department: true,
+    product: {
+        select: {
+            id: true,
+            skuCode: true,
+            model: true,
+            manualDimensions: true,
+            imagePath: true,
+            thumbnailPath: true,
+            dxfFiles: {
+                orderBy: { createdAt: 'asc' },
+            },
+        },
+    },
+    laser: true,
+    sourceWarehouseOrder: true,
+    sourceWarehouseOrderItem: {
+        include: {
+            warehouseOrder: true,
+        },
+    },
+} satisfies Prisma.BrakiShortageInclude;
+
+export type LaserOrderItemWithDetails = Prisma.OrderItemGetPayload<{
+    include: typeof laserOrderItemInclude;
+}>;
+
+export type LaserShortageWithDetails = Prisma.BrakiShortageGetPayload<{
+    include: typeof laserShortageInclude;
+}>;
 
 export class LasersRepository {
     async findLasers(): Promise<Laser[]> {
@@ -43,6 +104,77 @@ export class LasersRepository {
         await prisma.laser.update({
             where: { id },
             data: { active: false },
+        });
+    }
+
+    async findQueuedOrderItems(laserId: number): Promise<LaserOrderItemWithDetails[]> {
+        return prisma.orderItem.findMany({
+            where: {
+                laserId,
+                cutAt: null,
+                order: {
+                    isArchived: false,
+                },
+                OR: [
+                    { workflowStatus: null },
+                    {
+                        workflowStatus: {
+                            isTerminal: false,
+                        },
+                    },
+                ],
+            },
+            include: laserOrderItemInclude,
+            orderBy: [
+                { orderId: 'desc' },
+                { sortOrder: 'asc' },
+                { id: 'asc' },
+            ],
+        });
+    }
+
+    async findQueuedShortages(laserId: number): Promise<LaserShortageWithDetails[]> {
+        return prisma.brakiShortage.findMany({
+            where: {
+                laserId,
+                isArchived: false,
+                cutAt: null,
+                finishedAt: null,
+                workflowStatus: {
+                    active: true,
+                    scope: shortageStatusScope,
+                    code: {
+                        notIn: ['CUT', 'DONE', 'ARCHIVED'],
+                    },
+                },
+            },
+            include: laserShortageInclude,
+            orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+        });
+    }
+
+    async findOrderItemHistory(laserId: number, cutoffDate: Date): Promise<LaserOrderItemWithDetails[]> {
+        return prisma.orderItem.findMany({
+            where: {
+                laserId,
+                cutAt: { gte: cutoffDate },
+            },
+            include: laserOrderItemInclude,
+            orderBy: [{ cutAt: 'desc' }, { id: 'desc' }],
+        });
+    }
+
+    async findShortageHistory(laserId: number, cutoffDate: Date): Promise<LaserShortageWithDetails[]> {
+        return prisma.brakiShortage.findMany({
+            where: {
+                laserId,
+                OR: [
+                    { cutAt: { gte: cutoffDate } },
+                    { finishedAt: { gte: cutoffDate } },
+                ],
+            },
+            include: laserShortageInclude,
+            orderBy: [{ cutAt: 'desc' }, { finishedAt: 'desc' }, { id: 'desc' }],
         });
     }
 }
