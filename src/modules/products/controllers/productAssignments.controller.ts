@@ -4,11 +4,25 @@ import {
     setProductAssignmentSchema,
 } from '../schemas/products.schema.js';
 import { ProductAssignmentsService } from '../services/productAssignments.service.js';
-import type { ProductAssignmentResponse } from '../types/products.response.types.js';
+import type { ProductAssignmentResponse, ProductAssigneeResponse } from '../types/products.response.types.js';
 
 const productAssignmentsService = new ProductAssignmentsService();
 
 export class ProductAssignmentsController {
+    async getAssignees(
+        _req: Request,
+        res: Response<ProductAssigneeResponse[]>,
+        next: NextFunction,
+    ): Promise<void> {
+        try {
+            const assignees = await productAssignmentsService.getAssignees();
+
+            res.json(assignees);
+        } catch (error) {
+            next(error);
+        }
+    }
+
     async getSkuAssignment(
         req: Request,
         res: Response<ProductAssignmentResponse>,

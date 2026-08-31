@@ -18,6 +18,14 @@ const orderItemInclude = {
             model: true,
             imagePath: true,
             thumbnailPath: true,
+            assignedToId: true,
+            assignedTo: {
+                select: {
+                    id: true,
+                    username: true,
+                    avatar: true,
+                },
+            },
         },
     },
     laser: {

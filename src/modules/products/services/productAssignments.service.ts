@@ -2,11 +2,15 @@ import { AppError, ErrorNames } from '../../../errors/errors.js';
 import { toProductAssignmentResponse } from '../mappers/product.mapper.js';
 import { ProductsRepository } from '../repository/products.repository.js';
 import type { SetProductAssignmentRequest } from '../types/products.request.types.js';
-import type { ProductAssignmentResponse } from '../types/products.response.types.js';
+import type { ProductAssignmentResponse, ProductAssigneeResponse } from '../types/products.response.types.js';
 
 const productsRepository = new ProductsRepository();
 
 export class ProductAssignmentsService {
+    async getAssignees(): Promise<ProductAssigneeResponse[]> {
+        return productsRepository.findAssignees();
+    }
+
     async getSkuAssignment(productId: number): Promise<ProductAssignmentResponse> {
         const product = await this.ensureProductExists(productId);
 

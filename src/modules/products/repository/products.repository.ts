@@ -67,6 +67,17 @@ export class ProductsRepository {
         });
     }
 
+    async findAssignees() {
+        return prisma.appUser.findMany({
+            select: {
+                id: true,
+                username: true,
+                avatar: true,
+            },
+            orderBy: { username: 'asc' },
+        });
+    }
+
     async findProductById(id: number): Promise<ProductWithDetails | null> {
         return prisma.product.findUnique({
             where: { id },

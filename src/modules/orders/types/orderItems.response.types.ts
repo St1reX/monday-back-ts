@@ -6,6 +6,12 @@ export type OrderItemProductResponse = {
     model: string;
     imagePath: string | null;
     thumbnailPath: string | null;
+    assignedToId: number | null;
+    assignedTo: {
+        id: number;
+        username: string;
+        avatar: string | null;
+    } | null;
 };
 
 export type OrderItemLaserResponse = {
