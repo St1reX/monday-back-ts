@@ -172,6 +172,24 @@ export class ShortagesService {
         return toShortageResponse(archivedShortage);
     }
 
+    async setShortageImage(
+        id: number,
+        imagePath: string | null,
+        user: AppUser | null,
+    ): Promise<ShortageResponse> {
+        const shortage = await this.ensureShortageExists(id);
+
+        if (shortage.isArchived) {
+            throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Nie można edytować zarchiwizowanego braku.');
+        }
+
+        const updatedShortage = await shortagesRepository.updateShortage(id, { imagePath });
+
+        broadcastShortageUpdated(updatedShortage.department.slug, updatedShortage.id, user?.id ?? null);
+
+        return toShortageResponse(updatedShortage);
+    }
+
     private async ensureShortageExists(id: number): Promise<ShortageWithDetails> {
         const shortage = await shortagesRepository.findShortageById(id);
         if (shortage) return shortage;

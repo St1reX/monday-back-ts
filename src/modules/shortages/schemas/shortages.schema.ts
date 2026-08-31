@@ -39,6 +39,7 @@ export const createShortageSchema = z.object({
 
 export const patchShortageSchema = nonEmptyPatchSchema(createShortageSchema.omit({
     allowDuplicate: true,
+    orderId: true,
 }));
 
 export const patchShortageStatusSchema = z.object({

@@ -231,7 +231,6 @@ export class ShortagesRepository {
                 reason: input.reason,
                 imagePath: input.imagePath,
                 source: input.source,
-                orderId: input.orderId,
                 statusId: input.statusId,
                 cutAt: input.cutAt,
                 finishedAt: input.finishedAt,

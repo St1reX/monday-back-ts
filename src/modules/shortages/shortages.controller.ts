@@ -1,4 +1,8 @@
 import type { NextFunction, Request, Response } from 'express';
+import {
+    deleteUploadedFile,
+    toUploadPublicPath,
+} from '../../config/multer.js';
 import type { StatusResponse } from '../statuses/types/statuses.response.types.js';
 import {
     createShortageSchema,
@@ -132,6 +136,27 @@ export class ShortagesController {
 
             res.json(shortage);
         } catch (error) {
+            next(error);
+        }
+    }
+
+    async uploadShortageImage(
+        req: Request,
+        res: Response<ShortageResponse>,
+        next: NextFunction,
+    ): Promise<void> {
+        try {
+            const params = shortageIdSchema.parse(req.params);
+            const imagePath = req.file ? toUploadPublicPath(req.file.path) : null;
+            const shortage = await shortagesService.setShortageImage(
+                params.id,
+                imagePath,
+                req.session.user ?? null,
+            );
+
+            res.json(shortage);
+        } catch (error) {
+            await deleteUploadedFile(req.file);
             next(error);
         }
     }
