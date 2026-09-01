@@ -24,6 +24,7 @@ const orderPalletsController = new OrderPalletsController();
 
 ordersRouter.get('/statuses', canReadOrders, ordersController.getStatuses);
 ordersRouter.get('/item-statuses', canReadOrders, orderItemsController.getStatuses);
+ordersRouter.get('/items/batch', canReadOrders, orderItemsController.getItemsBatch);
 ordersRouter.get('/laser-statuses', canReadOrders, orderItemsController.getLaserStatuses);
 ordersRouter.get('/contractors', canReadOrders, ordersController.getContractors);
 ordersRouter.post('/:id/ready-for-warehouse', canWriteOrders, ordersController.markReadyForWarehouse);

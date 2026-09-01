@@ -2,6 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 import {
     createOrderItemSchema,
     getOrderItemStatusesQuerySchema,
+    orderItemsBatchQuerySchema,
     orderItemIdSchema,
     orderItemsOrderIdSchema,
     patchOrderItemLaserStatusSchema,
@@ -11,6 +12,7 @@ import {
 import { OrderItemsService } from '../services/orderItems.service.js';
 import type {
     DeleteOrderItemResponse,
+    OrderItemsByOrderResponse,
     OrderItemResponse,
 } from '../types/orderItems.response.types.js';
 import type { StatusResponse } from '../../statuses/types/statuses.response.types.js';
@@ -22,6 +24,17 @@ export class OrderItemsController {
         try {
             const params = orderItemsOrderIdSchema.parse(req.params);
             const items = await orderItemsService.getItems(params.orderId);
+
+            res.json(items);
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async getItemsBatch(req: Request, res: Response<OrderItemsByOrderResponse>, next: NextFunction): Promise<void> {
+        try {
+            const query = orderItemsBatchQuerySchema.parse(req.query);
+            const items = await orderItemsService.getItemsByOrderIds(query.orderIds);
 
             res.json(items);
         } catch (error) {

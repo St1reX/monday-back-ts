@@ -53,7 +53,7 @@ export function toLaserShortageQueueResponse(shortage: LaserShortageWithDetails)
         laserId: shortage.laserId,
         order: {
             id: null,
-            name: shortage.orderId,
+            name: null,
             dateTo: null,
         },
         warehouseOrder: warehouseOrder

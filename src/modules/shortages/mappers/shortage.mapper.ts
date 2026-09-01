@@ -1,11 +1,11 @@
 import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
+import { shortageSourceCodes, type ShortageSourceCode } from '../constants/shortages.const.js';
 import type { ShortageWithDetails } from '../repository/shortages.repository.js';
 import type { ShortageResponse } from '../types/shortages.response.types.js';
 
 export function toShortageResponse(shortage: ShortageWithDetails): ShortageResponse {
     return {
         id: shortage.id,
-        shortageId: shortage.shortageId,
         departmentId: shortage.departmentId,
         department: shortage.department,
         productId: shortage.productId,
@@ -20,8 +20,7 @@ export function toShortageResponse(shortage: ShortageWithDetails): ShortageRespo
         quantity: shortage.quantity,
         reason: shortage.reason,
         imagePath: shortage.imagePath,
-        source: shortage.source,
-        orderId: shortage.orderId,
+        source: toShortageSourceCode(shortage.source),
         timestamp: shortage.timestamp,
         createdBy: shortage.createdBy,
         createdByNick: shortage.createdByNick,
@@ -32,4 +31,11 @@ export function toShortageResponse(shortage: ShortageWithDetails): ShortageRespo
         archivedAt: shortage.archivedAt?.toISOString() || null,
         updatedAt: shortage.updatedAt.toISOString(),
     };
+}
+
+function toShortageSourceCode(source: string | null): ShortageSourceCode | null {
+    if (source === 'BrowserApp') return shortageSourceCodes.browserApp;
+    if (source === 'MobileApp') return shortageSourceCodes.mobileApp;
+
+    return null;
 }

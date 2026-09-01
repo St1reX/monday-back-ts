@@ -6,6 +6,7 @@ import {
     positiveIntSchema,
     requestBooleanSchema,
 } from '../../../shared/schemas/common.schema.js';
+import { shortageSourceCodes } from '../constants/shortages.const.js';
 
 export const shortageIdSchema = z.object({
     id: positiveIntSchema,
@@ -30,8 +31,7 @@ export const createShortageSchema = z.object({
     quantity: positiveIntSchema,
     reason: nullableTextSchema,
     imagePath: nullableTextSchema,
-    source: nullableTextSchema,
-    orderId: nullableTextSchema,
+    source: z.enum([shortageSourceCodes.browserApp, shortageSourceCodes.mobileApp]).nullable(),
     laserId: positiveIntSchema.nullable().optional(),
     status: nonEmptyStringSchema,
     allowDuplicate: requestBooleanSchema.optional().default(false),
@@ -39,7 +39,6 @@ export const createShortageSchema = z.object({
 
 export const patchShortageSchema = nonEmptyPatchSchema(createShortageSchema.omit({
     allowDuplicate: true,
-    orderId: true,
 }));
 
 export const patchShortageStatusSchema = z.object({

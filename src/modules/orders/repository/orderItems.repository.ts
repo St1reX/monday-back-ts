@@ -65,6 +65,16 @@ export class OrderItemsRepository {
         });
     }
 
+    async findItemsByOrderIds(orderIds: number[]): Promise<OrderItemWithDetails[]> {
+        if (orderIds.length === 0) return [];
+
+        return prisma.orderItem.findMany({
+            where: { orderId: { in: orderIds } },
+            include: orderItemInclude,
+            orderBy: [{ orderId: 'asc' }, { sortOrder: 'asc' }, { id: 'asc' }],
+        });
+    }
+
     async findItemById(orderId: number, itemId: number): Promise<OrderItemWithDetails | null> {
         return prisma.orderItem.findFirst({
             where: {

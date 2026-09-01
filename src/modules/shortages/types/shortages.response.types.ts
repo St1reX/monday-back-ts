@@ -1,8 +1,8 @@
 import type { StatusResponse } from '../../statuses/types/statuses.response.types.js';
+import type { ShortageSourceCode } from '../constants/shortages.const.js';
 
 export type ShortageResponse = {
     id: number;
-    shortageId: string | null;
     departmentId: number;
     department: {
         id: number;
@@ -32,8 +32,7 @@ export type ShortageResponse = {
     quantity: number;
     reason: string | null;
     imagePath: string | null;
-    source: string | null;
-    orderId: string | null;
+    source: ShortageSourceCode | null;
     timestamp: string | null;
     createdBy: string | null;
     createdByNick: string | null;

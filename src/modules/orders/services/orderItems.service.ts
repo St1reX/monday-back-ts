@@ -22,7 +22,10 @@ import type {
     PatchOrderItemRequest,
     PatchOrderItemStatusRequest,
 } from '../types/orderItems.request.types.js';
-import type { OrderItemResponse } from '../types/orderItems.response.types.js';
+import type {
+    OrderItemsByOrderResponse,
+    OrderItemResponse,
+} from '../types/orderItems.response.types.js';
 
 const orderItemsRepository = new OrderItemsRepository();
 
@@ -33,6 +36,23 @@ export class OrderItemsService {
         const items = await orderItemsRepository.findItems(orderId);
 
         return items.map(toOrderItemResponse);
+    }
+
+    async getItemsByOrderIds(orderIds: number[]): Promise<OrderItemsByOrderResponse> {
+        const uniqueOrderIds = [...new Set(orderIds)];
+        const items = await orderItemsRepository.findItemsByOrderIds(uniqueOrderIds);
+        const groupedItems: OrderItemsByOrderResponse = Object.fromEntries(
+            uniqueOrderIds.map((orderId) => [orderId, []]),
+        );
+
+        items.forEach((item) => {
+            groupedItems[item.orderId] = [
+                ...(groupedItems[item.orderId] ?? []),
+                toOrderItemResponse(item),
+            ];
+        });
+
+        return groupedItems;
     }
 
     async getStatuses(query: GetOrderItemStatusesQuery): Promise<StatusResponse[]> {

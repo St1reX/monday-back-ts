@@ -46,3 +46,5 @@ export type OrderItemResponse = {
 export type DeleteOrderItemResponse = {
     message: string;
 };
+
+export type OrderItemsByOrderResponse = Record<number, OrderItemResponse[]>;

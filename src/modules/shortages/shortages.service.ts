@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import type { WorkflowStatus } from '@prisma/client';
 import { AppError, ErrorNames } from '../../errors/errors.js';
 import type { AppUser } from '../../types/appUser.types.js';
@@ -74,7 +73,6 @@ export class ShortagesService {
             departmentId: department.id,
             product,
             statusId: status.id,
-            shortageId: `shortage_${Date.now()}_${randomUUID().slice(0, 8)}`,
             createdBy: user?.username ?? null,
             cutAt: status.code === shortageStatusCodes.cut ? new Date() : null,
             finishedAt: status.isTerminal ? new Date() : null,

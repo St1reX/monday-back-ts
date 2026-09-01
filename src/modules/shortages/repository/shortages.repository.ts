@@ -1,7 +1,7 @@
-import type { Department, Prisma, Product, WorkflowStatus } from '@prisma/client';
+import { ShortageSource, type Department, type Prisma, type Product, type WorkflowStatus } from '@prisma/client';
 import { prisma } from '../../../config/prisma.js';
 import { warehouseItemStatusScope } from '../../orders/constants/orders.const.js';
-import { shortageStatusCodes, shortageStatusScope } from '../constants/shortages.const.js';
+import { shortageSourceCodes, shortageStatusCodes, shortageStatusScope } from '../constants/shortages.const.js';
 import type {
     CreateShortageRequest,
     GetShortagesQuery,
@@ -172,7 +172,6 @@ export class ShortagesRepository {
         departmentId: number;
         product: ShortageProduct | null;
         statusId: number;
-        shortageId: string;
         createdBy: string | null;
         cutAt: Date | null;
         finishedAt: Date | null;
@@ -184,15 +183,13 @@ export class ShortagesRepository {
                 laserId: input.data.laserId ?? null,
                 sourceWarehouseOrderId: input.data.sourceWarehouseOrderId ?? null,
                 sourceWarehouseOrderItemId: input.data.sourceWarehouseOrderItemId ?? null,
-                shortageId: input.shortageId,
                 productName: input.data.productName ?? input.product?.model ?? null,
                 skuCode: input.data.skuCode ?? input.product?.skuCode ?? null,
                 dimension: input.data.dimension ?? input.product?.manualDimensions ?? null,
                 quantity: input.data.quantity,
                 reason: input.data.reason ?? null,
                 imagePath: input.data.imagePath ?? null,
-                source: input.data.source ?? null,
-                orderId: input.data.orderId ?? input.shortageId,
+                source: toPrismaShortageSource(input.data.source),
                 timestamp: new Date().toISOString(),
                 createdBy: input.createdBy,
                 createdByNick: input.createdBy,
@@ -230,7 +227,7 @@ export class ShortagesRepository {
                 quantity: input.quantity,
                 reason: input.reason,
                 imagePath: input.imagePath,
-                source: input.source,
+                source: input.source === undefined ? undefined : toPrismaShortageSource(input.source),
                 statusId: input.statusId,
                 cutAt: input.cutAt,
                 finishedAt: input.finishedAt,
@@ -290,4 +287,11 @@ export class ShortagesRepository {
             });
         });
     }
+}
+
+function toPrismaShortageSource(source?: string | null): ShortageSource | null {
+    if (source === shortageSourceCodes.browserApp) return ShortageSource.BrowserApp;
+    if (source === shortageSourceCodes.mobileApp) return ShortageSource.MobileApp;
+
+    return null;
 }

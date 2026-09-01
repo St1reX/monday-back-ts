@@ -19,6 +19,13 @@ enum SheetRollMachine {
   @@map("sheet_roll_machine")
 }
 
+enum ShortageSource {
+  BrowserApp @map("browser app")
+  MobileApp  @map("mobile app")
+
+  @@map("shortage_source")
+}
+
 model SheetRoll {
   id                          Int               @id @default(autoincrement())
   number                      String
@@ -50,15 +57,13 @@ model BrakiShortage {
   laserId                    Int?                @map("laser_id")
   sourceWarehouseOrderId     Int?                @map("source_warehouse_order_id")
   sourceWarehouseOrderItemId Int?                @unique @map("source_warehouse_order_item_id")
-  shortageId                 String?             @unique(map: "braki_shortages_shortage_id_key") @map("shortage_id")
   productName                String?             @map("product_name")
   skuCode                    String?             @map("sku_code")
   dimension                  String?
   quantity                   Int
   reason                     String?
   imagePath                  String?             @map("image_path")
-  source                     String?
-  orderId                    String?             @map("order_id")
+  source                     ShortageSource?
   timestamp                  String?
   createdBy                  String?             @map("created_by")
   createdByNick              String?             @map("created_by_nick")

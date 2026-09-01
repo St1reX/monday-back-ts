@@ -17,6 +17,17 @@ export const orderItemsOrderIdSchema = z.object({
     orderId: positiveIntSchema,
 });
 
+export const orderItemsBatchQuerySchema = z.object({
+    orderIds: z
+        .string()
+        .optional()
+        .default('')
+        .transform((value) => value
+            .split(',')
+            .map((item) => Number(item.trim()))
+            .filter((item) => Number.isInteger(item) && item > 0)),
+});
+
 export const getOrderItemStatusesQuerySchema = z.object({
     departmentId: positiveIntSchema.optional(),
 });

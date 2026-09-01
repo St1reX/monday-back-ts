@@ -30,9 +30,9 @@ export class OrderChatService {
         const orders = await chatRepository.findChatOrders(query);
 
         return orders.map((order) => {
-            if ('shortageId' in order) {
+            if ('productName' in order) {
                 return {
-                    id: order.shortageId || order.orderId || String(order.id),
+                    id: String(order.id),
                     name: order.product?.model || order.productName,
                     customer: null,
                     department: order.department.slug,
