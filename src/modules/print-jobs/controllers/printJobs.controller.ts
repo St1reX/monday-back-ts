@@ -11,6 +11,7 @@ import type {
     ClaimPrintJobsResponse,
     PrintDepartmentResponse,
     PrintJobResponse,
+    PrintWarehouseResponse,
 } from '../types/printJobs.response.types.js';
 import type { StatusResponse } from '../../statuses/types/statuses.response.types.js';
 import { parsePrintJobUpload } from '../uploads/printJobs.upload.js';
@@ -27,6 +28,20 @@ export class PrintJobsController {
             const departments = await printJobsService.listDepartments();
 
             res.json(departments);
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async listWarehouses(
+        _req: Request,
+        res: Response<PrintWarehouseResponse[]>,
+        next: NextFunction,
+    ): Promise<void> {
+        try {
+            const warehouses = await printJobsService.listWarehouses();
+
+            res.json(warehouses);
         } catch (error) {
             next(error);
         }

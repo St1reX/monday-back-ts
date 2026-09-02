@@ -1,14 +1,16 @@
 import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
 import { printJobStatusCodes } from '../constants/printJobs.const.js';
 import type {
-    PrintClientWithDepartment,
+    PrintClientWithContext,
     PrintDepartmentWithClientCount,
     PrintJobWithDetails,
+    PrintWarehouseWithClientCount,
 } from '../repository/printJobs.repository.js';
 import type {
     PrintClientResponse,
     PrintDepartmentResponse,
     PrintJobResponse,
+    PrintWarehouseResponse,
 } from '../types/printJobs.response.types.js';
 
 type PrintClientCounts = {
@@ -29,8 +31,24 @@ export function toPrintDepartmentResponse(department: PrintDepartmentWithClientC
     };
 }
 
+export function toPrintWarehouseResponse(warehouse: PrintWarehouseWithClientCount): PrintWarehouseResponse {
+    return {
+        id: warehouse.id,
+        slug: warehouse.slug,
+        name: warehouse.name,
+        shortcut: warehouse.shortcut,
+        street: warehouse.street,
+        buildingNumber: warehouse.buildingNumber,
+        city: warehouse.city,
+        postalCode: warehouse.postalCode,
+        countryCode: warehouse.countryCode,
+        active: Boolean(warehouse.active),
+        clientsCount: warehouse._count.printClients,
+    };
+}
+
 export function toPrintClientResponse(
-    client: PrintClientWithDepartment,
+    client: PrintClientWithContext,
     counts: PrintClientCounts,
 ): PrintClientResponse {
     return {
@@ -38,12 +56,28 @@ export function toPrintClientResponse(
         name: client.name,
         apiKey: client.apiKey,
         active: Boolean(client.active),
-        department: {
-            id: client.departmentId,
-            slug: client.department.slug,
-            name: client.department.name,
-            active: Boolean(client.department.active),
-        },
+        department: client.department
+            ? {
+                id: client.department.id,
+                slug: client.department.slug,
+                name: client.department.name,
+                active: Boolean(client.department.active),
+            }
+            : null,
+        warehouse: client.warehouse
+            ? {
+                id: client.warehouse.id,
+                slug: client.warehouse.slug,
+                name: client.warehouse.name,
+                shortcut: client.warehouse.shortcut,
+                street: client.warehouse.street,
+                buildingNumber: client.warehouse.buildingNumber,
+                city: client.warehouse.city,
+                postalCode: client.warehouse.postalCode,
+                countryCode: client.warehouse.countryCode,
+                active: Boolean(client.warehouse.active),
+            }
+            : null,
         ...counts,
         createdAt: client.createdAt.toISOString(),
         updatedAt: client.updatedAt.toISOString(),

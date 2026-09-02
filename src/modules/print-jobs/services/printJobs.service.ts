@@ -4,9 +4,10 @@ import { printJobStatusCodes } from '../constants/printJobs.const.js';
 import {
     toPrintDepartmentResponse,
     toPrintJobResponse,
+    toPrintWarehouseResponse,
 } from '../mappers/printJob.mapper.js';
 import {
-    type PrintClientWithDepartment,
+    type PrintClientWithContext,
     type PrintJobWithDetails,
     PrintJobsRepository,
 } from '../repository/printJobs.repository.js';
@@ -19,6 +20,7 @@ import type {
     ClaimPrintJobsResponse,
     PrintDepartmentResponse,
     PrintJobResponse,
+    PrintWarehouseResponse,
 } from '../types/printJobs.response.types.js';
 import type { StatusResponse } from '../../statuses/types/statuses.response.types.js';
 
@@ -29,6 +31,12 @@ export class PrintJobsService {
         const departments = await printJobsRepository.findDepartments();
 
         return departments.map(toPrintDepartmentResponse);
+    }
+
+    async listWarehouses(): Promise<PrintWarehouseResponse[]> {
+        const warehouses = await printJobsRepository.findWarehouses();
+
+        return warehouses.map(toPrintWarehouseResponse);
     }
 
     async listStatuses(): Promise<StatusResponse[]> {
@@ -54,14 +62,22 @@ export class PrintJobsService {
             );
         }
 
-        const printClientId = (await this.ensureClientExists(input.printClientId)).id;
+        const printClient = await this.ensureClientExists(input.printClientId);
+        if (printClient.departmentId !== input.departmentId) {
+            throw new AppError(
+                ErrorNames.BAD_REQUEST,
+                400,
+                'Klient druku nie jest przypisany do wybranego działu.',
+            );
+        }
+
         const pendingStatus = await this.ensureStatusExists(printJobStatusCodes.pending);
         const productName = await this.resolveProductName(input);
         const job = await printJobsRepository.createJob({
             data: input,
             productName,
             filePath: uploadedFilePath || input.filePath || null,
-            printClientId,
+            printClientId: printClient.id,
             statusId: pendingStatus.id,
         });
 
@@ -85,7 +101,7 @@ export class PrintJobsService {
         return toPrintJobResponse(updatedJob);
     }
 
-    async claimJobs(client: PrintClientWithDepartment): Promise<ClaimPrintJobsResponse> {
+    async claimJobs(client: PrintClientWithContext): Promise<ClaimPrintJobsResponse> {
         const pendingStatus = await this.ensureStatusExists(printJobStatusCodes.pending);
         const claimedStatus = await this.ensureStatusExists(printJobStatusCodes.claimed);
         const jobs = await printJobsRepository.claimJobs({
@@ -98,26 +114,28 @@ export class PrintJobsService {
             client: {
                 id: client.id,
                 name: client.name,
-                department: client.department.name,
-                departmentSlug: client.department.slug,
+                department: client.department?.name || null,
+                departmentSlug: client.department?.slug || null,
+                warehouse: client.warehouse?.name || null,
+                warehouseSlug: client.warehouse?.slug || null,
             },
             count: jobs.length,
             jobs: jobs.map(toPrintJobResponse),
         };
     }
 
-    async completeJob(jobId: number, client: PrintClientWithDepartment): Promise<PrintJobResponse> {
+    async completeJob(jobId: number, client: PrintClientWithContext): Promise<PrintJobResponse> {
         return this.updateClientJobStatus(jobId, printJobStatusCodes.completed, client);
     }
 
-    async failJob(jobId: number, client: PrintClientWithDepartment): Promise<PrintJobResponse> {
+    async failJob(jobId: number, client: PrintClientWithContext): Promise<PrintJobResponse> {
         return this.updateClientJobStatus(jobId, printJobStatusCodes.failed, client);
     }
 
     private async updateClientJobStatus(
         jobId: number,
         statusCode: PatchPrintJobStatusRequest['status'],
-        client: PrintClientWithDepartment,
+        client: PrintClientWithContext,
     ): Promise<PrintJobResponse> {
         const job = await this.ensureJobExists(jobId);
         if (job.claimedByClientId !== client.id) {
@@ -151,7 +169,7 @@ export class PrintJobsService {
         );
     }
 
-    private async ensureClientExists(id: number): Promise<PrintClientWithDepartment> {
+    private async ensureClientExists(id: number): Promise<PrintClientWithContext> {
         const client = await printJobsRepository.findClientById(id);
         if (client) return client;
 

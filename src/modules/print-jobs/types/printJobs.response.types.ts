@@ -8,6 +8,20 @@ export type PrintDepartmentResponse = {
     clientsCount: number;
 };
 
+export type PrintWarehouseResponse = {
+    id: number;
+    slug: string;
+    name: string;
+    shortcut: string | null;
+    street: string | null;
+    buildingNumber: string | null;
+    city: string | null;
+    postalCode: string | null;
+    countryCode: string;
+    active: boolean;
+    clientsCount: number;
+};
+
 export type PrintClientResponse = {
     id: number;
     name: string;
@@ -18,7 +32,19 @@ export type PrintClientResponse = {
         slug: string;
         name: string;
         active: boolean;
-    };
+    } | null;
+    warehouse: {
+        id: number;
+        slug: string;
+        name: string;
+        shortcut: string | null;
+        street: string | null;
+        buildingNumber: string | null;
+        city: string | null;
+        postalCode: string | null;
+        countryCode: string;
+        active: boolean;
+    } | null;
     jobsCount: number;
     pendingCount: number;
     claimedCount: number;
@@ -54,8 +80,10 @@ export type ClaimPrintJobsResponse = {
     client: {
         id: number;
         name: string;
-        department: string;
-        departmentSlug: string;
+        department: string | null;
+        departmentSlug: string | null;
+        warehouse: string | null;
+        warehouseSlug: string | null;
     };
     count: number;
     jobs: PrintJobResponse[];

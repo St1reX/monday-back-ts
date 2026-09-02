@@ -16,17 +16,28 @@ const printJobInclude = {
 
 const printClientInclude = {
     department: true,
+    warehouse: true,
 } satisfies Prisma.PrintClientInclude;
 
 export type PrintJobWithDetails = Prisma.PrintJobGetPayload<{
     include: typeof printJobInclude;
 }>;
 
-export type PrintClientWithDepartment = Prisma.PrintClientGetPayload<{
+export type PrintClientWithContext = Prisma.PrintClientGetPayload<{
     include: typeof printClientInclude;
 }>;
 
 export type PrintDepartmentWithClientCount = Prisma.DepartmentGetPayload<{
+    include: {
+        _count: {
+            select: {
+                printClients: true;
+            };
+        };
+    };
+}>;
+
+export type PrintWarehouseWithClientCount = Prisma.WarehouseGetPayload<{
     include: {
         _count: {
             select: {
@@ -50,10 +61,34 @@ export class PrintJobsRepository {
         });
     }
 
+    async findWarehouses(): Promise<PrintWarehouseWithClientCount[]> {
+        return prisma.warehouse.findMany({
+            include: {
+                _count: {
+                    select: {
+                        printClients: { where: { active: 1 } },
+                    },
+                },
+            },
+            orderBy: { name: 'asc' },
+        });
+    }
+
     async findActiveDepartmentById(id: number) {
         return prisma.department.findFirst({
             where: { id, active: 1 },
             select: { id: true, slug: true, name: true },
+        });
+    }
+
+    async findActiveWarehouseById(id: number) {
+        return prisma.warehouse.findFirst({
+            where: { id, active: 1 },
+            select: {
+                id: true,
+                slug: true,
+                name: true,
+            },
         });
     }
 
@@ -86,36 +121,46 @@ export class PrintJobsRepository {
         });
     }
 
-    async findClients(): Promise<PrintClientWithDepartment[]> {
+    async findClients(): Promise<PrintClientWithContext[]> {
         return prisma.printClient.findMany({
             where: { active: 1 },
             include: printClientInclude,
-            orderBy: [{ department: { name: 'asc' } }, { name: 'asc' }],
+            orderBy: { name: 'asc' },
         });
     }
 
-    async findClientById(id: number): Promise<PrintClientWithDepartment | null> {
+    async findClientById(id: number): Promise<PrintClientWithContext | null> {
         return prisma.printClient.findUnique({
             where: { id },
             include: printClientInclude,
         });
     }
 
-    async findClientByApiKey(apiKey: string): Promise<PrintClientWithDepartment | null> {
+    async findClientByApiKey(apiKey: string): Promise<PrintClientWithContext | null> {
         return prisma.printClient.findFirst({
             where: {
                 apiKey,
                 active: 1,
-                department: { active: 1 },
+                OR: [
+                    {
+                        departmentId: { not: null },
+                        department: { active: 1 },
+                    },
+                    {
+                        warehouseId: { not: null },
+                        warehouse: { active: 1 },
+                    },
+                ],
             },
             include: printClientInclude,
         });
     }
 
-    async createClient(data: CreatePrintClientRequest & { apiKey: string }): Promise<PrintClientWithDepartment> {
+    async createClient(data: CreatePrintClientRequest & { apiKey: string }): Promise<PrintClientWithContext> {
         const client = await prisma.printClient.create({
             data: {
-                departmentId: data.departmentId,
+                departmentId: data.departmentId || null,
+                warehouseId: data.warehouseId || null,
                 name: data.name || 'Print client',
                 apiKey: data.apiKey,
                 active: 1,
@@ -213,6 +258,8 @@ export class PrintJobsRepository {
         pendingStatusId: number;
         claimedStatusId: number;
     }): Promise<PrintJobWithDetails[]> {
+        if (!input.client.departmentId) return [];
+
         return prisma.$transaction(async (transaction) => {
             const pendingJobs = await transaction.printJob.findMany({
                 where: {

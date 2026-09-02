@@ -304,6 +304,24 @@ model Department {
   @@map("departments")
 }
 
+model Warehouse {
+  id             Int           @id @default(autoincrement())
+  slug           String        @unique
+  name           String
+  shortcut       String?
+  street         String?
+  buildingNumber String?       @map("building_number")
+  city           String?
+  postalCode     String?       @map("postal_code")
+  countryCode    String        @default("PL") @map("country_code")
+  active         Int           @default(1)
+  createdAt      DateTime      @default(now()) @map("created_at")
+  updatedAt      DateTime      @default(now()) @updatedAt @map("updated_at")
+  printClients   PrintClient[]
+
+  @@map("warehouses")
+}
+
 model WorkflowStatus {
   id                     Int                     @id @default(autoincrement())
   scope                  String
@@ -361,16 +379,20 @@ model OrderContractor {
 
 model PrintClient {
   id           Int        @id @default(autoincrement())
-  departmentId Int        @map("department_id")
+  departmentId Int?       @map("department_id")
+  warehouseId  Int?       @map("warehouse_id")
   name         String
   apiKey       String     @unique @map("api_key")
   active       Int        @default(1)
   createdAt    DateTime   @default(now()) @map("created_at")
   updatedAt    DateTime   @default(now()) @updatedAt @map("updated_at")
-  department   Department @relation(fields: [departmentId], references: [id])
+  department   Department? @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  warehouse    Warehouse?  @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
   createdJobs  PrintJob[] @relation("PrintJobCreatorClient")
   claimedJobs  PrintJob[] @relation("PrintJobClaimedClient")
 
+  @@index([departmentId])
+  @@index([warehouseId])
   @@map("print_clients")
 }
 

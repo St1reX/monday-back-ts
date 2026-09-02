@@ -6,7 +6,7 @@ import {
     toPrintJobResponse,
 } from '../mappers/printJob.mapper.js';
 import {
-    type PrintClientWithDepartment,
+    type PrintClientWithContext,
     PrintJobsRepository,
 } from '../repository/printJobs.repository.js';
 import type { CreatePrintClientRequest } from '../types/printJobs.request.types.js';
@@ -33,10 +33,16 @@ export class PrintClientsService {
     }
 
     async createClient(input: CreatePrintClientRequest): Promise<PrintClientResponse> {
-        const department = await this.ensureActiveDepartmentExists(input.departmentId);
+        const department = input.departmentId
+            ? await this.ensureActiveDepartmentExists(input.departmentId)
+            : null;
+        const warehouse = input.warehouseId
+            ? await this.ensureActiveWarehouseExists(input.warehouseId)
+            : null;
         const client = await printJobsRepository.createClient({
-            departmentId: department.id,
-            name: input.name || `${department.name} print`,
+            departmentId: department?.id,
+            warehouseId: warehouse?.id,
+            name: input.name || `${department?.name || warehouse?.name} print`,
             apiKey: this.generateApiKey(),
         });
 
@@ -83,7 +89,18 @@ export class PrintClientsService {
         );
     }
 
-    private async ensureClientExists(id: number): Promise<PrintClientWithDepartment> {
+    private async ensureActiveWarehouseExists(id: number) {
+        const warehouse = await printJobsRepository.findActiveWarehouseById(id);
+        if (warehouse) return warehouse;
+
+        throw new AppError(
+            ErrorNames.RESOURCE_NOT_FOUND,
+            404,
+            'Nie znaleziono magazynu.',
+        );
+    }
+
+    private async ensureClientExists(id: number): Promise<PrintClientWithContext> {
         const client = await printJobsRepository.findClientById(id);
         if (client) return client;
 
