@@ -16,8 +16,6 @@ const orderItemInclude = {
             id: true,
             skuCode: true,
             model: true,
-            imagePath: true,
-            thumbnailPath: true,
             assignedToId: true,
             assignedTo: {
                 select: {

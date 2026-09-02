@@ -4,8 +4,6 @@ export type OrderItemProductResponse = {
     id: number;
     skuCode: string;
     model: string;
-    imagePath: string | null;
-    thumbnailPath: string | null;
     assignedToId: number | null;
     assignedTo: {
         id: number;

@@ -9,6 +9,7 @@ export const modules = {
     projects: 'projects',
     tickets: 'tickets',
     chat: 'chat',
+    notifications: 'notifications',
     printJobs: 'print-jobs',
     materialInventory: 'material-inventory',
     statuses: 'statuses',
