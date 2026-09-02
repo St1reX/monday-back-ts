@@ -79,6 +79,7 @@ export class OrderItemsService {
         if (input.laserId) {
             await this.ensureLaserExists(input.laserId);
         }
+        await this.ensureUserExists(input.assignedToId);
 
         const status = await this.ensureStatusExists(input.status, order.departmentId);
         const laserStatus = await this.ensureLaserStatusExists(input.laserStatus);
@@ -116,6 +117,7 @@ export class OrderItemsService {
         if (input.laserId) {
             await this.ensureLaserExists(input.laserId);
         }
+        await this.ensureUserExists(input.assignedToId);
 
         const status = input.status
             ? await this.ensureStatusExists(input.status, order.departmentId)
@@ -255,6 +257,15 @@ export class OrderItemsService {
         if (exists) return;
 
         throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Laser nie istnieje.');
+    }
+
+    private async ensureUserExists(id: number | null | undefined): Promise<void> {
+        if (!id) return;
+
+        const exists = await orderItemsRepository.userExists(id);
+        if (exists) return;
+
+        throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Użytkownik nie istnieje.');
     }
 
     private async ensureStatusExists(code: string, departmentId: number): Promise<WorkflowStatus> {

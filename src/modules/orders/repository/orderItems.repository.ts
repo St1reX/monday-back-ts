@@ -187,6 +187,15 @@ export class OrderItemsRepository {
         return Boolean(laser);
     }
 
+    async userExists(id: number): Promise<boolean> {
+        const user = await prisma.appUser.findUnique({
+            where: { id },
+            select: { id: true },
+        });
+
+        return Boolean(user);
+    }
+
     async createItem(
         orderId: number,
         input: CreateOrderItemRequest,
@@ -194,40 +203,66 @@ export class OrderItemsRepository {
         laserStatusId: number,
         finishedById: number | null,
     ): Promise<OrderItemWithDetails> {
-        return prisma.orderItem.create({
-            data: {
-                orderId,
-                productId: input.productId,
-                laserId: input.laserId ?? null,
-                statusId,
-                laserStatusId,
-                quantity: input.quantity,
-                notes: input.notes ?? null,
-                sortOrder: input.sortOrder ?? null,
-                cutAt: input.cutAt ?? null,
-                finishedAt: input.finishedAt ?? null,
-                finishedById,
-            },
-            include: orderItemInclude,
+        return prisma.$transaction(async (transaction) => {
+            if (input.assignedToId !== undefined) {
+                await transaction.product.update({
+                    where: { id: input.productId },
+                    data: { assignedToId: input.assignedToId },
+                });
+            }
+
+            return transaction.orderItem.create({
+                data: {
+                    orderId,
+                    productId: input.productId,
+                    laserId: input.laserId ?? null,
+                    statusId,
+                    laserStatusId,
+                    quantity: input.quantity,
+                    notes: input.notes ?? null,
+                    sortOrder: input.sortOrder ?? null,
+                    cutAt: input.cutAt ?? null,
+                    finishedAt: input.finishedAt ?? null,
+                    finishedById,
+                },
+                include: orderItemInclude,
+            });
         });
     }
 
     async updateItem(orderId: number, itemId: number, input: PatchOrderItemData): Promise<OrderItemWithDetails> {
-        return prisma.orderItem.update({
-            where: { id: itemId, orderId },
-            data: {
-                productId: input.productId,
-                laserId: input.laserId,
-                statusId: input.statusId,
-                laserStatusId: input.laserStatusId,
-                quantity: input.quantity,
-                notes: input.notes,
-                sortOrder: input.sortOrder,
-                cutAt: input.cutAt,
-                finishedAt: input.finishedAt,
-                finishedById: input.finishedById,
-            },
-            include: orderItemInclude,
+        return prisma.$transaction(async (transaction) => {
+            const item = await transaction.orderItem.update({
+                where: { id: itemId, orderId },
+                data: {
+                    productId: input.productId,
+                    laserId: input.laserId,
+                    statusId: input.statusId,
+                    laserStatusId: input.laserStatusId,
+                    quantity: input.quantity,
+                    notes: input.notes,
+                    sortOrder: input.sortOrder,
+                    cutAt: input.cutAt,
+                    finishedAt: input.finishedAt,
+                    finishedById: input.finishedById,
+                },
+                select: {
+                    id: true,
+                    productId: true,
+                },
+            });
+
+            if (input.assignedToId !== undefined) {
+                await transaction.product.update({
+                    where: { id: item.productId },
+                    data: { assignedToId: input.assignedToId },
+                });
+            }
+
+            return transaction.orderItem.findUniqueOrThrow({
+                where: { id: item.id },
+                include: orderItemInclude,
+            });
         });
     }
 

@@ -38,6 +38,7 @@ export const createOrderItemSchema = z.object({
     status: nonEmptyStringSchema,
     laserStatus: nonEmptyStringSchema,
     quantity: positiveIntSchema,
+    assignedToId: positiveIntSchema.nullable().optional(),
     notes: nullableTextSchema,
     sortOrder: nullableIntSchema.optional(),
     cutAt: nullableDateSchema,
