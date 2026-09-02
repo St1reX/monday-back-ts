@@ -7,6 +7,7 @@ import {
     getReadyItemStatusCode,
     laserStatusCodes,
     orderItemStatusCodes,
+    orderStatusCodes,
 } from '../constants/orders.const.js';
 import { toOrderItemResponse } from '../mappers/orderItem.mapper.js';
 import { OrderItemsRepository } from '../repository/orderItems.repository.js';
@@ -73,6 +74,7 @@ export class OrderItemsService {
         user: AppUser,
     ): Promise<OrderItemResponse> {
         const order = await this.ensureOrderExists(orderId);
+        this.ensureOrderMutable(order);
         await this.ensureProductMatchesOrderDepartment(input.productId, order.departmentId);
         if (input.laserId) {
             await this.ensureLaserExists(input.laserId);
@@ -104,6 +106,7 @@ export class OrderItemsService {
         user: AppUser,
     ): Promise<OrderItemResponse> {
         const order = await this.ensureOrderExists(orderId);
+        this.ensureOrderMutable(order);
         const currentItem = await this.ensureItemExists(orderId, itemId);
 
         if (input.productId) {
@@ -151,6 +154,7 @@ export class OrderItemsService {
         user: AppUser,
     ): Promise<OrderItemResponse> {
         const order = await this.ensureOrderExists(orderId);
+        this.ensureOrderMutable(order);
         const currentItem = await this.ensureItemExists(orderId, itemId);
         const status = await this.ensureStatusExists(input.status, order.departmentId);
         const workflowData = await this.getStatusWorkflowData(
@@ -175,7 +179,8 @@ export class OrderItemsService {
         input: PatchOrderItemLaserStatusRequest,
         user: AppUser,
     ): Promise<OrderItemResponse> {
-        await this.ensureOrderExists(orderId);
+        const order = await this.ensureOrderExists(orderId);
+        this.ensureOrderMutable(order);
         const currentItem = await this.ensureItemExists(orderId, itemId);
         const laserStatus = await this.ensureLaserStatusExists(input.laserStatus);
         const item = await orderItemsRepository.updateItemLaserStatus(orderId, itemId, {
@@ -189,7 +194,8 @@ export class OrderItemsService {
     }
 
     async deleteItem(orderId: number, itemId: number, user: AppUser): Promise<void> {
-        await this.ensureOrderExists(orderId);
+        const order = await this.ensureOrderExists(orderId);
+        this.ensureOrderMutable(order);
         await this.ensureItemExists(orderId, itemId);
         await orderItemsRepository.deleteItem(orderId, itemId);
 
@@ -198,11 +204,29 @@ export class OrderItemsService {
 
     private async ensureOrderExists(
         orderId: number,
-    ): Promise<{ departmentId: number; department: { slug: string } }> {
+    ): Promise<{
+        departmentId: number;
+        isArchived: boolean;
+        workflowStatus: { code: string } | null;
+        department: { slug: string };
+    }> {
         const order = await orderItemsRepository.findOrderDepartment(orderId);
         if (order) return order;
 
         throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Zamówienie nie istnieje.');
+    }
+
+    private ensureOrderMutable(order: {
+        isArchived: boolean;
+        workflowStatus: { code: string } | null;
+    }): void {
+        if (order.isArchived) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Nie można zmieniać archiwalnego zamówienia.');
+        }
+
+        if (order.workflowStatus?.code === orderStatusCodes.sentToWarehouse) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Nie można zmieniać zamówienia wysłanego na magazyn.');
+        }
     }
 
     private async ensureItemExists(orderId: number, itemId: number) {

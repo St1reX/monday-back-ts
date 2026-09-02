@@ -142,11 +142,22 @@ export class OrderItemsRepository {
         });
     }
 
-    async findOrderDepartment(orderId: number): Promise<{ departmentId: number; department: { slug: string } } | null> {
+    async findOrderDepartment(orderId: number): Promise<{
+        departmentId: number;
+        isArchived: boolean;
+        workflowStatus: { code: string } | null;
+        department: { slug: string };
+    } | null> {
         return prisma.order.findUnique({
             where: { id: orderId },
             select: {
                 departmentId: true,
+                isArchived: true,
+                workflowStatus: {
+                    select: {
+                        code: true,
+                    },
+                },
                 department: {
                     select: {
                         slug: true,

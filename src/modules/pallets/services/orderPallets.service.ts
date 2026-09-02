@@ -1,6 +1,7 @@
 import type { WorkflowStatus } from '@prisma/client';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import type { AppUser } from '../../../types/appUser.types.js';
+import { orderStatusCodes } from '../../orders/constants/orders.const.js';
 import { toPalletResponse } from '../mappers/pallet.mapper.js';
 import {
     PalletsRepository,
@@ -34,6 +35,7 @@ export class OrderPalletsService {
 
     async addPallet(orderId: number, input: CreatePalletRequest, user: AppUser): Promise<PalletResponse> {
         const order = await this.ensureOrderExists(orderId);
+        this.ensureOrderMutable(order);
         await this.ensurePalletNameAvailable(order, input.name);
         const status = await this.ensureStatusExists(palletStatusCodes.inProgress);
         const pallet = await palletsRepository.createOrderPallet(order, input, status.id, user.id);
@@ -50,6 +52,7 @@ export class OrderPalletsService {
         user: AppUser,
     ): Promise<PalletResponse> {
         const order = await this.ensureOrderExists(orderId);
+        this.ensureOrderMutable(order);
         const pallet = await this.ensurePalletExists(order, palletId);
         this.ensurePalletUnlocked(pallet.workflowStatus);
 
@@ -71,6 +74,7 @@ export class OrderPalletsService {
         user: AppUser,
     ): Promise<PalletResponse> {
         const order = await this.ensureOrderExists(orderId);
+        this.ensureOrderMutable(order);
         const pallet = await this.ensurePalletExists(order, palletId);
         const status = await this.ensureStatusExists(input.status);
         const updatedPallet = await palletsRepository.updatePallet(pallet.id, {
@@ -91,7 +95,11 @@ export class OrderPalletsService {
 
     async markPalletReady(orderId: number, palletId: number, user: AppUser): Promise<PalletResponse> {
         const order = await this.ensureOrderExists(orderId);
+        this.ensureOrderMutable(order);
         const pallet = await this.ensurePalletExists(order, palletId);
+        this.ensurePalletUnlocked(pallet.workflowStatus);
+        this.ensurePalletNotEmpty(pallet);
+
         const status = await this.ensureStatusExists(palletStatusCodes.waitingForDriverPickup);
         const updatedPallet = await palletsRepository.updatePallet(pallet.id, {
             statusId: status.id,
@@ -107,6 +115,7 @@ export class OrderPalletsService {
 
     async deletePallet(orderId: number, palletId: number, user: AppUser): Promise<void> {
         const order = await this.ensureOrderExists(orderId);
+        this.ensureOrderMutable(order);
         const pallet = await this.ensurePalletExists(order, palletId);
         this.ensurePalletUnlocked(pallet.workflowStatus);
 
@@ -130,6 +139,7 @@ export class OrderPalletsService {
         user: AppUser,
     ): Promise<void> {
         const order = await this.ensureOrderExists(orderId);
+        this.ensureOrderMutable(order);
         const item = await palletsRepository.findOrderItem(orderId, itemId);
 
         if (!item) {
@@ -170,6 +180,22 @@ export class OrderPalletsService {
         if (status.code === palletStatusCodes.inProgress) return;
 
         throw new AppError(ErrorNames.CONFLICT, 409, 'Paleta jest już zgłoszona i nie można jej edytować.');
+    }
+
+    private ensureOrderMutable(order: OrderPalletContext): void {
+        if (order.isArchived) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Nie można zmieniać archiwalnego zamówienia.');
+        }
+
+        if (order.workflowStatus?.code === orderStatusCodes.sentToWarehouse) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Nie można zmieniać zamówienia wysłanego na magazyn.');
+        }
+    }
+
+    private ensurePalletNotEmpty(pallet: PalletWithDetails): void {
+        if (pallet.items.length > 0 || pallet.warehouseItems.length > 0) return;
+
+        throw new AppError(ErrorNames.CONFLICT, 409, 'Paleta jest pusta. Dodaj pozycje przed zgłoszeniem gotowości kierowcy.');
     }
 
     private async ensureStatusExists(code: string): Promise<WorkflowStatus> {

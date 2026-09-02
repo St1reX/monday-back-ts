@@ -87,6 +87,10 @@ export type OrderPalletContext = {
     id: number;
     departmentId: number;
     sourceWarehouseOrderId: number | null;
+    isArchived: boolean;
+    workflowStatus: {
+        code: string;
+    } | null;
 };
 
 export type WarehousePalletContext = {
@@ -117,6 +121,12 @@ export class PalletsRepository {
                 id: true,
                 departmentId: true,
                 sourceWarehouseOrderId: true,
+                isArchived: true,
+                workflowStatus: {
+                    select: {
+                        code: true,
+                    },
+                },
             },
         });
     }

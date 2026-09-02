@@ -1,6 +1,7 @@
 import type { WorkflowStatus } from '@prisma/client';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import type { AppUser } from '../../../types/appUser.types.js';
+import { palletStatusCodes } from '../../pallets/constants/pallets.const.js';
 import {
     assertDepartmentAccess,
     assertModuleAccess,
@@ -9,13 +10,13 @@ import { accessLevels } from '../../../shared/constants/accessLevels.js';
 import { modules } from '../../../shared/constants/modules.js';
 import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
 import {
-    getReadyItemStatusCode,
     orderStatusCodes,
     warehouseItemStatusCodes,
 } from '../constants/orders.const.js';
 import {
     toOrderContractorResponse,
     toOrderResponse,
+    toReadyForWarehouseErrorMessage,
 } from '../mappers/order.mapper.js';
 import { OrdersRepository } from '../repository/orders.repository.js';
 import {
@@ -78,7 +79,8 @@ export class OrdersService {
     }
 
     async patchOrder(id: number, input: PatchOrderRequest, user: AppUser): Promise<OrderResponse> {
-        await this.ensureOrderExists(id);
+        const currentOrder = await this.ensureOrderExists(id);
+        this.ensureOrderMutable(currentOrder);
 
         if (input.departmentId) {
             await this.ensureDepartmentExists(input.departmentId);
@@ -101,6 +103,7 @@ export class OrdersService {
 
     async patchOrderFromMenu(id: number, input: PatchOrderMenuRequest, user: AppUser): Promise<OrderResponse> {
         const currentOrder = await this.ensureOrderExists(id);
+        this.ensureOrderMutable(currentOrder);
 
         assertModuleAccess(user, {
             module: modules.orders,
@@ -119,7 +122,8 @@ export class OrdersService {
     }
 
     async deleteOrder(id: number, user: AppUser): Promise<void> {
-        await this.ensureOrderExists(id);
+        const currentOrder = await this.ensureOrderExists(id);
+        this.ensureOrderMutable(currentOrder);
 
         const archivedStatus = await ordersRepository.findStatusByCode(orderStatusCodes.archived);
         const order = await ordersRepository.archiveOrder(id, archivedStatus?.id || null);
@@ -129,6 +133,7 @@ export class OrdersService {
 
     async deleteOrderPermanently(id: number, user: AppUser): Promise<void> {
         const order = await this.ensureOrderExists(id);
+        this.ensureOrderMutable(order);
 
         assertDepartmentAccess(user, {
             department: order.department.slug,
@@ -227,17 +232,21 @@ export class OrdersService {
             );
         }
 
-        const readyStatusCode = getReadyItemStatusCode(order.department.slug);
+        if (order.workflowStatus?.code === orderStatusCodes.sentToWarehouse) {
+            throw new AppError(
+                ErrorNames.CONFLICT,
+                409,
+                'Zamówienie jest już wysłane na magazyn.',
+            );
+        }
+
         const notReadyItems = order.items.filter((item) =>
-            item.workflowStatus?.code !== readyStatusCode || !item.finishedAt,
+            !item.workflowStatus?.isTerminal,
         );
         const unassignedItems = order.items.filter((item) => !item.palletId);
         const visiblePallets = await ordersRepository.findVisiblePallets(order);
         const notReadyPallets = visiblePallets.filter((pallet) =>
-            pallet.ownerDepartmentId === order.departmentId &&
-            pallet.warehouseOrderId === order.sourceWarehouseOrderId &&
-            !pallet.workflowStatus.isTerminal &&
-            pallet.workflowStatus.code === 'in_progress',
+            pallet.workflowStatus.code === palletStatusCodes.inProgress,
         );
 
         if (
@@ -249,10 +258,28 @@ export class OrdersService {
             throw new AppError(
                 ErrorNames.CONFLICT,
                 409,
-                'Zamówienie nie jest gotowe do przekazania do magazynu.',
+                toReadyForWarehouseErrorMessage({
+                    hasItems: order.items.length > 0,
+                    notReadyItems: notReadyItems.length,
+                    unassignedItems: unassignedItems.length,
+                    notReadyPallets: notReadyPallets.length,
+                }),
             );
         }
 
         return order;
+    }
+
+    private ensureOrderMutable(order: {
+        isArchived: boolean;
+        workflowStatus: { code: string } | null;
+    }): void {
+        if (order.isArchived) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Nie można zmieniać archiwalnego zamówienia.');
+        }
+
+        if (order.workflowStatus?.code === orderStatusCodes.sentToWarehouse) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Nie można zmieniać zamówienia wysłanego na magazyn.');
+        }
     }
 }
