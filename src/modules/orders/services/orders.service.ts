@@ -34,6 +34,7 @@ import type {
 import type {
     OrderContractorResponse,
     OrderResponse,
+    ReadyForWarehouseErrorDetails,
 } from '../types/orders.response.types.js';
 import type { StatusResponse } from '../../statuses/types/statuses.response.types.js';
 
@@ -255,15 +256,20 @@ export class OrdersService {
             unassignedItems.length > 0 ||
             notReadyPallets.length > 0
         ) {
+            const details: ReadyForWarehouseErrorDetails = {
+                type: 'READY_FOR_WAREHOUSE_VALIDATION',
+                hasItems: order.items.length > 0,
+                notReadyItems: notReadyItems.length,
+                unassignedItems: unassignedItems.length,
+                notReadyPallets: notReadyPallets.length,
+            };
+
             throw new AppError(
                 ErrorNames.CONFLICT,
                 409,
-                toReadyForWarehouseErrorMessage({
-                    hasItems: order.items.length > 0,
-                    notReadyItems: notReadyItems.length,
-                    unassignedItems: unassignedItems.length,
-                    notReadyPallets: notReadyPallets.length,
-                }),
+                toReadyForWarehouseErrorMessage(details),
+                true,
+                details,
             );
         }
 

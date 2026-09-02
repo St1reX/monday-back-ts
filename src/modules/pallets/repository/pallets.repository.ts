@@ -659,7 +659,19 @@ export class PalletsRepository {
 
     private async findOrderItems(orderId: number): Promise<PalletOrderItem[]> {
         return prisma.orderItem.findMany({
-            where: { orderId },
+            where: {
+                orderId,
+                OR: [
+                    { palletId: null },
+                    {
+                        pallet: {
+                            workflowStatus: {
+                                code: palletStatusCodes.inProgress,
+                            },
+                        },
+                    },
+                ],
+            },
             include: orderPalletItemInclude,
             orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
         });

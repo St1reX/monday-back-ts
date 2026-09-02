@@ -23,7 +23,7 @@ import type {
     PatchPalletRequest,
     PatchPalletStatusRequest,
 } from '../types/pallets.request.types.js';
-import type { PalletResponse } from '../types/pallets.response.types.js';
+import type { PalletReadyErrorDetails, PalletResponse } from '../types/pallets.response.types.js';
 
 const palletsRepository = new PalletsRepository();
 
@@ -109,6 +109,7 @@ export class OrderPalletsService {
         const pallet = await this.ensurePalletExists(order, palletId);
         this.ensurePalletUnlocked(pallet.workflowStatus);
         this.ensurePalletNotEmpty(pallet);
+        this.ensurePalletItemsReady(pallet);
 
         const status = await this.ensureStatusExists(palletStatusCodes.waitingForDriverPickup);
         const updatedPallet = await palletsRepository.updatePallet(pallet.id, {
@@ -276,7 +277,45 @@ export class OrderPalletsService {
     private ensurePalletNotEmpty(pallet: PalletWithDetails): void {
         if (pallet.items.length > 0 || pallet.warehouseItems.length > 0) return;
 
-        throw new AppError(ErrorNames.CONFLICT, 409, 'Paleta jest pusta. Dodaj pozycje przed zgłoszeniem gotowości kierowcy.');
+        const details: PalletReadyErrorDetails = {
+            type: 'PALLET_READY_VALIDATION',
+            hasItems: false,
+            notReadyItems: 0,
+        };
+
+        throw new AppError(
+            ErrorNames.CONFLICT,
+            409,
+            'Paleta jest pusta. Dodaj pozycje przed zgłoszeniem gotowości kierowcy.',
+            true,
+            details,
+        );
+    }
+
+    private ensurePalletItemsReady(pallet: PalletWithDetails): void {
+        const notReadyItemsCount = [...pallet.items, ...pallet.warehouseItems]
+            .filter((item) => !item.workflowStatus?.isTerminal)
+            .length;
+
+        if (notReadyItemsCount === 0) return;
+
+        const details: PalletReadyErrorDetails = {
+            type: 'PALLET_READY_VALIDATION',
+            hasItems: true,
+            notReadyItems: notReadyItemsCount,
+        };
+
+        throw new AppError(
+            ErrorNames.CONFLICT,
+            409,
+            `Nie można zgłosić palety. ${notReadyItemsCount} ${
+                notReadyItemsCount === 1
+                    ? 'pozycja nie ma statusu końcowego'
+                    : 'pozycji nie ma statusu końcowego'
+            }.`,
+            true,
+            details,
+        );
     }
 
     private async ensureStatusExists(code: string): Promise<WorkflowStatus> {

@@ -66,3 +66,9 @@ export type PalletResponse = {
 export type DeletePalletResponse = {
     message: string;
 };
+
+export type PalletReadyErrorDetails = {
+    type: 'PALLET_READY_VALIDATION';
+    hasItems: boolean;
+    notReadyItems: number;
+};

@@ -29,12 +29,14 @@ export class AppError extends Error {
     public override readonly name: ErrorNames;
     public readonly statusCode: number;
     public readonly isOperational: boolean;
+    public readonly details?: Record<string, unknown>;
 
     constructor(
         name: ErrorNames,
         statusCode: number,
         description: string,
         isOperational = true,
+        details?: Record<string, unknown>,
     ) {
         super(description);
         Object.setPrototypeOf(this, new.target.prototype);
@@ -42,6 +44,7 @@ export class AppError extends Error {
         this.name = name;
         this.statusCode = statusCode;
         this.isOperational = isOperational;
+        this.details = details;
 
         Error.captureStackTrace(this);
     }
@@ -133,6 +136,7 @@ export const errorHandler: ErrorRequestHandler = (error, req, res, next) => {
                 error: {
                     message: error.message,
                     name: error.name,
+                    details: error.details,
                 },
             });
             return;
