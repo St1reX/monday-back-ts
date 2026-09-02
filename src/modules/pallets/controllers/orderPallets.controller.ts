@@ -1,7 +1,9 @@
 import type { NextFunction, Request, Response } from 'express';
 import {
     assignOrderItemPalletSchema,
+    assignOrderPalletItemsSchema,
     createPalletSchema,
+    importOrderPalletSchema,
     orderItemPalletParamsSchema,
     orderPalletIdSchema,
     orderPalletsOrderIdSchema,
@@ -18,6 +20,17 @@ export class OrderPalletsController {
         try {
             const params = orderPalletsOrderIdSchema.parse(req.params);
             const pallets = await orderPalletsService.getPallets(params.orderId);
+
+            res.json(pallets);
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async getImportablePallets(req: Request, res: Response<PalletResponse[]>, next: NextFunction): Promise<void> {
+        try {
+            const params = orderPalletsOrderIdSchema.parse(req.params);
+            const pallets = await orderPalletsService.getImportablePallets(params.orderId);
 
             res.json(pallets);
         } catch (error) {
@@ -65,6 +78,30 @@ export class OrderPalletsController {
         try {
             const params = orderPalletIdSchema.parse(req.params);
             const pallet = await orderPalletsService.markPalletReady(params.orderId, params.palletId, req.session.user!);
+
+            res.json(pallet);
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async setPalletItems(req: Request, res: Response<PalletResponse>, next: NextFunction): Promise<void> {
+        try {
+            const params = orderPalletIdSchema.parse(req.params);
+            const input = assignOrderPalletItemsSchema.parse(req.body);
+            const pallet = await orderPalletsService.setPalletItems(params.orderId, params.palletId, input, req.session.user!);
+
+            res.json(pallet);
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async importPallet(req: Request, res: Response<PalletResponse>, next: NextFunction): Promise<void> {
+        try {
+            const params = orderPalletsOrderIdSchema.parse(req.params);
+            const input = importOrderPalletSchema.parse(req.body);
+            const pallet = await orderPalletsService.importPallet(params.orderId, input, req.session.user!);
 
             res.json(pallet);
         } catch (error) {

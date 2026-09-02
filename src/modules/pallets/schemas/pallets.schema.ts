@@ -55,6 +55,14 @@ export const assignOrderItemPalletSchema = z.object({
     palletId: positiveIntSchema.nullable(),
 });
 
+export const assignOrderPalletItemsSchema = z.object({
+    itemIds: z.array(positiveIntSchema),
+});
+
+export const importOrderPalletSchema = z.object({
+    palletId: positiveIntSchema,
+});
+
 export const addWarehousePalletItemSchema = z.object({
     itemId: positiveIntSchema,
 });

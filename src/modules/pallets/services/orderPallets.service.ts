@@ -17,7 +17,9 @@ import {
 } from '../sockets/orderPalletSockets.js';
 import type {
     AssignOrderItemPalletRequest,
+    AssignOrderPalletItemsRequest,
     CreatePalletRequest,
+    ImportOrderPalletRequest,
     PatchPalletRequest,
     PatchPalletStatusRequest,
 } from '../types/pallets.request.types.js';
@@ -29,6 +31,14 @@ export class OrderPalletsService {
     async getPallets(orderId: number): Promise<PalletResponse[]> {
         const order = await this.ensureOrderExists(orderId);
         const pallets = await palletsRepository.findPalletsForOrder(order);
+
+        return pallets.map(toPalletResponse);
+    }
+
+    async getImportablePallets(orderId: number): Promise<PalletResponse[]> {
+        const order = await this.ensureOrderExists(orderId);
+        this.ensureOrderMutable(order);
+        const pallets = await palletsRepository.findImportablePalletsForOrder(order);
 
         return pallets.map(toPalletResponse);
     }
@@ -113,6 +123,69 @@ export class OrderPalletsService {
         return toPalletResponse(updatedPallet);
     }
 
+    async setPalletItems(
+        orderId: number,
+        palletId: number,
+        input: AssignOrderPalletItemsRequest,
+        user: AppUser,
+    ): Promise<PalletResponse> {
+        const order = await this.ensureOrderExists(orderId);
+        this.ensureOrderMutable(order);
+        const pallet = await this.ensurePalletExists(order, palletId);
+        this.ensurePalletUnlocked(pallet.workflowStatus);
+
+        const itemIds = [...new Set(input.itemIds)];
+        const items = await palletsRepository.findOrderItemsByIds(orderId, itemIds);
+
+        if (items.length !== itemIds.length) {
+            throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Jedna z pozycji zamówienia nie istnieje.');
+        }
+
+        const lockedSourceItem = items.find((item) =>
+            item.palletId &&
+            item.palletId !== palletId &&
+            item.pallet?.workflowStatus.code !== palletStatusCodes.inProgress,
+        );
+
+        if (lockedSourceItem) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Nie można przenieść pozycji z już zgłoszonej palety.');
+        }
+
+        await palletsRepository.setOrderPalletItems(orderId, palletId, itemIds);
+        const updatedPallet = await this.ensurePalletExists(order, palletId);
+
+        broadcastOrderPalletUpdated(orderId, updatedPallet.id, user.id);
+
+        return toPalletResponse(updatedPallet);
+    }
+
+    async importPallet(
+        orderId: number,
+        input: ImportOrderPalletRequest,
+        user: AppUser,
+    ): Promise<PalletResponse> {
+        const order = await this.ensureOrderExists(orderId);
+        this.ensureOrderMutable(order);
+
+        if (!order.sourceWarehouseOrderId) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'To zamówienie nie jest powiązane z zamówieniem magazynowym.');
+        }
+
+        const pallet = await palletsRepository.findImportablePalletForOrder(order, input.palletId);
+
+        if (!pallet) {
+            throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Nie znaleziono palety dostępnej do importu.');
+        }
+
+        this.ensurePalletUnlocked(pallet.workflowStatus);
+        await palletsRepository.assignPalletToOrder(orderId, pallet.id, user.id);
+        const importedPallet = await this.ensurePalletExists(order, pallet.id);
+
+        broadcastOrderPalletUpdated(orderId, importedPallet.id, user.id);
+
+        return toPalletResponse(importedPallet);
+    }
+
     async deletePallet(orderId: number, palletId: number, user: AppUser): Promise<void> {
         const order = await this.ensureOrderExists(orderId);
         this.ensureOrderMutable(order);
@@ -140,10 +213,18 @@ export class OrderPalletsService {
     ): Promise<void> {
         const order = await this.ensureOrderExists(orderId);
         this.ensureOrderMutable(order);
-        const item = await palletsRepository.findOrderItem(orderId, itemId);
+        const item = (await palletsRepository.findOrderItemsByIds(orderId, [itemId]))[0] ?? null;
 
         if (!item) {
             throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Pozycja zamówienia nie istnieje.');
+        }
+
+        if (
+            item.palletId &&
+            item.palletId !== input.palletId &&
+            item.pallet?.workflowStatus.code !== palletStatusCodes.inProgress
+        ) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Nie można przenieść pozycji z już zgłoszonej palety.');
         }
 
         if (input.palletId) {

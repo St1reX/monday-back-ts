@@ -36,9 +36,12 @@ ordersRouter.put('/:orderId/items/:itemId/pallet', canWriteOrders, orderPalletsC
 ordersRouter.patch('/:orderId/items/:itemId', canWriteOrders, orderItemsController.patchItem);
 ordersRouter.delete('/:orderId/items/:itemId', canManageOrders, orderItemsController.deleteItem);
 ordersRouter.get('/:orderId/pallets', canReadOrders, orderPalletsController.getPallets);
+ordersRouter.get('/:orderId/pallets/importable', canReadOrders, orderPalletsController.getImportablePallets);
+ordersRouter.post('/:orderId/pallets/import', canWriteOrders, orderPalletsController.importPallet);
 ordersRouter.post('/:orderId/pallets', canWriteOrders, orderPalletsController.addPallet);
 ordersRouter.patch('/:orderId/pallets/:palletId/status', canWriteOrders, orderPalletsController.patchPalletStatus);
 ordersRouter.post('/:orderId/pallets/:palletId/ready', canWriteOrders, orderPalletsController.markPalletReady);
+ordersRouter.put('/:orderId/pallets/:palletId/items', canWriteOrders, orderPalletsController.setPalletItems);
 ordersRouter.patch('/:orderId/pallets/:palletId', canWriteOrders, orderPalletsController.patchPallet);
 ordersRouter.delete('/:orderId/pallets/:palletId', canManageOrders, orderPalletsController.deletePallet);
 ordersRouter.get('/', canReadOrders, ordersController.getOrders);

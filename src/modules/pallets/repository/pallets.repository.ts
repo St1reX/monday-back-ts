@@ -4,7 +4,7 @@ import {
     warehouseItemStatusScope,
     warehouseOrderStatusScope,
 } from '../../warehouse/constants/warehouse.const.js';
-import { palletStatusScope } from '../constants/pallets.const.js';
+import { palletStatusCodes, palletStatusScope } from '../constants/pallets.const.js';
 import type { CreatePalletRequest, PatchPalletRequest } from '../types/pallets.request.types.js';
 
 const palletItemProductSelect = {
@@ -18,6 +18,15 @@ const orderPalletItemInclude = {
     workflowStatus: true,
     product: {
         select: palletItemProductSelect,
+    },
+} satisfies Prisma.OrderItemInclude;
+
+const orderPalletItemWithPalletInclude = {
+    ...orderPalletItemInclude,
+    pallet: {
+        include: {
+            workflowStatus: true,
+        },
     },
 } satisfies Prisma.OrderItemInclude;
 
@@ -77,6 +86,10 @@ export type PalletWithDetails = Prisma.PalletGetPayload<{
 
 export type PalletOrderItem = Prisma.OrderItemGetPayload<{
     include: typeof orderPalletItemInclude;
+}>;
+
+export type PalletOrderItemWithPallet = Prisma.OrderItemGetPayload<{
+    include: typeof orderPalletItemWithPalletInclude;
 }>;
 
 export type PalletWarehouseItem = Prisma.WarehouseOrderItemGetPayload<{
@@ -172,6 +185,35 @@ export class PalletsRepository {
             where: {
                 id: palletId,
                 ...this.orderVisiblePalletWhere(order),
+            },
+            include: palletInclude,
+        });
+
+        if (!pallet) return null;
+
+        return { ...pallet, availableItems: await this.findOrderItems(order.id) };
+    }
+
+    async findImportablePalletsForOrder(order: OrderPalletContext): Promise<PalletWithDetails[]> {
+        if (!order.sourceWarehouseOrderId) return [];
+
+        const pallets = await prisma.pallet.findMany({
+            where: this.importablePalletWhere(order),
+            include: palletInclude,
+            orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+        });
+        const availableItems = await this.findOrderItems(order.id);
+
+        return pallets.map((pallet) => ({ ...pallet, availableItems }));
+    }
+
+    async findImportablePalletForOrder(order: OrderPalletContext, palletId: number): Promise<PalletWithDetails | null> {
+        if (!order.sourceWarehouseOrderId) return null;
+
+        const pallet = await prisma.pallet.findFirst({
+            where: {
+                id: palletId,
+                ...this.importablePalletWhere(order),
             },
             include: palletInclude,
         });
@@ -518,13 +560,58 @@ export class PalletsRepository {
         });
     }
 
-    async findOrderItem(orderId: number, itemId: number): Promise<PalletOrderItem | null> {
-        return prisma.orderItem.findFirst({
+    async setOrderPalletItems(orderId: number, palletId: number, itemIds: number[]): Promise<void> {
+        await prisma.$transaction(async (transaction) => {
+            await transaction.orderItem.updateMany({
+                where: {
+                    orderId,
+                    palletId,
+                    id: { notIn: itemIds },
+                },
+                data: { palletId: null },
+            });
+
+            if (itemIds.length === 0) return;
+
+            await transaction.orderItem.updateMany({
+                where: {
+                    orderId,
+                    id: { in: itemIds },
+                },
+                data: { palletId },
+            });
+        });
+    }
+
+    async assignPalletToOrder(orderId: number, palletId: number, assignedById: number): Promise<void> {
+        await prisma.palletOrderAssignment.upsert({
             where: {
-                id: itemId,
+                palletId_orderId: {
+                    palletId,
+                    orderId,
+                },
+            },
+            create: {
+                palletId,
+                orderId,
+                assignedById,
+            },
+            update: {
+                assignedById,
+                assignedAt: new Date(),
+            },
+        });
+    }
+
+    async findOrderItemsByIds(orderId: number, itemIds: number[]): Promise<PalletOrderItemWithPallet[]> {
+        if (itemIds.length === 0) return [];
+
+        return prisma.orderItem.findMany({
+            where: {
+                id: { in: itemIds },
                 orderId,
             },
-            include: orderPalletItemInclude,
+            include: orderPalletItemWithPalletInclude,
         });
     }
 
@@ -599,5 +686,23 @@ export class PalletsRepository {
         }
 
         return { OR: filters };
+    }
+
+    private importablePalletWhere(order: OrderPalletContext): Prisma.PalletWhereInput {
+        return {
+            warehouseOrderId: order.sourceWarehouseOrderId,
+            workflowStatus: {
+                code: palletStatusCodes.inProgress,
+            },
+            assignments: {
+                none: {
+                    orderId: order.id,
+                },
+            },
+            OR: [
+                { ownerDepartmentId: null },
+                { ownerDepartmentId: { not: order.departmentId } },
+            ],
+        };
     }
 }
