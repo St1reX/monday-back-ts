@@ -8,12 +8,28 @@ import type {
     GetProductsQuery,
     PatchProductRequest,
 } from '../types/products.request.types.js';
-import type { ProductResponse } from '../types/products.response.types.js';
+import type { ProductResponse, ProductsPageResponse } from '../types/products.response.types.js';
 
 const productsRepository = new ProductsRepository();
 
 export class ProductsService {
-    async getProducts(query: GetProductsQuery): Promise<ProductResponse[]> {
+    async getProducts(query: GetProductsQuery): Promise<ProductResponse[] | ProductsPageResponse> {
+        if (query.page && query.pageSize) {
+            const [products, total, summary] = await Promise.all([
+                productsRepository.findProducts(query),
+                productsRepository.countProducts(query),
+                productsRepository.getProductsSummary(query),
+            ]);
+
+            return {
+                items: products.map(toProductResponse),
+                total,
+                page: query.page,
+                pageSize: query.pageSize,
+                summary,
+            };
+        }
+
         const products = await productsRepository.findProducts(query);
 
         return products.map(toProductResponse);

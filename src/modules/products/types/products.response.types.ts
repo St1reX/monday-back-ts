@@ -51,6 +51,18 @@ export type ProductResponse = {
     updatedAt: string;
 };
 
+export type ProductsPageResponse = {
+    items: ProductResponse[];
+    total: number;
+    page: number;
+    pageSize: number;
+    summary: {
+        withDxf: number;
+        withAssignee: number;
+        withoutPhoto: number;
+    };
+};
+
 export type ProductAssignmentResponse = {
     productId: number;
     assignedTo: ProductAssigneeResponse | null;

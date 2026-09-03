@@ -15,6 +15,8 @@ export const getProductsQuerySchema = z.object({
     departmentId: positiveIntSchema.optional(),
     departmentSlug: z.string().trim().toLowerCase().min(1).optional(),
     search: nonEmptyStringSchema.optional(),
+    page: positiveIntSchema.optional(),
+    pageSize: z.coerce.number().int().refine((value) => [20, 30, 40].includes(value)).optional(),
 });
 
 export const addProductSchema = z.object({

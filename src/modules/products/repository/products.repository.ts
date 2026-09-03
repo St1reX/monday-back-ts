@@ -51,20 +51,55 @@ export type ProductWithDetails = Prisma.ProductGetPayload<{
 
 export class ProductsRepository {
     async findProducts(query: GetProductsQuery): Promise<ProductWithDetails[]> {
-        return prisma.product.findMany({
-            where: {
-                departmentId: query.departmentId,
-                department: query.departmentSlug ? { slug: query.departmentSlug } : undefined,
-                OR: query.search
-                    ? [
-                        { skuCode: { contains: query.search, mode: 'insensitive' } },
-                        { model: { contains: query.search, mode: 'insensitive' } },
-                    ]
-                    : undefined,
-            },
+        const findManyArgs: Prisma.ProductFindManyArgs = {
+            where: this.buildProductsWhere(query),
             include: productInclude,
             orderBy: [{ model: 'asc' }, { id: 'asc' }],
+        };
+
+        if (query.page && query.pageSize) {
+            findManyArgs.skip = (query.page - 1) * query.pageSize;
+            findManyArgs.take = query.pageSize;
+        }
+
+        return prisma.product.findMany(findManyArgs) as Promise<ProductWithDetails[]>;
+    }
+
+    async countProducts(query: GetProductsQuery): Promise<number> {
+        return prisma.product.count({
+            where: this.buildProductsWhere(query),
         });
+    }
+
+    async getProductsSummary(query: GetProductsQuery): Promise<{
+        withDxf: number;
+        withAssignee: number;
+        withoutPhoto: number;
+    }> {
+        const where = this.buildProductsWhere(query);
+        const [withDxf, withAssignee, withoutPhoto] = await Promise.all([
+            prisma.product.count({
+                where: {
+                    ...where,
+                    dxfFiles: { some: {} },
+                },
+            }),
+            prisma.product.count({
+                where: {
+                    ...where,
+                    assignedToId: { not: null },
+                },
+            }),
+            prisma.product.count({
+                where: {
+                    ...where,
+                    imagePath: null,
+                    thumbnailPath: null,
+                },
+            }),
+        ]);
+
+        return { withDxf, withAssignee, withoutPhoto };
     }
 
     async findAssignees() {
@@ -299,5 +334,18 @@ export class ProductsRepository {
         await prisma.product.delete({
             where: { id },
         });
+    }
+
+    private buildProductsWhere(query: GetProductsQuery): Prisma.ProductWhereInput {
+        return {
+            departmentId: query.departmentId,
+            department: query.departmentSlug ? { slug: query.departmentSlug } : undefined,
+            OR: query.search
+                ? [
+                    { skuCode: { contains: query.search, mode: 'insensitive' } },
+                    { model: { contains: query.search, mode: 'insensitive' } },
+                ]
+                : undefined,
+        };
     }
 }

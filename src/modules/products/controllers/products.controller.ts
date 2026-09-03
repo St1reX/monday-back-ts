@@ -6,7 +6,11 @@ import {
     productIdSchema,
 } from '../schemas/products.schema.js';
 import { ProductsService } from '../services/products.service.js';
-import type { DeleteProductResponse, ProductResponse } from '../types/products.response.types.js';
+import type {
+    DeleteProductResponse,
+    ProductResponse,
+    ProductsPageResponse,
+} from '../types/products.response.types.js';
 import {
     deleteProductCreateUploads,
     parseProductCreateUploads,
@@ -15,7 +19,11 @@ import {
 const productsService = new ProductsService();
 
 export class ProductsController {
-    async getProducts(req: Request, res: Response<ProductResponse[]>, next: NextFunction): Promise<void> {
+    async getProducts(
+        req: Request,
+        res: Response<ProductResponse[] | ProductsPageResponse>,
+        next: NextFunction,
+    ): Promise<void> {
         try {
             const query = getProductsQuerySchema.parse(req.query);
             const products = await productsService.getProducts(query);
