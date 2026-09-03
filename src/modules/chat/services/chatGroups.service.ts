@@ -1,8 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { AppUser } from '../../../types/appUser.types.js';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
-import { accessLevels, hasRequiredAccessLevel } from '../../../shared/constants/accessLevels.js';
-import { modules } from '../../../shared/constants/modules.js';
 import {
     toChatGroupMessageResponse,
     toChatGroupResponse,
@@ -31,14 +29,9 @@ const chatRepository = new ChatRepository();
 
 export class ChatGroupsService {
     async getGroups(user: AppUser): Promise<ChatGroupResponse[]> {
-        const canManageChat = user.access.modules.some(
-            (access) =>
-                access.moduleSlug === modules.chat &&
-                hasRequiredAccessLevel(access.accessLevel, accessLevels.manage),
-        );
         const groups = await chatRepository.findGroups({
             userId: user.id,
-            canManageChat,
+            canManageChat: false,
         });
 
         return groups.map(toChatGroupResponse);
@@ -68,13 +61,14 @@ export class ChatGroupsService {
     async patchGroup(
         id: string,
         input: PatchChatGroupRequest,
+        user: AppUser,
     ): Promise<ChatGroupResponse> {
-        await this.ensureGroupExists(id);
+        await this.ensureUserCanAccessGroup(id, user);
         await this.ensureUsersExist(input.memberIds);
 
         const group = await chatRepository.updateGroup(id, {
             ...input,
-            memberIds: [...new Set(input.memberIds)],
+            memberIds: [...new Set([...input.memberIds, user.id])],
         });
         const response = toChatGroupResponse(group);
 
@@ -83,8 +77,8 @@ export class ChatGroupsService {
         return response;
     }
 
-    async deleteGroup(id: string): Promise<ChatActionResponse> {
-        const group = await this.ensureGroupExists(id);
+    async deleteGroup(id: string, user: AppUser): Promise<ChatActionResponse> {
+        const group = await this.ensureUserCanAccessGroup(id, user);
         const response = toChatGroupResponse(group);
 
         await chatRepository.deleteGroup(id);
@@ -143,8 +137,8 @@ export class ChatGroupsService {
         return counts;
     }
 
-    async clearGroupHistory(id: string): Promise<ChatActionResponse> {
-        await this.ensureGroupExists(id);
+    async clearGroupHistory(id: string, user: AppUser): Promise<ChatActionResponse> {
+        await this.ensureUserCanAccessGroup(id, user);
         await chatRepository.deleteGroupMessages(id);
 
         return { message: 'Chat group history successfully cleared.' };
@@ -163,13 +157,8 @@ export class ChatGroupsService {
 
     private async ensureUserCanAccessGroup(id: string, user: AppUser) {
         const group = await this.ensureGroupExists(id);
-        const canManageChat = user.access.modules.some(
-            (access) =>
-                access.moduleSlug === modules.chat &&
-                hasRequiredAccessLevel(access.accessLevel, accessLevels.manage),
-        );
 
-        if (canManageChat || group.members.some((member) => member.userId === user.id)) return group;
+        if (group.members.some((member) => member.userId === user.id)) return group;
 
         throw new AppError(
             ErrorNames.FORBIDDEN,

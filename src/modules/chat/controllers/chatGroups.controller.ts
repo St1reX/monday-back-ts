@@ -54,7 +54,7 @@ export class ChatGroupsController {
         try {
             const params = chatGroupParamsSchema.parse(req.params);
             const input = patchChatGroupSchema.parse(req.body);
-            const group = await chatGroupsService.patchGroup(params.id, input);
+            const group = await chatGroupsService.patchGroup(params.id, input, req.session.user!);
 
             res.json(group);
         } catch (error) {
@@ -69,7 +69,7 @@ export class ChatGroupsController {
     ): Promise<void> {
         try {
             const params = chatGroupParamsSchema.parse(req.params);
-            const response = await chatGroupsService.deleteGroup(params.id);
+            const response = await chatGroupsService.deleteGroup(params.id, req.session.user!);
 
             res.json(response);
         } catch (error) {
@@ -146,7 +146,7 @@ export class ChatGroupsController {
     ): Promise<void> {
         try {
             const params = chatGroupParamsSchema.parse(req.params);
-            const response = await chatGroupsService.clearGroupHistory(params.id);
+            const response = await chatGroupsService.clearGroupHistory(params.id, req.session.user!);
 
             res.json(response);
         } catch (error) {
