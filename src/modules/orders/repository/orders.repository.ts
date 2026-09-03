@@ -192,7 +192,7 @@ export class OrdersRepository {
         });
     }
 
-    async createOrder(input: CreateOrderRequest, statusId: number, createdBy: string | null): Promise<OrderWithDetails> {
+    async createOrder(input: CreateOrderRequest, statusId: number): Promise<OrderWithDetails> {
         return prisma.order.create({
             data: {
                 departmentId: input.departmentId,
@@ -204,7 +204,6 @@ export class OrdersRepository {
                 dateFrom: input.dateFrom ?? null,
                 dateTo: input.dateTo ?? null,
                 notes: input.notes ?? null,
-                createdBy,
             },
             include: orderInclude,
         });

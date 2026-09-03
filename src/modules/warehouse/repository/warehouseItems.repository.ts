@@ -45,7 +45,6 @@ const errorWarehouseItemInclude = {
             orderNumber: true,
             company: true,
             dateTo: true,
-            createdBy: true,
         },
     },
 } satisfies Prisma.WarehouseOrderItemInclude;
@@ -211,7 +210,6 @@ export class WarehouseItemsRepository {
                         name: orderNumber,
                         company: input.item.warehouseOrder.company,
                         dateTo: input.item.warehouseOrder.dateTo,
-                        createdBy: input.item.warehouseOrder.createdBy,
                     },
                     include: {
                         department: {

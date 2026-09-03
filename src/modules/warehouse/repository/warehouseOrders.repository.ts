@@ -42,6 +42,12 @@ const warehouseOrderItemInclude = {
 } satisfies Prisma.WarehouseOrderItemInclude;
 
 const warehouseOrderInclude = {
+    creator: {
+        select: {
+            id: true,
+            username: true,
+        },
+    },
     workflowStatus: true,
     items: {
         include: warehouseOrderItemInclude,
@@ -181,7 +187,7 @@ export class WarehouseOrdersRepository {
         orderNumber: string;
         orderStatusId: number;
         itemStatusId: number;
-        createdBy: string | null;
+        createdBy: number | null;
         products: WarehouseOrderProduct[];
     }): Promise<WarehouseOrderWithDetails> {
         const order = await prisma.warehouseOrder.create({

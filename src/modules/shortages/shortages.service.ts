@@ -73,7 +73,7 @@ export class ShortagesService {
             departmentId: department.id,
             product,
             statusId: status.id,
-            createdBy: user?.username ?? null,
+            createdBy: user?.id ?? null,
             cutAt: status.code === shortageStatusCodes.cut ? new Date() : null,
             finishedAt: status.isTerminal ? new Date() : null,
         });

@@ -35,6 +35,12 @@ const shortageInclude = {
         },
     },
     workflowStatus: true,
+    creator: {
+        select: {
+            id: true,
+            username: true,
+        },
+    },
 } satisfies Prisma.BrakiShortageInclude;
 
 export type ShortageWithDetails = Prisma.BrakiShortageGetPayload<{
@@ -172,7 +178,7 @@ export class ShortagesRepository {
         departmentId: number;
         product: ShortageProduct | null;
         statusId: number;
-        createdBy: string | null;
+        createdBy: number | null;
         cutAt: Date | null;
         finishedAt: Date | null;
     }): Promise<ShortageWithDetails> {
@@ -192,7 +198,6 @@ export class ShortagesRepository {
                 source: toPrismaShortageSource(input.data.source),
                 timestamp: new Date().toISOString(),
                 createdBy: input.createdBy,
-                createdByNick: input.createdBy,
                 statusId: input.statusId,
                 cutAt: input.cutAt,
                 finishedAt: input.finishedAt,

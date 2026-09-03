@@ -23,7 +23,7 @@ export function toShortageResponse(shortage: ShortageWithDetails): ShortageRespo
         source: toShortageSourceCode(shortage.source),
         timestamp: shortage.timestamp,
         createdBy: shortage.createdBy,
-        createdByNick: shortage.createdByNick,
+        creatorName: shortage.creator?.username || null,
         status: toStatusResponse(shortage.workflowStatus),
         isArchived: shortage.isArchived,
         cutAt: shortage.cutAt?.toISOString() || null,

@@ -408,6 +408,12 @@ export class PalletsRepository {
                     readyAt: now,
                 },
                 include: {
+                    creator: {
+                        select: {
+                            id: true,
+                            username: true,
+                        },
+                    },
                     workflowStatus: true,
                     items: {
                         include: {
@@ -500,6 +506,12 @@ export class PalletsRepository {
                     readyAt: now,
                 },
                 include: {
+                    creator: {
+                        select: {
+                            id: true,
+                            username: true,
+                        },
+                    },
                     workflowStatus: true,
                     items: {
                         include: {

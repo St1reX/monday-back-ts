@@ -74,8 +74,7 @@ model BrakiShortage {
   imagePath                  String?             @map("image_path")
   source                     ShortageSource?
   timestamp                  String?
-  createdBy                  String?             @map("created_by")
-  createdByNick              String?             @map("created_by_nick")
+  createdBy                  Int?                @map("created_by_id")
   statusId                   Int                 @map("status_id")
   isArchived                 Boolean             @default(false) @map("is_archived")
   cutAt                      DateTime?           @map("cut_at")
@@ -87,6 +86,7 @@ model BrakiShortage {
   laser                      Laser?              @relation(fields: [laserId], references: [id], onDelete: SetNull)
   sourceWarehouseOrder       WarehouseOrder?     @relation("BrakiShortageSourceWarehouseOrder", fields: [sourceWarehouseOrderId], references: [id], onDelete: SetNull)
   sourceWarehouseOrderItem   WarehouseOrderItem? @relation("BrakiShortageSourceWarehouseOrderItem", fields: [sourceWarehouseOrderItemId], references: [id], onDelete: SetNull)
+  creator                    AppUser?            @relation("ShortageCreator", fields: [createdBy], references: [id], onDelete: SetNull)
   workflowStatus             WorkflowStatus      @relation("BrakiShortageWorkflowStatus", fields: [statusId], references: [id])
 
   @@index([cutAt])
@@ -95,6 +95,7 @@ model BrakiShortage {
   @@index([productId])
   @@index([laserId])
   @@index([sourceWarehouseOrderId])
+  @@index([createdBy])
   @@index([statusId])
   @@index([updatedAt])
   @@map("braki_shortages")
@@ -137,6 +138,7 @@ model AppUser {
   projectReads                ProjectRead[]
   createdTickets              Ticket[]                       @relation("TicketCreator")
   ticketMessages              TicketMessage[]
+  createdShortages            BrakiShortage[]                @relation("ShortageCreator")
   sentPrivateChatMessages     ChatPrivateMessage[]           @relation("PrivateChatMessageSender")
   receivedPrivateChatMessages ChatPrivateMessage[]           @relation("PrivateChatMessageRecipient")
   privateChatMessageReads     ChatPrivateMessageRead[]
@@ -151,6 +153,7 @@ model AppUser {
   departmentAccesses          UserDepartmentAccess[]
   moduleAccesses              UserModuleAccess[]
   warehousePackingSessions    WarehouseOrderPackingSession[] @relation("WarehousePackingSessionUser")
+  createdWarehouseOrders      WarehouseOrder[]               @relation("WarehouseOrderCreator")
   palletAssignments           PalletOrderAssignment[]        @relation("PalletOrderAssignmentAssigner")
   ownedPallets                Pallet[]                       @relation("PalletOwner")
   pickedUpPallets             Pallet[]                       @relation("PalletPickedUpBy")
@@ -424,18 +427,18 @@ model OrderContractor {
 }
 
 model PrintClient {
-  id           Int        @id @default(autoincrement())
-  departmentId Int?       @map("department_id")
-  warehouseId  Int?       @map("warehouse_id")
+  id           Int         @id @default(autoincrement())
+  departmentId Int?        @map("department_id")
+  warehouseId  Int?        @map("warehouse_id")
   name         String
-  apiKey       String     @unique @map("api_key")
-  active       Int        @default(1)
-  createdAt    DateTime   @default(now()) @map("created_at")
-  updatedAt    DateTime   @default(now()) @updatedAt @map("updated_at")
+  apiKey       String      @unique @map("api_key")
+  active       Int         @default(1)
+  createdAt    DateTime    @default(now()) @map("created_at")
+  updatedAt    DateTime    @default(now()) @updatedAt @map("updated_at")
   department   Department? @relation(fields: [departmentId], references: [id], onDelete: Restrict)
   warehouse    Warehouse?  @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
-  createdJobs  PrintJob[] @relation("PrintJobCreatorClient")
-  claimedJobs  PrintJob[] @relation("PrintJobClaimedClient")
+  createdJobs  PrintJob[]  @relation("PrintJobCreatorClient")
+  claimedJobs  PrintJob[]  @relation("PrintJobClaimedClient")
 
   @@index([departmentId])
   @@index([warehouseId])
@@ -488,37 +491,37 @@ model Project {
 }
 
 model ProjectAssignee {
-  projectId  String      @map("project_id")
-  userId     Int         @map("user_id")
-  assignedBy Int?        @map("assigned_by")
-  assignedAt DateTime    @default(now()) @map("assigned_at")
-  project    Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  user       AppUser     @relation("ProjectAssigneeUser", fields: [userId], references: [id], onDelete: Cascade)
-  assigner   AppUser?    @relation("ProjectAssigneeAssignedBy", fields: [assignedBy], references: [id], onDelete: SetNull)
+  projectId  String   @map("project_id")
+  userId     Int      @map("user_id")
+  assignedBy Int?     @map("assigned_by")
+  assignedAt DateTime @default(now()) @map("assigned_at")
+  project    Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user       AppUser  @relation("ProjectAssigneeUser", fields: [userId], references: [id], onDelete: Cascade)
+  assigner   AppUser? @relation("ProjectAssigneeAssignedBy", fields: [assignedBy], references: [id], onDelete: SetNull)
 
   @@id([projectId, userId])
   @@map("projects_assignees")
 }
 
 model ProjectComment {
-  id        Int         @id @default(autoincrement())
-  projectId String      @map("project_id")
-  userId    Int         @map("user_id")
+  id        Int      @id @default(autoincrement())
+  projectId String   @map("project_id")
+  userId    Int      @map("user_id")
   comment   String
   image     String?
-  createdAt DateTime    @default(now()) @map("created_at")
-  project   Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  user      AppUser     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now()) @map("created_at")
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user      AppUser  @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("projects_comments")
 }
 
 model ProjectRead {
-  projectId  String      @map("project_id")
-  userId     Int         @map("user_id")
-  lastReadAt DateTime    @default(now()) @map("last_read_at")
-  project    Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  user       AppUser     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  projectId  String   @map("project_id")
+  userId     Int      @map("user_id")
+  lastReadAt DateTime @default(now()) @map("last_read_at")
+  project    Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user       AppUser  @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([projectId, userId])
   @@map("projects_reads")
@@ -752,7 +755,6 @@ model Order {
   dateFrom               DateTime?               @map("date_from")
   dateTo                 DateTime?               @map("date_to")
   notes                  String?                 @map("notes")
-  createdBy              String?                 @map("created_by")
   createdAt              DateTime                @default(now()) @map("created_at")
   updatedAt              DateTime                @default(now()) @updatedAt @map("updated_at")
   department             Department              @relation(fields: [departmentId], references: [id])
@@ -823,9 +825,10 @@ model WarehouseOrder {
   dateTo           DateTime?                      @map("date_to")
   noPallets        Boolean                        @default(false) @map("no_pallets")
   invertedPacking  Boolean                        @default(false) @map("inverted_packing")
-  createdBy        String?                        @map("created_by")
+  createdBy        Int?                           @map("created_by_id")
   createdAt        DateTime                       @default(now()) @map("created_at")
   updatedAt        DateTime                       @default(now()) @updatedAt @map("updated_at")
+  creator          AppUser?                       @relation("WarehouseOrderCreator", fields: [createdBy], references: [id], onDelete: SetNull)
   workflowStatus   WorkflowStatus                 @relation("WarehouseOrderWorkflowStatus", fields: [statusId], references: [id])
   items            WarehouseOrderItem[]
   departmentOrders Order[]
@@ -836,6 +839,7 @@ model WarehouseOrder {
 
   @@index([statusId, createdAt])
   @@index([orderType, statusId])
+  @@index([createdBy])
   @@index([distributedAt])
   @@map("warehouse_orders")
 }

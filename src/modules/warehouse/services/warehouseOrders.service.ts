@@ -70,7 +70,7 @@ export class WarehouseOrdersService {
             orderNumber,
             orderStatusId: orderStatus.id,
             itemStatusId: itemStatus.id,
-            createdBy: user?.username ?? null,
+            createdBy: user?.id ?? null,
             products,
         });
 

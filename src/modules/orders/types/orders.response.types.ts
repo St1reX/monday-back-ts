@@ -36,7 +36,6 @@ export type OrderResponse = {
     dateFrom: string | null;
     dateTo: string | null;
     notes: string | null;
-    createdBy: string | null;
     itemsCount: number;
     createdAt: string;
     updatedAt: string;

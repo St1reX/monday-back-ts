@@ -72,7 +72,7 @@ export class OrdersService {
         }
 
         const status = await this.ensureStatusExists(input.status);
-        const order = await ordersRepository.createOrder(input, status.id, user.username || null);
+        const order = await ordersRepository.createOrder(input, status.id);
 
         broadcastOrderCreated(order.id, user.id);
 

@@ -22,7 +22,6 @@ export function toOrderResponse(order: OrderWithDetails): OrderResponse {
         dateFrom: order.dateFrom?.toISOString() || null,
         dateTo: order.dateTo?.toISOString() || null,
         notes: order.notes,
-        createdBy: order.createdBy,
         itemsCount: order._count.items,
         createdAt: order.createdAt.toISOString(),
         updatedAt: order.updatedAt.toISOString(),

@@ -42,6 +42,7 @@ export function toWarehouseOrderResponse(
         noPallets: order.noPallets,
         invertedPacking: order.invertedPacking,
         createdBy: order.createdBy,
+        creatorName: order.creator?.username || null,
         counts: {
             itemCount: order.items.length,
             totalQuantity,

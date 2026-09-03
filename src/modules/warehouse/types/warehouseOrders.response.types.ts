@@ -49,7 +49,8 @@ export type WarehouseOrderResponse = {
     dateTo: string | null;
     noPallets: boolean;
     invertedPacking: boolean;
-    createdBy: string | null;
+    createdBy: number | null;
+    creatorName: string | null;
     counts: {
         itemCount: number;
         totalQuantity: number;
