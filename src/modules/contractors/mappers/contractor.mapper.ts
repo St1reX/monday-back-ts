@@ -1,5 +1,5 @@
 import type { OrderContractor } from '@prisma/client';
-import type { OrderContractorCourier } from '../../../shared/constants/orderContractors.js';
+import { contractorCourierLabels } from '../constants/contractorCouriers.const.js';
 import type { ContractorResponse } from '../types/contractors.response.types.js';
 
 export function toContractorResponse(contractor: OrderContractor): ContractorResponse {
@@ -14,7 +14,8 @@ export function toContractorResponse(contractor: OrderContractor): ContractorRes
         city: contractor.city,
         postalCode: contractor.postalCode,
         country: contractor.country,
-        preferredCourier: contractor.preferredCourier as OrderContractorCourier,
+        preferredCourier: contractor.preferredCourier,
+        preferredCourierLabel: contractorCourierLabels[contractor.preferredCourier],
         active: contractor.active,
         sortOrder: contractor.sortOrder,
         createdAt: contractor.createdAt.toISOString(),

@@ -11,6 +11,7 @@ import {
 } from './schemas/contractors.schema.js';
 import { ContractorsService } from './contractors.service.js';
 import type {
+    ContractorCourierResponse,
     ContractorResponse,
     DeleteContractorResponse,
 } from './types/contractors.response.types.js';
@@ -38,6 +39,10 @@ export class ContractorsController {
         } catch (error) {
             next(error);
         }
+    }
+
+    getCourierOptions(_req: Request, res: Response<ContractorCourierResponse[]>): void {
+        res.json(contractorsService.getCourierOptions());
     }
 
     async addContractor(req: Request, res: Response<ContractorResponse>, next: NextFunction): Promise<void> {

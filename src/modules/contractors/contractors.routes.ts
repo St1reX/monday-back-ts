@@ -7,6 +7,7 @@ const contractorsRouter = Router();
 const contractorsController = new ContractorsController();
 
 contractorsRouter.get('/', requireAuth, contractorsController.getContractors);
+contractorsRouter.get('/couriers', requireAuth, contractorsController.getCourierOptions);
 contractorsRouter.get('/:id', requireAuth, contractorsController.getContractor);
 contractorsRouter.post(
     '/',

@@ -1,4 +1,5 @@
 import type { StatusResponse } from '../../statuses/types/statuses.response.types.js';
+import type { OrderContractorCourier } from '@prisma/client';
 
 export type OrderDepartmentResponse = {
     id: number;
@@ -18,7 +19,8 @@ export type OrderContractorResponse = {
     city: string | null;
     postalCode: string | null;
     country: string;
-    preferredCourier: string;
+    preferredCourier: OrderContractorCourier;
+    preferredCourierLabel: string;
 };
 
 export type OrderResponse = {

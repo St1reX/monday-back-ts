@@ -1,5 +1,6 @@
 import { deleteUploadFileByPublicPath } from '../../config/multer.js';
 import { AppError, ErrorNames } from '../../errors/errors.js';
+import { contractorCourierOptions } from './constants/contractorCouriers.const.js';
 import { toContractorResponse } from './mappers/contractor.mapper.js';
 import { ContractorsRepository } from './repository/contractors.repository.js';
 import type {
@@ -8,6 +9,7 @@ import type {
     PatchContractorRequest,
 } from './types/contractors.request.types.js';
 import type { ContractorResponse } from './types/contractors.response.types.js';
+import type { ContractorCourierResponse } from './types/contractors.response.types.js';
 
 const contractorsRepository = new ContractorsRepository();
 
@@ -22,6 +24,10 @@ export class ContractorsService {
         const contractor = await this.ensureContractorExists(id);
 
         return toContractorResponse(contractor);
+    }
+
+    getCourierOptions(): ContractorCourierResponse[] {
+        return [...contractorCourierOptions];
     }
 
     async addContractor(

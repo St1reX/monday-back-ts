@@ -414,7 +414,7 @@ model OrderContractor {
   city             String?
   postalCode       String?  @map("postal_code")
   country          String   @default("PL")
-  preferredCourier String   @default("gls") @map("preferred_courier")
+  preferredCourier OrderContractorCourier @default(gls) @map("preferred_courier")
   active           Boolean  @default(true)
   sortOrder        Int      @default(0) @map("sort_order")
   createdAt        DateTime @default(now()) @map("created_at")
@@ -424,6 +424,11 @@ model OrderContractor {
   @@unique([name])
   @@index([active, sortOrder], map: "idx_order_contractors_active_sort")
   @@map("order_contractors")
+}
+
+enum OrderContractorCourier {
+  gls
+  inpost
 }
 
 model PrintClient {

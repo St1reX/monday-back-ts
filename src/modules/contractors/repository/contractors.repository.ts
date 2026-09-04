@@ -5,6 +5,7 @@ import type {
     GetContractorsQuery,
     PatchContractorRequest,
 } from '../types/contractors.request.types.js';
+import { contractorCouriers } from '../constants/contractorCouriers.const.js';
 
 export class ContractorsRepository {
     async findContractors(query: GetContractorsQuery): Promise<OrderContractor[]> {
@@ -59,7 +60,7 @@ export class ContractorsRepository {
                 city: data.city || null,
                 postalCode: data.postalCode || null,
                 country: data.country || 'PL',
-                preferredCourier: data.preferredCourier || 'gls',
+                preferredCourier: data.preferredCourier || contractorCouriers.gls,
                 active: data.active ?? true,
                 sortOrder: data.sortOrder ?? 0,
             },

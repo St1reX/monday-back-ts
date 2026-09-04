@@ -1,4 +1,4 @@
-import type { OrderContractorCourier } from '../../../shared/constants/orderContractors.js';
+import type { OrderContractorCourier } from '@prisma/client';
 
 export type ContractorResponse = {
     id: number;
@@ -12,6 +12,7 @@ export type ContractorResponse = {
     postalCode: string | null;
     country: string;
     preferredCourier: OrderContractorCourier;
+    preferredCourierLabel: string;
     active: boolean;
     sortOrder: number;
     createdAt: string;
@@ -20,4 +21,9 @@ export type ContractorResponse = {
 
 export type DeleteContractorResponse = {
     message: string;
+};
+
+export type ContractorCourierResponse = {
+    value: OrderContractorCourier;
+    label: string;
 };
