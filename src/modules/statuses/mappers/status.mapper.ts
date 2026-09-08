@@ -1,4 +1,5 @@
 import type { WorkflowStatus } from '@prisma/client';
+import moment from '../../../shared/utils/formatDate.js';
 import type { StatusResponse } from '../types/statuses.response.types.js';
 
 export function toStatusResponse(status: WorkflowStatus): StatusResponse {
@@ -14,7 +15,7 @@ export function toStatusResponse(status: WorkflowStatus): StatusResponse {
         isTerminal: status.isTerminal,
         active: status.active,
         departmentId: status.departmentId,
-        createdAt: status.createdAt.toISOString(),
-        updatedAt: status.updatedAt.toISOString(),
+        createdAt: moment(status.createdAt).toISOString(),
+        updatedAt: moment(status.updatedAt).toISOString(),
     };
 }

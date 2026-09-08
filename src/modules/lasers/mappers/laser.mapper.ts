@@ -1,4 +1,5 @@
 import type { Laser } from '@prisma/client';
+import moment from '../../../shared/utils/formatDate.js';
 import type { LaserResponse } from '../types/lasers.response.types.js';
 
 export function toLaserResponse(laser: Laser): LaserResponse {
@@ -8,7 +9,7 @@ export function toLaserResponse(laser: Laser): LaserResponse {
         description: laser.description,
         active: laser.active,
         sortOrder: laser.sortOrder,
-        createdAt: laser.createdAt.toISOString(),
-        updatedAt: laser.updatedAt.toISOString(),
+        createdAt: moment(laser.createdAt).toISOString(),
+        updatedAt: moment(laser.updatedAt).toISOString(),
     };
 }

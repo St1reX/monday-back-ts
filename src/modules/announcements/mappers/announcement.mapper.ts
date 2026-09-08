@@ -9,8 +9,11 @@ import type {
     AnnouncementResponse,
     AnnouncementStatsResponse,
 } from '../types/announcements.response.types.js';
+import moment from '../../../shared/utils/formatDate.js';
 
-export function toAnnouncementResponse(announcement: AnnouncementWithAuthor): AnnouncementResponse {
+export function toAnnouncementResponse(
+    announcement: AnnouncementWithAuthor,
+): AnnouncementResponse {
     return {
         id: announcement.id,
         title: announcement.title,
@@ -23,11 +26,13 @@ export function toAnnouncementResponse(announcement: AnnouncementWithAuthor): An
             username: target.user.username,
             avatar: target.user.avatar,
         })),
-        createdAt: announcement.createdAt.toISOString(),
+        createdAt: moment(announcement.createdAt).toISOString(),
     };
 }
 
-export function toAnnouncementWithReadResponse(announcement: AnnouncementWithRead): AnnouncementResponse {
+export function toAnnouncementWithReadResponse(
+    announcement: AnnouncementWithRead,
+): AnnouncementResponse {
     return {
         ...toAnnouncementResponse(announcement),
         isRead: announcement.reads.length > 0,
@@ -44,17 +49,19 @@ export function toAnnouncementCommentResponse(
         parentCommentId: comment.parentCommentId,
         comment: comment.comment,
         username: comment.user?.username || null,
-        createdAt: comment.createdAt.toISOString(),
+        createdAt: moment(comment.createdAt).toISOString(),
     };
 }
 
-export function toAnnouncementStatsResponse(user: AnnouncementStatsUser): AnnouncementStatsResponse {
+export function toAnnouncementStatsResponse(
+    user: AnnouncementStatsUser,
+): AnnouncementStatsResponse {
     const read = user.announcementReads[0] || null;
 
     return {
         username: user.username,
         department: user.department,
         isRead: Boolean(read),
-        readAt: read?.readAt.toISOString() || null,
+        readAt: read?.readAt ? moment(read.readAt).toISOString() : null,
     };
 }

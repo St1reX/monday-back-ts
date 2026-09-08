@@ -10,6 +10,7 @@ import type {
     ChatOrderMessageResponse,
     PrivateChatMessageResponse,
 } from '../types/chat.response.types.js';
+import moment from '../../../shared/utils/formatDate.js';
 
 export function toPrivateChatMessageResponse(
     message: ChatPrivateMessageWithUsers,
@@ -23,11 +24,13 @@ export function toPrivateChatMessageResponse(
         recipientName: message.recipient?.username || null,
         text: message.text,
         isMine: message.senderId === currentUserId,
-        createdAt: message.createdAt.toISOString(),
+        createdAt: moment(message.createdAt).toISOString(),
     };
 }
 
-export function toChatGroupResponse(group: ChatGroupWithDetails): ChatGroupResponse {
+export function toChatGroupResponse(
+    group: ChatGroupWithDetails,
+): ChatGroupResponse {
     return {
         id: group.id,
         name: group.name,
@@ -39,8 +42,8 @@ export function toChatGroupResponse(group: ChatGroupWithDetails): ChatGroupRespo
             department: member.user.department,
             avatar: member.user.avatar,
         })),
-        createdAt: group.createdAt.toISOString(),
-        updatedAt: group.updatedAt.toISOString(),
+        createdAt: moment(group.createdAt).toISOString(),
+        updatedAt: moment(group.updatedAt).toISOString(),
     };
 }
 
@@ -55,7 +58,7 @@ export function toChatGroupMessageResponse(
         username: message.user?.username || null,
         text: message.text,
         isMine: message.userId === currentUserId,
-        createdAt: message.createdAt.toISOString(),
+        createdAt: moment(message.createdAt).toISOString(),
     };
 }
 
@@ -72,10 +75,12 @@ export function toChatOrderMessageResponse(
         userAvatar: message.user?.avatar || null,
         text: message.deletedAt ? '' : message.text,
         deleted: Boolean(message.deletedAt),
-        deletedAt: message.deletedAt?.toISOString() || null,
+        deletedAt: message.deletedAt
+            ? moment(message.deletedAt).toISOString()
+            : null,
         deletedByName: message.deletedBy?.username || null,
         readBy: message.reads.map((read) => read.user.username),
         isMine: message.userId === currentUserId,
-        createdAt: message.createdAt.toISOString(),
+        createdAt: moment(message.createdAt).toISOString(),
     };
 }

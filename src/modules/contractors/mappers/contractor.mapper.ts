@@ -1,8 +1,11 @@
 import type { OrderContractor } from '@prisma/client';
+import moment from '../../../shared/utils/formatDate.js';
 import { contractorCourierLabels } from '../constants/contractorCouriers.const.js';
 import type { ContractorResponse } from '../types/contractors.response.types.js';
 
-export function toContractorResponse(contractor: OrderContractor): ContractorResponse {
+export function toContractorResponse(
+    contractor: OrderContractor,
+): ContractorResponse {
     return {
         id: contractor.id,
         name: contractor.name,
@@ -15,10 +18,11 @@ export function toContractorResponse(contractor: OrderContractor): ContractorRes
         postalCode: contractor.postalCode,
         country: contractor.country,
         preferredCourier: contractor.preferredCourier,
-        preferredCourierLabel: contractorCourierLabels[contractor.preferredCourier],
+        preferredCourierLabel:
+            contractorCourierLabels[contractor.preferredCourier],
         active: contractor.active,
         sortOrder: contractor.sortOrder,
-        createdAt: contractor.createdAt.toISOString(),
-        updatedAt: contractor.updatedAt.toISOString(),
+        createdAt: moment(contractor.createdAt).toISOString(),
+        updatedAt: moment(contractor.updatedAt).toISOString(),
     };
 }

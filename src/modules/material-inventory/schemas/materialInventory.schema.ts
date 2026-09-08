@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import { SheetRollMachine } from '@prisma/client';
-import { nonEmptyStringSchema, positiveIntSchema } from '../../../shared/schemas/common.schema.js';
+import {
+    nonEmptyStringSchema,
+    positiveIntSchema,
+} from '../../../shared/schemas/common.schema.js';
+import moment from '../../../shared/utils/formatDate.js';
 
 const requiredNumberSchema = z.preprocess((value) => {
     if (value === null || value === undefined || value === '') return undefined;
@@ -19,8 +23,8 @@ const optionalNumberSchema = z.preprocess((value) => {
 const dateSchema = z.preprocess((value) => {
     if (value === null || value === undefined || value === '') return undefined;
 
-    const date = new Date(String(value));
-    return Number.isNaN(date.getTime()) ? undefined : date;
+    const date = moment(String(value));
+    return date.isValid() ? date.toDate() : undefined;
 }, z.date());
 
 const idSchema = z.object({

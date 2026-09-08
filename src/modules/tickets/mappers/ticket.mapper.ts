@@ -1,4 +1,5 @@
 import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
+import moment from '../../../shared/utils/formatDate.js';
 import type {
     TicketMessageWithUser,
     TicketWithDetails,
@@ -18,19 +19,23 @@ export function toTicketResponse(ticket: TicketWithDetails): TicketResponse {
         createdBy: ticket.creator?.username || null,
         creatorId: ticket.createdBy,
         messages: ticket.messages.map(toTicketMessageResponse),
-        createdAt: ticket.createdAt.toISOString(),
-        updatedAt: ticket.updatedAt.toISOString(),
-        closedAt: ticket.closedAt?.toISOString() || null,
+        createdAt: moment(ticket.createdAt).toISOString(),
+        updatedAt: moment(ticket.updatedAt).toISOString(),
+        closedAt: ticket.closedAt
+            ? moment(ticket.closedAt).toISOString()
+            : null,
     };
 }
 
-export function toTicketMessageResponse(message: TicketMessageWithUser): TicketMessageResponse {
+export function toTicketMessageResponse(
+    message: TicketMessageWithUser,
+): TicketMessageResponse {
     return {
         id: message.id,
         sender: message.user?.username || null,
         userId: message.userId,
         text: message.text,
         isAdmin: message.isAdmin,
-        createdAt: message.createdAt.toISOString(),
+        createdAt: moment(message.createdAt).toISOString(),
     };
 }

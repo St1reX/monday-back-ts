@@ -1,16 +1,18 @@
 import { warehousePackageStatusCodes } from '../constants/warehouse.const.js';
+import moment from '../../../shared/utils/formatDate.js';
 import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
-import type { WarehousePackageItem, WarehousePackageWithDetails } from '../repository/warehousePackages.repository.js';
+import type {
+    WarehousePackageItem,
+    WarehousePackageWithDetails,
+} from '../repository/warehousePackages.repository.js';
 import type {
     WarehousePackageItemResponse,
     WarehousePackageResponse,
 } from '../types/warehousePackages.response.types.js';
 
-function toIsoString(date: Date | null): string | null {
-    return date ? date.toISOString() : null;
-}
-
-export function toWarehousePackageItemResponse(item: WarehousePackageItem): WarehousePackageItemResponse {
+export function toWarehousePackageItemResponse(
+    item: WarehousePackageItem,
+): WarehousePackageItemResponse {
     return {
         id: item.id,
         warehouseOrderId: item.warehouseOrderId,
@@ -22,14 +24,18 @@ export function toWarehousePackageItemResponse(item: WarehousePackageItem): Ware
         errorReason: item.errorReason,
         quantity: item.quantity,
         sortOrder: item.sortOrder,
-        createdAt: item.createdAt.toISOString(),
-        updatedAt: item.updatedAt.toISOString(),
+        createdAt: moment(item.createdAt).toISOString(),
+        updatedAt: moment(item.updatedAt).toISOString(),
     };
 }
 
-export function toWarehousePackageResponse(warehousePackage: WarehousePackageWithDetails): WarehousePackageResponse {
+export function toWarehousePackageResponse(
+    warehousePackage: WarehousePackageWithDetails,
+): WarehousePackageResponse {
     const items = warehousePackage.items.map(toWarehousePackageItemResponse);
-    const availableItems = (warehousePackage.availableItems || []).map(toWarehousePackageItemResponse);
+    const availableItems = (warehousePackage.availableItems || []).map(
+        toWarehousePackageItemResponse,
+    );
     const productsWeightKg = warehousePackage.items.reduce((sum, item) => {
         const weight = item.product.weightKg || 0;
 
@@ -48,12 +54,18 @@ export function toWarehousePackageResponse(warehousePackage: WarehousePackageWit
         shipmentId: warehousePackage.shipmentId,
         trackingNumber: warehousePackage.trackingNumber,
         labelPath: warehousePackage.labelPath,
-        labelCreatedAt: toIsoString(warehousePackage.labelCreatedAt),
+        labelCreatedAt: warehousePackage.labelCreatedAt
+            ? moment(warehousePackage.labelCreatedAt).toISOString()
+            : null,
         printJobId: warehousePackage.printJobId,
-        printedAt: toIsoString(warehousePackage.printedAt),
+        printedAt: warehousePackage.printedAt
+            ? moment(warehousePackage.printedAt).toISOString()
+            : null,
         sortOrder: warehousePackage.sortOrder,
         status: toStatusResponse(warehousePackage.workflowStatus),
-        ready: warehousePackage.workflowStatus.code === warehousePackageStatusCodes.ready,
+        ready:
+            warehousePackage.workflowStatus.code ===
+            warehousePackageStatusCodes.ready,
         items,
         availableItems,
         summary: {
@@ -64,7 +76,7 @@ export function toWarehousePackageResponse(warehousePackage: WarehousePackageWit
             totalWeightKg,
             isManualWeight: manualWeightKg !== null,
         },
-        createdAt: warehousePackage.createdAt.toISOString(),
-        updatedAt: warehousePackage.updatedAt.toISOString(),
+        createdAt: moment(warehousePackage.createdAt).toISOString(),
+        updatedAt: moment(warehousePackage.updatedAt).toISOString(),
     };
 }

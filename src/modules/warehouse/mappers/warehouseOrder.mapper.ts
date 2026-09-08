@@ -1,4 +1,8 @@
-import { warehouseItemStatusCodes, warehouseOrderTypes } from '../constants/warehouse.const.js';
+import {
+    warehouseItemStatusCodes,
+    warehouseOrderTypes,
+} from '../constants/warehouse.const.js';
+import moment from '../../../shared/utils/formatDate.js';
 import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
 import type { WarehouseOrderWithDetails } from '../repository/warehouseOrders.repository.js';
 import type {
@@ -10,18 +14,31 @@ export function toWarehouseOrderResponse(
     order: WarehouseOrderWithDetails,
     includeItems = false,
 ): WarehouseOrderResponse {
-    const totalQuantity = order.items.reduce((sum, item) => sum + item.quantity, 0);
+    const totalQuantity = order.items.reduce(
+        (sum, item) => sum + item.quantity,
+        0,
+    );
     const collectedQuantity = order.items
-        .filter((item) => item.workflowStatus.code === warehouseItemStatusCodes.collected)
+        .filter(
+            (item) =>
+                item.workflowStatus.code === warehouseItemStatusCodes.collected,
+        )
         .reduce((sum, item) => sum + item.quantity, 0);
     const readyQuantity = order.items
-        .filter((item) =>
-            item.workflowStatus.code === warehouseItemStatusCodes.collected ||
-            item.workflowStatus.code === warehouseItemStatusCodes.productionReady,
+        .filter(
+            (item) =>
+                item.workflowStatus.code ===
+                    warehouseItemStatusCodes.collected ||
+                item.workflowStatus.code ===
+                    warehouseItemStatusCodes.productionReady,
         )
         .reduce((sum, item) => sum + item.quantity, 0);
     const notCollectedQuantity = order.items
-        .filter((item) => item.workflowStatus.code === warehouseItemStatusCodes.notCollected)
+        .filter(
+            (item) =>
+                item.workflowStatus.code ===
+                warehouseItemStatusCodes.notCollected,
+        )
         .reduce((sum, item) => sum + item.quantity, 0);
 
     return {
@@ -29,16 +46,23 @@ export function toWarehouseOrderResponse(
         orderNumber: order.orderNumber,
         publicShareToken: order.publicShareToken,
         company: order.company,
-        orderType: order.orderType === warehouseOrderTypes.small
-            ? warehouseOrderTypes.small
-            : warehouseOrderTypes.bulk,
+        orderType:
+            order.orderType === warehouseOrderTypes.small
+                ? warehouseOrderTypes.small
+                : warehouseOrderTypes.bulk,
         isSmallOrder: order.orderType === warehouseOrderTypes.small,
         status: toStatusResponse(order.workflowStatus),
-        distributedAt: order.distributedAt?.toISOString() || null,
-        packingStartedAt: order.packingStartedAt?.toISOString() || null,
-        readyAt: order.readyAt?.toISOString() || null,
-        archivedAt: order.archivedAt?.toISOString() || null,
-        dateTo: order.dateTo?.toISOString() || null,
+        distributedAt: order.distributedAt
+            ? moment(order.distributedAt).toISOString()
+            : null,
+        packingStartedAt: order.packingStartedAt
+            ? moment(order.packingStartedAt).toISOString()
+            : null,
+        readyAt: order.readyAt ? moment(order.readyAt).toISOString() : null,
+        archivedAt: order.archivedAt
+            ? moment(order.archivedAt).toISOString()
+            : null,
+        dateTo: order.dateTo ? moment(order.dateTo).toISOString() : null,
         noPallets: order.noPallets,
         invertedPacking: order.invertedPacking,
         createdBy: order.createdBy,
@@ -53,13 +77,17 @@ export function toWarehouseOrderResponse(
             packagesCount: order._count.packages,
             departmentOrdersCount: order._count.departmentOrders,
         },
-        ...(includeItems ? { items: order.items.map(toWarehouseOrderItemResponse) } : {}),
-        createdAt: order.createdAt.toISOString(),
-        updatedAt: order.updatedAt.toISOString(),
+        ...(includeItems
+            ? { items: order.items.map(toWarehouseOrderItemResponse) }
+            : {}),
+        createdAt: moment(order.createdAt).toISOString(),
+        updatedAt: moment(order.updatedAt).toISOString(),
     };
 }
 
-export function toWarehouseOrderItemResponse(item: WarehouseOrderWithDetails['items'][number]): WarehouseOrderItemResponse {
+export function toWarehouseOrderItemResponse(
+    item: WarehouseOrderWithDetails['items'][number],
+): WarehouseOrderItemResponse {
     return {
         id: item.id,
         warehouseOrderId: item.warehouseOrderId,
@@ -73,7 +101,7 @@ export function toWarehouseOrderItemResponse(item: WarehouseOrderWithDetails['it
         errorReason: item.errorReason,
         quantity: item.quantity,
         sortOrder: item.sortOrder,
-        createdAt: item.createdAt.toISOString(),
-        updatedAt: item.updatedAt.toISOString(),
+        createdAt: moment(item.createdAt).toISOString(),
+        updatedAt: moment(item.updatedAt).toISOString(),
     };
 }

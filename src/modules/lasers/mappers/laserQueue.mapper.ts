@@ -6,9 +6,14 @@ import type {
     LaserQueueItemResponse,
     LaserQueueProductResponse,
 } from '../types/lasers.response.types.js';
+import moment from '../../../shared/utils/formatDate.js';
 
-export function toLaserOrderItemQueueResponse(item: LaserOrderItemWithDetails): LaserQueueItemResponse {
-    const warehouseOrder = item.sourceWarehouseOrderItem?.warehouseOrder || item.order.sourceWarehouseOrder;
+export function toLaserOrderItemQueueResponse(
+    item: LaserOrderItemWithDetails,
+): LaserQueueItemResponse {
+    const warehouseOrder =
+        item.sourceWarehouseOrderItem?.warehouseOrder ||
+        item.order.sourceWarehouseOrder;
 
     return {
         id: item.id,
@@ -20,24 +25,32 @@ export function toLaserOrderItemQueueResponse(item: LaserOrderItemWithDetails): 
         order: {
             id: item.order.id,
             name: item.order.name,
-            dateTo: item.order.dateTo?.toISOString() || null,
+            dateTo: item.order.dateTo
+                ? moment(item.order.dateTo).toISOString()
+                : null,
         },
         warehouseOrder: warehouseOrder
             ? {
-                id: warehouseOrder.id,
-                orderNumber: warehouseOrder.orderNumber,
-                company: warehouseOrder.company,
-                dateTo: warehouseOrder.dateTo?.toISOString() || null,
-            }
+                  id: warehouseOrder.id,
+                  orderNumber: warehouseOrder.orderNumber,
+                  company: warehouseOrder.company,
+                  dateTo: warehouseOrder.dateTo
+                      ? moment(warehouseOrder.dateTo).toISOString()
+                      : null,
+              }
             : null,
         sourceWarehouseOrderItemId: item.sourceWarehouseOrderItemId,
-        cutAt: item.cutAt?.toISOString() || null,
-        updatedAt: item.updatedAt.toISOString(),
+        cutAt: item.cutAt ? moment(item.cutAt).toISOString() : null,
+        updatedAt: moment(item.updatedAt).toISOString(),
     };
 }
 
-export function toLaserShortageQueueResponse(shortage: LaserShortageWithDetails): LaserQueueItemResponse {
-    const warehouseOrder = shortage.sourceWarehouseOrderItem?.warehouseOrder || shortage.sourceWarehouseOrder;
+export function toLaserShortageQueueResponse(
+    shortage: LaserShortageWithDetails,
+): LaserQueueItemResponse {
+    const warehouseOrder =
+        shortage.sourceWarehouseOrderItem?.warehouseOrder ||
+        shortage.sourceWarehouseOrder;
 
     return {
         id: shortage.id,
@@ -58,20 +71,27 @@ export function toLaserShortageQueueResponse(shortage: LaserShortageWithDetails)
         },
         warehouseOrder: warehouseOrder
             ? {
-                id: warehouseOrder.id,
-                orderNumber: warehouseOrder.orderNumber,
-                company: warehouseOrder.company,
-                dateTo: warehouseOrder.dateTo?.toISOString() || null,
-            }
+                  id: warehouseOrder.id,
+                  orderNumber: warehouseOrder.orderNumber,
+                  company: warehouseOrder.company,
+                  dateTo: warehouseOrder.dateTo
+                      ? moment(warehouseOrder.dateTo).toISOString()
+                      : null,
+              }
             : null,
         sourceWarehouseOrderItemId: shortage.sourceWarehouseOrderItemId,
-        cutAt: (shortage.cutAt || shortage.finishedAt)?.toISOString() || null,
-        updatedAt: shortage.updatedAt.toISOString(),
+        cutAt:
+            shortage.cutAt || shortage.finishedAt
+                ? moment(shortage.cutAt || shortage.finishedAt).toISOString()
+                : null,
+        updatedAt: moment(shortage.updatedAt).toISOString(),
     };
 }
 
 function toLaserQueueProductResponse(
-    product: LaserOrderItemWithDetails['product'] | LaserShortageWithDetails['product'],
+    product:
+        | LaserOrderItemWithDetails['product']
+        | LaserShortageWithDetails['product'],
     fallback: {
         model?: string | null;
         skuCode?: string | null;
@@ -83,14 +103,15 @@ function toLaserQueueProductResponse(
         id: product?.id || null,
         skuCode: product?.skuCode || fallback.skuCode || null,
         model: product?.model || fallback.model || null,
-        manualDimensions: product?.manualDimensions || fallback.manualDimensions || null,
+        manualDimensions:
+            product?.manualDimensions || fallback.manualDimensions || null,
         thumbnailPath: product?.thumbnailPath || null,
         imagePath: fallback.imagePath || product?.imagePath || null,
         dxfFiles: (product?.dxfFiles || []).map((file) => ({
             id: file.id,
             filePath: file.filePath,
             originalName: file.originalName,
-            createdAt: file.createdAt.toISOString(),
+            createdAt: moment(file.createdAt).toISOString(),
         })),
     };
 }

@@ -1,8 +1,11 @@
 import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
+import moment from '../../../shared/utils/formatDate.js';
 import type { OrderItemWithDetails } from '../repository/orderItems.repository.js';
 import type { OrderItemResponse } from '../types/orderItems.response.types.js';
 
-export function toOrderItemResponse(item: OrderItemWithDetails): OrderItemResponse {
+export function toOrderItemResponse(
+    item: OrderItemWithDetails,
+): OrderItemResponse {
     return {
         id: item.id,
         orderId: item.orderId,
@@ -12,15 +15,19 @@ export function toOrderItemResponse(item: OrderItemWithDetails): OrderItemRespon
         laserId: item.laserId,
         laser: item.laser,
         sourceWarehouseOrderItemId: item.sourceWarehouseOrderItemId,
-        status: item.workflowStatus ? toStatusResponse(item.workflowStatus) : null,
+        status: item.workflowStatus
+            ? toStatusResponse(item.workflowStatus)
+            : null,
         laserStatus: toStatusResponse(item.laserWorkflowStatus),
         quantity: item.quantity,
         notes: item.notes,
         sortOrder: item.sortOrder,
-        cutAt: item.cutAt?.toISOString() || null,
-        finishedAt: item.finishedAt?.toISOString() || null,
+        cutAt: item.cutAt ? moment(item.cutAt).toISOString() : null,
+        finishedAt: item.finishedAt
+            ? moment(item.finishedAt).toISOString()
+            : null,
         finishedBy: item.finishedBy,
-        createdAt: item.createdAt.toISOString(),
-        updatedAt: item.updatedAt.toISOString(),
+        createdAt: moment(item.createdAt).toISOString(),
+        updatedAt: moment(item.updatedAt).toISOString(),
     };
 }

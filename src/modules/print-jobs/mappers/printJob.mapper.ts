@@ -1,4 +1,5 @@
 import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
+import moment from '../../../shared/utils/formatDate.js';
 import { printJobStatusCodes } from '../constants/printJobs.const.js';
 import type {
     PrintClientWithContext,
@@ -21,7 +22,9 @@ type PrintClientCounts = {
     failedCount: number;
 };
 
-export function toPrintDepartmentResponse(department: PrintDepartmentWithClientCount): PrintDepartmentResponse {
+export function toPrintDepartmentResponse(
+    department: PrintDepartmentWithClientCount,
+): PrintDepartmentResponse {
     return {
         id: department.id,
         slug: department.slug,
@@ -31,7 +34,9 @@ export function toPrintDepartmentResponse(department: PrintDepartmentWithClientC
     };
 }
 
-export function toPrintWarehouseResponse(warehouse: PrintWarehouseWithClientCount): PrintWarehouseResponse {
+export function toPrintWarehouseResponse(
+    warehouse: PrintWarehouseWithClientCount,
+): PrintWarehouseResponse {
     return {
         id: warehouse.id,
         slug: warehouse.slug,
@@ -58,29 +63,29 @@ export function toPrintClientResponse(
         active: Boolean(client.active),
         department: client.department
             ? {
-                id: client.department.id,
-                slug: client.department.slug,
-                name: client.department.name,
-                active: Boolean(client.department.active),
-            }
+                  id: client.department.id,
+                  slug: client.department.slug,
+                  name: client.department.name,
+                  active: Boolean(client.department.active),
+              }
             : null,
         warehouse: client.warehouse
             ? {
-                id: client.warehouse.id,
-                slug: client.warehouse.slug,
-                name: client.warehouse.name,
-                shortcut: client.warehouse.shortcut,
-                street: client.warehouse.street,
-                buildingNumber: client.warehouse.buildingNumber,
-                city: client.warehouse.city,
-                postalCode: client.warehouse.postalCode,
-                countryCode: client.warehouse.countryCode,
-                active: Boolean(client.warehouse.active),
-            }
+                  id: client.warehouse.id,
+                  slug: client.warehouse.slug,
+                  name: client.warehouse.name,
+                  shortcut: client.warehouse.shortcut,
+                  street: client.warehouse.street,
+                  buildingNumber: client.warehouse.buildingNumber,
+                  city: client.warehouse.city,
+                  postalCode: client.warehouse.postalCode,
+                  countryCode: client.warehouse.countryCode,
+                  active: Boolean(client.warehouse.active),
+              }
             : null,
         ...counts,
-        createdAt: client.createdAt.toISOString(),
-        updatedAt: client.updatedAt.toISOString(),
+        createdAt: moment(client.createdAt).toISOString(),
+        updatedAt: moment(client.updatedAt).toISOString(),
     };
 }
 
@@ -101,16 +106,23 @@ export function toPrintJobResponse(job: PrintJobWithDetails): PrintJobResponse {
         printSize: job.printSize,
         filePath: job.filePath,
         status: toStatusResponse(job.workflowStatus),
-        claimedAt: job.claimedAt?.toISOString() || null,
-        completedAt: job.completedAt?.toISOString() || null,
-        createdAt: job.createdAt.toISOString(),
-        updatedAt: job.updatedAt.toISOString(),
+        claimedAt: job.claimedAt ? moment(job.claimedAt).toISOString() : null,
+        completedAt: job.completedAt
+            ? moment(job.completedAt).toISOString()
+            : null,
+        createdAt: moment(job.createdAt).toISOString(),
+        updatedAt: moment(job.updatedAt).toISOString(),
     };
 }
 
-export function toPrintClientCounts(statusCounts: Record<string, number>): PrintClientCounts {
+export function toPrintClientCounts(
+    statusCounts: Record<string, number>,
+): PrintClientCounts {
     return {
-        jobsCount: Object.values(statusCounts).reduce((sum, count) => sum + count, 0),
+        jobsCount: Object.values(statusCounts).reduce(
+            (sum, count) => sum + count,
+            0,
+        ),
         pendingCount: statusCounts[printJobStatusCodes.pending] || 0,
         claimedCount: statusCounts[printJobStatusCodes.claimed] || 0,
         completedCount: statusCounts[printJobStatusCodes.completed] || 0,

@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+import moment from '../../../shared/utils/formatDate.js';
 import type {
     ScheduleDepartmentResponse,
     ScheduleEntryResponse,
@@ -15,7 +16,9 @@ type ScheduleDepartment = {
     shortcut: string | null;
 };
 
-export function toScheduleDepartmentResponse(department: ScheduleDepartment): ScheduleDepartmentResponse {
+export function toScheduleDepartmentResponse(
+    department: ScheduleDepartment,
+): ScheduleDepartmentResponse {
     return {
         id: department.id,
         slug: department.slug,
@@ -24,13 +27,11 @@ export function toScheduleDepartmentResponse(department: ScheduleDepartment): Sc
     };
 }
 
-export function toScheduleEntryResponse(entry: ScheduleEntryWithDepartment): ScheduleEntryResponse {
-    const workDate = entry.workDate.toISOString().slice(0, 10);
-    const startHours = Math.floor(entry.sortOrder / 60);
-    const startMinutes = entry.sortOrder % 60;
+export function toScheduleEntryResponse(
+    entry: ScheduleEntryWithDepartment,
+): ScheduleEntryResponse {
+    const workDate = moment.utc(entry.workDate).format('YYYY-MM-DD');
     const endMinutesTotal = Math.min(entry.sortOrder + 60, 1439);
-    const endHours = Math.floor(endMinutesTotal / 60);
-    const endMinutes = endMinutesTotal % 60;
 
     return {
         id: entry.id,
@@ -41,9 +42,17 @@ export function toScheduleEntryResponse(entry: ScheduleEntryWithDepartment): Sch
         machineName: entry.machineName,
         personName: entry.personName,
         timeMinutes: entry.sortOrder,
-        start: `${workDate}T${String(startHours).padStart(2, '0')}:${String(startMinutes).padStart(2, '0')}:00`,
-        end: `${workDate}T${String(endHours).padStart(2, '0')}:${String(endMinutes).padStart(2, '0')}:00`,
-        createdAt: entry.createdAt.toISOString(),
-        updatedAt: entry.updatedAt.toISOString(),
+        start: moment
+            .utc(entry.workDate)
+            .startOf('day')
+            .add(entry.sortOrder, 'minutes')
+            .format('YYYY-MM-DDTHH:mm:ss'),
+        end: moment
+            .utc(entry.workDate)
+            .startOf('day')
+            .add(endMinutesTotal, 'minutes')
+            .format('YYYY-MM-DDTHH:mm:ss'),
+        createdAt: moment(entry.createdAt).toISOString(),
+        updatedAt: moment(entry.updatedAt).toISOString(),
     };
 }

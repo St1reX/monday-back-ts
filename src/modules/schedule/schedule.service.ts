@@ -1,10 +1,14 @@
 import type { AppUser } from '../../types/appUser.types.js';
 import { AppError, ErrorNames } from '../../errors/errors.js';
+import moment from '../../shared/utils/formatDate.js';
 import {
     assertDepartmentAccess,
     getAccessibleDepartmentSlugs,
 } from '../../shared/access/access.service.js';
-import { toScheduleDepartmentResponse, toScheduleEntryResponse } from './mappers/schedule.mapper.js';
+import {
+    toScheduleDepartmentResponse,
+    toScheduleEntryResponse,
+} from './mappers/schedule.mapper.js';
 import { ScheduleRepository } from './repository/schedule.repository.js';
 import type {
     AddScheduleEntryRequest,
@@ -21,35 +25,52 @@ const scheduleRepository = new ScheduleRepository();
 export class ScheduleService {
     async getDepartments(user: AppUser): Promise<ScheduleDepartmentResponse[]> {
         const departmentSlugs = getAccessibleDepartmentSlugs(user);
-        const departments = await scheduleRepository.findAccessibleDepartments(departmentSlugs);
+        const departments =
+            await scheduleRepository.findAccessibleDepartments(departmentSlugs);
 
         return departments.map(toScheduleDepartmentResponse);
     }
 
-    async getEntries(query: GetScheduleEntriesQuery, user: AppUser): Promise<ScheduleEntryResponse[]> {
+    async getEntries(
+        query: GetScheduleEntriesQuery,
+        user: AppUser,
+    ): Promise<ScheduleEntryResponse[]> {
         if (query.departmentSlug) {
             assertDepartmentAccess(user, { department: query.departmentSlug });
         }
 
         const entries = await scheduleRepository.findEntries({
             departmentSlug: query.departmentSlug,
-            from: query.from ? new Date(`${query.from}T00:00:00.000Z`) : undefined,
-            to: query.to ? new Date(`${query.to}T00:00:00.000Z`) : undefined,
+            from: query.from
+                ? moment.utc(query.from).startOf('day').toDate()
+                : undefined,
+            to: query.to
+                ? moment.utc(query.to).startOf('day').toDate()
+                : undefined,
         });
         const allowedSlugs = getAccessibleDepartmentSlugs(user);
 
         return entries
-            .filter((entry) => !allowedSlugs || allowedSlugs.includes(entry.department.slug))
+            .filter(
+                (entry) =>
+                    !allowedSlugs ||
+                    allowedSlugs.includes(entry.department.slug),
+            )
             .map(toScheduleEntryResponse);
     }
 
-    async addEntry(input: AddScheduleEntryRequest, user: AppUser): Promise<ScheduleEntryResponse> {
+    async addEntry(
+        input: AddScheduleEntryRequest,
+        user: AppUser,
+    ): Promise<ScheduleEntryResponse> {
         assertDepartmentAccess(user, { department: input.departmentSlug });
-        const department = await this.ensureDepartmentExists(input.departmentSlug);
+        const department = await this.ensureDepartmentExists(
+            input.departmentSlug,
+        );
 
         const entry = await scheduleRepository.createEntry({
             departmentId: department.id,
-            workDate: new Date(`${input.workDate}T00:00:00.000Z`),
+            workDate: moment.utc(input.workDate).startOf('day').toDate(),
             machineName: input.machineName,
             personName: input.personName,
             sortOrder: input.timeMinutes,
@@ -58,27 +79,37 @@ export class ScheduleService {
         return toScheduleEntryResponse(entry);
     }
 
-    async patchEntry(id: number, input: PatchScheduleEntryRequest, user: AppUser): Promise<ScheduleEntryResponse> {
+    async patchEntry(
+        id: number,
+        input: PatchScheduleEntryRequest,
+        user: AppUser,
+    ): Promise<ScheduleEntryResponse> {
         const currentEntry = await this.ensureEntryExists(id);
-        assertDepartmentAccess(user, { department: currentEntry.department.slug });
+        assertDepartmentAccess(user, {
+            department: currentEntry.department.slug,
+        });
 
         let departmentId: number | undefined;
-        if (input.departmentSlug && input.departmentSlug !== currentEntry.department.slug) {
+        if (
+            input.departmentSlug &&
+            input.departmentSlug !== currentEntry.department.slug
+        ) {
             assertDepartmentAccess(user, { department: input.departmentSlug });
-            const department = await this.ensureDepartmentExists(input.departmentSlug);
+            const department = await this.ensureDepartmentExists(
+                input.departmentSlug,
+            );
             departmentId = department.id;
         }
 
-        const entry = await scheduleRepository.updateEntry(
-            id,
-            {
-                departmentId,
-                workDate: input.workDate ? new Date(`${input.workDate}T00:00:00.000Z`) : undefined,
-                machineName: input.machineName,
-                personName: input.personName,
-                sortOrder: input.timeMinutes,
-            },
-        );
+        const entry = await scheduleRepository.updateEntry(id, {
+            departmentId,
+            workDate: input.workDate
+                ? moment.utc(input.workDate).startOf('day').toDate()
+                : undefined,
+            machineName: input.machineName,
+            personName: input.personName,
+            sortOrder: input.timeMinutes,
+        });
 
         return toScheduleEntryResponse(entry);
     }
@@ -111,5 +142,4 @@ export class ScheduleService {
             'Wpis grafiku nie istnieje.',
         );
     }
-
 }

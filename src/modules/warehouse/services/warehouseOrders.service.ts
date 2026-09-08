@@ -1,5 +1,6 @@
 import type { WorkflowStatus } from '@prisma/client';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
+import moment from '../../../shared/utils/formatDate.js';
 import type { AppUser } from '../../../types/appUser.types.js';
 import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
 import type { StatusResponse } from '../../statuses/types/statuses.response.types.js';
@@ -29,7 +30,9 @@ import type { WarehouseOrderResponse } from '../types/warehouseOrders.response.t
 const warehouseOrdersRepository = new WarehouseOrdersRepository();
 
 export class WarehouseOrdersService {
-    async getOrders(query: GetWarehouseOrdersQuery): Promise<WarehouseOrderResponse[]> {
+    async getOrders(
+        query: GetWarehouseOrdersQuery,
+    ): Promise<WarehouseOrderResponse[]> {
         if (query.status) await this.ensureOrderStatusExists(query.status);
 
         const orders = await warehouseOrdersRepository.findOrders(query);
@@ -55,14 +58,26 @@ export class WarehouseOrdersService {
         return statuses.map(toStatusResponse);
     }
 
-    async createOrder(input: CreateWarehouseOrderRequest, user: AppUser | null): Promise<WarehouseOrderResponse> {
-        const orderStatus = await this.ensureOrderStatusExists(warehouseOrderStatusCodes.new);
-        const itemStatus = await this.ensureItemStatusExists(warehouseItemStatusCodes.notCollected);
+    async createOrder(
+        input: CreateWarehouseOrderRequest,
+        user: AppUser | null,
+    ): Promise<WarehouseOrderResponse> {
+        const orderStatus = await this.ensureOrderStatusExists(
+            warehouseOrderStatusCodes.new,
+        );
+        const itemStatus = await this.ensureItemStatusExists(
+            warehouseItemStatusCodes.notCollected,
+        );
         const products = await this.resolveProducts(input);
-        const orderNumber = input.orderNumber || await this.createOrderNumber(input.company);
+        const orderNumber =
+            input.orderNumber || (await this.createOrderNumber(input.company));
 
         if (await warehouseOrdersRepository.orderNumberExists(orderNumber)) {
-            throw new AppError(ErrorNames.CONFLICT, 409, 'Numer zamówienia magazynowego już istnieje.');
+            throw new AppError(
+                ErrorNames.CONFLICT,
+                409,
+                'Numer zamówienia magazynowego już istnieje.',
+            );
         }
 
         const order = await warehouseOrdersRepository.createOrder({
@@ -102,11 +117,17 @@ export class WarehouseOrdersService {
         return toWarehouseOrderResponse(updatedOrder, true);
     }
 
-    async archiveOrder(id: number, user: AppUser | null): Promise<WarehouseOrderResponse> {
+    async archiveOrder(
+        id: number,
+        user: AppUser | null,
+    ): Promise<WarehouseOrderResponse> {
         await this.ensureOrderExists(id);
 
-        const shippedStatus = await this.ensureOrderStatusExists(warehouseOrderStatusCodes.shipped);
-        const terminalShortageStatusIds = await warehouseOrdersRepository.findTerminalShortageStatusIds();
+        const shippedStatus = await this.ensureOrderStatusExists(
+            warehouseOrderStatusCodes.shipped,
+        );
+        const terminalShortageStatusIds =
+            await warehouseOrdersRepository.findTerminalShortageStatusIds();
         const archivedOrder = await warehouseOrdersRepository.archiveOrder({
             orderId: id,
             shippedStatusId: shippedStatus.id,
@@ -118,11 +139,17 @@ export class WarehouseOrdersService {
         return toWarehouseOrderResponse(archivedOrder, true);
     }
 
-    async restoreOrder(id: number, user: AppUser | null): Promise<WarehouseOrderResponse> {
+    async restoreOrder(
+        id: number,
+        user: AppUser | null,
+    ): Promise<WarehouseOrderResponse> {
         const order = await this.ensureOrderExists(id);
 
-        const activeStatus = await this.ensureOrderStatusExists(warehouseOrderStatusCodes.new);
-        const terminalShortageStatusIds = await warehouseOrdersRepository.findTerminalShortageStatusIds();
+        const activeStatus = await this.ensureOrderStatusExists(
+            warehouseOrderStatusCodes.new,
+        );
+        const terminalShortageStatusIds =
+            await warehouseOrdersRepository.findTerminalShortageStatusIds();
         const restoredOrder = await warehouseOrdersRepository.restoreOrder({
             orderId: id,
             archivedAt: order.archivedAt,
@@ -135,51 +162,80 @@ export class WarehouseOrdersService {
         return toWarehouseOrderResponse(restoredOrder, true);
     }
 
-    private async ensureOrderExists(id: number): Promise<WarehouseOrderWithDetails> {
+    private async ensureOrderExists(
+        id: number,
+    ): Promise<WarehouseOrderWithDetails> {
         const order = await warehouseOrdersRepository.findOrderById(id);
         if (order) return order;
 
-        throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Nie znaleziono zamówienia magazynowego.');
+        throw new AppError(
+            ErrorNames.RESOURCE_NOT_FOUND,
+            404,
+            'Nie znaleziono zamówienia magazynowego.',
+        );
     }
 
-    private async ensureOrderStatusExists(code: string): Promise<WorkflowStatus> {
-        const status = await warehouseOrdersRepository.findOrderStatusByCode(code);
+    private async ensureOrderStatusExists(
+        code: string,
+    ): Promise<WorkflowStatus> {
+        const status =
+            await warehouseOrdersRepository.findOrderStatusByCode(code);
         if (status) return status;
 
-        throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Status zamówienia magazynowego nie istnieje.');
+        throw new AppError(
+            ErrorNames.BAD_REQUEST,
+            400,
+            'Status zamówienia magazynowego nie istnieje.',
+        );
     }
 
-    private async ensureItemStatusExists(code: string): Promise<WorkflowStatus> {
-        const status = await warehouseOrdersRepository.findItemStatusByCode(code);
+    private async ensureItemStatusExists(
+        code: string,
+    ): Promise<WorkflowStatus> {
+        const status =
+            await warehouseOrdersRepository.findItemStatusByCode(code);
         if (status) return status;
 
-        throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Status pozycji magazynowej nie istnieje.');
+        throw new AppError(
+            ErrorNames.BAD_REQUEST,
+            400,
+            'Status pozycji magazynowej nie istnieje.',
+        );
     }
 
-    private async resolveProducts(input: CreateWarehouseOrderRequest): Promise<WarehouseOrderProduct[]> {
-        const products = await Promise.all(input.items.map(async (item) => {
-            const product = item.productId
-                ? await warehouseOrdersRepository.findProductById(item.productId)
-                : await warehouseOrdersRepository.findProductBySkuCode(item.skuCode!);
+    private async resolveProducts(
+        input: CreateWarehouseOrderRequest,
+    ): Promise<WarehouseOrderProduct[]> {
+        const products = await Promise.all(
+            input.items.map(async (item) => {
+                const product = item.productId
+                    ? await warehouseOrdersRepository.findProductById(
+                          item.productId,
+                      )
+                    : await warehouseOrdersRepository.findProductBySkuCode(
+                          item.skuCode!,
+                      );
 
-            if (product) return product;
+                if (product) return product;
 
-            throw new AppError(
-                ErrorNames.RESOURCE_NOT_FOUND,
-                404,
-                item.productId
-                    ? `Nie znaleziono produktu ID ${item.productId}.`
-                    : `Nie znaleziono produktu SKU ${item.skuCode}.`,
-            );
-        }));
+                throw new AppError(
+                    ErrorNames.RESOURCE_NOT_FOUND,
+                    404,
+                    item.productId
+                        ? `Nie znaleziono produktu ID ${item.productId}.`
+                        : `Nie znaleziono produktu SKU ${item.skuCode}.`,
+                );
+            }),
+        );
 
         return products;
     }
 
     private async createOrderNumber(company: string): Promise<string> {
-        const count = await warehouseOrdersRepository.countOrdersByCompany(company);
+        const count =
+            await warehouseOrdersRepository.countOrdersByCompany(company);
         const suffix = String(count + 1).padStart(3, '0');
-        const date = new Date().toISOString().slice(0, 10).replaceAll('-', '');
+        const date = moment.utc().format('YYYYMMDD');
         const companySlug = company
             .trim()
             .replace(/\s+/g, '-')

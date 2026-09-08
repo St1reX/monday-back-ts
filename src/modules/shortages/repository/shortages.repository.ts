@@ -1,7 +1,18 @@
-import { ShortageSource, type Department, type Prisma, type Product, type WorkflowStatus } from '@prisma/client';
+import {
+    ShortageSource,
+    type Department,
+    type Prisma,
+    type Product,
+    type WorkflowStatus,
+} from '@prisma/client';
 import { prisma } from '../../../config/prisma.js';
+import moment from '../../../shared/utils/formatDate.js';
 import { warehouseItemStatusScope } from '../../orders/constants/orders.const.js';
-import { shortageSourceCodes, shortageStatusCodes, shortageStatusScope } from '../constants/shortages.const.js';
+import {
+    shortageSourceCodes,
+    shortageStatusCodes,
+    shortageStatusScope,
+} from '../constants/shortages.const.js';
 import type {
     CreateShortageRequest,
     GetShortagesQuery,
@@ -47,25 +58,30 @@ export type ShortageWithDetails = Prisma.BrakiShortageGetPayload<{
     include: typeof shortageInclude;
 }>;
 
-export type ShortageProduct = Pick<Product, 'id' | 'departmentId' | 'skuCode' | 'model' | 'manualDimensions'>;
+export type ShortageProduct = Pick<
+    Product,
+    'id' | 'departmentId' | 'skuCode' | 'model' | 'manualDimensions'
+>;
 
 export class ShortagesRepository {
-    async findShortages(query: GetShortagesQuery): Promise<ShortageWithDetails[]> {
+    async findShortages(
+        query: GetShortagesQuery,
+    ): Promise<ShortageWithDetails[]> {
         return prisma.brakiShortage.findMany({
             where: {
                 departmentId: query.departmentId,
                 isArchived: query.isArchived,
                 department: query.departmentSlug
                     ? {
-                        slug: query.departmentSlug,
-                        active: 1,
-                    }
+                          slug: query.departmentSlug,
+                          active: 1,
+                      }
                     : undefined,
                 workflowStatus: query.status
                     ? {
-                        scope: shortageStatusScope,
-                        code: query.status,
-                    }
+                          scope: shortageStatusScope,
+                          code: query.status,
+                      }
                     : undefined,
             },
             include: shortageInclude,
@@ -104,7 +120,10 @@ export class ShortagesRepository {
     }
 
     async findDepartment(
-        input: Pick<CreateShortageRequest | MoveShortageDepartmentRequest, 'departmentId' | 'departmentSlug'>,
+        input: Pick<
+            CreateShortageRequest | MoveShortageDepartmentRequest,
+            'departmentId' | 'departmentSlug'
+        >,
     ): Promise<Department | null> {
         return prisma.department.findFirst({
             where: {
@@ -128,7 +147,9 @@ export class ShortagesRepository {
         });
     }
 
-    async findProductBySkuCode(skuCode: string): Promise<ShortageProduct | null> {
+    async findProductBySkuCode(
+        skuCode: string,
+    ): Promise<ShortageProduct | null> {
         return prisma.product.findFirst({
             where: {
                 skuCode: {
@@ -155,7 +176,10 @@ export class ShortagesRepository {
         return Boolean(laser);
     }
 
-    async findRecentDuplicate(skuCode: string, updatedAfter: Date): Promise<ShortageWithDetails | null> {
+    async findRecentDuplicate(
+        skuCode: string,
+        updatedAfter: Date,
+    ): Promise<ShortageWithDetails | null> {
         return prisma.brakiShortage.findFirst({
             where: {
                 skuCode: {
@@ -187,16 +211,22 @@ export class ShortagesRepository {
                 departmentId: input.departmentId,
                 productId: input.product?.id ?? input.data.productId ?? null,
                 laserId: input.data.laserId ?? null,
-                sourceWarehouseOrderId: input.data.sourceWarehouseOrderId ?? null,
-                sourceWarehouseOrderItemId: input.data.sourceWarehouseOrderItemId ?? null,
-                productName: input.data.productName ?? input.product?.model ?? null,
+                sourceWarehouseOrderId:
+                    input.data.sourceWarehouseOrderId ?? null,
+                sourceWarehouseOrderItemId:
+                    input.data.sourceWarehouseOrderItemId ?? null,
+                productName:
+                    input.data.productName ?? input.product?.model ?? null,
                 skuCode: input.data.skuCode ?? input.product?.skuCode ?? null,
-                dimension: input.data.dimension ?? input.product?.manualDimensions ?? null,
+                dimension:
+                    input.data.dimension ??
+                    input.product?.manualDimensions ??
+                    null,
                 quantity: input.data.quantity,
                 reason: input.data.reason ?? null,
                 imagePath: input.data.imagePath ?? null,
                 source: toPrismaShortageSource(input.data.source),
-                timestamp: new Date().toISOString(),
+                timestamp: moment().toISOString(),
                 createdBy: input.createdBy,
                 statusId: input.statusId,
                 cutAt: input.cutAt,
@@ -211,13 +241,16 @@ export class ShortagesRepository {
         });
     }
 
-    async updateShortage(id: number, input: PatchShortageRequest & {
-        departmentId?: number;
-        product?: ShortageProduct | null;
-        statusId?: number;
-        cutAt?: Date | null;
-        finishedAt?: Date | null;
-    }): Promise<ShortageWithDetails> {
+    async updateShortage(
+        id: number,
+        input: PatchShortageRequest & {
+            departmentId?: number;
+            product?: ShortageProduct | null;
+            statusId?: number;
+            cutAt?: Date | null;
+            finishedAt?: Date | null;
+        },
+    ): Promise<ShortageWithDetails> {
         return prisma.brakiShortage.update({
             where: { id },
             data: {
@@ -232,7 +265,10 @@ export class ShortagesRepository {
                 quantity: input.quantity,
                 reason: input.reason,
                 imagePath: input.imagePath,
-                source: input.source === undefined ? undefined : toPrismaShortageSource(input.source),
+                source:
+                    input.source === undefined
+                        ? undefined
+                        : toPrismaShortageSource(input.source),
                 statusId: input.statusId,
                 cutAt: input.cutAt,
                 finishedAt: input.finishedAt,
@@ -241,7 +277,10 @@ export class ShortagesRepository {
         });
     }
 
-    async moveShortageDepartment(id: number, departmentId: number): Promise<ShortageWithDetails> {
+    async moveShortageDepartment(
+        id: number,
+        departmentId: number,
+    ): Promise<ShortageWithDetails> {
         return prisma.brakiShortage.update({
             where: { id },
             data: { departmentId },
@@ -249,7 +288,9 @@ export class ShortagesRepository {
         });
     }
 
-    async findWarehouseItemStatusByCode(code: string): Promise<WorkflowStatus | null> {
+    async findWarehouseItemStatusByCode(
+        code: string,
+    ): Promise<WorkflowStatus | null> {
         return prisma.workflowStatus.findFirst({
             where: {
                 scope: warehouseItemStatusScope,
@@ -279,7 +320,10 @@ export class ShortagesRepository {
                 },
             });
 
-            if (input.shortage.sourceWarehouseOrderItemId && input.warehouseItemStatusId) {
+            if (
+                input.shortage.sourceWarehouseOrderItemId &&
+                input.warehouseItemStatusId
+            ) {
                 await transaction.warehouseOrderItem.update({
                     where: { id: input.shortage.sourceWarehouseOrderItemId },
                     data: { statusId: input.warehouseItemStatusId },
@@ -295,8 +339,10 @@ export class ShortagesRepository {
 }
 
 function toPrismaShortageSource(source?: string | null): ShortageSource | null {
-    if (source === shortageSourceCodes.browserApp) return ShortageSource.BrowserApp;
-    if (source === shortageSourceCodes.mobileApp) return ShortageSource.MobileApp;
+    if (source === shortageSourceCodes.browserApp)
+        return ShortageSource.BrowserApp;
+    if (source === shortageSourceCodes.mobileApp)
+        return ShortageSource.MobileApp;
 
     return null;
 }

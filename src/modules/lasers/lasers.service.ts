@@ -1,12 +1,16 @@
 import type { Laser } from '@prisma/client';
 import { AppError, ErrorNames } from '../../errors/errors.js';
+import moment from '../../shared/utils/formatDate.js';
 import { toLaserResponse } from './mappers/laser.mapper.js';
 import {
     toLaserOrderItemQueueResponse,
     toLaserShortageQueueResponse,
 } from './mappers/laserQueue.mapper.js';
 import { LasersRepository } from './repository/lasers.repository.js';
-import type { AddLaserRequest, PatchLaserRequest } from './types/lasers.request.types.js';
+import type {
+    AddLaserRequest,
+    PatchLaserRequest,
+} from './types/lasers.request.types.js';
 import type {
     LaserQueueItemResponse,
     LaserResponse,
@@ -28,7 +32,9 @@ export class LasersService {
     }
 
     async addLaser(input: AddLaserRequest): Promise<LaserResponse> {
-        const existingLaser = await lasersRepository.findLaserByName(input.name);
+        const existingLaser = await lasersRepository.findLaserByName(
+            input.name,
+        );
         if (existingLaser) {
             throw new AppError(
                 ErrorNames.CONFLICT,
@@ -42,7 +48,10 @@ export class LasersService {
         return toLaserResponse(laser);
     }
 
-    async patchLaser(id: number, input: PatchLaserRequest): Promise<LaserResponse> {
+    async patchLaser(
+        id: number,
+        input: PatchLaserRequest,
+    ): Promise<LaserResponse> {
         const currentLaser = await this.ensureLaserExists(id);
 
         if (Object.keys(input).length === 0) {
@@ -54,7 +63,9 @@ export class LasersService {
         }
 
         if (input.name && input.name !== currentLaser.name) {
-            const existingLaser = await lasersRepository.findLaserByName(input.name);
+            const existingLaser = await lasersRepository.findLaserByName(
+                input.name,
+            );
             if (existingLaser) {
                 throw new AppError(
                     ErrorNames.CONFLICT,
@@ -85,14 +96,18 @@ export class LasersService {
         return [
             ...items.map(toLaserOrderItemQueueResponse),
             ...shortages.map(toLaserShortageQueueResponse),
-        ].sort((first, second) => second.updatedAt.localeCompare(first.updatedAt));
+        ].sort((first, second) =>
+            second.updatedAt.localeCompare(first.updatedAt),
+        );
     }
 
-    async getLaserHistory(laserId: number, days: number): Promise<LaserQueueItemResponse[]> {
+    async getLaserHistory(
+        laserId: number,
+        days: number,
+    ): Promise<LaserQueueItemResponse[]> {
         await this.ensureActiveLaserExists(laserId);
 
-        const cutoffDate = new Date();
-        cutoffDate.setDate(cutoffDate.getDate() - days);
+        const cutoffDate = moment().subtract(days, 'days').toDate();
 
         const [items, shortages] = await Promise.all([
             lasersRepository.findOrderItemHistory(laserId, cutoffDate),
@@ -102,14 +117,22 @@ export class LasersService {
         return [
             ...items.map(toLaserOrderItemQueueResponse),
             ...shortages.map(toLaserShortageQueueResponse),
-        ].sort((first, second) => (second.cutAt || second.updatedAt).localeCompare(first.cutAt || first.updatedAt));
+        ].sort((first, second) =>
+            (second.cutAt || second.updatedAt).localeCompare(
+                first.cutAt || first.updatedAt,
+            ),
+        );
     }
 
     private async ensureActiveLaserExists(id: number): Promise<Laser> {
         const laser = await this.ensureLaserExists(id);
         if (laser.active) return laser;
 
-        throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Laser nie istnieje.');
+        throw new AppError(
+            ErrorNames.RESOURCE_NOT_FOUND,
+            404,
+            'Laser nie istnieje.',
+        );
     }
 
     private async ensureLaserExists(id: number): Promise<Laser> {

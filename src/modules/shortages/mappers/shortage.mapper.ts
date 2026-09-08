@@ -1,9 +1,15 @@
 import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
-import { shortageSourceCodes, type ShortageSourceCode } from '../constants/shortages.const.js';
+import moment from '../../../shared/utils/formatDate.js';
+import {
+    shortageSourceCodes,
+    type ShortageSourceCode,
+} from '../constants/shortages.const.js';
 import type { ShortageWithDetails } from '../repository/shortages.repository.js';
 import type { ShortageResponse } from '../types/shortages.response.types.js';
 
-export function toShortageResponse(shortage: ShortageWithDetails): ShortageResponse {
+export function toShortageResponse(
+    shortage: ShortageWithDetails,
+): ShortageResponse {
     return {
         id: shortage.id,
         departmentId: shortage.departmentId,
@@ -26,14 +32,20 @@ export function toShortageResponse(shortage: ShortageWithDetails): ShortageRespo
         creatorName: shortage.creator?.username || null,
         status: toStatusResponse(shortage.workflowStatus),
         isArchived: shortage.isArchived,
-        cutAt: shortage.cutAt?.toISOString() || null,
-        finishedAt: shortage.finishedAt?.toISOString() || null,
-        archivedAt: shortage.archivedAt?.toISOString() || null,
-        updatedAt: shortage.updatedAt.toISOString(),
+        cutAt: shortage.cutAt ? moment(shortage.cutAt).toISOString() : null,
+        finishedAt: shortage.finishedAt
+            ? moment(shortage.finishedAt).toISOString()
+            : null,
+        archivedAt: shortage.archivedAt
+            ? moment(shortage.archivedAt).toISOString()
+            : null,
+        updatedAt: moment(shortage.updatedAt).toISOString(),
     };
 }
 
-function toShortageSourceCode(source: string | null): ShortageSourceCode | null {
+function toShortageSourceCode(
+    source: string | null,
+): ShortageSourceCode | null {
     if (source === 'BrowserApp') return shortageSourceCodes.browserApp;
     if (source === 'MobileApp') return shortageSourceCodes.mobileApp;
 

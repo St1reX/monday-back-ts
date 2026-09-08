@@ -1,11 +1,14 @@
 import type { ProductWithDetails } from '../repository/products.repository.js';
+import moment from '../../../shared/utils/formatDate.js';
 import type {
     ProductAssignmentResponse,
     ProductFileResponse,
     ProductResponse,
 } from '../types/products.response.types.js';
 
-export function toProductResponse(product: ProductWithDetails): ProductResponse {
+export function toProductResponse(
+    product: ProductWithDetails,
+): ProductResponse {
     return {
         id: product.id,
         departmentId: product.departmentId,
@@ -28,13 +31,17 @@ export function toProductResponse(product: ProductWithDetails): ProductResponse 
         assignedTo: product.assignedTo,
         stats: product.stats,
         dxfFiles: product.dxfFiles.map(toProductFileResponse),
-        manufacturingFiles: product.manufacturingFiles.map(toProductFileResponse),
-        createdAt: product.createdAt.toISOString(),
-        updatedAt: product.updatedAt.toISOString(),
+        manufacturingFiles: product.manufacturingFiles.map(
+            toProductFileResponse,
+        ),
+        createdAt: moment(product.createdAt).toISOString(),
+        updatedAt: moment(product.updatedAt).toISOString(),
     };
 }
 
-export function toProductAssignmentResponse(product: ProductWithDetails): ProductAssignmentResponse {
+export function toProductAssignmentResponse(
+    product: ProductWithDetails,
+): ProductAssignmentResponse {
     return {
         productId: product.id,
         assignedTo: product.assignedTo,
@@ -53,6 +60,6 @@ export function toProductFileResponse(file: {
         filePath: file.filePath,
         originalName: file.originalName,
         mimeType: file.mimeType,
-        createdAt: file.createdAt.toISOString(),
+        createdAt: moment(file.createdAt).toISOString(),
     };
 }
