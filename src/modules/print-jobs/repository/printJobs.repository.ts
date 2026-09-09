@@ -9,6 +9,7 @@ import type {
 
 const printJobInclude = {
     department: true,
+    warehouse: true,
     printClient: { select: { name: true } },
     claimedByClient: { select: { name: true } },
     workflowStatus: true,
@@ -184,7 +185,7 @@ export class PrintJobsRepository {
     async findClientStatusCounts(clientId: number): Promise<Record<string, number>> {
         const rows = await prisma.printJob.groupBy({
             by: ['statusId'],
-            where: { claimedByClientId: clientId },
+            where: { printClientId: clientId },
             _count: { id: true },
         });
         const statuses = await this.findStatuses();
@@ -203,7 +204,8 @@ export class PrintJobsRepository {
         return prisma.printJob.findMany({
             where: {
                 departmentId: query.departmentId,
-                claimedByClientId: query.clientId,
+                warehouseId: query.warehouseId,
+                printClientId: query.clientId,
             },
             include: printJobInclude,
             orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -212,7 +214,7 @@ export class PrintJobsRepository {
 
     async findJobsByClientId(clientId: number): Promise<PrintJobWithDetails[]> {
         return prisma.printJob.findMany({
-            where: { claimedByClientId: clientId },
+            where: { printClientId: clientId },
             include: printJobInclude,
             orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         });
@@ -235,6 +237,7 @@ export class PrintJobsRepository {
         const job = await prisma.printJob.create({
             data: {
                 departmentId: input.data.departmentId,
+                warehouseId: input.data.warehouseId,
                 printClientId: input.printClientId,
                 skuCode: input.data.skuCode || null,
                 productName: input.productName,
@@ -258,12 +261,19 @@ export class PrintJobsRepository {
         pendingStatusId: number;
         claimedStatusId: number;
     }): Promise<PrintJobWithDetails[]> {
-        if (!input.client.departmentId) return [];
+        const sourceFilter = input.client.departmentId
+            ? { departmentId: input.client.departmentId }
+            : input.client.warehouseId
+                ? { warehouseId: input.client.warehouseId }
+                : null;
+
+        if (!sourceFilter) return [];
 
         return prisma.$transaction(async (transaction) => {
             const pendingJobs = await transaction.printJob.findMany({
                 where: {
-                    departmentId: input.client.departmentId,
+                    ...sourceFilter,
+                    printClientId: input.client.id,
                     statusId: input.pendingStatusId,
                 },
                 orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],

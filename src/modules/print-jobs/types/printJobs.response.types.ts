@@ -59,6 +59,9 @@ export type PrintJobResponse = {
     departmentId: number | null;
     departmentSlug: string | null;
     departmentName: string | null;
+    warehouseId: number | null;
+    warehouseSlug: string | null;
+    warehouseName: string | null;
     printClientId: number | null;
     printClientName: string | null;
     claimedByClientId: number | null;

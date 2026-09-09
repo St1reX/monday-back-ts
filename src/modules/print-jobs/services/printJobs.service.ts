@@ -52,7 +52,12 @@ export class PrintJobsService {
     }
 
     async createJob(input: CreatePrintJobRequest, uploadedFilePath?: string | null): Promise<PrintJobResponse> {
-        await this.ensureActiveDepartmentExists(input.departmentId);
+        const department = input.departmentId
+            ? await this.ensureActiveDepartmentExists(input.departmentId)
+            : null;
+        const warehouse = input.warehouseId
+            ? await this.ensureActiveWarehouseExists(input.warehouseId)
+            : null;
 
         if (!input.skuCode && !input.filePath && !uploadedFilePath) {
             throw new AppError(
@@ -63,11 +68,11 @@ export class PrintJobsService {
         }
 
         const printClient = await this.ensureClientExists(input.printClientId);
-        if (printClient.departmentId !== input.departmentId) {
+        if (printClient.departmentId !== department?.id || printClient.warehouseId !== warehouse?.id) {
             throw new AppError(
                 ErrorNames.BAD_REQUEST,
                 400,
-                'Klient druku nie jest przypisany do wybranego działu.',
+                'Klient druku nie jest przypisany do wybranego źródła.',
             );
         }
 
@@ -166,6 +171,17 @@ export class PrintJobsService {
             ErrorNames.RESOURCE_NOT_FOUND,
             404,
             'Nie znaleziono działu.',
+        );
+    }
+
+    private async ensureActiveWarehouseExists(id: number) {
+        const warehouse = await printJobsRepository.findActiveWarehouseById(id);
+        if (warehouse) return warehouse;
+
+        throw new AppError(
+            ErrorNames.RESOURCE_NOT_FOUND,
+            404,
+            'Nie znaleziono magazynu.',
         );
     }
 
