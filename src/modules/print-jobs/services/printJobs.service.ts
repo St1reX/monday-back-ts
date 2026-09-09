@@ -20,6 +20,7 @@ import type {
     ClaimPrintJobsResponse,
     PrintDepartmentResponse,
     PrintJobResponse,
+    PrintJobsPageResponse,
     PrintWarehouseResponse,
 } from '../types/printJobs.response.types.js';
 import type { StatusResponse } from '../../statuses/types/statuses.response.types.js';
@@ -45,10 +46,27 @@ export class PrintJobsService {
         return statuses.map(toStatusResponse);
     }
 
-    async listJobs(query: ListPrintJobsQuery): Promise<PrintJobResponse[]> {
-        const jobs = await printJobsRepository.findJobs(query);
+    async listJobs(query: ListPrintJobsQuery): Promise<PrintJobsPageResponse> {
+        const todayStart = new Date();
+        todayStart.setHours(0, 0, 0, 0);
+        const [jobs, total, statusCounts, completedToday] = await Promise.all([
+            printJobsRepository.findJobs(query),
+            printJobsRepository.countJobs(query),
+            printJobsRepository.findJobStatusCounts(query),
+            printJobsRepository.countCompletedJobsSince(query, todayStart),
+        ]);
 
-        return jobs.map(toPrintJobResponse);
+        return {
+            items: jobs.map(toPrintJobResponse),
+            total,
+            page: query.page,
+            pageSize: query.pageSize,
+            summary: {
+                pending: statusCounts[printJobStatusCodes.pending] || 0,
+                claimed: statusCounts[printJobStatusCodes.claimed] || 0,
+                completedToday,
+            },
+        };
     }
 
     async createJob(input: CreatePrintJobRequest, uploadedFilePath?: string | null): Promise<PrintJobResponse> {

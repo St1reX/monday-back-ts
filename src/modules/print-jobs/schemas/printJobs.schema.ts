@@ -11,9 +11,12 @@ export const printJobIdSchema = z.object({
 });
 
 export const listPrintJobsQuerySchema = z.object({
+    source: z.enum(['department', 'warehouse']).default('department'),
     departmentId: positiveIntSchema.optional(),
     warehouseId: positiveIntSchema.optional(),
     clientId: positiveIntSchema.optional(),
+    page: positiveIntSchema.default(1),
+    pageSize: z.coerce.number().int().refine((value) => [25, 50, 100].includes(value)).default(25),
 });
 
 export const createPrintClientSchema = z.object({

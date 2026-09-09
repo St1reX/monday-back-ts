@@ -11,6 +11,7 @@ import type {
     ClaimPrintJobsResponse,
     PrintDepartmentResponse,
     PrintJobResponse,
+    PrintJobsPageResponse,
     PrintWarehouseResponse,
 } from '../types/printJobs.response.types.js';
 import type { StatusResponse } from '../../statuses/types/statuses.response.types.js';
@@ -63,7 +64,7 @@ export class PrintJobsController {
 
     async listJobs(
         req: Request,
-        res: Response<PrintJobResponse[]>,
+        res: Response<PrintJobsPageResponse>,
         next: NextFunction,
     ): Promise<void> {
         try {

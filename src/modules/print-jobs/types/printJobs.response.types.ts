@@ -79,6 +79,18 @@ export type PrintJobResponse = {
     updatedAt: string;
 };
 
+export type PrintJobsPageResponse = {
+    items: PrintJobResponse[];
+    total: number;
+    page: number;
+    pageSize: number;
+    summary: {
+        pending: number;
+        claimed: number;
+        completedToday: number;
+    };
+};
+
 export type ClaimPrintJobsResponse = {
     client: {
         id: number;

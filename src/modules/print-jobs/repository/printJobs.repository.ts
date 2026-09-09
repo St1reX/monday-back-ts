@@ -1,6 +1,6 @@
 import type { Prisma, PrintClient, WorkflowStatus } from '@prisma/client';
 import { prisma } from '../../../config/prisma.js';
-import { printJobStatusScope } from '../constants/printJobs.const.js';
+import { printJobStatusCodes, printJobStatusScope } from '../constants/printJobs.const.js';
 import type {
     CreatePrintClientRequest,
     CreatePrintJobRequest,
@@ -202,13 +202,43 @@ export class PrintJobsRepository {
 
     async findJobs(query: ListPrintJobsQuery): Promise<PrintJobWithDetails[]> {
         return prisma.printJob.findMany({
-            where: {
-                departmentId: query.departmentId,
-                warehouseId: query.warehouseId,
-                printClientId: query.clientId,
-            },
+            where: this.buildJobsWhere(query),
             include: printJobInclude,
             orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+            skip: (query.page - 1) * query.pageSize,
+            take: query.pageSize,
+        });
+    }
+
+    async countJobs(query: ListPrintJobsQuery): Promise<number> {
+        return prisma.printJob.count({ where: this.buildJobsWhere(query) });
+    }
+
+    async findJobStatusCounts(query: ListPrintJobsQuery): Promise<Record<string, number>> {
+        const [rows, statuses] = await Promise.all([
+            prisma.printJob.groupBy({
+                by: ['statusId'],
+                where: this.buildJobsWhere(query),
+                _count: { id: true },
+            }),
+            this.findStatuses(),
+        ]);
+        const statusById = new Map(statuses.map((status) => [status.id, status.code]));
+
+        return rows.reduce<Record<string, number>>((counts, row) => {
+            const code = statusById.get(row.statusId);
+            if (code) counts[code] = row._count.id;
+            return counts;
+        }, {});
+    }
+
+    async countCompletedJobsSince(query: ListPrintJobsQuery, completedAt: Date): Promise<number> {
+        return prisma.printJob.count({
+            where: {
+                ...this.buildJobsWhere(query),
+                workflowStatus: { code: printJobStatusCodes.completed },
+                completedAt: { gte: completedAt },
+            },
         });
     }
 
@@ -318,5 +348,17 @@ export class PrintJobsRepository {
             },
             include: printJobInclude,
         });
+    }
+
+    private buildJobsWhere(query: ListPrintJobsQuery): Prisma.PrintJobWhereInput {
+        return {
+            departmentId: query.source === 'department'
+                ? query.departmentId ?? { not: null }
+                : null,
+            warehouseId: query.source === 'warehouse'
+                ? query.warehouseId ?? { not: null }
+                : null,
+            printClientId: query.clientId,
+        };
     }
 }
