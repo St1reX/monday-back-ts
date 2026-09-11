@@ -9,7 +9,6 @@ import {
 export type ModuleAccessRequirement = {
     module: string;
     level?: AccessLevel;
-    department?: string;
 };
 
 export type DepartmentAccessRequirement = {

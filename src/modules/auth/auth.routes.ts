@@ -9,6 +9,6 @@ authRouter.post('/register', requireGuest, authController.register);
 authRouter.post('/login', requireGuest, authController.login);
 authRouter.post('/logout', requireAuth, authController.logout);
 authRouter.post('/change-password', requireAuth, authController.changePassword);
-authRouter.get('/me', authController.me);
+authRouter.get('/me', requireAuth, authController.me);
 
 export default authRouter;

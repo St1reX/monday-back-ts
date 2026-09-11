@@ -120,6 +120,7 @@ model AppUser {
   id                          Int                            @id @default(autoincrement())
   username                    String                         @unique
   passwordHash                String                         @map("password_hash")
+  accessVersion               Int                            @default(1) @map("access_version")
   department                  String?
   avatar                      String?
   createdAt                   DateTime                       @default(now()) @map("created_at")

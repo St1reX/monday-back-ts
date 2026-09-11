@@ -60,10 +60,17 @@ export class PermissionsRepository {
         });
     }
 
-    async deactivateModule(id: number): Promise<void> {
-        await prisma.appModule.update({
-            where: { id },
-            data: { active: false },
+    async deactivateModule(id: number, data: PatchPermissionModuleRequest = {}): Promise<void> {
+        await prisma.$transaction(async (transaction) => {
+            await transaction.appUser.updateMany({
+                where: { moduleAccesses: { some: { moduleId: id } } },
+                data: { accessVersion: { increment: 1 } },
+            });
+            await transaction.userModuleAccess.deleteMany({ where: { moduleId: id } });
+            await transaction.appModule.update({
+                where: { id },
+                data: { ...data, active: false },
+            });
         });
     }
 
@@ -105,6 +112,7 @@ export class PermissionsRepository {
             where: { id },
             data: {
                 username: data.username,
+                accessVersion: { increment: 1 },
                 departmentAccesses: { deleteMany: {}, create: data.departmentAccesses },
                 moduleAccesses: { deleteMany: {}, create: data.moduleAccesses },
             },
@@ -113,7 +121,10 @@ export class PermissionsRepository {
     }
 
     async updateUserPassword(id: number, passwordHash: string): Promise<void> {
-        await prisma.appUser.update({ where: { id }, data: { passwordHash } });
+        await prisma.appUser.update({
+            where: { id },
+            data: { passwordHash, accessVersion: { increment: 1 } },
+        });
     }
 
     async deleteUser(id: number): Promise<void> {

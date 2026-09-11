@@ -52,6 +52,11 @@ export class PermissionsService {
             await this.ensureModuleSlugIsAvailable(input.slug);
         }
 
+        if (input.active === false) {
+            await permissionsRepository.deactivateModule(id, input);
+            return toPermissionModuleResponse(await this.ensureModuleExists(id));
+        }
+
         const module = await permissionsRepository.updateModule(id, input);
 
         return toPermissionModuleResponse(module);

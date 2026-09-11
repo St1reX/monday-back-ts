@@ -8,11 +8,11 @@ import {
     hasModuleAccess,
 } from '../../shared/access/access.service.js';
 import { getApiKeyFromRequest } from '../../shared/utils/getApiKeyFromRequest.js';
+import { getCurrentSessionUser } from './sessionUser.js';
 
 type MiddlewareModuleAccessRequirement = {
     module: ModuleSlug;
     level?: AccessLevel;
-    department?: DepartmentSlug;
 };
 
 type MiddlewareDepartmentAccessRequirement = {
@@ -20,17 +20,10 @@ type MiddlewareDepartmentAccessRequirement = {
     level?: AccessLevel;
 };
 
-function requireAuthenticatedUser(req: Request) {
-    const user = req.session.user;
-    if (user) return user;
-
-    throw new AppError(ErrorNames.UNAUTHORIZED, 401, 'Zaloguj się, aby kontynuować.');
-}
-
 export function requireDepartment(requirements: MiddlewareDepartmentAccessRequirement[]) {
-    return (req: Request, _res: Response, next: NextFunction) => {
+    return async (req: Request, _res: Response, next: NextFunction) => {
         try {
-            const user = requireAuthenticatedUser(req);
+            const user = await getCurrentSessionUser(req);
             const hasAccess = requirements.some((requirement) =>
                 hasDepartmentAccess(user, requirement),
             );
@@ -47,9 +40,9 @@ export function requireDepartment(requirements: MiddlewareDepartmentAccessRequir
 }
 
 export function requireModule(requirements: MiddlewareModuleAccessRequirement[]) {
-    return (req: Request, _res: Response, next: NextFunction) => {
+    return async (req: Request, _res: Response, next: NextFunction) => {
         try {
-            const user = requireAuthenticatedUser(req);
+            const user = await getCurrentSessionUser(req);
             const hasAccess = requirements.some((requirement) =>
                 hasModuleAccess(user, requirement),
             );
@@ -66,26 +59,18 @@ export function requireModule(requirements: MiddlewareModuleAccessRequirement[])
 }
 
 export function requireModuleOrEnvApiKey(requirements: MiddlewareModuleAccessRequirement[], apiKeys: string[]) {
-    return (req: Request, _res: Response, next: NextFunction) => {
+    return async (req: Request, _res: Response, next: NextFunction) => {
         try {
-            const user = req.session.user;
-            if (user && requirements.some((requirement) => hasModuleAccess(user, requirement))) {
-                next();
-                return;
-            }
-
             const apiKey = getApiKeyFromRequest(req);
             if (apiKey && apiKeys.includes(apiKey)) {
                 next();
                 return;
             }
 
-            if (!user) {
-                throw new AppError(
-                    ErrorNames.UNAUTHORIZED,
-                    401,
-                    'Zaloguj się albo podaj prawidłowy klucz API.',
-                );
+            const user = await getCurrentSessionUser(req);
+            if (requirements.some((requirement) => hasModuleAccess(user, requirement))) {
+                next();
+                return;
             }
 
             throw new AppError(ErrorNames.FORBIDDEN, 403, 'Brak uprawnień do tego modułu.');
@@ -96,9 +81,9 @@ export function requireModuleOrEnvApiKey(requirements: MiddlewareModuleAccessReq
 }
 
 export function requireModuleAndApiKey(requirements: MiddlewareModuleAccessRequirement[], apiKeys: string[]) {
-    return (req: Request, _res: Response, next: NextFunction) => {
+    return async (req: Request, _res: Response, next: NextFunction) => {
         try {
-            const user = requireAuthenticatedUser(req);
+            const user = await getCurrentSessionUser(req);
             const hasAccess = requirements.some((requirement) =>
                 hasModuleAccess(user, requirement),
             );

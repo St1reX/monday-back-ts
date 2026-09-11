@@ -23,5 +23,6 @@ export type AppUser = {
     id: number;
     username: string;
     avatar: string | null;
+    accessVersion: number;
     access: AppUserAccess;
 };

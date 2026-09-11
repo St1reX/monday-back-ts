@@ -1,0 +1,2 @@
+ALTER TABLE "app_users"
+ADD COLUMN "access_version" INTEGER NOT NULL DEFAULT 1;

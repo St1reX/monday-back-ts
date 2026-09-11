@@ -7,6 +7,7 @@ export function toAppUser(user: UserWithAccess): AppUser {
         id: user.id,
         username: user.username,
         avatar: user.avatar,
+        accessVersion: user.accessVersion,
         access: {
             departments: user.departmentAccesses.map(toDepartmentAccess),
             modules: user.moduleAccesses.map(toModuleAccess),

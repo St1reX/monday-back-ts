@@ -48,13 +48,7 @@ export class AuthController {
 
     async me(req: Request, res: Response<AuthUserResponse | { user: null }>, next: NextFunction): Promise<void> {
         try {
-            const sessionUser = req.session.user;
-            if (!sessionUser) {
-                res.status(401).json({ user: null });
-                return;
-            }
-
-            const user = await authService.getCurrentUser(sessionUser.id);
+            const user = await authService.getCurrentUser(req.session.user!.id);
             req.session.user = user;
             await saveSession(req);
 

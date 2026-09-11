@@ -16,6 +16,7 @@ const userAccessInclude = {
         orderBy: { departmentId: 'asc' },
     },
     moduleAccesses: {
+        where: { module: { active: true } },
         include: {
             module: {
                 select: {
@@ -58,7 +59,7 @@ export class AuthRepository {
     async updatePasswordHash(userId: number, passwordHash: string): Promise<void> {
         await prisma.appUser.update({
             where: { id: userId },
-            data: { passwordHash },
+            data: { passwordHash, accessVersion: { increment: 1 } },
         });
     }
 
