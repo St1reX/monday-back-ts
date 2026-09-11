@@ -35,7 +35,7 @@ export const getOrderItemStatusesQuerySchema = z.object({
 export const createOrderItemSchema = z.object({
     productId: positiveIntSchema,
     laserId: positiveIntSchema.nullable().optional(),
-    status: nonEmptyStringSchema,
+    status: nonEmptyStringSchema.nullable(),
     laserStatus: nonEmptyStringSchema,
     quantity: positiveIntSchema,
     assignedToId: positiveIntSchema.nullable().optional(),
@@ -45,12 +45,16 @@ export const createOrderItemSchema = z.object({
     finishedAt: nullableDateSchema,
 });
 
-export const patchOrderItemSchema = nonEmptyPatchSchema(createOrderItemSchema);
+export const patchOrderItemSchema = nonEmptyPatchSchema(createOrderItemSchema.extend({
+    expectedUpdatedAt: z.string().datetime({ offset: true }).optional(),
+}));
 
 export const patchOrderItemStatusSchema = z.object({
-    status: nonEmptyStringSchema,
+    status: nonEmptyStringSchema.nullable(),
+    expectedUpdatedAt: z.string().datetime({ offset: true }).optional(),
 });
 
 export const patchOrderItemLaserStatusSchema = z.object({
     laserStatus: nonEmptyStringSchema,
+    expectedUpdatedAt: z.string().datetime({ offset: true }).optional(),
 });

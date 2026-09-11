@@ -86,10 +86,18 @@ export function toPalletResponse(pallet: PalletWithDetails): PalletResponse {
         ready: pallet.ready,
         locked: pallet.workflowStatus.code !== palletStatusCodes.inProgress,
         status: toStatusResponse(pallet.workflowStatus),
-        readyForTransportAt: toIsoString(pallet.readyForTransportAt),
-        pickedUpAt: toIsoString(pallet.pickedUpAt),
-        deliveredAt: toIsoString(pallet.deliveredAt),
-        finishedAt: toIsoString(pallet.finishedAt),
+        readyForTransportAt: pallet.readyForTransportAt
+            ? moment(pallet.readyForTransportAt).toISOString()
+            : null,
+        pickedUpAt: pallet.pickedUpAt
+            ? moment(pallet.pickedUpAt).toISOString()
+            : null,
+        deliveredAt: pallet.deliveredAt
+            ? moment(pallet.deliveredAt).toISOString()
+            : null,
+        finishedAt: pallet.finishedAt
+            ? moment(pallet.finishedAt).toISOString()
+            : null,
         sortOrder: pallet.sortOrder,
         ownerUser: pallet.ownerUser,
         pickedUpBy: pallet.pickedUpBy,

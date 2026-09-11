@@ -1,6 +1,8 @@
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import { toProductAssignmentResponse } from '../mappers/product.mapper.js';
 import { ProductsRepository } from '../repository/products.repository.js';
+import { broadcastOrderItemUpdated } from '../../orders/sockets/orderItemSockets.js';
+import type { AppUser } from '../../../types/appUser.types.js';
 import type { SetProductAssignmentRequest } from '../types/products.request.types.js';
 import type { ProductAssignmentResponse, ProductAssigneeResponse } from '../types/products.response.types.js';
 
@@ -20,11 +22,17 @@ export class ProductAssignmentsService {
     async setSkuAssignment(
         productId: number,
         input: SetProductAssignmentRequest,
+        user: AppUser,
+        sourceClientId?: string,
     ): Promise<ProductAssignmentResponse> {
         await this.ensureProductExists(productId);
         await this.ensureUserExists(input.assignedToId);
 
         const product = await productsRepository.setProductAssignment(productId, input.assignedToId);
+        const orderItems = await productsRepository.findOrderItemReferences(productId);
+        orderItems.forEach(({ orderId, itemId }) => {
+            broadcastOrderItemUpdated(orderId, itemId, user.id, { sourceClientId });
+        });
 
         return toProductAssignmentResponse(product);
     }

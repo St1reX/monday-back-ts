@@ -4,3 +4,5 @@ export const orderSocketPages = [
     'warehouse',
     'warehouse-menu',
 ];
+
+export const orderDetailsSocketPage = 'orders-details';

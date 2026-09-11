@@ -46,7 +46,12 @@ export class ProductAssignmentsController {
         try {
             const params = productIdSchema.parse(req.params);
             const input = setProductAssignmentSchema.parse(req.body);
-            const assignment = await productAssignmentsService.setSkuAssignment(params.id, input);
+            const assignment = await productAssignmentsService.setSkuAssignment(
+                params.id,
+                input,
+                req.session.user!,
+                req.header('x-client-id') || undefined,
+            );
 
             res.json(assignment);
         } catch (error) {

@@ -72,6 +72,7 @@ export class OrderItemsService {
         orderId: number,
         input: CreateOrderItemRequest,
         user: AppUser,
+        sourceClientId?: string,
     ): Promise<OrderItemResponse> {
         const order = await this.ensureOrderExists(orderId);
         this.ensureOrderMutable(order);
@@ -81,21 +82,23 @@ export class OrderItemsService {
         }
         await this.ensureUserExists(input.assignedToId);
 
-        const status = await this.ensureStatusExists(input.status, order.departmentId);
+        const status = input.status
+            ? await this.ensureStatusExists(input.status, order.departmentId)
+            : null;
         const laserStatus = await this.ensureLaserStatusExists(input.laserStatus);
-        const isFinished = this.isFinishedStatus(status, order.department.slug);
+        const isFinished = status ? this.isFinishedStatus(status, order.department.slug) : false;
         const item = await orderItemsRepository.createItem(
             orderId,
             {
                 ...input,
                 finishedAt: isFinished ? input.finishedAt || new Date() : input.finishedAt,
             },
-            status.id,
+            status?.id ?? null,
             laserStatus.id,
             isFinished || input.finishedAt ? user.id : null,
         );
 
-        broadcastOrderItemCreated(orderId, item.id, user.id);
+        broadcastOrderItemCreated(orderId, item.id, user.id, { sourceClientId });
 
         return toOrderItemResponse(item);
     }
@@ -105,10 +108,12 @@ export class OrderItemsService {
         itemId: number,
         input: PatchOrderItemRequest,
         user: AppUser,
+        sourceClientId?: string,
     ): Promise<OrderItemResponse> {
         const order = await this.ensureOrderExists(orderId);
         this.ensureOrderMutable(order);
         const currentItem = await this.ensureItemExists(orderId, itemId);
+        this.ensureItemVersion(currentItem.updatedAt, input.expectedUpdatedAt);
 
         if (input.productId) {
             await this.ensureProductMatchesOrderDepartment(input.productId, order.departmentId);
@@ -127,11 +132,13 @@ export class OrderItemsService {
             : null;
         const workflowData = status
             ? await this.getStatusWorkflowData(status, currentItem, order.department.slug, user.id)
-            : null;
+            : input.status === null
+              ? { finishedAt: null, finishedById: null }
+              : null;
         const laserCutAt = laserStatus?.isTerminal && !currentItem.cutAt ? new Date() : undefined;
         const item = await orderItemsRepository.updateItem(orderId, itemId, {
             ...input,
-            statusId: status?.id,
+            statusId: input.status === undefined ? undefined : status?.id ?? null,
             laserStatusId: laserStatus?.id ?? workflowData?.laserStatusId,
             cutAt: workflowData?.cutAt ?? laserCutAt ?? input.cutAt,
             finishedAt: workflowData ? workflowData.finishedAt : input.finishedAt,
@@ -144,7 +151,7 @@ export class OrderItemsService {
                     : null,
         });
 
-        broadcastOrderItemUpdated(orderId, item.id, user.id);
+        broadcastOrderItemUpdated(orderId, item.id, user.id, { sourceClientId });
 
         return toOrderItemResponse(item);
     }
@@ -154,23 +161,29 @@ export class OrderItemsService {
         itemId: number,
         input: PatchOrderItemStatusRequest,
         user: AppUser,
+        sourceClientId?: string,
     ): Promise<OrderItemResponse> {
         const order = await this.ensureOrderExists(orderId);
         this.ensureOrderMutable(order);
         const currentItem = await this.ensureItemExists(orderId, itemId);
-        const status = await this.ensureStatusExists(input.status, order.departmentId);
-        const workflowData = await this.getStatusWorkflowData(
-            status,
-            currentItem,
-            order.department.slug,
-            user.id,
-        );
+        this.ensureItemVersion(currentItem.updatedAt, input.expectedUpdatedAt);
+        const status = input.status
+            ? await this.ensureStatusExists(input.status, order.departmentId)
+            : null;
+        const workflowData = status
+            ? await this.getStatusWorkflowData(
+                status,
+                currentItem,
+                order.department.slug,
+                user.id,
+            )
+            : { finishedAt: null, finishedById: null };
         const item = await orderItemsRepository.updateItemStatus(orderId, itemId, {
-            statusId: status.id,
+            statusId: status?.id ?? null,
             ...workflowData,
         });
 
-        broadcastOrderItemUpdated(orderId, item.id, user.id);
+        broadcastOrderItemUpdated(orderId, item.id, user.id, { sourceClientId });
 
         return toOrderItemResponse(item);
     }
@@ -180,28 +193,30 @@ export class OrderItemsService {
         itemId: number,
         input: PatchOrderItemLaserStatusRequest,
         user: AppUser,
+        sourceClientId?: string,
     ): Promise<OrderItemResponse> {
         const order = await this.ensureOrderExists(orderId);
         this.ensureOrderMutable(order);
         const currentItem = await this.ensureItemExists(orderId, itemId);
+        this.ensureItemVersion(currentItem.updatedAt, input.expectedUpdatedAt);
         const laserStatus = await this.ensureLaserStatusExists(input.laserStatus);
         const item = await orderItemsRepository.updateItemLaserStatus(orderId, itemId, {
             laserStatusId: laserStatus.id,
             cutAt: laserStatus.isTerminal && !currentItem.cutAt ? new Date() : undefined,
         });
 
-        broadcastOrderItemUpdated(orderId, item.id, user.id);
+        broadcastOrderItemUpdated(orderId, item.id, user.id, { sourceClientId });
 
         return toOrderItemResponse(item);
     }
 
-    async deleteItem(orderId: number, itemId: number, user: AppUser): Promise<void> {
+    async deleteItem(orderId: number, itemId: number, user: AppUser, sourceClientId?: string): Promise<void> {
         const order = await this.ensureOrderExists(orderId);
         this.ensureOrderMutable(order);
         await this.ensureItemExists(orderId, itemId);
         await orderItemsRepository.deleteItem(orderId, itemId);
 
-        broadcastOrderItemDeleted(orderId, itemId, user.id);
+        broadcastOrderItemDeleted(orderId, itemId, user.id, { sourceClientId });
     }
 
     private async ensureOrderExists(
@@ -236,6 +251,18 @@ export class OrderItemsService {
         if (item) return item;
 
         throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Pozycja zamówienia nie istnieje.');
+    }
+
+    private ensureItemVersion(updatedAt: Date, expectedUpdatedAt?: string): void {
+        if (!expectedUpdatedAt || updatedAt.getTime() <= new Date(expectedUpdatedAt).getTime()) return;
+
+        throw new AppError(
+            ErrorNames.CONFLICT,
+            409,
+            'Pozycja zamówienia została zmieniona przez innego użytkownika.',
+            true,
+            { updatedAt: updatedAt.toISOString() },
+        );
     }
 
     private async ensureProductMatchesOrderDepartment(

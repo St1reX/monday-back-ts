@@ -53,6 +53,7 @@ export const patchPalletStatusSchema = z.object({
 
 export const assignOrderItemPalletSchema = z.object({
     palletId: positiveIntSchema.nullable(),
+    expectedUpdatedAt: z.string().datetime({ offset: true }).optional(),
 });
 
 export const assignOrderPalletItemsSchema = z.object({

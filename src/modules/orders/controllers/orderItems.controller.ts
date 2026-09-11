@@ -67,7 +67,12 @@ export class OrderItemsController {
         try {
             const params = orderItemsOrderIdSchema.parse(req.params);
             const input = createOrderItemSchema.parse(req.body);
-            const item = await orderItemsService.addItem(params.orderId, input, req.session.user!);
+            const item = await orderItemsService.addItem(
+                params.orderId,
+                input,
+                req.session.user!,
+                req.header('x-client-id') || undefined,
+            );
 
             res.status(201).json(item);
         } catch (error) {
@@ -79,7 +84,13 @@ export class OrderItemsController {
         try {
             const params = orderItemIdSchema.parse(req.params);
             const input = patchOrderItemSchema.parse(req.body);
-            const item = await orderItemsService.patchItem(params.orderId, params.itemId, input, req.session.user!);
+            const item = await orderItemsService.patchItem(
+                params.orderId,
+                params.itemId,
+                input,
+                req.session.user!,
+                req.header('x-client-id') || undefined,
+            );
 
             res.json(item);
         } catch (error) {
@@ -91,7 +102,13 @@ export class OrderItemsController {
         try {
             const params = orderItemIdSchema.parse(req.params);
             const input = patchOrderItemStatusSchema.parse(req.body);
-            const item = await orderItemsService.patchItemStatus(params.orderId, params.itemId, input, req.session.user!);
+            const item = await orderItemsService.patchItemStatus(
+                params.orderId,
+                params.itemId,
+                input,
+                req.session.user!,
+                req.header('x-client-id') || undefined,
+            );
 
             res.json(item);
         } catch (error) {
@@ -108,6 +125,7 @@ export class OrderItemsController {
                 params.itemId,
                 input,
                 req.session.user!,
+                req.header('x-client-id') || undefined,
             );
 
             res.json(item);
@@ -120,7 +138,12 @@ export class OrderItemsController {
         try {
             const params = orderItemIdSchema.parse(req.params);
 
-            await orderItemsService.deleteItem(params.orderId, params.itemId, req.session.user!);
+            await orderItemsService.deleteItem(
+                params.orderId,
+                params.itemId,
+                req.session.user!,
+                req.header('x-client-id') || undefined,
+            );
 
             res.json({ message: 'Order item successfully deleted.' });
         } catch (error) {

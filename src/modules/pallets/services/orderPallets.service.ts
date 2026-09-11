@@ -211,6 +211,7 @@ export class OrderPalletsService {
         itemId: number,
         input: AssignOrderItemPalletRequest,
         user: AppUser,
+        sourceClientId?: string,
     ): Promise<void> {
         const order = await this.ensureOrderExists(orderId);
         this.ensureOrderMutable(order);
@@ -219,6 +220,8 @@ export class OrderPalletsService {
         if (!item) {
             throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Pozycja zamówienia nie istnieje.');
         }
+
+        this.ensureItemVersion(item.updatedAt, input.expectedUpdatedAt);
 
         if (
             item.palletId &&
@@ -234,7 +237,7 @@ export class OrderPalletsService {
         }
 
         await palletsRepository.assignOrderItemToPallet(orderId, itemId, input.palletId);
-        broadcastOrderItemPalletChanged(orderId, itemId, user.id);
+        broadcastOrderItemPalletChanged(orderId, itemId, user.id, sourceClientId);
     }
 
     private async ensureOrderExists(orderId: number): Promise<OrderPalletContext> {
@@ -272,6 +275,18 @@ export class OrderPalletsService {
         if (order.workflowStatus?.code === orderStatusCodes.sentToWarehouse) {
             throw new AppError(ErrorNames.CONFLICT, 409, 'Nie można zmieniać zamówienia wysłanego na magazyn.');
         }
+    }
+
+    private ensureItemVersion(updatedAt: Date, expectedUpdatedAt?: string): void {
+        if (!expectedUpdatedAt || updatedAt.getTime() <= new Date(expectedUpdatedAt).getTime()) return;
+
+        throw new AppError(
+            ErrorNames.CONFLICT,
+            409,
+            'Pozycja zamówienia została zmieniona przez innego użytkownika.',
+            true,
+            { updatedAt: updatedAt.toISOString() },
+        );
     }
 
     private ensurePalletNotEmpty(pallet: PalletWithDetails): void {

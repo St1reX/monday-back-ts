@@ -249,6 +249,18 @@ export class ProductsRepository {
         });
     }
 
+    async findOrderItemReferences(productId: number): Promise<Array<{ orderId: number; itemId: number }>> {
+        const items = await prisma.orderItem.findMany({
+            where: { productId },
+            select: {
+                orderId: true,
+                id: true,
+            },
+        });
+
+        return items.map((item) => ({ orderId: item.orderId, itemId: item.id }));
+    }
+
     async setProductImage(id: number, imagePath: string): Promise<ProductWithDetails> {
         return prisma.product.update({
             where: { id },

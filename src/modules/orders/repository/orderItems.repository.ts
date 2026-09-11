@@ -199,7 +199,7 @@ export class OrderItemsRepository {
     async createItem(
         orderId: number,
         input: CreateOrderItemRequest,
-        statusId: number,
+        statusId: number | null,
         laserStatusId: number,
         finishedById: number | null,
     ): Promise<OrderItemWithDetails> {
@@ -267,7 +267,7 @@ export class OrderItemsRepository {
     }
 
     async updateItemStatus(orderId: number, itemId: number, input: {
-        statusId: number;
+        statusId: number | null;
         laserStatusId?: number;
         cutAt?: Date;
         finishedAt: Date | null;

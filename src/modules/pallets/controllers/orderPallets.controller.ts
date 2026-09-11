@@ -126,7 +126,13 @@ export class OrderPalletsController {
             const params = orderItemPalletParamsSchema.parse(req.params);
             const input = assignOrderItemPalletSchema.parse(req.body);
 
-            await orderPalletsService.assignItemPallet(params.orderId, params.itemId, input, req.session.user!);
+            await orderPalletsService.assignItemPallet(
+                params.orderId,
+                params.itemId,
+                input,
+                req.session.user!,
+                req.header('x-client-id') || undefined,
+            );
 
             res.sendStatus(204);
         } catch (error) {
