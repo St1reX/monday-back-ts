@@ -6,6 +6,4 @@ export const departments = {
     magazynLaskowa: 'magazyn-laskowa',
 } as const;
 
-export const allDepartments = 'all';
-
 export type DepartmentSlug = typeof departments[keyof typeof departments];

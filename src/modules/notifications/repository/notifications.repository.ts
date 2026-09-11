@@ -1,6 +1,5 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../../../config/prisma.js';
-import { allDepartments } from '../../../shared/constants/departments.js';
 import type { AppUser } from '../../../types/appUser.types.js';
 import type { NotificationRequest } from '../types/notifications.request.types.js';
 
@@ -49,32 +48,14 @@ function activeNotificationsWhere(): Prisma.NotificationWhereInput {
 }
 
 function visibleNotificationsWhere(user: AppUser): Prisma.NotificationWhereInput {
-    if (user.department === allDepartments) return {};
-
-    const hasAllDepartmentsAccess = user.access.departments.some(
-        (access) => access.departmentSlug === allDepartments,
-    );
     const departmentIds = [...new Set(user.access.departments.map((access) => access.departmentId))];
     const moduleIds = [...new Set(user.access.modules.map((access) => access.moduleId))];
-    const globalModuleIds = user.access.modules
-        .filter((access) => access.departmentId === null)
-        .map((access) => access.moduleId);
-    const scopedModuleAccessWhere = user.access.modules
-        .filter((access) => access.departmentId !== null)
-        .map((access) => ({
-            departmentId: access.departmentId,
-            moduleId: access.moduleId,
-        }));
 
     return {
         OR: [
             { departmentId: null, moduleId: null },
-            hasAllDepartmentsAccess
-                ? { moduleId: null }
-                : { departmentId: { in: departmentIds }, moduleId: null },
+            { departmentId: { in: departmentIds }, moduleId: null },
             { departmentId: null, moduleId: { in: moduleIds } },
-            { moduleId: { in: globalModuleIds } },
-            ...scopedModuleAccessWhere,
         ],
     };
 }

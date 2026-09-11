@@ -24,15 +24,8 @@ const userAccessInclude = {
                     name: true,
                 },
             },
-            department: {
-                select: {
-                    id: true,
-                    slug: true,
-                    name: true,
-                },
-            },
         },
-        orderBy: [{ moduleId: 'asc' }, { departmentId: 'asc' }],
+        orderBy: { moduleId: 'asc' },
     },
 } satisfies Prisma.AppUserInclude;
 
@@ -74,7 +67,6 @@ export class AuthRepository {
             data: {
                 username: data.username,
                 passwordHash: data.passwordHash,
-                department: null,
             },
             include: userAccessInclude,
         });

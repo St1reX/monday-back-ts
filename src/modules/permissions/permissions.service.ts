@@ -1,12 +1,18 @@
 import { AppError, ErrorNames } from '../../errors/errors.js';
+import bcrypt from 'bcrypt';
 import { toPermissionModuleResponse } from './mappers/permissionModule.mapper.js';
 import { PermissionsRepository } from './repository/permissions.repository.js';
 import type {
     AddPermissionModuleRequest,
     GetPermissionModulesQuery,
     PatchPermissionModuleRequest,
+    AddPermissionUserRequest,
+    PatchPermissionUserRequest,
+    PatchPermissionUserPasswordRequest,
 } from './types/permissions.request.types.js';
 import type { PermissionModuleResponse } from './types/permissions.response.types.js';
+import type { PermissionAccessOptionsResponse, PermissionUserResponse } from './types/permissions.response.types.js';
+import type { PermissionUserWithAccess } from './repository/permissions.repository.js';
 
 const permissionsRepository = new PermissionsRepository();
 
@@ -56,6 +62,47 @@ export class PermissionsService {
         await permissionsRepository.deactivateModule(id);
     }
 
+    async getAccessOptions(): Promise<PermissionAccessOptionsResponse> {
+        const options = await permissionsRepository.findAccessOptions();
+        return { departments: options.departments, modules: options.modules.map(toPermissionModuleResponse) };
+    }
+
+    async getUsers(): Promise<PermissionUserResponse[]> {
+        const users = await permissionsRepository.findUsers();
+        return users.map(toPermissionUserResponse);
+    }
+
+    async addUser(input: AddPermissionUserRequest): Promise<PermissionUserResponse> {
+        await this.ensureUsernameIsAvailable(input.username);
+        await this.ensureAccessOptionsExist(input);
+        const passwordHash = await bcrypt.hash(input.password, 10);
+        const user = await permissionsRepository.createUser({ ...input, passwordHash });
+        return toPermissionUserResponse(user);
+    }
+
+    async patchUser(id: number, input: PatchPermissionUserRequest): Promise<PermissionUserResponse> {
+        const currentUser = await this.ensureUserExists(id);
+        if (input.username && input.username !== currentUser.username) {
+            await this.ensureUsernameIsAvailable(input.username);
+        }
+        await this.ensureAccessOptionsExist(input);
+        const user = await permissionsRepository.updateUser(id, input);
+        return toPermissionUserResponse(user);
+    }
+
+    async patchUserPassword(id: number, input: PatchPermissionUserPasswordRequest): Promise<void> {
+        await this.ensureUserExists(id);
+        await permissionsRepository.updateUserPassword(id, await bcrypt.hash(input.password, 10));
+    }
+
+    async deleteUser(id: number, currentUserId: number): Promise<void> {
+        if (id === currentUserId) {
+            throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Nie możesz usunąć własnego konta.');
+        }
+        await this.ensureUserExists(id);
+        await permissionsRepository.deleteUser(id);
+    }
+
     private async ensureModuleExists(id: number) {
         const module = await permissionsRepository.findModuleById(id);
         if (module) return module;
@@ -77,4 +124,41 @@ export class PermissionsService {
             'Moduł o takim slugu już istnieje.',
         );
     }
+
+    private async ensureUserExists(id: number): Promise<PermissionUserWithAccess> {
+        const user = await permissionsRepository.findUserById(id);
+        if (user) return user;
+        throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Użytkownik nie istnieje.');
+    }
+
+    private async ensureUsernameIsAvailable(username: string): Promise<void> {
+        const user = await permissionsRepository.findUserByUsername(username);
+        if (!user) return;
+        throw new AppError(ErrorNames.CONFLICT, 409, 'Użytkownik o takiej nazwie już istnieje.');
+    }
+
+    private async ensureAccessOptionsExist(input: Pick<AddPermissionUserRequest, 'departmentAccesses' | 'moduleAccesses'>): Promise<void> {
+        if (new Set(input.departmentAccesses.map((access) => access.departmentId)).size !== input.departmentAccesses.length ||
+            new Set(input.moduleAccesses.map((access) => access.moduleId)).size !== input.moduleAccesses.length) {
+            throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Każdy dział i moduł może wystąpić tylko raz.');
+        }
+        const options = await permissionsRepository.findAccessOptions();
+        const departmentIds = new Set(options.departments.map((department) => department.id));
+        const moduleIds = new Set(options.modules.map((module) => module.id));
+        if (input.departmentAccesses.some((access) => !departmentIds.has(access.departmentId)) ||
+            input.moduleAccesses.some((access) => !moduleIds.has(access.moduleId))) {
+            throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Wybrano nieistniejący lub nieaktywny dział albo moduł.');
+        }
+    }
+}
+
+function toPermissionUserResponse(user: PermissionUserWithAccess): PermissionUserResponse {
+    return {
+        id: user.id,
+        username: user.username,
+        avatar: user.avatar,
+        createdAt: user.createdAt.toISOString(),
+        departmentAccesses: user.departmentAccesses.map((access) => ({ id: access.departmentId, name: access.department.name, accessLevel: access.accessLevel })),
+        moduleAccesses: user.moduleAccesses.map((access) => ({ id: access.moduleId, name: access.module.name, accessLevel: access.accessLevel })),
+    };
 }

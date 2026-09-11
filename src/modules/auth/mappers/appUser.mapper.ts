@@ -6,7 +6,6 @@ export function toAppUser(user: UserWithAccess): AppUser {
     return {
         id: user.id,
         username: user.username,
-        department: user.department,
         avatar: user.avatar,
         access: {
             departments: user.departmentAccesses.map(toDepartmentAccess),
@@ -29,9 +28,6 @@ function toModuleAccess(access: UserWithAccess['moduleAccesses'][number]): Modul
         moduleId: access.moduleId,
         moduleSlug: access.module.slug,
         moduleName: access.module.name,
-        departmentId: access.departmentId,
-        departmentSlug: access.department?.slug || null,
-        departmentName: access.department?.name || null,
         accessLevel: access.accessLevel as AccessLevel,
     };
 }

@@ -4,11 +4,17 @@ import {
     getPermissionModulesQuerySchema,
     patchPermissionModuleSchema,
     permissionModuleIdSchema,
+    addPermissionUserSchema,
+    patchPermissionUserSchema,
+    patchPermissionUserPasswordSchema,
+    permissionUserIdSchema,
 } from './schemas/permissions.schema.js';
 import { PermissionsService } from './permissions.service.js';
 import type {
     DeletePermissionModuleResponse,
     PermissionModuleResponse,
+    PermissionAccessOptionsResponse,
+    PermissionUserResponse,
 } from './types/permissions.response.types.js';
 
 const permissionsService = new PermissionsService();
@@ -70,6 +76,62 @@ export class PermissionsController {
             await permissionsService.deleteModule(params.id);
 
             res.json({ message: 'Permission module successfully deleted.' });
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async getAccessOptions(_req: Request, res: Response<PermissionAccessOptionsResponse>, next: NextFunction): Promise<void> {
+        try {
+            res.json(await permissionsService.getAccessOptions());
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async getUsers(_req: Request, res: Response<PermissionUserResponse[]>, next: NextFunction): Promise<void> {
+        try {
+            res.json(await permissionsService.getUsers());
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async addUser(req: Request, res: Response<PermissionUserResponse>, next: NextFunction): Promise<void> {
+        try {
+            const input = addPermissionUserSchema.parse(req.body);
+            res.status(201).json(await permissionsService.addUser(input));
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async patchUser(req: Request, res: Response<PermissionUserResponse>, next: NextFunction): Promise<void> {
+        try {
+            const params = permissionUserIdSchema.parse(req.params);
+            const input = patchPermissionUserSchema.parse(req.body);
+            res.json(await permissionsService.patchUser(params.id, input));
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async patchUserPassword(req: Request, res: Response<{ success: true }>, next: NextFunction): Promise<void> {
+        try {
+            const params = permissionUserIdSchema.parse(req.params);
+            const input = patchPermissionUserPasswordSchema.parse(req.body);
+            await permissionsService.patchUserPassword(params.id, input);
+            res.json({ success: true });
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async deleteUser(req: Request, res: Response<{ message: string }>, next: NextFunction): Promise<void> {
+        try {
+            const params = permissionUserIdSchema.parse(req.params);
+            await permissionsService.deleteUser(params.id, req.session.user!.id);
+            res.json({ message: 'Użytkownik został usunięty.' });
         } catch (error) {
             next(error);
         }

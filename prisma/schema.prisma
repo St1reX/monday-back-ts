@@ -195,17 +195,13 @@ model UserModuleAccess {
   id           Int         @id @default(autoincrement())
   userId       Int         @map("user_id")
   moduleId     Int         @map("module_id")
-  departmentId Int?        @map("department_id")
   accessLevel  String      @default("read") @map("access_level")
   createdAt    DateTime    @default(now()) @map("created_at")
   updatedAt    DateTime    @default(now()) @updatedAt @map("updated_at")
   user         AppUser     @relation(fields: [userId], references: [id], onDelete: Cascade)
   module       AppModule   @relation(fields: [moduleId], references: [id], onDelete: Cascade)
-  department   Department? @relation(fields: [departmentId], references: [id], onDelete: Cascade)
 
-  @@index([userId])
-  @@index([moduleId])
-  @@index([departmentId])
+  @@unique([userId, moduleId])
   @@map("user_module_access")
 }
 
@@ -311,7 +307,6 @@ model Department {
   cuttingPallets            CuttingPallet[]
   productionScheduleEntries ProductionScheduleEntry[]
   userAccesses              UserDepartmentAccess[]
-  userModuleAccesses        UserModuleAccess[]
   workflowStatuses          WorkflowStatus[]
   tickets                   Ticket[]
   notifications             Notification[]
