@@ -34,12 +34,12 @@ export const createPrivateMessageSchema = z.object({
 
 export const createChatGroupSchema = z.object({
     name: nonEmptyStringSchema,
-    memberIds: z.array(positiveIntSchema).min(2),
+    memberIds: z.array(positiveIntSchema).min(3),
 });
 
 export const patchChatGroupSchema = z.object({
     name: nonEmptyStringSchema,
-    memberIds: z.array(positiveIntSchema).min(2),
+    memberIds: z.array(positiveIntSchema).min(3),
 });
 
 export const createGroupMessageSchema = z.object({

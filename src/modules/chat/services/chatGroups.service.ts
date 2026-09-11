@@ -61,15 +61,10 @@ export class ChatGroupsService {
     async patchGroup(
         id: string,
         input: PatchChatGroupRequest,
-        user: AppUser,
     ): Promise<ChatGroupResponse> {
-        await this.ensureUserCanAccessGroup(id, user);
         await this.ensureUsersExist(input.memberIds);
 
-        const group = await chatRepository.updateGroup(id, {
-            ...input,
-            memberIds: [...new Set([...input.memberIds, user.id])],
-        });
+        const group = await chatRepository.updateGroup(id, input);
         const response = toChatGroupResponse(group);
 
         broadcastGroupUpdated(response);
@@ -77,8 +72,8 @@ export class ChatGroupsService {
         return response;
     }
 
-    async deleteGroup(id: string, user: AppUser): Promise<ChatActionResponse> {
-        const group = await this.ensureUserCanAccessGroup(id, user);
+    async deleteGroup(id: string): Promise<ChatActionResponse> {
+        const group = await this.ensureGroupExists(id);
         const response = toChatGroupResponse(group);
 
         await chatRepository.deleteGroup(id);
@@ -137,8 +132,8 @@ export class ChatGroupsService {
         return counts;
     }
 
-    async clearGroupHistory(id: string, user: AppUser): Promise<ChatActionResponse> {
-        await this.ensureUserCanAccessGroup(id, user);
+    async clearGroupHistory(id: string): Promise<ChatActionResponse> {
+        await this.ensureGroupExists(id);
         await chatRepository.deleteGroupMessages(id);
 
         return { message: 'Chat group history successfully cleared.' };
