@@ -16,6 +16,7 @@ const orderItemInclude = {
             id: true,
             skuCode: true,
             model: true,
+            manualDimensions: true,
             assignedToId: true,
             assignedTo: {
                 select: {

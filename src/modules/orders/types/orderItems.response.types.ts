@@ -4,6 +4,7 @@ export type OrderItemProductResponse = {
     id: number;
     skuCode: string;
     model: string;
+    manualDimensions: string | null;
     assignedToId: number | null;
     assignedTo: {
         id: number;

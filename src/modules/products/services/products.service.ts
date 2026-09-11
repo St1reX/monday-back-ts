@@ -2,6 +2,8 @@ import { deleteUploadFileByPublicPath } from '../../../config/multer.js';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import { toProductResponse } from '../mappers/product.mapper.js';
 import { ProductsRepository } from '../repository/products.repository.js';
+import { broadcastOrderItemUpdated } from '../../orders/sockets/orderItemSockets.js';
+import type { AppUser } from '../../../types/appUser.types.js';
 import type {
     AddProductRequest,
     AddProductFilesRequest,
@@ -60,7 +62,12 @@ export class ProductsService {
         return toProductResponse(product);
     }
 
-    async patchProduct(id: number, input: PatchProductRequest): Promise<ProductResponse> {
+    async patchProduct(
+        id: number,
+        input: PatchProductRequest,
+        user: AppUser,
+        sourceClientId?: string,
+    ): Promise<ProductResponse> {
         const currentProduct = await this.ensureProductExists(id);
 
         if (Object.keys(input).length === 0) {
@@ -82,6 +89,13 @@ export class ProductsService {
         }
 
         const product = await productsRepository.updateProduct(id, input);
+
+        if (input.manualDimensions !== undefined) {
+            const orderItems = await productsRepository.findOrderItemReferences(product.id);
+            orderItems.forEach(({ orderId, itemId }) => {
+                broadcastOrderItemUpdated(orderId, itemId, user.id, { sourceClientId });
+            });
+        }
 
         return toProductResponse(product);
     }

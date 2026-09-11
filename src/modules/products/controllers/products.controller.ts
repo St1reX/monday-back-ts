@@ -62,7 +62,12 @@ export class ProductsController {
         try {
             const params = productIdSchema.parse(req.params);
             const input = patchProductSchema.parse(req.body);
-            const product = await productsService.patchProduct(params.id, input);
+            const product = await productsService.patchProduct(
+                params.id,
+                input,
+                req.session.user!,
+                req.header('x-client-id') || undefined,
+            );
 
             res.json(product);
         } catch (error) {
