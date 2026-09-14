@@ -2,6 +2,7 @@ import { AppError, ErrorNames } from '../../../errors/errors.js';
 import { toProductAssignmentResponse } from '../mappers/product.mapper.js';
 import { ProductsRepository } from '../repository/products.repository.js';
 import { broadcastOrderItemUpdated } from '../../orders/sockets/orderItemSockets.js';
+import { broadcastShortageUpdated } from '../../shortages/sockets/shortageSockets.js';
 import type { AppUser } from '../../../types/appUser.types.js';
 import type { SetProductAssignmentRequest } from '../types/products.request.types.js';
 import type { ProductAssignmentResponse, ProductAssigneeResponse } from '../types/products.response.types.js';
@@ -32,6 +33,10 @@ export class ProductAssignmentsService {
         const orderItems = await productsRepository.findOrderItemReferences(productId);
         orderItems.forEach(({ orderId, itemId }) => {
             broadcastOrderItemUpdated(orderId, itemId, user.id, { sourceClientId });
+        });
+        const shortages = await productsRepository.findShortageReferences(productId);
+        shortages.forEach(({ departmentSlug, shortageId }) => {
+            broadcastShortageUpdated(departmentSlug, shortageId, user.id, { sourceClientId });
         });
 
         return toProductAssignmentResponse(product);

@@ -69,7 +69,11 @@ export class ShortagesController {
     ): Promise<void> {
         try {
             const input = createShortageSchema.parse(req.body);
-            const shortage = await shortagesService.createShortage(input, req.session.user ?? null);
+            const shortage = await shortagesService.createShortage(
+                input,
+                req.session.user ?? null,
+                req.header('x-client-id') || undefined,
+            );
 
             res.status(201).json(shortage);
         } catch (error) {
@@ -85,7 +89,12 @@ export class ShortagesController {
         try {
             const params = shortageIdSchema.parse(req.params);
             const input = patchShortageSchema.parse(req.body);
-            const shortage = await shortagesService.patchShortage(params.id, input, req.session.user ?? null);
+            const shortage = await shortagesService.patchShortage(
+                params.id,
+                input,
+                req.session.user ?? null,
+                req.header('x-client-id') || undefined,
+            );
 
             res.json(shortage);
         } catch (error) {
@@ -101,7 +110,12 @@ export class ShortagesController {
         try {
             const params = shortageIdSchema.parse(req.params);
             const input = patchShortageStatusSchema.parse(req.body);
-            const shortage = await shortagesService.patchShortageStatus(params.id, input, req.session.user ?? null);
+            const shortage = await shortagesService.patchShortageStatus(
+                params.id,
+                input,
+                req.session.user ?? null,
+                req.header('x-client-id') || undefined,
+            );
 
             res.json(shortage);
         } catch (error) {
@@ -117,7 +131,12 @@ export class ShortagesController {
         try {
             const params = shortageIdSchema.parse(req.params);
             const input = moveShortageDepartmentSchema.parse(req.body);
-            const shortage = await shortagesService.moveShortageDepartment(params.id, input, req.session.user ?? null);
+            const shortage = await shortagesService.moveShortageDepartment(
+                params.id,
+                input,
+                req.session.user ?? null,
+                req.header('x-client-id') || undefined,
+            );
 
             res.json(shortage);
         } catch (error) {
@@ -132,7 +151,11 @@ export class ShortagesController {
     ): Promise<void> {
         try {
             const params = shortageIdSchema.parse(req.params);
-            const shortage = await shortagesService.archiveShortage(params.id, req.session.user ?? null);
+            const shortage = await shortagesService.archiveShortage(
+                params.id,
+                req.session.user ?? null,
+                req.header('x-client-id') || undefined,
+            );
 
             res.json(shortage);
         } catch (error) {
@@ -152,6 +175,7 @@ export class ShortagesController {
                 params.id,
                 imagePath,
                 req.session.user ?? null,
+                req.header('x-client-id') || undefined,
             );
 
             res.json(shortage);

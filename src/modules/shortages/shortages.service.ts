@@ -49,7 +49,11 @@ export class ShortagesService {
         return statuses.map(toStatusResponse);
     }
 
-    async createShortage(input: CreateShortageRequest, user: AppUser | null): Promise<ShortageResponse> {
+    async createShortage(
+        input: CreateShortageRequest,
+        user: AppUser | null,
+        sourceClientId?: string,
+    ): Promise<ShortageResponse> {
         const product = await this.ensureProductExists({
             productId: input.productId,
             skuCode: input.skuCode,
@@ -78,13 +82,19 @@ export class ShortagesService {
             finishedAt: status.isTerminal ? new Date() : null,
         });
 
-        broadcastShortageCreated(shortage.department.slug, shortage.id, user?.id ?? null);
+        broadcastShortageCreated(shortage.department.slug, shortage.id, user?.id ?? null, { sourceClientId });
 
         return toShortageResponse(shortage);
     }
 
-    async patchShortage(id: number, input: PatchShortageRequest, user: AppUser | null): Promise<ShortageResponse> {
+    async patchShortage(
+        id: number,
+        input: PatchShortageRequest,
+        user: AppUser | null,
+        sourceClientId?: string,
+    ): Promise<ShortageResponse> {
         const shortage = await this.ensureShortageExists(id);
+        this.ensureShortageVersion(shortage.updatedAt, input.expectedUpdatedAt);
         const product = input.productId || input.skuCode
             ? await this.ensureProductExists({
                 productId: input.productId,
@@ -119,7 +129,12 @@ export class ShortagesService {
                 : undefined,
         });
 
-        broadcastShortageUpdated(updatedShortage.department.slug, updatedShortage.id, user?.id ?? null);
+        broadcastShortageUpdated(
+            updatedShortage.department.slug,
+            updatedShortage.id,
+            user?.id ?? null,
+            { sourceClientId },
+        );
 
         return toShortageResponse(updatedShortage);
     }
@@ -128,14 +143,16 @@ export class ShortagesService {
         id: number,
         input: PatchShortageStatusRequest,
         user: AppUser | null,
+        sourceClientId?: string,
     ): Promise<ShortageResponse> {
-        return this.patchShortage(id, { status: input.status }, user);
+        return this.patchShortage(id, input, user, sourceClientId);
     }
 
     async moveShortageDepartment(
         id: number,
         input: MoveShortageDepartmentRequest,
         user: AppUser | null,
+        sourceClientId?: string,
     ): Promise<ShortageResponse> {
         const shortage = await this.ensureShortageExists(id);
         const department = await this.ensureDepartmentExists(input);
@@ -146,12 +163,21 @@ export class ShortagesService {
 
         const updatedShortage = await shortagesRepository.moveShortageDepartment(id, department.id);
 
-        broadcastShortageUpdated(updatedShortage.department.slug, updatedShortage.id, user?.id ?? null);
+        broadcastShortageUpdated(
+            updatedShortage.department.slug,
+            updatedShortage.id,
+            user?.id ?? null,
+            { sourceClientId },
+        );
 
         return toShortageResponse(updatedShortage);
     }
 
-    async archiveShortage(id: number, user: AppUser | null): Promise<ShortageResponse> {
+    async archiveShortage(
+        id: number,
+        user: AppUser | null,
+        sourceClientId?: string,
+    ): Promise<ShortageResponse> {
         const shortage = await this.ensureShortageExists(id);
         if (shortage.isArchived) return toShortageResponse(shortage);
 
@@ -165,7 +191,12 @@ export class ShortagesService {
             warehouseItemStatusId: warehouseReadyStatus?.id ?? null,
         });
 
-        broadcastShortageArchived(archivedShortage.department.slug, archivedShortage.id, user?.id ?? null);
+        broadcastShortageArchived(
+            archivedShortage.department.slug,
+            archivedShortage.id,
+            user?.id ?? null,
+            { sourceClientId },
+        );
 
         return toShortageResponse(archivedShortage);
     }
@@ -174,6 +205,7 @@ export class ShortagesService {
         id: number,
         imagePath: string | null,
         user: AppUser | null,
+        sourceClientId?: string,
     ): Promise<ShortageResponse> {
         const shortage = await this.ensureShortageExists(id);
 
@@ -183,7 +215,12 @@ export class ShortagesService {
 
         const updatedShortage = await shortagesRepository.updateShortage(id, { imagePath });
 
-        broadcastShortageUpdated(updatedShortage.department.slug, updatedShortage.id, user?.id ?? null);
+        broadcastShortageUpdated(
+            updatedShortage.department.slug,
+            updatedShortage.id,
+            user?.id ?? null,
+            { sourceClientId },
+        );
 
         return toShortageResponse(updatedShortage);
     }
@@ -193,6 +230,18 @@ export class ShortagesService {
         if (shortage) return shortage;
 
         throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Nie znaleziono braku.');
+    }
+
+    private ensureShortageVersion(updatedAt: Date, expectedUpdatedAt?: string): void {
+        if (!expectedUpdatedAt || updatedAt.getTime() <= new Date(expectedUpdatedAt).getTime()) return;
+
+        throw new AppError(
+            ErrorNames.CONFLICT,
+            409,
+            'Brak został zmieniony przez innego użytkownika.',
+            true,
+            { updatedAt: updatedAt.toISOString() },
+        );
     }
 
     private async ensureDepartmentExists(

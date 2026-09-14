@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import {
-    nonEmptyPatchSchema,
     nonEmptyStringSchema,
     nullableTextSchema,
     positiveIntSchema,
@@ -37,12 +36,18 @@ export const createShortageSchema = z.object({
     allowDuplicate: requestBooleanSchema.optional().default(false),
 });
 
-export const patchShortageSchema = nonEmptyPatchSchema(createShortageSchema.omit({
+export const patchShortageSchema = createShortageSchema.omit({
     allowDuplicate: true,
-}));
+}).partial().extend({
+    expectedUpdatedAt: z.string().datetime({ offset: true }).optional(),
+}).refine(
+    (input) => Object.keys(input).some((key) => key !== 'expectedUpdatedAt'),
+    { message: 'Brak danych do aktualizacji.' },
+);
 
 export const patchShortageStatusSchema = z.object({
     status: nonEmptyStringSchema,
+    expectedUpdatedAt: z.string().datetime({ offset: true }).optional(),
 });
 
 export const moveShortageDepartmentSchema = z.object({

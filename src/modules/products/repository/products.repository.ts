@@ -261,6 +261,31 @@ export class ProductsRepository {
         return items.map((item) => ({ orderId: item.orderId, itemId: item.id }));
     }
 
+    async findShortageReferences(productId: number): Promise<Array<{
+        departmentSlug: string;
+        shortageId: number;
+    }>> {
+        const shortages = await prisma.brakiShortage.findMany({
+            where: {
+                productId,
+                isArchived: false,
+            },
+            select: {
+                id: true,
+                department: {
+                    select: {
+                        slug: true,
+                    },
+                },
+            },
+        });
+
+        return shortages.map((shortage) => ({
+            departmentSlug: shortage.department.slug,
+            shortageId: shortage.id,
+        }));
+    }
+
     async setProductImage(id: number, imagePath: string): Promise<ProductWithDetails> {
         return prisma.product.update({
             where: { id },

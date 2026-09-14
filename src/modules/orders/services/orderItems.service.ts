@@ -11,11 +11,13 @@ import {
 } from '../constants/orders.const.js';
 import { toOrderItemResponse } from '../mappers/orderItem.mapper.js';
 import { OrderItemsRepository } from '../repository/orderItems.repository.js';
+import { ProductsRepository } from '../../products/repository/products.repository.js';
 import {
     broadcastOrderItemCreated,
     broadcastOrderItemDeleted,
     broadcastOrderItemUpdated,
 } from '../sockets/orderItemSockets.js';
+import { broadcastShortageUpdated } from '../../shortages/sockets/shortageSockets.js';
 import type {
     CreateOrderItemRequest,
     GetOrderItemStatusesQuery,
@@ -29,6 +31,7 @@ import type {
 } from '../types/orderItems.response.types.js';
 
 const orderItemsRepository = new OrderItemsRepository();
+const productsRepository = new ProductsRepository();
 
 export class OrderItemsService {
     async getItems(orderId: number): Promise<OrderItemResponse[]> {
@@ -152,6 +155,22 @@ export class OrderItemsService {
         });
 
         broadcastOrderItemUpdated(orderId, item.id, user.id, { sourceClientId });
+
+        if (input.assignedToId !== undefined) {
+            const [orderItems, shortages] = await Promise.all([
+                productsRepository.findOrderItemReferences(item.productId),
+                productsRepository.findShortageReferences(item.productId),
+            ]);
+
+            orderItems
+                .filter((reference) => reference.itemId !== item.id)
+                .forEach(({ orderId: referencedOrderId, itemId }) => {
+                    broadcastOrderItemUpdated(referencedOrderId, itemId, user.id, { sourceClientId });
+                });
+            shortages.forEach(({ departmentSlug, shortageId }) => {
+                broadcastShortageUpdated(departmentSlug, shortageId, user.id, { sourceClientId });
+            });
+        }
 
         return toOrderItemResponse(item);
     }
