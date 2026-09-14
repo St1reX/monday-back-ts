@@ -10,9 +10,10 @@ import {
 } from '../repository/pallets.repository.js';
 import { palletStatusCodes } from '../constants/pallets.const.js';
 import {
-    broadcastOrderItemPalletChanged,
+    broadcastOrderPalletContentsUpdated,
     broadcastOrderPalletCreated,
     broadcastOrderPalletDeleted,
+    broadcastOrderPalletReady,
     broadcastOrderPalletUpdated,
 } from '../sockets/orderPalletSockets.js';
 import type {
@@ -43,14 +44,19 @@ export class OrderPalletsService {
         return pallets.map(toPalletResponse);
     }
 
-    async addPallet(orderId: number, input: CreatePalletRequest, user: AppUser): Promise<PalletResponse> {
+    async addPallet(
+        orderId: number,
+        input: CreatePalletRequest,
+        user: AppUser,
+        sourceClientId?: string,
+    ): Promise<PalletResponse> {
         const order = await this.ensureOrderExists(orderId);
         this.ensureOrderMutable(order);
         await this.ensurePalletNameAvailable(order, input.name);
         const status = await this.ensureStatusExists(palletStatusCodes.inProgress);
         const pallet = await palletsRepository.createOrderPallet(order, input, status.id, user.id);
 
-        broadcastOrderPalletCreated(orderId, pallet.id, user.id);
+        broadcastOrderPalletCreated(orderId, pallet.id, user.id, sourceClientId);
 
         return toPalletResponse(pallet);
     }
@@ -60,6 +66,7 @@ export class OrderPalletsService {
         palletId: number,
         input: PatchPalletRequest,
         user: AppUser,
+        sourceClientId?: string,
     ): Promise<PalletResponse> {
         const order = await this.ensureOrderExists(orderId);
         this.ensureOrderMutable(order);
@@ -72,7 +79,7 @@ export class OrderPalletsService {
 
         const updatedPallet = await palletsRepository.updatePallet(palletId, input);
 
-        broadcastOrderPalletUpdated(orderId, updatedPallet.id, user.id);
+        broadcastOrderPalletUpdated(orderId, updatedPallet.id, user.id, sourceClientId);
 
         return toPalletResponse(updatedPallet);
     }
@@ -82,6 +89,7 @@ export class OrderPalletsService {
         palletId: number,
         input: PatchPalletStatusRequest,
         user: AppUser,
+        sourceClientId?: string,
     ): Promise<PalletResponse> {
         const order = await this.ensureOrderExists(orderId);
         this.ensureOrderMutable(order);
@@ -98,12 +106,17 @@ export class OrderPalletsService {
             finishedAt: status.code !== palletStatusCodes.inProgress ? new Date() : null,
         });
 
-        broadcastOrderPalletUpdated(orderId, updatedPallet.id, user.id);
+        broadcastOrderPalletUpdated(orderId, updatedPallet.id, user.id, sourceClientId);
 
         return toPalletResponse(updatedPallet);
     }
 
-    async markPalletReady(orderId: number, palletId: number, user: AppUser): Promise<PalletResponse> {
+    async markPalletReady(
+        orderId: number,
+        palletId: number,
+        user: AppUser,
+        sourceClientId?: string,
+    ): Promise<PalletResponse> {
         const order = await this.ensureOrderExists(orderId);
         this.ensureOrderMutable(order);
         const pallet = await this.ensurePalletExists(order, palletId);
@@ -119,7 +132,7 @@ export class OrderPalletsService {
             finishedAt: pallet.finishedAt || new Date(),
         });
 
-        broadcastOrderPalletUpdated(orderId, updatedPallet.id, user.id);
+        broadcastOrderPalletReady(orderId, updatedPallet.id, user.id, sourceClientId);
 
         return toPalletResponse(updatedPallet);
     }
@@ -129,6 +142,7 @@ export class OrderPalletsService {
         palletId: number,
         input: AssignOrderPalletItemsRequest,
         user: AppUser,
+        sourceClientId?: string,
     ): Promise<PalletResponse> {
         const order = await this.ensureOrderExists(orderId);
         this.ensureOrderMutable(order);
@@ -155,7 +169,16 @@ export class OrderPalletsService {
         await palletsRepository.setOrderPalletItems(orderId, palletId, itemIds);
         const updatedPallet = await this.ensurePalletExists(order, palletId);
 
-        broadcastOrderPalletUpdated(orderId, updatedPallet.id, user.id);
+        broadcastOrderPalletContentsUpdated(
+            orderId,
+            [palletId, ...items.map((item) => item.palletId ?? 0)],
+            [
+                ...pallet.items.map((item) => item.id),
+                ...items.map((item) => item.id),
+            ],
+            user.id,
+            sourceClientId,
+        );
 
         return toPalletResponse(updatedPallet);
     }
@@ -164,6 +187,7 @@ export class OrderPalletsService {
         orderId: number,
         input: ImportOrderPalletRequest,
         user: AppUser,
+        sourceClientId?: string,
     ): Promise<PalletResponse> {
         const order = await this.ensureOrderExists(orderId);
         this.ensureOrderMutable(order);
@@ -182,12 +206,17 @@ export class OrderPalletsService {
         await palletsRepository.assignPalletToOrder(orderId, pallet.id, user.id);
         const importedPallet = await this.ensurePalletExists(order, pallet.id);
 
-        broadcastOrderPalletUpdated(orderId, importedPallet.id, user.id);
+        broadcastOrderPalletUpdated(orderId, importedPallet.id, user.id, sourceClientId);
 
         return toPalletResponse(importedPallet);
     }
 
-    async deletePallet(orderId: number, palletId: number, user: AppUser): Promise<void> {
+    async deletePallet(
+        orderId: number,
+        palletId: number,
+        user: AppUser,
+        sourceClientId?: string,
+    ): Promise<void> {
         const order = await this.ensureOrderExists(orderId);
         this.ensureOrderMutable(order);
         const pallet = await this.ensurePalletExists(order, palletId);
@@ -203,7 +232,7 @@ export class OrderPalletsService {
             await palletsRepository.unassignOrderPallet(orderId, palletId);
         }
 
-        broadcastOrderPalletDeleted(orderId, palletId, user.id);
+        broadcastOrderPalletDeleted(orderId, palletId, user.id, sourceClientId);
     }
 
     async assignItemPallet(
@@ -237,7 +266,13 @@ export class OrderPalletsService {
         }
 
         await palletsRepository.assignOrderItemToPallet(orderId, itemId, input.palletId);
-        broadcastOrderItemPalletChanged(orderId, itemId, user.id, sourceClientId);
+        broadcastOrderPalletContentsUpdated(
+            orderId,
+            [item.palletId ?? 0, input.palletId ?? 0],
+            [itemId],
+            user.id,
+            sourceClientId,
+        );
     }
 
     private async ensureOrderExists(orderId: number): Promise<OrderPalletContext> {

@@ -1,29 +1,73 @@
 import { socketClient } from '../../../sockets/socketClientInstance.js';
-import { orderDetailsSocketPage, orderSocketPages } from '../../orders/sockets/orderSocketPages.js';
+import { orderPalletSocketPages } from './orderPalletSocketPages.js';
 
-export function broadcastOrderPalletCreated(orderId: number, palletId: number, createdBy: number): void {
-    socketClient?.broadcastToPages(orderSocketPages, 'orders_pallet_created', { orderId, palletId, createdBy });
-}
-
-export function broadcastOrderPalletUpdated(orderId: number, palletId: number, updatedBy: number): void {
-    socketClient?.broadcastToPages(orderSocketPages, 'orders_pallet_updated', { orderId, palletId, updatedBy });
-}
-
-export function broadcastOrderPalletDeleted(orderId: number, palletId: number, deletedBy: number): void {
-    socketClient?.broadcastToPages(orderSocketPages, 'orders_pallet_deleted', { orderId, palletId, deletedBy });
-}
-
-export function broadcastOrderItemPalletChanged(
+export function broadcastOrderPalletCreated(
     orderId: number,
-    itemId: number,
+    palletId: number,
+    createdBy: number,
+    sourceClientId?: string,
+): void {
+    socketClient?.broadcastToPages(
+        orderPalletSocketPages,
+        'pallets_pallet_created',
+        { orderId, palletId, createdBy },
+        { excludeClientId: sourceClientId },
+    );
+}
+
+export function broadcastOrderPalletUpdated(
+    orderId: number,
+    palletId: number,
     updatedBy: number,
     sourceClientId?: string,
 ): void {
-    socketClient?.broadcastToView(
-        orderDetailsSocketPage,
-        String(orderId),
-        'orders_item_pallet_changed',
-        { orderId, itemId, updatedBy },
+    socketClient?.broadcastToPages(
+        orderPalletSocketPages,
+        'pallets_pallet_updated',
+        { orderId, palletId, updatedBy },
         { excludeClientId: sourceClientId },
     );
+}
+
+export function broadcastOrderPalletDeleted(
+    orderId: number,
+    palletId: number,
+    deletedBy: number,
+    sourceClientId?: string,
+): void {
+    socketClient?.broadcastToPages(
+        orderPalletSocketPages,
+        'pallets_pallet_deleted',
+        { orderId, palletId, deletedBy },
+        { excludeClientId: sourceClientId },
+    );
+}
+
+export function broadcastOrderPalletReady(
+    orderId: number,
+    palletId: number,
+    readyBy: number,
+    sourceClientId?: string,
+): void {
+    socketClient?.broadcastToPages(
+        orderPalletSocketPages,
+        'pallets_pallet_ready',
+        { orderId, palletId, readyBy },
+        { excludeClientId: sourceClientId },
+    );
+}
+
+export function broadcastOrderPalletContentsUpdated(
+    orderId: number,
+    palletIds: number[],
+    itemIds: number[],
+    updatedBy: number,
+    sourceClientId?: string,
+): void {
+    socketClient?.broadcastToPages(orderPalletSocketPages, 'pallets_pallet_contents_updated', {
+        orderId,
+        palletIds: [...new Set(palletIds.filter((palletId) => palletId > 0))],
+        itemIds: [...new Set(itemIds.filter((itemId) => itemId > 0))],
+        updatedBy,
+    }, { excludeClientId: sourceClientId });
 }

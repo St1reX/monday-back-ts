@@ -9,7 +9,7 @@ export function broadcastAnnouncementCommentAdded(
     announcementId: number,
     comment: AnnouncementCommentResponse,
 ): void {
-    socketClient?.broadcastToPages(announcementDetailsSocketPages, 'announcement_comment_added', {
+    socketClient?.broadcastToPages(announcementDetailsSocketPages, 'announcements_announcement_comment_added', {
         announcementId,
         comment,
     });
@@ -21,5 +21,5 @@ export function broadcastAnnouncementReactionUpdated(input: {
     userId: number;
     userReaction: string | null;
 }): void {
-    socketClient?.broadcastToPages(announcementDetailsSocketPages, 'announcement_reaction_updated', input);
+    socketClient?.broadcastToPages(announcementDetailsSocketPages, 'announcements_announcement_reaction_updated', input);
 }

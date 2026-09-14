@@ -11,7 +11,7 @@ import type {
 export function broadcastPrivateMessage(message: PrivateChatMessageResponse): void {
     socketClient?.broadcastToRooms(
         [userRoom(message.senderId), userRoom(message.recipientId)],
-        'chat:private_message',
+        'chat_private_message_created',
         message,
     );
 }
@@ -19,7 +19,7 @@ export function broadcastPrivateMessage(message: PrivateChatMessageResponse): vo
 export function broadcastGroupCreated(group: ChatGroupResponse): void {
     socketClient?.broadcastToRooms(
         group.members.map((member) => userRoom(member.id)),
-        'chat:group_created',
+        'chat_group_created',
         group,
     );
 }
@@ -27,7 +27,7 @@ export function broadcastGroupCreated(group: ChatGroupResponse): void {
 export function broadcastGroupUpdated(group: ChatGroupResponse): void {
     socketClient?.broadcastToRooms(
         group.members.map((member) => userRoom(member.id)),
-        'chat:group_updated',
+        'chat_group_updated',
         group,
     );
 }
@@ -35,19 +35,19 @@ export function broadcastGroupUpdated(group: ChatGroupResponse): void {
 export function broadcastGroupDeleted(group: ChatGroupResponse): void {
     socketClient?.broadcastToRooms(
         group.members.map((member) => userRoom(member.id)),
-        'chat:group_deleted',
+        'chat_group_deleted',
         { id: group.id },
     );
 }
 
 export function broadcastGroupMessage(message: ChatGroupMessageResponse, memberIds: number[]): void {
-    socketClient?.broadcastToRooms(memberIds.map(userRoom), 'chat:group_message', message);
+    socketClient?.broadcastToRooms(memberIds.map(userRoom), 'chat_group_message_created', message);
 }
 
 export function broadcastOrderMessage(message: ChatOrderMessageResponse): void {
-    socketClient?.broadcastToPages(orderChatRefreshPages, 'chat:order_message', message);
+    socketClient?.broadcastToPages(orderChatRefreshPages, 'chat_order_message_created', message);
 }
 
 export function broadcastOrderMessageDeleted(message: ChatOrderMessageResponse): void {
-    socketClient?.broadcastToPages(orderChatRefreshPages, 'chat:order_message_deleted', message);
+    socketClient?.broadcastToPages(orderChatRefreshPages, 'chat_order_message_deleted', message);
 }
