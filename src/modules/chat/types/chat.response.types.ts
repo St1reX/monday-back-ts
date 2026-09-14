@@ -64,6 +64,13 @@ export type ChatOrderMessageResponse = {
     createdAt: string;
 };
 
+export type ChatOrderTypingResponse = {
+    orderId: string;
+    userId: number;
+    username: string;
+    userAvatar: string | null;
+};
+
 export type ChatUnreadCountsResponse = Record<string, number>;
 
 export type ChatActionResponse = {

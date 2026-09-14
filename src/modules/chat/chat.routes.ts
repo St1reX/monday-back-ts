@@ -42,6 +42,7 @@ chatRouter.get('/orders', canReadChat, orderChatController.getOrders);
 chatRouter.get('/orders/unread-counts', canReadChat, orderChatController.getUnreadCounts);
 chatRouter.get('/orders/:orderId/messages', canReadChat, orderChatController.getMessages);
 chatRouter.post('/orders/:orderId/messages', canWriteChat, orderChatController.createMessage);
+chatRouter.post('/orders/:orderId/typing', canWriteChat, orderChatController.notifyTyping);
 chatRouter.post('/orders/:orderId/read', canReadChat, orderChatController.markAsRead);
 chatRouter.delete('/orders/:orderId/messages/:messageId', canManageChat, orderChatController.deleteMessage);
 

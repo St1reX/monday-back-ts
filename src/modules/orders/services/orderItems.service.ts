@@ -15,6 +15,7 @@ import { ProductsRepository } from '../../products/repository/products.repositor
 import { broadcastProductModified } from '../../products/sockets/productSockets.ts';
 import {
     broadcastOrderItemCreated,
+    broadcastOrderItemCompleted,
     broadcastOrderItemDeleted,
     broadcastOrderItemUpdated,
 } from '../sockets/orderItemSockets.js';
@@ -155,6 +156,9 @@ export class OrderItemsService {
         });
 
         broadcastOrderItemUpdated(orderId, item.id, user.id, { sourceClientId });
+        if (status?.isTerminal && !currentItem.workflowStatus?.isTerminal) {
+            broadcastOrderItemCompleted(order.department.slug, orderId, item.id, user.id);
+        }
 
         if (input.assignedToId !== undefined) {
             const [orderItems, shortages] = await Promise.all([
@@ -196,6 +200,9 @@ export class OrderItemsService {
         });
 
         broadcastOrderItemUpdated(orderId, item.id, user.id, { sourceClientId });
+        if (status?.isTerminal && !currentItem.workflowStatus?.isTerminal) {
+            broadcastOrderItemCompleted(order.department.slug, orderId, item.id, user.id);
+        }
 
         return toOrderItemResponse(item);
     }

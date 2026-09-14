@@ -9,6 +9,7 @@ import {
 import {
     broadcastOrderMessage,
     broadcastOrderMessageDeleted,
+    broadcastOrderTyping,
 } from '../sockets/chatSockets.js';
 import type {
     ChatHistoryQuery,
@@ -82,6 +83,15 @@ export class OrderChatService {
 
     async markAsRead(orderId: string, user: AppUser): Promise<void> {
         await chatRepository.markOrderRead(orderId, user.id);
+    }
+
+    notifyTyping(orderId: string, user: AppUser): void {
+        broadcastOrderTyping({
+            orderId,
+            userId: user.id,
+            username: user.username,
+            userAvatar: user.avatar,
+        });
     }
 
     async deleteMessage(

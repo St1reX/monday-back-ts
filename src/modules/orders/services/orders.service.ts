@@ -22,6 +22,7 @@ import { OrdersRepository } from '../repository/orders.repository.js';
 import {
     broadcastOrderArchived,
     broadcastOrderCreated,
+    broadcastOrderMetadataUpdated,
     broadcastOrderReadyForWarehouse,
     broadcastOrderUpdated,
 } from '../sockets/orderSockets.js';
@@ -106,18 +107,18 @@ export class OrdersService {
         const currentOrder = await this.ensureOrderExists(id);
         this.ensureOrderMutable(currentOrder);
 
-        assertModuleAccess(user, {
-            module: modules.orders,
+        assertDepartmentAccess(user, {
             department: currentOrder.department.slug,
             level: accessLevels.write,
         });
+        assertModuleAccess(user, { module: modules.orders, level: accessLevels.write });
 
         const order = await ordersRepository.updateOrder(id, {
             dateTo: input.dateTo,
             notes: input.notes,
         });
 
-        broadcastOrderUpdated(order.id, user.id);
+        broadcastOrderMetadataUpdated(order.department.slug, order.id, user.id);
 
         return toOrderResponse(order);
     }
@@ -142,7 +143,6 @@ export class OrdersService {
         });
         assertModuleAccess(user, {
             module: modules.orders,
-            department: order.department.slug,
             level: accessLevels.manage,
         });
 

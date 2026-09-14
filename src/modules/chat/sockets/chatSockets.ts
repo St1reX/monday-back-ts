@@ -5,6 +5,7 @@ import type {
     ChatGroupMessageResponse,
     ChatGroupResponse,
     ChatOrderMessageResponse,
+    ChatOrderTypingResponse,
     PrivateChatMessageResponse,
 } from '../types/chat.response.types.js';
 
@@ -50,4 +51,8 @@ export function broadcastOrderMessage(message: ChatOrderMessageResponse): void {
 
 export function broadcastOrderMessageDeleted(message: ChatOrderMessageResponse): void {
     socketClient?.broadcastToPages(orderChatRefreshPages, 'chat_order_message_deleted', message);
+}
+
+export function broadcastOrderTyping(typing: ChatOrderTypingResponse): void {
+    socketClient?.broadcastToPages(orderChatRefreshPages, 'chat_order_typing_started', typing);
 }

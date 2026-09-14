@@ -1,5 +1,9 @@
 import { socketClient } from '../../../sockets/socketClientInstance.js';
-import { orderSocketPages } from './orderSocketPages.js';
+import {
+    orderDetailsDepartmentSocketPage,
+    orderSocketPages,
+    ordersMenuSocketPage,
+} from './orderSocketPages.js';
 
 export function broadcastOrderCreated(orderId: number, createdBy: number): void {
     socketClient?.broadcastToPages(orderSocketPages, 'orders_order_created', { orderId, createdBy });
@@ -7,6 +11,24 @@ export function broadcastOrderCreated(orderId: number, createdBy: number): void 
 
 export function broadcastOrderUpdated(orderId: number, updatedBy: number): void {
     socketClient?.broadcastToPages(orderSocketPages, 'orders_order_updated', { orderId, updatedBy });
+}
+
+export function broadcastOrderMetadataUpdated(
+    departmentSlug: string,
+    orderId: number,
+    updatedBy: number,
+): void {
+    socketClient?.broadcastToPage(
+        ordersMenuSocketPage(departmentSlug),
+        'orders_order_metadata_updated',
+        { orderId, updatedBy },
+    );
+    socketClient?.broadcastToView(
+        orderDetailsDepartmentSocketPage(departmentSlug),
+        String(orderId),
+        'orders_order_metadata_updated',
+        { orderId, updatedBy },
+    );
 }
 
 export function broadcastOrderArchived(orderId: number, archivedBy: number): void {
