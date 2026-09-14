@@ -1,11 +1,5 @@
 import { socketClient } from '../../../sockets/socketClientInstance.js';
-
-const warehousePackageSocketPages = [
-    'warehouse-menu',
-    'warehouse-order-detail',
-    'warehouse-packages',
-    'global-widget',
-];
+import { warehousePackageSocketPages } from './warehouseSocketPages.js';
 
 export function broadcastWarehousePackageChanged(orderId: number, changedBy: number | null): void {
     socketClient?.broadcastToPages(warehousePackageSocketPages, 'warehouse_package_changed', { orderId, changedBy });

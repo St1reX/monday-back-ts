@@ -1,11 +1,13 @@
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import { toProductAssignmentResponse } from '../mappers/product.mapper.js';
 import { ProductsRepository } from '../repository/products.repository.js';
-import { broadcastOrderItemUpdated } from '../../orders/sockets/orderItemSockets.js';
-import { broadcastShortageUpdated } from '../../shortages/sockets/shortageSockets.js';
+import { broadcastProductModified } from '../sockets/productSockets.ts';
 import type { AppUser } from '../../../types/appUser.types.js';
 import type { SetProductAssignmentRequest } from '../types/products.request.types.js';
-import type { ProductAssignmentResponse, ProductAssigneeResponse } from '../types/products.response.types.js';
+import type {
+    ProductAssignmentResponse,
+    ProductAssigneeResponse,
+} from '../types/products.response.types.js';
 
 const productsRepository = new ProductsRepository();
 
@@ -29,14 +31,20 @@ export class ProductAssignmentsService {
         await this.ensureProductExists(productId);
         await this.ensureUserExists(input.assignedToId);
 
-        const product = await productsRepository.setProductAssignment(productId, input.assignedToId);
-        const orderItems = await productsRepository.findOrderItemReferences(productId);
-        orderItems.forEach(({ orderId, itemId }) => {
-            broadcastOrderItemUpdated(orderId, itemId, user.id, { sourceClientId });
-        });
-        const shortages = await productsRepository.findShortageReferences(productId);
-        shortages.forEach(({ departmentSlug, shortageId }) => {
-            broadcastShortageUpdated(departmentSlug, shortageId, user.id, { sourceClientId });
+        const product = await productsRepository.setProductAssignment(
+            productId,
+            input.assignedToId,
+        );
+        const [orderItems, shortages] = await Promise.all([
+            productsRepository.findOrderItemReferences(productId),
+            productsRepository.findShortageReferences(productId),
+        ]);
+        broadcastProductModified({
+            productId,
+            orderItems,
+            shortages,
+            updatedBy: user.id,
+            options: { sourceClientId },
         });
 
         return toProductAssignmentResponse(product);
@@ -46,11 +54,7 @@ export class ProductAssignmentsService {
         const product = await productsRepository.findProductById(id);
         if (product) return product;
 
-        throw new AppError(
-            ErrorNames.RESOURCE_NOT_FOUND,
-            404,
-            'Produkt nie istnieje.',
-        );
+        throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Produkt nie istnieje.');
     }
 
     private async ensureUserExists(userId: number | null): Promise<void> {
@@ -59,10 +63,6 @@ export class ProductAssignmentsService {
         const exists = await productsRepository.userExists(userId);
         if (exists) return;
 
-        throw new AppError(
-            ErrorNames.BAD_REQUEST,
-            400,
-            'Użytkownik nie istnieje.',
-        );
+        throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Użytkownik nie istnieje.');
     }
 }

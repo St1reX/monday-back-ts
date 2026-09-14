@@ -215,16 +215,12 @@ export class ShortagesRepository {
                     input.data.sourceWarehouseOrderId ?? null,
                 sourceWarehouseOrderItemId:
                     input.data.sourceWarehouseOrderItemId ?? null,
-                productName:
-                    input.data.productName ?? input.product?.model ?? null,
-                skuCode: input.data.skuCode ?? input.product?.skuCode ?? null,
-                dimension:
-                    input.data.dimension ??
-                    input.product?.manualDimensions ??
-                    null,
+                productName: input.product ? null : input.data.productName ?? null,
+                skuCode: input.product ? null : input.data.skuCode ?? null,
+                dimension: input.product ? null : input.data.dimension ?? null,
                 quantity: input.data.quantity,
                 reason: input.data.reason ?? null,
-                imagePath: input.data.imagePath ?? null,
+                imagePath: input.product ? null : input.data.imagePath ?? null,
                 source: toPrismaShortageSource(input.data.source),
                 timestamp: moment().toISOString(),
                 createdBy: input.createdBy,
@@ -259,9 +255,9 @@ export class ShortagesRepository {
                 laserId: input.laserId,
                 sourceWarehouseOrderId: input.sourceWarehouseOrderId,
                 sourceWarehouseOrderItemId: input.sourceWarehouseOrderItemId,
-                productName: input.productName ?? input.product?.model,
-                skuCode: input.skuCode ?? input.product?.skuCode,
-                dimension: input.dimension ?? input.product?.manualDimensions,
+                productName: input.product ? null : input.productName,
+                skuCode: input.product ? null : input.skuCode,
+                dimension: input.product ? null : input.dimension,
                 quantity: input.quantity,
                 reason: input.reason,
                 imagePath: input.imagePath,

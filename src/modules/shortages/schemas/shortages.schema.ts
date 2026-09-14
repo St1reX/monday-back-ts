@@ -21,7 +21,7 @@ export const getShortagesQuerySchema = z.object({
 export const createShortageSchema = z.object({
     departmentId: positiveIntSchema.optional(),
     departmentSlug: nonEmptyStringSchema.optional(),
-    productId: positiveIntSchema.optional(),
+    productId: positiveIntSchema.nullable().optional(),
     sourceWarehouseOrderId: positiveIntSchema.optional(),
     sourceWarehouseOrderItemId: positiveIntSchema.optional(),
     skuCode: nonEmptyStringSchema.optional(),

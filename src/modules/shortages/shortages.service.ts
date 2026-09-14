@@ -59,7 +59,7 @@ export class ShortagesService {
             skuCode: input.skuCode,
         });
         const department = await this.ensureDepartmentExists({
-            departmentId: input.departmentId ?? product?.departmentId,
+            departmentId: product?.departmentId ?? input.departmentId,
             departmentSlug: input.departmentSlug,
         });
         const status = await this.ensureStatusExists(input.status);
@@ -95,13 +95,23 @@ export class ShortagesService {
     ): Promise<ShortageResponse> {
         const shortage = await this.ensureShortageExists(id);
         this.ensureShortageVersion(shortage.updatedAt, input.expectedUpdatedAt);
-        const product = input.productId || input.skuCode
-            ? await this.ensureProductExists({
-                productId: input.productId,
-                skuCode: input.skuCode,
-            })
-            : undefined;
-        const department = input.departmentId || input.departmentSlug
+        const removesCatalogProduct = input.productId === null;
+        const requestedProduct = removesCatalogProduct
+            ? null
+            : input.productId || input.skuCode
+              ? await this.ensureProductExists({
+                  productId: input.productId,
+                  skuCode: input.skuCode,
+              })
+              : undefined;
+        const catalogProduct = requestedProduct ?? (
+            shortage.productId && !removesCatalogProduct
+                ? await this.ensureProductExists({ productId: shortage.productId })
+                : null
+        );
+        const department = catalogProduct
+            ? await this.ensureDepartmentExists({ departmentId: catalogProduct.departmentId })
+            : input.departmentId || input.departmentSlug
             ? await this.ensureDepartmentExists(input)
             : null;
         const status = input.status
@@ -119,7 +129,8 @@ export class ShortagesService {
         const updatedShortage = await shortagesRepository.updateShortage(id, {
             ...input,
             departmentId: department?.id,
-            product,
+            product: catalogProduct,
+            imagePath: catalogProduct ? undefined : input.imagePath,
             statusId: status?.id,
             cutAt: statusChanged && status.code === shortageStatusCodes.cut && !shortage.cutAt
                 ? new Date()
@@ -155,6 +166,14 @@ export class ShortagesService {
         sourceClientId?: string,
     ): Promise<ShortageResponse> {
         const shortage = await this.ensureShortageExists(id);
+
+        if (shortage.productId) {
+            throw new AppError(
+                ErrorNames.BAD_REQUEST,
+                400,
+                'Dział braku z produktem katalogowym wynika z produktu. Najpierw odłącz produkt.',
+            );
+        }
         const department = await this.ensureDepartmentExists(input);
 
         if (shortage.departmentId === department.id) {
@@ -211,6 +230,14 @@ export class ShortagesService {
 
         if (shortage.isArchived) {
             throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Nie można edytować zarchiwizowanego braku.');
+        }
+
+        if (shortage.productId) {
+            throw new AppError(
+                ErrorNames.BAD_REQUEST,
+                400,
+                'Zdjęcie braku z produktem katalogowym jest zarządzane w katalogu.',
+            );
         }
 
         const updatedShortage = await shortagesRepository.updateShortage(id, { imagePath });
@@ -295,7 +322,7 @@ export class ShortagesService {
         );
     }
 
-    private async ensureProductExists(input: { productId?: number; skuCode?: string }): Promise<ShortageProduct | null> {
+    private async ensureProductExists(input: { productId?: number | null; skuCode?: string }): Promise<ShortageProduct | null> {
         const { productId, skuCode } = input;
 
         if (productId) {

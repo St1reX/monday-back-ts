@@ -1,11 +1,5 @@
 import { socketClient } from '../../../sockets/socketClientInstance.js';
-
-const projectSocketPages = [
-    'projects',
-    'admin-projects',
-    'tickets-widget',
-    'global-widget',
-];
+import { projectSocketPages } from './projectSocketPages.js';
 
 export function broadcastProjectCreated(projectId: string, createdBy: number): void {
     socketClient?.broadcastToPages(projectSocketPages, 'projects_created', { projectId, createdBy });

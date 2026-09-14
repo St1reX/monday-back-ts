@@ -2,8 +2,7 @@ import { deleteUploadFileByPublicPath } from '../../../config/multer.js';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import { toProductResponse } from '../mappers/product.mapper.js';
 import { ProductsRepository } from '../repository/products.repository.js';
-import { broadcastOrderItemUpdated } from '../../orders/sockets/orderItemSockets.js';
-import { broadcastShortageUpdated } from '../../shortages/sockets/shortageSockets.js';
+import { broadcastProductModified } from '../sockets/productSockets.ts';
 import type { AppUser } from '../../../types/appUser.types.js';
 import type {
     AddProductRequest,
@@ -44,7 +43,10 @@ export class ProductsService {
         return toProductResponse(product);
     }
 
-    async addProduct(input: AddProductRequest, files?: AddProductFilesRequest): Promise<ProductResponse> {
+    async addProduct(
+        input: AddProductRequest,
+        files?: AddProductFilesRequest,
+    ): Promise<ProductResponse> {
         await this.ensureDepartmentExists(input.departmentId);
         await this.ensureUserExists(input.assignedToId);
         await this.ensureSkuCodeIsAvailable(input.skuCode);
@@ -91,14 +93,17 @@ export class ProductsService {
 
         const product = await productsRepository.updateProduct(id, input);
 
-        if (input.manualDimensions !== undefined) {
-            const orderItems = await productsRepository.findOrderItemReferences(product.id);
-            orderItems.forEach(({ orderId, itemId }) => {
-                broadcastOrderItemUpdated(orderId, itemId, user.id, { sourceClientId });
-            });
-            const shortages = await productsRepository.findShortageReferences(product.id);
-            shortages.forEach(({ departmentSlug, shortageId }) => {
-                broadcastShortageUpdated(departmentSlug, shortageId, user.id, { sourceClientId });
+        if (productChangesAffectLinkedViews(input)) {
+            const [orderItems, shortages] = await Promise.all([
+                productsRepository.findOrderItemReferences(product.id),
+                productsRepository.findShortageReferences(product.id),
+            ]);
+            broadcastProductModified({
+                productId: product.id,
+                orderItems,
+                shortages,
+                updatedBy: user.id,
+                options: { sourceClientId },
             });
         }
 
@@ -121,7 +126,9 @@ export class ProductsService {
         await Promise.all([
             deleteUploadFileByPublicPath(product.imagePath),
             ...product.dxfFiles.map((file) => deleteUploadFileByPublicPath(file.filePath)),
-            ...product.manufacturingFiles.map((file) => deleteUploadFileByPublicPath(file.filePath)),
+            ...product.manufacturingFiles.map((file) =>
+                deleteUploadFileByPublicPath(file.filePath),
+            ),
         ]);
     }
 
@@ -129,33 +136,21 @@ export class ProductsService {
         const product = await productsRepository.findProductById(id);
         if (product) return product;
 
-        throw new AppError(
-            ErrorNames.RESOURCE_NOT_FOUND,
-            404,
-            'Produkt nie istnieje.',
-        );
+        throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Produkt nie istnieje.');
     }
 
     private async ensureSkuCodeIsAvailable(skuCode: string): Promise<void> {
         const product = await productsRepository.findProductBySkuCode(skuCode);
         if (!product) return;
 
-        throw new AppError(
-            ErrorNames.CONFLICT,
-            409,
-            'Produkt o takim SKU już istnieje.',
-        );
+        throw new AppError(ErrorNames.CONFLICT, 409, 'Produkt o takim SKU już istnieje.');
     }
 
     private async ensureDepartmentExists(departmentId: number): Promise<void> {
         const exists = await productsRepository.departmentExists(departmentId);
         if (exists) return;
 
-        throw new AppError(
-            ErrorNames.BAD_REQUEST,
-            400,
-            'Dział nie istnieje.',
-        );
+        throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Dział nie istnieje.');
     }
 
     private async ensureUserExists(userId?: number | null): Promise<void> {
@@ -164,10 +159,15 @@ export class ProductsService {
         const exists = await productsRepository.userExists(userId);
         if (exists) return;
 
-        throw new AppError(
-            ErrorNames.BAD_REQUEST,
-            400,
-            'Użytkownik nie istnieje.',
-        );
+        throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Użytkownik nie istnieje.');
     }
+}
+
+function productChangesAffectLinkedViews(input: PatchProductRequest): boolean {
+    return (
+        input.assignedToId !== undefined ||
+        input.manualDimensions !== undefined ||
+        input.model !== undefined ||
+        input.skuCode !== undefined
+    );
 }

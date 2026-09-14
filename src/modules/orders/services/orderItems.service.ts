@@ -12,12 +12,12 @@ import {
 import { toOrderItemResponse } from '../mappers/orderItem.mapper.js';
 import { OrderItemsRepository } from '../repository/orderItems.repository.js';
 import { ProductsRepository } from '../../products/repository/products.repository.js';
+import { broadcastProductModified } from '../../products/sockets/productSockets.ts';
 import {
     broadcastOrderItemCreated,
     broadcastOrderItemDeleted,
     broadcastOrderItemUpdated,
 } from '../sockets/orderItemSockets.js';
-import { broadcastShortageUpdated } from '../../shortages/sockets/shortageSockets.js';
 import type {
     CreateOrderItemRequest,
     GetOrderItemStatusesQuery,
@@ -141,7 +141,7 @@ export class OrderItemsService {
         const laserCutAt = laserStatus?.isTerminal && !currentItem.cutAt ? new Date() : undefined;
         const item = await orderItemsRepository.updateItem(orderId, itemId, {
             ...input,
-            statusId: input.status === undefined ? undefined : status?.id ?? null,
+            statusId: input.status === undefined ? undefined : (status?.id ?? null),
             laserStatusId: laserStatus?.id ?? workflowData?.laserStatusId,
             cutAt: workflowData?.cutAt ?? laserCutAt ?? input.cutAt,
             finishedAt: workflowData ? workflowData.finishedAt : input.finishedAt,
@@ -161,14 +161,12 @@ export class OrderItemsService {
                 productsRepository.findOrderItemReferences(item.productId),
                 productsRepository.findShortageReferences(item.productId),
             ]);
-
-            orderItems
-                .filter((reference) => reference.itemId !== item.id)
-                .forEach(({ orderId: referencedOrderId, itemId }) => {
-                    broadcastOrderItemUpdated(referencedOrderId, itemId, user.id, { sourceClientId });
-                });
-            shortages.forEach(({ departmentSlug, shortageId }) => {
-                broadcastShortageUpdated(departmentSlug, shortageId, user.id, { sourceClientId });
+            broadcastProductModified({
+                productId: item.productId,
+                orderItems,
+                shortages,
+                updatedBy: user.id,
+                options: { sourceClientId },
             });
         }
 
@@ -190,12 +188,7 @@ export class OrderItemsService {
             ? await this.ensureStatusExists(input.status, order.departmentId)
             : null;
         const workflowData = status
-            ? await this.getStatusWorkflowData(
-                status,
-                currentItem,
-                order.department.slug,
-                user.id,
-            )
+            ? await this.getStatusWorkflowData(status, currentItem, order.department.slug, user.id)
             : { finishedAt: null, finishedById: null };
         const item = await orderItemsRepository.updateItemStatus(orderId, itemId, {
             statusId: status?.id ?? null,
@@ -229,7 +222,12 @@ export class OrderItemsService {
         return toOrderItemResponse(item);
     }
 
-    async deleteItem(orderId: number, itemId: number, user: AppUser, sourceClientId?: string): Promise<void> {
+    async deleteItem(
+        orderId: number,
+        itemId: number,
+        user: AppUser,
+        sourceClientId?: string,
+    ): Promise<void> {
         const order = await this.ensureOrderExists(orderId);
         this.ensureOrderMutable(order);
         await this.ensureItemExists(orderId, itemId);
@@ -238,9 +236,7 @@ export class OrderItemsService {
         broadcastOrderItemDeleted(orderId, itemId, user.id, { sourceClientId });
     }
 
-    private async ensureOrderExists(
-        orderId: number,
-    ): Promise<{
+    private async ensureOrderExists(orderId: number): Promise<{
         departmentId: number;
         isArchived: boolean;
         workflowStatus: { code: string } | null;
@@ -257,11 +253,19 @@ export class OrderItemsService {
         workflowStatus: { code: string } | null;
     }): void {
         if (order.isArchived) {
-            throw new AppError(ErrorNames.CONFLICT, 409, 'Nie można zmieniać archiwalnego zamówienia.');
+            throw new AppError(
+                ErrorNames.CONFLICT,
+                409,
+                'Nie można zmieniać archiwalnego zamówienia.',
+            );
         }
 
         if (order.workflowStatus?.code === orderStatusCodes.sentToWarehouse) {
-            throw new AppError(ErrorNames.CONFLICT, 409, 'Nie można zmieniać zamówienia wysłanego na magazyn.');
+            throw new AppError(
+                ErrorNames.CONFLICT,
+                409,
+                'Nie można zmieniać zamówienia wysłanego na magazyn.',
+            );
         }
     }
 
@@ -273,7 +277,8 @@ export class OrderItemsService {
     }
 
     private ensureItemVersion(updatedAt: Date, expectedUpdatedAt?: string): void {
-        if (!expectedUpdatedAt || updatedAt.getTime() <= new Date(expectedUpdatedAt).getTime()) return;
+        if (!expectedUpdatedAt || updatedAt.getTime() <= new Date(expectedUpdatedAt).getTime())
+            return;
 
         throw new AppError(
             ErrorNames.CONFLICT,
@@ -359,5 +364,4 @@ export class OrderItemsService {
             finishedById: isFinished ? userId : null,
         };
     }
-
 }

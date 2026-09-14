@@ -1,17 +1,9 @@
 import { socketClient } from '../../../sockets/socketClientInstance.js';
+import { shortageSocketPage } from './shortageSocketPages.js';
 
 type ShortageSocketOptions = {
     sourceClientId?: string;
 };
-
-function shortagePages(departmentSlug: string): string[] {
-    return [
-        `${departmentSlug}-braki`,
-        'all-braki',
-        'global-widget',
-        'laser',
-    ];
-}
 
 export function broadcastShortageCreated(
     departmentSlug: string,
@@ -19,8 +11,8 @@ export function broadcastShortageCreated(
     createdBy: number | null,
     options: ShortageSocketOptions = {},
 ): void {
-    socketClient?.broadcastToPages(
-        shortagePages(departmentSlug),
+    socketClient?.broadcastToPage(
+        shortageSocketPage(departmentSlug),
         'shortages_shortage_created',
         { shortageId, createdBy },
         { excludeClientId: options.sourceClientId },
@@ -33,8 +25,8 @@ export function broadcastShortageUpdated(
     updatedBy: number | null,
     options: ShortageSocketOptions = {},
 ): void {
-    socketClient?.broadcastToPages(
-        shortagePages(departmentSlug),
+    socketClient?.broadcastToPage(
+        shortageSocketPage(departmentSlug),
         'shortages_shortage_updated',
         { shortageId, updatedBy },
         { excludeClientId: options.sourceClientId },
@@ -47,8 +39,8 @@ export function broadcastShortageArchived(
     archivedBy: number | null,
     options: ShortageSocketOptions = {},
 ): void {
-    socketClient?.broadcastToPages(
-        shortagePages(departmentSlug),
+    socketClient?.broadcastToPage(
+        shortageSocketPage(departmentSlug),
         'shortages_shortage_archived',
         { shortageId, archivedBy },
         { excludeClientId: options.sourceClientId },

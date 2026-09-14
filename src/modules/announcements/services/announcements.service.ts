@@ -13,10 +13,6 @@ import {
     type AnnouncementWithAuthor,
     AnnouncementsRepository,
 } from '../repository/announcements.repository.js';
-import {
-    broadcastAnnouncementCreated,
-    broadcastAnnouncementDeleted,
-} from '../sockets/announcementSockets.js';
 import type { AnnouncementRequest } from '../types/announcements.request.types.js';
 import type {
     AnnouncementCommentResponse,
@@ -116,8 +112,6 @@ export class AnnouncementsService {
             isRead: true,
         };
 
-        broadcastAnnouncementCreated(response);
-
         return response;
     }
 
@@ -137,7 +131,6 @@ export class AnnouncementsService {
         await this.ensureAnnouncementExists(id);
         await announcementsRepository.deleteAnnouncement(id);
 
-        broadcastAnnouncementDeleted(id);
     }
 
     async markAsRead(id: number, user: AppUser): Promise<void> {

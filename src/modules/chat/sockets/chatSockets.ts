@@ -1,18 +1,12 @@
 import { socketClient } from '../../../sockets/socketClientInstance.js';
 import { userRoom } from '../../../sockets/socketRooms.js';
+import { orderChatRefreshPages } from './chatSocketPages.js';
 import type {
     ChatGroupMessageResponse,
     ChatGroupResponse,
     ChatOrderMessageResponse,
     PrivateChatMessageResponse,
 } from '../types/chat.response.types.js';
-
-const orderChatRefreshPages = [
-    'order-chat-integration',
-    'warehouse-menu',
-    'orders-menu',
-    'progi-index',
-];
 
 export function broadcastPrivateMessage(message: PrivateChatMessageResponse): void {
     socketClient?.broadcastToRooms(
