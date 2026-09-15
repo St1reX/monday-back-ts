@@ -34,6 +34,26 @@ export type WarehouseOrderItemResponse = {
     updatedAt: string;
 };
 
+export type WarehouseDepartmentProgressResponse = {
+    orderId: number;
+    orderName: string | null;
+    department: {
+        id: number;
+        slug: string;
+        name: string;
+    };
+    status: StatusResponse | null;
+    isReadyForWarehouse: boolean;
+    itemCount: number;
+    totalQuantity: number;
+    completedQuantity: number;
+};
+
+export type WarehouseLogisticsProgressResponse = {
+    total: number;
+    ready: number;
+};
+
 export type WarehouseOrderResponse = {
     id: number;
     orderNumber: string;
@@ -61,6 +81,9 @@ export type WarehouseOrderResponse = {
         packagesCount: number;
         departmentOrdersCount: number;
     };
+    departmentProgress: WarehouseDepartmentProgressResponse[];
+    palletProgress: WarehouseLogisticsProgressResponse;
+    packageProgress: WarehouseLogisticsProgressResponse;
     items?: WarehouseOrderItemResponse[];
     createdAt: string;
     updatedAt: string;

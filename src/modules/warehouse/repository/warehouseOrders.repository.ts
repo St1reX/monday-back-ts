@@ -53,6 +53,44 @@ const warehouseOrderInclude = {
         include: warehouseOrderItemInclude,
         orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
     },
+    departmentOrders: {
+        where: {
+            isArchived: false,
+        },
+        include: {
+            department: {
+                select: {
+                    id: true,
+                    slug: true,
+                    name: true,
+                },
+            },
+            workflowStatus: true,
+            items: {
+                include: {
+                    workflowStatus: true,
+                },
+            },
+        },
+    },
+    pallets: {
+        select: {
+            workflowStatus: {
+                select: {
+                    code: true,
+                },
+            },
+        },
+    },
+    packages: {
+        select: {
+            workflowStatus: {
+                select: {
+                    code: true,
+                },
+            },
+        },
+    },
     _count: {
         select: {
             pallets: true,

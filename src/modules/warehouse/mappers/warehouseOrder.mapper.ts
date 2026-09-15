@@ -1,7 +1,13 @@
 import {
     warehouseItemStatusCodes,
+    warehousePackageStatusCodes,
     warehouseOrderTypes,
 } from '../constants/warehouse.const.js';
+import {
+    getReadyItemStatusCode,
+    orderStatusCodes,
+} from '../../orders/constants/orders.const.js';
+import { palletStatusCodes } from '../../pallets/constants/pallets.const.js';
 import moment from '../../../shared/utils/formatDate.js';
 import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
 import type { WarehouseOrderWithDetails } from '../repository/warehouseOrders.repository.js';
@@ -9,6 +15,42 @@ import type {
     WarehouseOrderItemResponse,
     WarehouseOrderResponse,
 } from '../types/warehouseOrders.response.types.js';
+
+function toDepartmentProgress(
+    order: WarehouseOrderWithDetails,
+) {
+    return order.departmentOrders.map((departmentOrder) => {
+        const totalQuantity = departmentOrder.items.reduce(
+            (sum, item) => sum + item.quantity,
+            0,
+        );
+        const completedQuantity = departmentOrder.items
+            .filter((item) => {
+                const status = item.workflowStatus;
+
+                return Boolean(
+                    status &&
+                    (status.isTerminal ||
+                        status.code === getReadyItemStatusCode(departmentOrder.department.slug)),
+                );
+            })
+            .reduce((sum, item) => sum + item.quantity, 0);
+
+        return {
+            orderId: departmentOrder.id,
+            orderName: departmentOrder.name,
+            department: departmentOrder.department,
+            status: departmentOrder.workflowStatus
+                ? toStatusResponse(departmentOrder.workflowStatus)
+                : null,
+            isReadyForWarehouse:
+                departmentOrder.workflowStatus?.code === orderStatusCodes.sentToWarehouse,
+            itemCount: departmentOrder.items.length,
+            totalQuantity,
+            completedQuantity,
+        };
+    });
+}
 
 export function toWarehouseOrderResponse(
     order: WarehouseOrderWithDetails,
@@ -76,6 +118,23 @@ export function toWarehouseOrderResponse(
             palletsCount: order._count.pallets,
             packagesCount: order._count.packages,
             departmentOrdersCount: order._count.departmentOrders,
+        },
+        departmentProgress: toDepartmentProgress(order),
+        palletProgress: {
+            total: order.pallets.length,
+            ready: order.pallets.filter(
+                (pallet) =>
+                    pallet.workflowStatus.code ===
+                    palletStatusCodes.deliveredByDriver,
+            ).length,
+        },
+        packageProgress: {
+            total: order.packages.length,
+            ready: order.packages.filter(
+                (warehousePackage) =>
+                    warehousePackage.workflowStatus.code ===
+                    warehousePackageStatusCodes.ready,
+            ).length,
         },
         ...(includeItems
             ? { items: order.items.map(toWarehouseOrderItemResponse) }
