@@ -1,6 +1,6 @@
 import { socketClient } from '../../../sockets/socketClientInstance.js';
 import {
-    orderDetailsDepartmentSocketPage,
+    orderDetailsSocketPage,
     orderSocketPages,
     ordersMenuSocketPage,
 } from './orderSocketPages.js';
@@ -17,14 +17,16 @@ export function broadcastOrderMetadataUpdated(
     departmentSlug: string,
     orderId: number,
     updatedBy: number,
+    sourceClientId?: string,
 ): void {
     socketClient?.broadcastToPage(
         ordersMenuSocketPage(departmentSlug),
         'orders_order_metadata_updated',
         { orderId, updatedBy },
+        { excludeClientId: sourceClientId },
     );
     socketClient?.broadcastToView(
-        orderDetailsDepartmentSocketPage(departmentSlug),
+        orderDetailsSocketPage,
         String(orderId),
         'orders_order_metadata_updated',
         { orderId, updatedBy },

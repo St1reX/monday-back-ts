@@ -76,7 +76,10 @@ export class OrderChatService {
         });
         const response = toChatOrderMessageResponse(message, user.id);
 
-        broadcastOrderMessage(response);
+        broadcastOrderMessage(
+            response,
+            (await chatRepository.findStandardOrderDepartmentSlug(orderId)) ?? undefined,
+        );
 
         return response;
     }
@@ -85,13 +88,13 @@ export class OrderChatService {
         await chatRepository.markOrderRead(orderId, user.id);
     }
 
-    notifyTyping(orderId: string, user: AppUser): void {
+    async notifyTyping(orderId: string, user: AppUser): Promise<void> {
         broadcastOrderTyping({
             orderId,
             userId: user.id,
             username: user.username,
             userAvatar: user.avatar,
-        });
+        }, (await chatRepository.findStandardOrderDepartmentSlug(orderId)) ?? undefined);
     }
 
     async deleteMessage(
@@ -108,7 +111,10 @@ export class OrderChatService {
         });
         const response = toChatOrderMessageResponse(deletedMessage, user.id);
 
-        broadcastOrderMessageDeleted(response);
+        broadcastOrderMessageDeleted(
+            response,
+            (await chatRepository.findStandardOrderDepartmentSlug(orderId)) ?? undefined,
+        );
 
         return response;
     }

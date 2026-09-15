@@ -83,7 +83,7 @@ export class OrderChatController {
     async notifyTyping(req: Request, res: Response, next: NextFunction): Promise<void> {
         try {
             const params = orderChatParamsSchema.parse(req.params);
-            orderChatService.notifyTyping(params.orderId, req.session.user!);
+            await orderChatService.notifyTyping(params.orderId, req.session.user!);
 
             res.sendStatus(204);
         } catch (error) {

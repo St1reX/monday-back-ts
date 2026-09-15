@@ -103,7 +103,12 @@ export class OrdersService {
         return toOrderResponse(order);
     }
 
-    async patchOrderFromMenu(id: number, input: PatchOrderMenuRequest, user: AppUser): Promise<OrderResponse> {
+    async patchOrderFromMenu(
+        id: number,
+        input: PatchOrderMenuRequest,
+        user: AppUser,
+        sourceClientId?: string,
+    ): Promise<OrderResponse> {
         const currentOrder = await this.ensureOrderExists(id);
         this.ensureOrderMutable(currentOrder);
 
@@ -118,7 +123,7 @@ export class OrdersService {
             notes: input.notes,
         });
 
-        broadcastOrderMetadataUpdated(order.department.slug, order.id, user.id);
+        broadcastOrderMetadataUpdated(order.department.slug, order.id, user.id, sourceClientId);
 
         return toOrderResponse(order);
     }

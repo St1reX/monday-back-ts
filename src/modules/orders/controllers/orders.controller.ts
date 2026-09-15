@@ -86,7 +86,12 @@ export class OrdersController {
         try {
             const params = orderIdSchema.parse(req.params);
             const input = patchOrderMenuSchema.parse(req.body);
-            const order = await ordersService.patchOrderFromMenu(params.id, input, req.session.user!);
+            const order = await ordersService.patchOrderFromMenu(
+                params.id,
+                input,
+                req.session.user!,
+                req.header('x-client-id') || undefined,
+            );
 
             res.json(order);
         } catch (error) {

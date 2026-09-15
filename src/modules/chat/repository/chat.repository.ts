@@ -423,6 +423,25 @@ export class ChatRepository {
         });
     }
 
+    async findStandardOrderDepartmentSlug(orderId: string): Promise<string | null> {
+        const id = Number(orderId);
+        if (!Number.isSafeInteger(id) || id <= 0) return null;
+
+        const order = await prisma.order.findFirst({
+            where: {
+                id,
+                type: 'standard',
+            },
+            select: {
+                department: {
+                    select: { slug: true },
+                },
+            },
+        });
+
+        return order?.department.slug || null;
+    }
+
     async findOrderMessages(input: {
         orderId: string;
         limit: number;

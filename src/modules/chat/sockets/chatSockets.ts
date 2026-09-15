@@ -1,6 +1,6 @@
 import { socketClient } from '../../../sockets/socketClientInstance.js';
 import { userRoom } from '../../../sockets/socketRooms.js';
-import { orderChatRefreshPages } from './chatSocketPages.js';
+import { orderChatRefreshPages, orderChatSocketPage } from './chatSocketPages.js';
 import type {
     ChatGroupMessageResponse,
     ChatGroupResponse,
@@ -45,14 +45,38 @@ export function broadcastGroupMessage(message: ChatGroupMessageResponse, memberI
     socketClient?.broadcastToRooms(memberIds.map(userRoom), 'chat_group_message_created', message);
 }
 
-export function broadcastOrderMessage(message: ChatOrderMessageResponse): void {
+export function broadcastOrderMessage(message: ChatOrderMessageResponse, departmentSlug?: string): void {
     socketClient?.broadcastToPages(orderChatRefreshPages, 'chat_order_message_created', message);
+    if (departmentSlug) {
+        socketClient?.broadcastToPage(
+            orderChatSocketPage(departmentSlug),
+            'chat_order_message_created',
+            message,
+        );
+    }
 }
 
-export function broadcastOrderMessageDeleted(message: ChatOrderMessageResponse): void {
+export function broadcastOrderMessageDeleted(
+    message: ChatOrderMessageResponse,
+    departmentSlug?: string,
+): void {
     socketClient?.broadcastToPages(orderChatRefreshPages, 'chat_order_message_deleted', message);
+    if (departmentSlug) {
+        socketClient?.broadcastToPage(
+            orderChatSocketPage(departmentSlug),
+            'chat_order_message_deleted',
+            message,
+        );
+    }
 }
 
-export function broadcastOrderTyping(typing: ChatOrderTypingResponse): void {
+export function broadcastOrderTyping(typing: ChatOrderTypingResponse, departmentSlug?: string): void {
     socketClient?.broadcastToPages(orderChatRefreshPages, 'chat_order_typing_started', typing);
+    if (departmentSlug) {
+        socketClient?.broadcastToPage(
+            orderChatSocketPage(departmentSlug),
+            'chat_order_typing_started',
+            typing,
+        );
+    }
 }
