@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { WarehousePalletsController } from '../../pallets/controllers/warehousePallets.controller.js';
 import { WarehouseOrdersController } from '../controllers/warehouseOrders.controller.js';
+import { warehouseOrderImportUpload } from '../uploads/warehouseOrderImport.upload.js';
 import { canReadWarehouse, canWriteWarehouse } from './warehouseAccess.js';
 
 const warehouseOrdersRouter = Router();
@@ -10,6 +11,18 @@ const warehousePalletsController = new WarehousePalletsController();
 warehouseOrdersRouter.get('/', canReadWarehouse, warehouseOrdersController.getOrders);
 warehouseOrdersRouter.get('/statuses', canReadWarehouse, warehouseOrdersController.getOrderStatuses);
 warehouseOrdersRouter.get('/item-statuses', canReadWarehouse, warehouseOrdersController.getItemStatuses);
+warehouseOrdersRouter.post(
+    '/import/validate',
+    canWriteWarehouse,
+    warehouseOrderImportUpload.single('file'),
+    warehouseOrdersController.validateImport,
+);
+warehouseOrdersRouter.post(
+    '/import',
+    canWriteWarehouse,
+    warehouseOrderImportUpload.single('file'),
+    warehouseOrdersController.createOrderFromImport,
+);
 warehouseOrdersRouter.post('/:id/pallets/transport-weights', canWriteWarehouse, warehousePalletsController.finalizePalletsTransport);
 warehouseOrdersRouter.post(
     '/:id/no-pallets/transport-pallets',

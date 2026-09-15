@@ -1,4 +1,4 @@
-import type { Prisma, Product, WorkflowStatus } from '@prisma/client';
+import type { Department, Prisma, Product, WorkflowStatus } from '@prisma/client';
 import { prisma } from '../../../config/prisma.js';
 import {
     warehouseItemStatusScope,
@@ -107,6 +107,10 @@ export type WarehouseOrderWithDetails = Prisma.WarehouseOrderGetPayload<{
 }>;
 
 export type WarehouseOrderProduct = Pick<Product, 'id' | 'skuCode' | 'model'>;
+
+export type WarehouseImportProduct = WarehouseOrderProduct & {
+    department: Pick<Department, 'id' | 'slug' | 'name' | 'shortcut'>;
+};
 
 export class WarehouseOrdersRepository {
     async findOrders(query: GetWarehouseOrdersQuery): Promise<WarehouseOrderWithDetails[]> {
@@ -217,6 +221,100 @@ export class WarehouseOrdersRepository {
                 skuCode: true,
                 model: true,
             },
+        });
+    }
+
+    async findProductsBySkuCodes(skuCodes: string[]): Promise<WarehouseImportProduct[]> {
+        if (!skuCodes.length) return [];
+
+        return prisma.product.findMany({
+            where: { skuCode: { in: skuCodes, mode: 'insensitive' } },
+            select: {
+                id: true,
+                skuCode: true,
+                model: true,
+                department: {
+                    select: { id: true, slug: true, name: true, shortcut: true },
+                },
+            },
+        });
+    }
+
+    async findActiveDepartments() {
+        return prisma.department.findMany({
+            where: { active: 1 },
+            select: { id: true, slug: true, name: true, shortcut: true },
+        });
+    }
+
+    async findContractorById(id: number) {
+        return prisma.orderContractor.findFirst({
+            where: { id, active: true },
+            select: { id: true, name: true },
+        });
+    }
+
+    async createImportedOrder(input: {
+        company: string;
+        orderNumber: string;
+        orderType: CreateWarehouseOrderRequest['orderType'];
+        dateTo: Date | null;
+        noPallets: boolean;
+        invertedPacking: boolean;
+        createdBy: number | null;
+        orderStatusId: number;
+        itemStatusId: number;
+        items: Array<{
+            skuCode: string;
+            quantity: number;
+            sortOrder: number;
+            productId: number | null;
+            productDefinition: { departmentId: number; model: string } | null;
+        }>;
+    }): Promise<WarehouseOrderWithDetails> {
+        return prisma.$transaction(async (transaction) => {
+            const createdProductIds = new Map<string, number>();
+
+            for (const item of input.items) {
+                if (item.productId || !item.productDefinition) continue;
+
+                const product = await transaction.product.create({
+                    data: {
+                        skuCode: item.skuCode,
+                        departmentId: item.productDefinition.departmentId,
+                        model: item.productDefinition.model,
+                    },
+                    select: { id: true },
+                });
+                createdProductIds.set(item.skuCode, product.id);
+            }
+
+            const order = await transaction.warehouseOrder.create({
+                data: {
+                    orderNumber: input.orderNumber,
+                    company: input.company,
+                    orderType: input.orderType,
+                    dateTo: input.orderType === 'SMALL' ? null : input.dateTo,
+                    noPallets: input.noPallets,
+                    invertedPacking: input.invertedPacking,
+                    createdBy: input.createdBy,
+                    statusId: input.orderStatusId,
+                    items: {
+                        create: input.items.map((item) => ({
+                            productId: item.productId ?? createdProductIds.get(item.skuCode)!,
+                            quantity: item.quantity,
+                            statusId: input.itemStatusId,
+                            sortOrder: item.sortOrder,
+                        })),
+                    },
+                },
+                select: { id: true },
+            });
+
+            return transaction.warehouseOrder.findUniqueOrThrow({
+                where: { id: order.id },
+                include: warehouseOrderInclude,
+            });
         });
     }
 

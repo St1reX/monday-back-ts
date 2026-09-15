@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
     nonEmptyStringSchema,
+    nonNegativeIntSchema,
     nullableDateSchema,
     positiveIntSchema,
     requestBooleanSchema,
@@ -38,3 +39,31 @@ export const createWarehouseOrderSchema = z.object({
 export const patchWarehouseOrderStatusSchema = z.object({
     status: nonEmptyStringSchema,
 });
+
+export const warehouseOrderImportMappingSchema = z.object({
+    sheetIndex: nonNegativeIntSchema,
+    dataStartRow: nonNegativeIntSchema,
+    skuColumn: nonNegativeIntSchema,
+    quantityColumn: nonNegativeIntSchema,
+    departmentColumn: nonNegativeIntSchema.nullable(),
+    modelColumn: nonNegativeIntSchema.nullable(),
+});
+
+export const warehouseOrderImportSchema = z.object({
+    contractorId: positiveIntSchema,
+    orderType: z.enum([warehouseOrderTypes.bulk, warehouseOrderTypes.small]),
+    dateTo: z.string().date().nullable(),
+    noPallets: requestBooleanSchema.optional().default(false),
+    invertedPacking: requestBooleanSchema.optional().default(false),
+    mapping: warehouseOrderImportMappingSchema,
+});
+
+export const warehouseOrderImportFormDataSchema = z.preprocess((value) => {
+    if (typeof value !== 'string') return value;
+
+    try {
+        return JSON.parse(value);
+    } catch {
+        return value;
+    }
+}, warehouseOrderImportSchema);

@@ -1,6 +1,5 @@
 import type { WorkflowStatus } from '@prisma/client';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
-import moment from '../../../shared/utils/formatDate.js';
 import type { AppUser } from '../../../types/appUser.types.js';
 import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
 import type { StatusResponse } from '../../statuses/types/statuses.response.types.js';
@@ -14,6 +13,7 @@ import {
     type WarehouseOrderProduct,
     type WarehouseOrderWithDetails,
 } from '../repository/warehouseOrders.repository.js';
+import { WarehouseOrderImportService } from './warehouseOrderImport.service.js';
 import {
     broadcastWarehouseOrderArchived,
     broadcastWarehouseOrderCreated,
@@ -24,10 +24,15 @@ import type {
     CreateWarehouseOrderRequest,
     GetWarehouseOrdersQuery,
     PatchWarehouseOrderStatusRequest,
+    WarehouseOrderImportRequest,
 } from '../types/warehouseOrders.request.types.js';
 import type { WarehouseOrderResponse } from '../types/warehouseOrders.response.types.js';
+import type { WarehouseOrderImportValidationResponse } from '../types/warehouseOrderImport.types.js';
 
 const warehouseOrdersRepository = new WarehouseOrdersRepository();
+const warehouseOrderImportService = new WarehouseOrderImportService(
+    warehouseOrdersRepository,
+);
 
 export class WarehouseOrdersService {
     async getOrders(
@@ -70,7 +75,8 @@ export class WarehouseOrdersService {
         );
         const products = await this.resolveProducts(input);
         const orderNumber =
-            input.orderNumber || (await this.createOrderNumber(input.company));
+            input.orderNumber ||
+            (await warehouseOrderImportService.createOrderNumber(input.company));
 
         if (await warehouseOrdersRepository.orderNumberExists(orderNumber)) {
             throw new AppError(
@@ -87,6 +93,37 @@ export class WarehouseOrdersService {
             itemStatusId: itemStatus.id,
             createdBy: user?.id ?? null,
             products,
+        });
+
+        broadcastWarehouseOrderCreated(order.id, user?.id ?? null);
+
+        return toWarehouseOrderResponse(order, true);
+    }
+
+    async validateImport(
+        input: WarehouseOrderImportRequest,
+        filePath: string,
+    ): Promise<WarehouseOrderImportValidationResponse> {
+        return warehouseOrderImportService.validate(input, filePath);
+    }
+
+    async createOrderFromImport(
+        input: WarehouseOrderImportRequest,
+        filePath: string,
+        user: AppUser | null,
+    ): Promise<WarehouseOrderResponse> {
+        const orderStatus = await this.ensureOrderStatusExists(
+            warehouseOrderStatusCodes.new,
+        );
+        const itemStatus = await this.ensureItemStatusExists(
+            warehouseItemStatusCodes.notCollected,
+        );
+        const order = await warehouseOrderImportService.create({
+            request: input,
+            filePath,
+            createdBy: user?.id ?? null,
+            orderStatusId: orderStatus.id,
+            itemStatusId: itemStatus.id,
         });
 
         broadcastWarehouseOrderCreated(order.id, user?.id ?? null);
@@ -231,17 +268,4 @@ export class WarehouseOrdersService {
         return products;
     }
 
-    private async createOrderNumber(company: string): Promise<string> {
-        const count =
-            await warehouseOrdersRepository.countOrdersByCompany(company);
-        const suffix = String(count + 1).padStart(3, '0');
-        const date = moment.utc().format('YYYYMMDD');
-        const companySlug = company
-            .trim()
-            .replace(/\s+/g, '-')
-            .replace(/[^a-zA-Z0-9-]/g, '')
-            .toUpperCase();
-
-        return `${companySlug}-${date}-${suffix}`;
-    }
 }
