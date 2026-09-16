@@ -13,5 +13,7 @@ warehousePalletsRouter.patch('/:palletId', canWriteWarehouse, warehousePalletsCo
 warehousePalletsRouter.delete('/:palletId', canWriteWarehouse, warehousePalletsController.deletePallet);
 warehousePalletsRouter.post('/:palletId/items', canWriteWarehouse, warehousePalletsController.addItem);
 warehousePalletsRouter.delete('/:palletId/items/:itemId', canWriteWarehouse, warehousePalletsController.removeItem);
+warehousePalletsRouter.post('/:palletId/assignments', canWriteWarehouse, warehousePalletsController.assignPalletToDepartmentOrder);
+warehousePalletsRouter.delete('/:palletId/assignments/:departmentOrderId', canWriteWarehouse, warehousePalletsController.removePalletDepartmentOrderAssignment);
 
 export default warehousePalletsRouter;

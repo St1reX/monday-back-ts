@@ -36,6 +36,14 @@ export const warehousePalletItemParamsSchema = warehouseOrderPalletIdSchema.exte
     itemId: positiveIntSchema,
 });
 
+export const warehousePalletAssignmentParamsSchema = warehouseOrderPalletIdSchema.extend({
+    departmentOrderId: positiveIntSchema,
+});
+
+export const assignWarehousePalletSchema = z.object({
+    departmentOrderId: positiveIntSchema,
+});
+
 export const createPalletSchema = z.object({
     name: nonEmptyStringSchema,
     type: z.enum([PalletType.EuPaleta, PalletType.Skrzynia]).nullable().optional(),

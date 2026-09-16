@@ -177,7 +177,10 @@ export class PalletsRepository {
         });
         const availableItems = await this.findWarehouseItems(orderId);
 
-        return pallets.map((pallet) => ({ ...pallet, availableItems }));
+        return pallets.map((pallet) => ({
+            ...pallet,
+            availableItems: availableItems.filter((item) => item.palletId !== pallet.id),
+        }));
     }
 
     async findPalletForOrder(order: OrderPalletContext, palletId: number): Promise<PalletWithDetails | null> {
@@ -234,7 +237,25 @@ export class PalletsRepository {
 
         if (!pallet) return null;
 
-        return { ...pallet, availableItems: await this.findWarehouseItems(orderId) };
+        const availableItems = await this.findWarehouseItems(orderId);
+
+        return {
+            ...pallet,
+            availableItems: availableItems.filter((item) => item.palletId !== pallet.id),
+        };
+    }
+
+    async warehouseOrderHasDepartmentOrder(orderId: number, departmentOrderId: number): Promise<boolean> {
+        const departmentOrder = await prisma.order.findFirst({
+            where: {
+                id: departmentOrderId,
+                sourceWarehouseOrderId: orderId,
+                isArchived: false,
+            },
+            select: { id: true },
+        });
+
+        return Boolean(departmentOrder);
     }
 
     async findPalletByNameForOrder(order: OrderPalletContext, name: string): Promise<{ id: number } | null> {

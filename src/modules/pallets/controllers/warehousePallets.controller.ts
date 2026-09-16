@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 import {
     addWarehousePalletItemSchema,
+    assignWarehousePalletSchema,
     createPalletSchema,
     finalizeWarehouseNoPalletsTransportSchema,
     finalizeWarehousePalletsTransportSchema,
@@ -9,6 +10,7 @@ import {
     warehouseOrderPalletIdSchema,
     warehouseOrderPalletsOrderIdSchema,
     warehousePalletItemParamsSchema,
+    warehousePalletAssignmentParamsSchema,
 } from '../schemas/pallets.schema.js';
 import { WarehousePalletsService } from '../services/warehousePallets.service.js';
 import type { DeletePalletResponse, PalletItemResponse, PalletResponse } from '../types/pallets.response.types.js';
@@ -103,6 +105,39 @@ export class WarehousePalletsController {
             const item = await warehousePalletsService.removeItem(params.id, params.palletId, params.itemId, req.session.user ?? null);
 
             res.json(item);
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async assignPalletToDepartmentOrder(req: Request, res: Response<PalletResponse>, next: NextFunction): Promise<void> {
+        try {
+            const params = warehouseOrderPalletIdSchema.parse(req.params);
+            const input = assignWarehousePalletSchema.parse(req.body);
+            const pallet = await warehousePalletsService.assignPalletToDepartmentOrder(
+                params.id,
+                params.palletId,
+                input.departmentOrderId,
+                req.session.user ?? null,
+            );
+
+            res.json(pallet);
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async removePalletDepartmentOrderAssignment(req: Request, res: Response<PalletResponse>, next: NextFunction): Promise<void> {
+        try {
+            const params = warehousePalletAssignmentParamsSchema.parse(req.params);
+            const pallet = await warehousePalletsService.removePalletDepartmentOrderAssignment(
+                params.id,
+                params.palletId,
+                params.departmentOrderId,
+                req.session.user ?? null,
+            );
+
+            res.json(pallet);
         } catch (error) {
             next(error);
         }

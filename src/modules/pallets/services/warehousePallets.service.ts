@@ -158,6 +158,58 @@ export class WarehousePalletsService {
         return toPalletItemResponse(updatedItem, palletItemSourceTypes.warehouse);
     }
 
+    async assignPalletToDepartmentOrder(
+        orderId: number,
+        palletId: number,
+        departmentOrderId: number,
+        user: AppUser | null,
+    ): Promise<PalletResponse> {
+        const pallet = await this.ensurePalletExists(orderId, palletId);
+        this.ensurePalletUnlocked(pallet.workflowStatus);
+
+        if (!user) {
+            throw new AppError(ErrorNames.UNAUTHORIZED, 401, 'Wymagane jest zalogowanie użytkownika.');
+        }
+
+        const belongsToWarehouseOrder = await palletsRepository.warehouseOrderHasDepartmentOrder(
+            orderId,
+            departmentOrderId,
+        );
+        if (!belongsToWarehouseOrder) {
+            throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Nie znaleziono zamówienia działowego tego zamówienia magazynowego.');
+        }
+
+        await palletsRepository.assignPalletToOrder(departmentOrderId, palletId, user.id);
+        const updatedPallet = await this.ensurePalletExists(orderId, palletId);
+        broadcastWarehousePalletChanged(orderId, user.id);
+
+        return toPalletResponse(updatedPallet);
+    }
+
+    async removePalletDepartmentOrderAssignment(
+        orderId: number,
+        palletId: number,
+        departmentOrderId: number,
+        user: AppUser | null,
+    ): Promise<PalletResponse> {
+        const pallet = await this.ensurePalletExists(orderId, palletId);
+        this.ensurePalletUnlocked(pallet.workflowStatus);
+
+        const belongsToWarehouseOrder = await palletsRepository.warehouseOrderHasDepartmentOrder(
+            orderId,
+            departmentOrderId,
+        );
+        if (!belongsToWarehouseOrder) {
+            throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Nie znaleziono zamówienia działowego tego zamówienia magazynowego.');
+        }
+
+        await palletsRepository.unassignOrderPallet(departmentOrderId, palletId);
+        const updatedPallet = await this.ensurePalletExists(orderId, palletId);
+        broadcastWarehousePalletChanged(orderId, user?.id ?? null);
+
+        return toPalletResponse(updatedPallet);
+    }
+
     async finalizePalletsTransport(
         orderId: number,
         input: FinalizeWarehousePalletsTransportRequest,
