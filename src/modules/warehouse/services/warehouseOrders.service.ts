@@ -281,6 +281,15 @@ export class WarehouseOrdersService {
             broadcastWarehouseOrderUpdated(id, user?.id ?? null);
             return toWarehouseOrderResponse(updatedOrder, true);
         }
+        if (input.pallets.length === 0) {
+            throw new AppError(
+                ErrorNames.VALIDATION_ERROR,
+                422,
+                order.noPallets
+                    ? 'Dodaj co najmniej jedną deklarację wagi palety.'
+                    : 'Uzupełnij ręczne wagi wszystkich palet.',
+            );
+        }
         return order.noPallets
             ? warehousePalletsService.finalizeNoPalletsTransport(id, { pallets: input.pallets.map(({ manualWeightKg }) => ({ manualWeightKg })) }, user)
             : warehousePalletsService.finalizePalletsTransport(id, { pallets: input.pallets }, user);

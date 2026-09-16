@@ -7,7 +7,6 @@ const warehouseItemsController = new WarehouseItemsController();
 
 warehouseItemsRouter.post('/:itemId/collect', canWriteWarehouse, warehouseItemsController.collectItem);
 warehouseItemsRouter.post('/:itemId/uncollect', canWriteWarehouse, warehouseItemsController.uncollectItem);
-warehouseItemsRouter.post('/:itemId/report-problem', canWriteWarehouse, warehouseItemsController.reportProblem);
 warehouseItemsRouter.delete('/:itemId/error', canWriteWarehouse, warehouseItemsController.deleteErrorItem);
 warehouseItemsRouter.post('/:itemId/send-to-department', canWriteWarehouse, warehouseItemsController.sendErrorItemToDepartment);
 warehouseItemsRouter.post(

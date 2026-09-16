@@ -7,7 +7,7 @@ import {
 } from '@prisma/client';
 import { prisma } from '../../../config/prisma.js';
 import moment from '../../../shared/utils/formatDate.js';
-import { warehouseItemStatusScope } from '../../orders/constants/orders.const.js';
+import { warehouseItemStatusScope } from '../../warehouse/constants/warehouse.const.js';
 import {
     shortageSourceCodes,
     shortageStatusCodes,

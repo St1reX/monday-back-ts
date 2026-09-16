@@ -2,8 +2,8 @@ import type { OrderContractor, Prisma, WorkflowStatus } from '@prisma/client';
 import { prisma } from '../../../config/prisma.js';
 import {
     orderStatusScope,
-    warehouseItemStatusScope,
 } from '../constants/orders.const.js';
+import { warehouseItemStatusScope } from '../../warehouse/constants/warehouse.const.js';
 import type {
     CreateOrderRequest,
     GetOrdersQuery,
@@ -47,6 +47,11 @@ const orderReadyInclude = {
                 },
             },
             workflowStatus: true,
+            sourceWarehouseOrderItem: {
+                select: {
+                    warehouseOrderId: true,
+                },
+            },
         },
         orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
     },

@@ -11,14 +11,6 @@ export const warehouseOrderStatusCodes = {
     shipped: 'SHIPPED',
 } as const;
 
-export const warehouseOrderTransitionActions = {
-    sendToCollection: 'send-to-collection',
-    startCollection: 'start-collection',
-    finishCollection: 'finish-collection',
-    markReadyForTransport: 'mark-ready-for-transport',
-    ship: 'ship',
-} as const;
-
 export const warehouseItemStatusCodes = {
     notCollected: 'NOT_COLLECTED',
     collected: 'COLLECTED',

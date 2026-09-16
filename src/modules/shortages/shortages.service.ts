@@ -1,7 +1,7 @@
 import type { WorkflowStatus } from '@prisma/client';
 import { AppError, ErrorNames } from '../../errors/errors.js';
 import type { AppUser } from '../../types/appUser.types.js';
-import { warehouseItemStatusCodes } from '../orders/constants/orders.const.js';
+import { warehouseItemStatusCodes } from '../warehouse/constants/warehouse.const.js';
 import { toStatusResponse } from '../statuses/mappers/status.mapper.js';
 import type { StatusResponse } from '../statuses/types/statuses.response.types.js';
 import {

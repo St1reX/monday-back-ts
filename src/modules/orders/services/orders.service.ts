@@ -11,8 +11,8 @@ import { modules } from '../../../shared/constants/modules.js';
 import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
 import {
     orderStatusCodes,
-    warehouseItemStatusCodes,
 } from '../constants/orders.const.js';
+import { warehouseItemStatusCodes } from '../../warehouse/constants/warehouse.const.js';
 import {
     toOrderContractorResponse,
     toOrderResponse,
@@ -26,6 +26,7 @@ import {
     broadcastOrderReadyForWarehouse,
     broadcastOrderUpdated,
 } from '../sockets/orderSockets.js';
+import { broadcastWarehouseOrderUpdated } from '../../warehouse/sockets/warehouseOrderSockets.js';
 import type {
     CreateOrderRequest,
     GetOrdersQuery,
@@ -169,6 +170,15 @@ export class OrdersService {
             orderStatusId: readyOrderStatus.id,
             warehouseItemStatusId: warehouseReadyStatus?.id || null,
             sourceWarehouseOrderItemIds,
+        });
+
+        const sourceWarehouseOrderIds = new Set(
+            order.items
+                .map((item) => item.sourceWarehouseOrderItem?.warehouseOrderId)
+                .filter((orderId): orderId is number => Number.isInteger(orderId)),
+        );
+        sourceWarehouseOrderIds.forEach((warehouseOrderId) => {
+            broadcastWarehouseOrderUpdated(warehouseOrderId, user.id);
         });
 
         broadcastOrderReadyForWarehouse(order.id, user.id);

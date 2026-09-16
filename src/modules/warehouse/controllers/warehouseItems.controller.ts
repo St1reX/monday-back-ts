@@ -2,7 +2,6 @@ import type { NextFunction, Request, Response } from 'express';
 import {
     addWarehouseErrorItemToPalletSchema,
     collectWarehouseItemSchema,
-    reportWarehouseItemProblemSchema,
     sendWarehouseErrorItemToDepartmentSchema,
     warehouseItemParamsSchema,
 } from '../schemas/warehouseItems.schema.js';
@@ -36,15 +35,6 @@ export class WarehouseItemsController {
         try {
             const params = warehouseItemParamsSchema.parse(req.params);
             const item = await warehouseItemsService.uncollectItem(params.id, params.itemId, req.session.user?.id ?? null);
-            res.json(item);
-        } catch (error) { next(error); }
-    }
-
-    async reportProblem(req: Request, res: Response<WarehouseOrderItemResponse>, next: NextFunction): Promise<void> {
-        try {
-            const params = warehouseItemParamsSchema.parse(req.params);
-            const input = reportWarehouseItemProblemSchema.parse(req.body);
-            const item = await warehouseItemsService.reportProblem(params.id, params.itemId, input, req.session.user?.id ?? null);
             res.json(item);
         } catch (error) { next(error); }
     }

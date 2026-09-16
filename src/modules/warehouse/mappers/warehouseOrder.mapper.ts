@@ -3,10 +3,7 @@ import {
     warehousePackageStatusCodes,
     warehouseOrderTypes,
 } from '../constants/warehouse.const.js';
-import {
-    getReadyItemStatusCode,
-    orderStatusCodes,
-} from '../../orders/constants/orders.const.js';
+import { orderStatusCodes } from '../../orders/constants/orders.const.js';
 import { palletStatusCodes } from '../../pallets/constants/pallets.const.js';
 import moment from '../../../shared/utils/formatDate.js';
 import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
@@ -26,13 +23,8 @@ function toDepartmentProgress(
         );
         const completedQuantity = departmentOrder.items
             .filter((item) => {
-                const status = item.workflowStatus;
-
-                return Boolean(
-                    status &&
-                    (status.isTerminal ||
-                        status.code === getReadyItemStatusCode(departmentOrder.department.slug)),
-                );
+                return item.sourceWarehouseOrderItem?.workflowStatus.code ===
+                    warehouseItemStatusCodes.productionReady;
             })
             .reduce((sum, item) => sum + item.quantity, 0);
 

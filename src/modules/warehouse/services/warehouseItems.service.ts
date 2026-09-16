@@ -14,7 +14,6 @@ import {
 import type {
     AddWarehouseErrorItemToPalletRequest,
     CollectWarehouseItemRequest,
-    ReportWarehouseItemProblemRequest,
     SendWarehouseErrorItemToDepartmentRequest,
 } from '../types/warehouseItems.request.types.js';
 import type {
@@ -75,24 +74,17 @@ export class WarehouseItemsService {
         return toWarehouseOrderItemResponse(updatedItem);
     }
 
-    async reportProblem(orderId: number, itemId: number, input: ReportWarehouseItemProblemRequest, userId: number | null): Promise<WarehouseOrderItemResponse> {
-        const item = await this.ensureItemExists(orderId, itemId);
-        this.ensureCollectionInProgress(item);
-        if (![warehouseItemStatusCodes.notCollected, warehouseItemStatusCodes.collected].includes(item.workflowStatus.code as never)) {
-            throw new AppError(ErrorNames.CONFLICT, 409, 'Problem można zgłosić wyłącznie podczas zbierania.');
-        }
-        const status = await this.ensureStatusExists(warehouseItemStatusCodes.error);
-        const updatedItem = await warehouseItemsRepository.updateItemStatus({ item, statusId: status.id, statusCode: status.code, errorReason: input.errorReason });
-        broadcastWarehouseOrderUpdated(orderId, userId);
-        return toWarehouseOrderItemResponse(updatedItem);
-    }
-
     async deleteErrorItem(
         orderId: number,
         itemId: number,
         userId: number | null,
     ): Promise<DeleteWarehouseErrorItemResponse> {
         const item = await this.ensureErrorItemExists(orderId, itemId);
+        this.ensureWarehouseOrderStatus(
+            item.warehouseOrder.workflowStatus.code,
+            ['IN_PRODUCTION_SHORTAGES'],
+            'Pozycję można wysłać do działu wyłącznie podczas realizacji braków na produkcji.',
+        );
         const deletedItem = await warehouseItemsRepository.deleteErrorItem(item);
 
         broadcastWarehouseOrderUpdated(orderId, userId);
@@ -110,6 +102,11 @@ export class WarehouseItemsService {
         userId: number | null,
     ): Promise<SendWarehouseErrorItemToDepartmentResponse> {
         const item = await this.ensureErrorItemExists(orderId, itemId);
+        this.ensureWarehouseOrderStatus(
+            item.warehouseOrder.workflowStatus.code,
+            ['COLLECTING', 'IN_PRODUCTION_SHORTAGES'],
+            'Pozycję można dodać do palety tylko podczas zbierania albo realizacji braków na produkcji.',
+        );
         const departmentStatus = await this.ensureDepartmentOrderStatusExists(orderStatusCodes.active);
         const laserStatus = await this.ensureLaserStatusExists(laserStatusCodes.waiting);
         const inProductionStatus = await this.ensureStatusExists(warehouseItemStatusCodes.inProduction);
@@ -178,6 +175,16 @@ export class WarehouseItemsService {
     private ensureCollectionInProgress(item: WarehouseItemWithDetails): void {
         if (item.warehouseOrder.workflowStatus.code === 'COLLECTING') return;
         throw new AppError(ErrorNames.CONFLICT, 409, 'Pozycje można zbierać lub oznaczać jako niezebrane wyłącznie podczas zbierania zamówienia.');
+    }
+
+    private ensureWarehouseOrderStatus(
+        currentStatus: string,
+        allowedStatuses: string[],
+        message: string,
+    ): void {
+        if (allowedStatuses.includes(currentStatus)) return;
+
+        throw new AppError(ErrorNames.CONFLICT, 409, message);
     }
 
     private async ensureErrorItemExists(orderId: number, itemId: number): Promise<ErrorWarehouseItemWithDetails> {

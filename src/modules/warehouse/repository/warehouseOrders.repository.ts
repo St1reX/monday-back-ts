@@ -1,5 +1,6 @@
 import type { Department, Prisma, Product, WorkflowStatus } from '@prisma/client';
 import { prisma } from '../../../config/prisma.js';
+import { AppError, ErrorNames } from '../../../errors/errors.js';
 import {
     warehouseItemStatusScope,
     warehouseOrderStatusCodes,
@@ -66,10 +67,15 @@ const warehouseOrderInclude = {
                 },
             },
             workflowStatus: true,
-            items: {
-                include: {
-                    workflowStatus: true,
-                },
+                items: {
+                    include: {
+                        workflowStatus: true,
+                        sourceWarehouseOrderItem: {
+                            select: {
+                                workflowStatus: true,
+                            },
+                        },
+                    },
             },
         },
     },
@@ -133,17 +139,6 @@ export class WarehouseOrdersRepository {
         return prisma.warehouseOrder.findUnique({
             where: { id },
             include: warehouseOrderInclude,
-        });
-    }
-
-    async findOrderStatuses(): Promise<WorkflowStatus[]> {
-        return prisma.workflowStatus.findMany({
-            where: {
-                scope: warehouseOrderStatusScope,
-                active: true,
-                departmentId: null,
-            },
-            orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
         });
     }
 
@@ -385,16 +380,27 @@ export class WarehouseOrdersRepository {
         userId: number | null;
     }): Promise<WarehouseOrderWithDetails> {
         return prisma.$transaction(async (transaction) => {
+            const currentOrder = await transaction.warehouseOrder.findUniqueOrThrow({
+                where: { id: input.orderId },
+                select: { packingStartedAt: true },
+            });
             await transaction.warehouseOrder.update({
                 where: { id: input.orderId },
-                data: { statusId: input.collectingStatusId, packingStartedAt: new Date() },
+                data: {
+                    statusId: input.collectingStatusId,
+                    packingStartedAt: currentOrder.packingStartedAt ?? new Date(),
+                },
             });
             if (input.createSession && input.userId) {
-                await transaction.warehouseOrderPackingSession.upsert({
-                    where: { warehouseOrderId_userId: { warehouseOrderId: input.orderId, userId: input.userId } },
-                    create: { warehouseOrderId: input.orderId, userId: input.userId },
-                    update: { endedAt: null },
+                const activeSession = await transaction.warehouseOrderPackingSession.findFirst({
+                    where: { warehouseOrderId: input.orderId, userId: input.userId, endedAt: null },
+                    select: { id: true },
                 });
+                if (!activeSession) {
+                    await transaction.warehouseOrderPackingSession.create({
+                        data: { warehouseOrderId: input.orderId, userId: input.userId },
+                    });
+                }
             }
             return transaction.warehouseOrder.findUniqueOrThrow({ where: { id: input.orderId }, include: warehouseOrderInclude });
         });
@@ -412,11 +418,17 @@ export class WarehouseOrdersRepository {
                     data: { endedAt: new Date() },
                 });
             } else {
-                const session = await transaction.warehouseOrderPackingSession.findUnique({
-                    where: { warehouseOrderId_userId: { warehouseOrderId: input.orderId, userId: input.userId! } },
+                const session = await transaction.warehouseOrderPackingSession.findFirst({
+                    where: { warehouseOrderId: input.orderId, userId: input.userId!, endedAt: null },
                     select: { id: true },
                 });
-                if (!session) throw new Error('COLLECTION_SESSION_NOT_FOUND');
+                if (!session) {
+                    throw new AppError(
+                        ErrorNames.CONFLICT,
+                        409,
+                        'Nie masz aktywnej sesji zbierania dla tego zamówienia.',
+                    );
+                }
                 await transaction.warehouseOrderPackingSession.update({ where: { id: session.id }, data: { endedAt: new Date() } });
             }
             const pendingSessions = await transaction.warehouseOrderPackingSession.count({ where: { warehouseOrderId: input.orderId, endedAt: null } });

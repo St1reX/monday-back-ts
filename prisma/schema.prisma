@@ -858,7 +858,7 @@ model WarehouseOrderPackingSession {
   warehouseOrder   WarehouseOrder @relation("WarehousePackingSessionOrder", fields: [warehouseOrderId], references: [id], onDelete: Cascade)
   user             AppUser        @relation("WarehousePackingSessionUser", fields: [userId], references: [id], onDelete: Cascade)
 
-  @@unique([warehouseOrderId, userId])
+  @@index([warehouseOrderId, userId])
   @@index([userId])
   @@index([startedAt])
   @@index([endedAt])

@@ -1,7 +1,6 @@
 export const orderStatusScope = 'department_order';
 export const orderItemStatusScope = 'department_item';
 export const laserStatusScope = 'laser';
-export const warehouseItemStatusScope = 'warehouse_item';
 
 export const orderStatusCodes = {
     active: 'ACTIVE',
@@ -32,7 +31,3 @@ const readyItemStatusByDepartment: Record<string, string> = {
 export function getReadyItemStatusCode(departmentSlug: string): string {
     return readyItemStatusByDepartment[departmentSlug]!;
 }
-
-export const warehouseItemStatusCodes = {
-    productionReady: 'PRODUCTION_READY',
-} as const;

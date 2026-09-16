@@ -233,6 +233,9 @@ export class WarehouseItemsRepository {
                     sourceWarehouseOrderId: input.item.warehouseOrderId,
                     departmentId: department.id,
                     isArchived: false,
+                    workflowStatus: {
+                        code: { not: 'SENT_TO_WAREHOUSE' },
+                    },
                 },
                 include: {
                     department: {

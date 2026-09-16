@@ -9,6 +9,8 @@ import {
     orderItemStatusCodes,
     orderStatusCodes,
 } from '../constants/orders.const.js';
+import { warehouseItemStatusCodes } from '../../warehouse/constants/warehouse.const.js';
+import { broadcastWarehouseOrderUpdated } from '../../warehouse/sockets/warehouseOrderSockets.js';
 import { toOrderItemResponse } from '../mappers/orderItem.mapper.js';
 import { OrderItemsRepository } from '../repository/orderItems.repository.js';
 import { ProductsRepository } from '../../products/repository/products.repository.js';
@@ -155,6 +157,14 @@ export class OrderItemsService {
                     : null,
         });
 
+        if (input.status !== undefined) {
+            await this.syncSourceWarehouseItemStatus(
+                item,
+                status ? this.isFinishedStatus(status, order.department.slug) : false,
+                user.id,
+            );
+        }
+
         broadcastOrderItemUpdated(orderId, item.id, user.id, { sourceClientId });
         if (status?.isTerminal && !currentItem.workflowStatus?.isTerminal) {
             broadcastOrderItemCompleted(order.department.slug, orderId, item.id, user.id);
@@ -199,6 +209,12 @@ export class OrderItemsService {
             ...workflowData,
         });
 
+        await this.syncSourceWarehouseItemStatus(
+            item,
+            status ? this.isFinishedStatus(status, order.department.slug) : false,
+            user.id,
+        );
+
         broadcastOrderItemUpdated(orderId, item.id, user.id, { sourceClientId });
         if (status?.isTerminal && !currentItem.workflowStatus?.isTerminal) {
             broadcastOrderItemCompleted(order.department.slug, orderId, item.id, user.id);
@@ -237,8 +253,22 @@ export class OrderItemsService {
     ): Promise<void> {
         const order = await this.ensureOrderExists(orderId);
         this.ensureOrderMutable(order);
-        await this.ensureItemExists(orderId, itemId);
+        const item = await this.ensureItemExists(orderId, itemId);
+        const sourceWarehouseItem = item.sourceWarehouseOrderItem;
+        if (sourceWarehouseItem) {
+            const errorStatus = await orderItemsRepository.findWarehouseItemStatusByCode(
+                warehouseItemStatusCodes.error,
+            );
+            if (!errorStatus) {
+                throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Status pozycji magazynowej nie istnieje.');
+            }
+            await orderItemsRepository.markSourceWarehouseItemAsError(sourceWarehouseItem.id, errorStatus.id);
+        }
         await orderItemsRepository.deleteItem(orderId, itemId);
+
+        if (sourceWarehouseItem) {
+            broadcastWarehouseOrderUpdated(sourceWarehouseItem.warehouseOrderId, user.id);
+        }
 
         broadcastOrderItemDeleted(orderId, itemId, user.id, { sourceClientId });
     }
@@ -342,6 +372,31 @@ export class OrderItemsService {
 
     private isFinishedStatus(status: WorkflowStatus, departmentSlug: string): boolean {
         return status.isTerminal || status.code === getReadyItemStatusCode(departmentSlug);
+    }
+
+    private async syncSourceWarehouseItemStatus(
+        item: { sourceWarehouseOrderItem: { id: number; warehouseOrderId: number } | null },
+        isFinished: boolean,
+        userId: number,
+    ): Promise<void> {
+        const sourceItem = item.sourceWarehouseOrderItem;
+        if (!sourceItem) return;
+
+        const status = await orderItemsRepository.findWarehouseItemStatusByCode(
+            isFinished
+                ? warehouseItemStatusCodes.productionReady
+                : warehouseItemStatusCodes.inProduction,
+        );
+        if (!status) {
+            throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Status pozycji magazynowej nie istnieje.');
+        }
+
+        await orderItemsRepository.updateSourceWarehouseItemStatus({
+            sourceWarehouseOrderItemId: sourceItem.id,
+            statusId: status.id,
+            onlyWhenProductionReady: !isFinished,
+        });
+        broadcastWarehouseOrderUpdated(sourceItem.warehouseOrderId, userId);
     }
 
     private async getStatusWorkflowData(

@@ -4,6 +4,7 @@ import {
     laserStatusScope,
     orderItemStatusScope,
 } from '../constants/orders.const.js';
+import { warehouseItemStatusScope } from '../../warehouse/constants/warehouse.const.js';
 import type {
     CreateOrderItemRequest,
     GetOrderItemStatusesQuery,
@@ -39,6 +40,12 @@ const orderItemInclude = {
         select: {
             id: true,
             username: true,
+        },
+    },
+    sourceWarehouseOrderItem: {
+        select: {
+            id: true,
+            warehouseOrderId: true,
         },
     },
 } satisfies Prisma.OrderItemInclude;
@@ -137,6 +144,48 @@ export class OrderItemsRepository {
                 code,
                 active: true,
                 departmentId: null,
+            },
+        });
+    }
+
+    async findWarehouseItemStatusByCode(code: string): Promise<WorkflowStatus | null> {
+        return prisma.workflowStatus.findFirst({
+            where: {
+                scope: warehouseItemStatusScope,
+                code,
+                active: true,
+                departmentId: null,
+            },
+        });
+    }
+
+    async updateSourceWarehouseItemStatus(input: {
+        sourceWarehouseOrderItemId: number;
+        statusId: number;
+        onlyWhenProductionReady: boolean;
+    }): Promise<void> {
+        await prisma.warehouseOrderItem.updateMany({
+            where: {
+                id: input.sourceWarehouseOrderItemId,
+                ...(input.onlyWhenProductionReady
+                    ? { workflowStatus: { code: 'PRODUCTION_READY' } }
+                    : {}),
+            },
+            data: { statusId: input.statusId },
+        });
+    }
+
+    async markSourceWarehouseItemAsError(
+        sourceWarehouseOrderItemId: number,
+        statusId: number,
+    ): Promise<void> {
+        await prisma.warehouseOrderItem.update({
+            where: { id: sourceWarehouseOrderItemId },
+            data: {
+                palletId: null,
+                packageId: null,
+                statusId,
+                errorReason: 'Pozycja usunięta z zamówienia działowego.',
             },
         });
     }
