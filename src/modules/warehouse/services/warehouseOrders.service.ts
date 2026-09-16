@@ -19,26 +19,28 @@ import {
 } from '../repository/warehouseOrders.repository.js';
 import { WarehouseOrderImportService } from './warehouseOrderImport.service.js';
 import {
-    broadcastWarehouseOrderArchived,
     broadcastWarehouseOrderCreated,
-    broadcastWarehouseOrderRestored,
     broadcastWarehouseOrderUpdated,
 } from '../sockets/warehouseOrderSockets.js';
 import type {
     CreateWarehouseOrderRequest,
+    FinishWarehouseCollectionRequest,
     GetWarehouseOrdersQuery,
-    PatchWarehouseOrderStatusRequest,
+    MarkWarehouseOrderReadyForTransportRequest,
+    StartWarehouseCollectionRequest,
     WarehouseOrderImportRequest,
 } from '../types/warehouseOrders.request.types.js';
 import type { WarehouseOrderResponse } from '../types/warehouseOrders.response.types.js';
 import type { WarehouseOrderImportValidationResponse } from '../types/warehouseOrderImport.types.js';
 import type { UploadedFile } from '../../../types/upload.types.js';
 import type { WarehouseOrderFilesUploadResponse } from '../types/warehouseOrderFiles.response.types.js';
+import { WarehousePalletsService } from '../../pallets/services/warehousePallets.service.js';
 
 const warehouseOrdersRepository = new WarehouseOrdersRepository();
 const warehouseOrderImportService = new WarehouseOrderImportService(
     warehouseOrdersRepository,
 );
+const warehousePalletsService = new WarehousePalletsService();
 
 export class WarehouseOrdersService {
     async getOrders(
@@ -107,12 +109,6 @@ export class WarehouseOrdersService {
             directory,
             files,
         };
-    }
-
-    async getOrderStatuses(): Promise<StatusResponse[]> {
-        const statuses = await warehouseOrdersRepository.findOrderStatuses();
-
-        return statuses.map(toStatusResponse);
     }
 
     async getItemStatuses(): Promise<StatusResponse[]> {
@@ -189,19 +185,12 @@ export class WarehouseOrdersService {
         return toWarehouseOrderResponse(order, true);
     }
 
-    async patchOrderStatus(
-        id: number,
-        input: PatchWarehouseOrderStatusRequest,
-        user: AppUser | null,
-    ): Promise<WarehouseOrderResponse> {
+    async sendToCollection(id: number, user: AppUser | null): Promise<WarehouseOrderResponse> {
         const order = await this.ensureOrderExists(id);
-        const status = await this.ensureOrderStatusExists(input.status);
+        this.ensureStatus(order.workflowStatus.code, warehouseOrderStatusCodes.new);
+        const status = await this.ensureOrderStatusExists(warehouseOrderStatusCodes.readyForCollection);
 
-        if (order.workflowStatus.code === status.code) {
-            return toWarehouseOrderResponse(order, true);
-        }
-
-        const updatedOrder = await warehouseOrdersRepository.updateOrderStatus({
+        const updatedOrder = await warehouseOrdersRepository.setReadyForCollection({
             orderId: id,
             statusId: status.id,
             statusCode: status.code,
@@ -212,49 +201,120 @@ export class WarehouseOrdersService {
         return toWarehouseOrderResponse(updatedOrder, true);
     }
 
-    async archiveOrder(
+    async startCollection(
+        id: number,
+        input: StartWarehouseCollectionRequest,
+        user: AppUser | null,
+    ): Promise<WarehouseOrderResponse> {
+        const order = await this.ensureOrderExists(id);
+        if (order.archivedAt) throw new AppError(ErrorNames.CONFLICT, 409, 'Nie można rozpocząć zarchiwizowanego zamówienia.');
+        if (![warehouseOrderStatusCodes.readyForCollection, warehouseOrderStatusCodes.collecting].includes(order.workflowStatus.code as never)) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Zbieranie można rozpocząć wyłącznie dla zamówienia gotowego do zbierania.');
+        }
+        if (input.createSession && !user) throw new AppError(ErrorNames.UNAUTHORIZED, 401, 'Sesja zbierania wymaga zalogowanego użytkownika.');
+        const collectingStatus = await this.ensureOrderStatusExists(warehouseOrderStatusCodes.collecting);
+        const updatedOrder = await warehouseOrdersRepository.startCollection({
+            orderId: id,
+            collectingStatusId: collectingStatus.id,
+            createSession: input.createSession,
+            userId: user?.id ?? null,
+        });
+        broadcastWarehouseOrderUpdated(id, user?.id ?? null);
+        return toWarehouseOrderResponse(updatedOrder, true);
+    }
+
+    async finishCollection(
+        id: number,
+        input: FinishWarehouseCollectionRequest,
+        user: AppUser | null,
+    ): Promise<WarehouseOrderResponse> {
+        const order = await this.ensureOrderExists(id);
+        this.ensureStatus(order.workflowStatus.code, warehouseOrderStatusCodes.collecting);
+        if (!input.force && !user) throw new AppError(ErrorNames.UNAUTHORIZED, 401, 'Zakończenie sesji wymaga zalogowanego użytkownika.');
+        const sessionResult = await warehouseOrdersRepository.finishCollectionSession({ orderId: id, userId: user?.id ?? null, force: input.force });
+        if (sessionResult.pendingSessions > 0) return toWarehouseOrderResponse(sessionResult.order, true);
+
+        const latestOrder = await this.ensureOrderExists(id);
+        const orderStatus = await this.ensureOrderStatusExists(warehouseOrderStatusCodes.inProductionShortages);
+        if (!latestOrder.items.some((item) => item.workflowStatus.code === warehouseItemStatusCodes.notCollected)) {
+            const updatedOrder = await warehouseOrdersRepository.completeCollectionWithoutShortages(id, orderStatus.id);
+            broadcastWarehouseOrderUpdated(id, user?.id ?? null);
+            return toWarehouseOrderResponse(updatedOrder, true);
+        }
+        const itemStatus = await this.ensureItemStatusExists(warehouseItemStatusCodes.inProduction);
+        const departmentStatus = await warehouseOrdersRepository.findDepartmentOrderStatusByCode('ACTIVE');
+        const laserStatus = await warehouseOrdersRepository.findLaserStatusByCode('LASER_WAITING');
+        const shortageStatus = await warehouseOrdersRepository.findShortageStatusByCode('TODO');
+        if (!departmentStatus || !laserStatus || !shortageStatus) {
+            throw new AppError(ErrorNames.INTERNAL_SERVER_ERROR, 500, 'Brakuje statusów wymaganych do przekazania braków do produkcji.');
+        }
+        const updatedOrder = await warehouseOrdersRepository.distributeUncollectedItems({
+            orderId: id,
+            orderStatusId: orderStatus.id,
+            warehouseItemStatusId: itemStatus.id,
+            departmentOrderStatusId: departmentStatus.id,
+            laserStatusId: laserStatus.id,
+            shortageStatusId: shortageStatus.id,
+        });
+        broadcastWarehouseOrderUpdated(id, user?.id ?? null);
+        return toWarehouseOrderResponse(updatedOrder, true);
+    }
+
+    async markReadyForTransport(id: number, input: MarkWarehouseOrderReadyForTransportRequest, user: AppUser | null): Promise<WarehouseOrderResponse> {
+        const order = await this.ensureOrderExists(id);
+        this.ensureStatus(order.workflowStatus.code, warehouseOrderStatusCodes.inProductionShortages);
+        const notReadyItems = order.items.some((item) => ![
+            warehouseItemStatusCodes.collected,
+            warehouseItemStatusCodes.productionReady,
+        ].includes(item.workflowStatus.code as never));
+        if (notReadyItems) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Wszystkie pozycje muszą być zebrane albo gotowe na produkcji.');
+        }
+        const pendingDepartmentOrders = order.departmentOrders.some(
+            (departmentOrder) => departmentOrder.workflowStatus?.code !== 'SENT_TO_WAREHOUSE',
+        );
+        if (pendingDepartmentOrders) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Wszystkie zamówienia działowe muszą zostać przekazane do magazynu.');
+        }
+        if (order.orderType === 'SMALL') {
+            const updatedOrder = await warehouseOrdersRepository.markSmallOrderReadyForTransport(id);
+            broadcastWarehouseOrderUpdated(id, user?.id ?? null);
+            return toWarehouseOrderResponse(updatedOrder, true);
+        }
+        return order.noPallets
+            ? warehousePalletsService.finalizeNoPalletsTransport(id, { pallets: input.pallets.map(({ manualWeightKg }) => ({ manualWeightKg })) }, user)
+            : warehousePalletsService.finalizePalletsTransport(id, { pallets: input.pallets }, user);
+    }
+
+    async ship(
         id: number,
         user: AppUser | null,
     ): Promise<WarehouseOrderResponse> {
-        await this.ensureOrderExists(id);
+        const order = await this.ensureOrderExists(id);
+        this.ensureStatus(order.workflowStatus.code, warehouseOrderStatusCodes.waitingForTransport);
 
         const shippedStatus = await this.ensureOrderStatusExists(
             warehouseOrderStatusCodes.shipped,
         );
         const terminalShortageStatusIds =
             await warehouseOrdersRepository.findTerminalShortageStatusIds();
-        const archivedOrder = await warehouseOrdersRepository.archiveOrder({
+        const shippedOrder = await warehouseOrdersRepository.shipOrder({
             orderId: id,
             shippedStatusId: shippedStatus.id,
             terminalShortageStatusIds,
         });
 
-        broadcastWarehouseOrderArchived(archivedOrder.id, user?.id ?? null);
-
-        return toWarehouseOrderResponse(archivedOrder, true);
+        broadcastWarehouseOrderUpdated(shippedOrder.id, user?.id ?? null);
+        return toWarehouseOrderResponse(shippedOrder, true);
     }
 
-    async restoreOrder(
-        id: number,
-        user: AppUser | null,
-    ): Promise<WarehouseOrderResponse> {
+    async deleteOrder(id: number, user: AppUser | null): Promise<void> {
         const order = await this.ensureOrderExists(id);
-
-        const activeStatus = await this.ensureOrderStatusExists(
-            warehouseOrderStatusCodes.new,
-        );
-        const terminalShortageStatusIds =
-            await warehouseOrdersRepository.findTerminalShortageStatusIds();
-        const restoredOrder = await warehouseOrdersRepository.restoreOrder({
-            orderId: id,
-            archivedAt: order.archivedAt,
-            activeStatusId: activeStatus.id,
-            terminalShortageStatusIds,
-        });
-
-        broadcastWarehouseOrderRestored(restoredOrder.id, user?.id ?? null);
-
-        return toWarehouseOrderResponse(restoredOrder, true);
+        if (order.workflowStatus.code === warehouseOrderStatusCodes.shipped || order.archivedAt) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Wysłanego zamówienia nie można usunąć.');
+        }
+        await warehouseOrdersRepository.deleteOrderWithDependencies(id);
+        broadcastWarehouseOrderUpdated(id, user?.id ?? null);
     }
 
     private async ensureOrderExists(
@@ -268,6 +328,11 @@ export class WarehouseOrdersService {
             404,
             'Nie znaleziono zamówienia magazynowego.',
         );
+    }
+
+    private ensureStatus(currentStatus: string, expectedStatus: string): void {
+        if (currentStatus === expectedStatus) return;
+        throw new AppError(ErrorNames.CONFLICT, 409, `Niedozwolona akcja dla statusu ${currentStatus}.`);
     }
 
     private async ensureOrderStatusExists(

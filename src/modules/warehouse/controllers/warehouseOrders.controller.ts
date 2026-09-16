@@ -7,7 +7,9 @@ import type { StatusResponse } from '../../statuses/types/statuses.response.type
 import {
     createWarehouseOrderSchema,
     getWarehouseOrdersQuerySchema,
-    patchWarehouseOrderStatusSchema,
+    finishWarehouseCollectionSchema,
+    markWarehouseOrderReadyForTransportSchema,
+    startWarehouseCollectionSchema,
     warehouseOrderIdSchema,
     warehouseOrderImportFormDataSchema,
 } from '../schemas/warehouseOrders.schema.js';
@@ -97,20 +99,6 @@ export class WarehouseOrdersController {
         }
     }
 
-    async getOrderStatuses(
-        _req: Request,
-        res: Response<StatusResponse[]>,
-        next: NextFunction,
-    ): Promise<void> {
-        try {
-            const statuses = await warehouseOrdersService.getOrderStatuses();
-
-            res.json(statuses);
-        } catch (error) {
-            next(error);
-        }
-    }
-
     async getItemStatuses(
         _req: Request,
         res: Response<StatusResponse[]>,
@@ -182,15 +170,14 @@ export class WarehouseOrdersController {
         }
     }
 
-    async patchOrderStatus(
+    async sendToCollection(
         req: Request,
         res: Response<WarehouseOrderResponse>,
         next: NextFunction,
     ): Promise<void> {
         try {
             const params = warehouseOrderIdSchema.parse(req.params);
-            const input = patchWarehouseOrderStatusSchema.parse(req.body);
-            const order = await warehouseOrdersService.patchOrderStatus(params.id, input, req.session.user ?? null);
+            const order = await warehouseOrdersService.sendToCollection(params.id, req.session.user ?? null);
 
             res.json(order);
         } catch (error) {
@@ -198,14 +185,15 @@ export class WarehouseOrdersController {
         }
     }
 
-    async archiveOrder(
+    async startCollection(
         req: Request,
         res: Response<WarehouseOrderResponse>,
         next: NextFunction,
     ): Promise<void> {
         try {
             const params = warehouseOrderIdSchema.parse(req.params);
-            const order = await warehouseOrdersService.archiveOrder(params.id, req.session.user ?? null);
+            const input = startWarehouseCollectionSchema.parse(req.body);
+            const order = await warehouseOrdersService.startCollection(params.id, input, req.session.user ?? null);
 
             res.json(order);
         } catch (error) {
@@ -213,16 +201,65 @@ export class WarehouseOrdersController {
         }
     }
 
-    async restoreOrder(
+    async finishCollection(
         req: Request,
         res: Response<WarehouseOrderResponse>,
         next: NextFunction,
     ): Promise<void> {
         try {
             const params = warehouseOrderIdSchema.parse(req.params);
-            const order = await warehouseOrdersService.restoreOrder(params.id, req.session.user ?? null);
+            const input = finishWarehouseCollectionSchema.parse({
+                ...req.body,
+                force: req.path.endsWith('/force'),
+            });
+            const order = await warehouseOrdersService.finishCollection(params.id, input, req.session.user ?? null);
 
             res.json(order);
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async markReadyForTransport(
+        req: Request,
+        res: Response<WarehouseOrderResponse>,
+        next: NextFunction,
+    ): Promise<void> {
+        try {
+            const params = warehouseOrderIdSchema.parse(req.params);
+            const input = markWarehouseOrderReadyForTransportSchema.parse(req.body);
+            const order = await warehouseOrdersService.markReadyForTransport(params.id, input, req.session.user ?? null);
+
+            res.json(order);
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async ship(
+        req: Request,
+        res: Response<WarehouseOrderResponse>,
+        next: NextFunction,
+    ): Promise<void> {
+        try {
+            const params = warehouseOrderIdSchema.parse(req.params);
+            const order = await warehouseOrdersService.ship(params.id, req.session.user ?? null);
+
+            res.json(order);
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async deleteOrder(
+        req: Request,
+        res: Response<void>,
+        next: NextFunction,
+    ): Promise<void> {
+        try {
+            const params = warehouseOrderIdSchema.parse(req.params);
+            await warehouseOrdersService.deleteOrder(params.id, req.session.user ?? null);
+            res.status(204).send();
         } catch (error) {
             next(error);
         }

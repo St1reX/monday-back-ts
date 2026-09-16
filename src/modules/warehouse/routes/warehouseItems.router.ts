@@ -5,7 +5,9 @@ import { canWriteWarehouse } from './warehouseAccess.js';
 const warehouseItemsRouter = Router({ mergeParams: true });
 const warehouseItemsController = new WarehouseItemsController();
 
-warehouseItemsRouter.patch('/:itemId/status', canWriteWarehouse, warehouseItemsController.patchItemStatus);
+warehouseItemsRouter.post('/:itemId/collect', canWriteWarehouse, warehouseItemsController.collectItem);
+warehouseItemsRouter.post('/:itemId/uncollect', canWriteWarehouse, warehouseItemsController.uncollectItem);
+warehouseItemsRouter.post('/:itemId/report-problem', canWriteWarehouse, warehouseItemsController.reportProblem);
 warehouseItemsRouter.delete('/:itemId/error', canWriteWarehouse, warehouseItemsController.deleteErrorItem);
 warehouseItemsRouter.post('/:itemId/send-to-department', canWriteWarehouse, warehouseItemsController.sendErrorItemToDepartment);
 warehouseItemsRouter.post(

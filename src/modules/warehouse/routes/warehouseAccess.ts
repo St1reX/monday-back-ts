@@ -12,3 +12,7 @@ export const canReadWarehouse = requireModuleOrEnvApiKey([
 export const canWriteWarehouse = requireModuleOrEnvApiKey([
     { module: modules.warehouse, level: accessLevels.write },
 ], warehouseApiKeys);
+
+export const canManageWarehouse = requireModuleOrEnvApiKey([
+    { module: modules.warehouse, level: accessLevels.manage },
+], warehouseApiKeys);

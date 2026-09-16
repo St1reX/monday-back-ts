@@ -36,8 +36,22 @@ export const createWarehouseOrderSchema = z.object({
     items: z.array(createWarehouseOrderItemSchema).min(1),
 });
 
-export const patchWarehouseOrderStatusSchema = z.object({
-    status: nonEmptyStringSchema,
+export const startWarehouseCollectionSchema = z.object({
+    createSession: requestBooleanSchema.optional().default(true),
+});
+
+export const finishWarehouseCollectionSchema = z.object({
+    force: requestBooleanSchema.optional().default(false),
+});
+
+const transportPalletSchema = z.object({
+    palletId: positiveIntSchema.optional(),
+    palletName: nonEmptyStringSchema.optional(),
+    manualWeightKg: z.number().nonnegative(),
+});
+
+export const markWarehouseOrderReadyForTransportSchema = z.object({
+    pallets: z.array(transportPalletSchema),
 });
 
 export const warehouseOrderImportMappingSchema = z.object({

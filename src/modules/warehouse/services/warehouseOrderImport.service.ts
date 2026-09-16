@@ -87,7 +87,7 @@ export class WarehouseOrderImportService {
             return createdOrder;
         } catch (error) {
             if (createdOrder) {
-                await this.repository.deleteOrder(createdOrder.id);
+                await this.repository.deleteOrderWithDependencies(createdOrder.id);
             }
             throw error;
         }

@@ -4,13 +4,19 @@ export const warehousePackageStatusScope = 'warehouse_package';
 
 export const warehouseOrderStatusCodes = {
     new: 'NEW',
-    waitingForLabels: 'WAITING_FOR_LABELS',
-    problem: 'PROBLEM',
     readyForCollection: 'READY_FOR_COLLECTION',
     collecting: 'COLLECTING',
     inProductionShortages: 'IN_PRODUCTION_SHORTAGES',
     waitingForTransport: 'WAITING_FOR_TRANSPORT',
     shipped: 'SHIPPED',
+} as const;
+
+export const warehouseOrderTransitionActions = {
+    sendToCollection: 'send-to-collection',
+    startCollection: 'start-collection',
+    finishCollection: 'finish-collection',
+    markReadyForTransport: 'mark-ready-for-transport',
+    ship: 'ship',
 } as const;
 
 export const warehouseItemStatusCodes = {

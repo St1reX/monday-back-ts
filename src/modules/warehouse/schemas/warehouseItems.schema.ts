@@ -10,10 +10,12 @@ export const warehouseItemParamsSchema = z.object({
     itemId: positiveIntSchema,
 });
 
-export const patchWarehouseItemStatusSchema = z.object({
-    status: nonEmptyStringSchema,
+export const collectWarehouseItemSchema = z.object({
     quantity: positiveIntSchema.optional(),
-    errorReason: nonEmptyStringSchema.optional(),
+});
+
+export const reportWarehouseItemProblemSchema = z.object({
+    errorReason: nonEmptyStringSchema,
 });
 
 export const sendWarehouseErrorItemToDepartmentSchema = z.object({

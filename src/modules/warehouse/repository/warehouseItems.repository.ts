@@ -35,6 +35,11 @@ const warehouseItemInclude = {
             name: true,
         },
     },
+    warehouseOrder: {
+        select: {
+            workflowStatus: { select: { code: true } },
+        },
+    },
 } satisfies Prisma.WarehouseOrderItemInclude;
 
 const errorWarehouseItemInclude = {
@@ -45,6 +50,7 @@ const errorWarehouseItemInclude = {
             orderNumber: true,
             company: true,
             dateTo: true,
+            workflowStatus: { select: { code: true } },
         },
     },
 } satisfies Prisma.WarehouseOrderItemInclude;
@@ -123,18 +129,35 @@ export class WarehouseItemsRepository {
                 input.quantity &&
                 input.quantity < input.item.quantity
             ) {
-                await transaction.warehouseOrderItem.create({
-                    data: {
+                const mergeTarget = await transaction.warehouseOrderItem.findFirst({
+                    where: {
                         warehouseOrderId: input.item.warehouseOrderId,
                         productId: input.item.productId,
                         statusId: input.statusId,
-                        quantity: input.quantity,
                         palletId: input.item.palletId,
                         packageId: input.item.packageId,
-                        sortOrder: input.item.sortOrder,
-                        errorReason: input.statusCode === warehouseItemStatusCodes.error ? input.errorReason ?? null : null,
+                        id: { not: input.item.id },
                     },
+                    orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
                 });
+                if (mergeTarget) {
+                    await transaction.warehouseOrderItem.update({
+                        where: { id: mergeTarget.id },
+                        data: { quantity: mergeTarget.quantity + input.quantity },
+                    });
+                } else {
+                    await transaction.warehouseOrderItem.create({
+                        data: {
+                            warehouseOrderId: input.item.warehouseOrderId,
+                            productId: input.item.productId,
+                            statusId: input.statusId,
+                            quantity: input.quantity,
+                            palletId: input.item.palletId,
+                            packageId: input.item.packageId,
+                            sortOrder: input.item.sortOrder,
+                        },
+                    });
+                }
 
                 return transaction.warehouseOrderItem.update({
                     where: { id: input.item.id },
@@ -143,6 +166,31 @@ export class WarehouseItemsRepository {
                     },
                     include: warehouseItemInclude,
                 });
+            }
+
+            if ([warehouseItemStatusCodes.notCollected, warehouseItemStatusCodes.collected].includes(input.statusCode as never)) {
+                const mergeTarget = await transaction.warehouseOrderItem.findFirst({
+                    where: {
+                        warehouseOrderId: input.item.warehouseOrderId,
+                        productId: input.item.productId,
+                        statusId: input.statusId,
+                        palletId: input.statusCode === warehouseItemStatusCodes.collected ? input.item.palletId : null,
+                        packageId: input.statusCode === warehouseItemStatusCodes.collected ? input.item.packageId : null,
+                        id: { not: input.item.id },
+                    },
+                    orderBy: { id: 'asc' },
+                });
+                if (mergeTarget) {
+                    await transaction.warehouseOrderItem.update({
+                        where: { id: mergeTarget.id },
+                        data: { quantity: mergeTarget.quantity + input.item.quantity },
+                    });
+                    await transaction.warehouseOrderItem.delete({ where: { id: input.item.id } });
+                    return transaction.warehouseOrderItem.findUniqueOrThrow({
+                        where: { id: mergeTarget.id },
+                        include: warehouseItemInclude,
+                    });
+                }
             }
 
             return transaction.warehouseOrderItem.update({

@@ -13,7 +13,8 @@ import {
 } from '../constants/warehouse.const.js';
 import type {
     AddWarehouseErrorItemToPalletRequest,
-    PatchWarehouseItemStatusRequest,
+    CollectWarehouseItemRequest,
+    ReportWarehouseItemProblemRequest,
     SendWarehouseErrorItemToDepartmentRequest,
 } from '../types/warehouseItems.request.types.js';
 import type {
@@ -25,14 +26,18 @@ import type { WarehouseOrderItemResponse } from '../types/warehouseOrders.respon
 const warehouseItemsRepository = new WarehouseItemsRepository();
 
 export class WarehouseItemsService {
-    async patchItemStatus(
+    async collectItem(
         orderId: number,
         itemId: number,
-        input: PatchWarehouseItemStatusRequest,
+        input: CollectWarehouseItemRequest,
         userId: number | null,
     ): Promise<WarehouseOrderItemResponse> {
         const item = await this.ensureItemExists(orderId, itemId);
-        const status = await this.ensureStatusExists(input.status);
+        this.ensureCollectionInProgress(item);
+        if (item.workflowStatus.code !== warehouseItemStatusCodes.notCollected) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Można zebrać wyłącznie niezebraną pozycję.');
+        }
+        const status = await this.ensureStatusExists(warehouseItemStatusCodes.collected);
 
         if (input.quantity && input.quantity > item.quantity) {
             throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Ilość częściowa nie może przekraczać ilości pozycji.');
@@ -51,11 +56,34 @@ export class WarehouseItemsService {
             statusId: status.id,
             statusCode: status.code,
             quantity: input.quantity,
-            errorReason: input.errorReason,
         });
 
         broadcastWarehouseOrderUpdated(orderId, userId);
 
+        return toWarehouseOrderItemResponse(updatedItem);
+    }
+
+    async uncollectItem(orderId: number, itemId: number, userId: number | null): Promise<WarehouseOrderItemResponse> {
+        const item = await this.ensureItemExists(orderId, itemId);
+        this.ensureCollectionInProgress(item);
+        if (item.workflowStatus.code !== warehouseItemStatusCodes.collected) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Można cofnąć wyłącznie zebraną pozycję.');
+        }
+        const status = await this.ensureStatusExists(warehouseItemStatusCodes.notCollected);
+        const updatedItem = await warehouseItemsRepository.updateItemStatus({ item, statusId: status.id, statusCode: status.code });
+        broadcastWarehouseOrderUpdated(orderId, userId);
+        return toWarehouseOrderItemResponse(updatedItem);
+    }
+
+    async reportProblem(orderId: number, itemId: number, input: ReportWarehouseItemProblemRequest, userId: number | null): Promise<WarehouseOrderItemResponse> {
+        const item = await this.ensureItemExists(orderId, itemId);
+        this.ensureCollectionInProgress(item);
+        if (![warehouseItemStatusCodes.notCollected, warehouseItemStatusCodes.collected].includes(item.workflowStatus.code as never)) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Problem można zgłosić wyłącznie podczas zbierania.');
+        }
+        const status = await this.ensureStatusExists(warehouseItemStatusCodes.error);
+        const updatedItem = await warehouseItemsRepository.updateItemStatus({ item, statusId: status.id, statusCode: status.code, errorReason: input.errorReason });
+        broadcastWarehouseOrderUpdated(orderId, userId);
         return toWarehouseOrderItemResponse(updatedItem);
     }
 
@@ -145,6 +173,11 @@ export class WarehouseItemsService {
         if (item) return item;
 
         throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Nie znaleziono pozycji zamówienia magazynowego.');
+    }
+
+    private ensureCollectionInProgress(item: WarehouseItemWithDetails): void {
+        if (item.warehouseOrder.workflowStatus.code === 'COLLECTING') return;
+        throw new AppError(ErrorNames.CONFLICT, 409, 'Pozycje można zbierać lub oznaczać jako niezebrane wyłącznie podczas zbierania zamówienia.');
     }
 
     private async ensureErrorItemExists(orderId: number, itemId: number): Promise<ErrorWarehouseItemWithDetails> {
