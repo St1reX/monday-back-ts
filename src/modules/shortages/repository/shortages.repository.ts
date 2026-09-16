@@ -332,6 +332,16 @@ export class ShortagesRepository {
             });
         });
     }
+
+    async markSourceWarehouseItemStatus(
+        sourceWarehouseOrderItemId: number,
+        warehouseItemStatusId: number,
+    ): Promise<void> {
+        await prisma.warehouseOrderItem.update({
+            where: { id: sourceWarehouseOrderItemId },
+            data: { statusId: warehouseItemStatusId },
+        });
+    }
 }
 
 function toPrismaShortageSource(source?: string | null): ShortageSource | null {

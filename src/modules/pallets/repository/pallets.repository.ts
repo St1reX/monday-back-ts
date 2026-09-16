@@ -175,12 +175,16 @@ export class PalletsRepository {
             include: palletInclude,
             orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
         });
-        const availableItems = await this.findWarehouseItems(orderId);
+        const warehouseOrder = await this.findWarehouseContext(orderId);
+        const isInProduction = warehouseOrder?.workflowStatus.code === 'IN_PRODUCTION_SHORTAGES';
+        const unassignedItems = isInProduction ? null : await this.findUnassignedWarehouseItems(orderId);
 
-        return pallets.map((pallet) => ({
+        return Promise.all(pallets.map(async (pallet) => ({
             ...pallet,
-            availableItems: availableItems.filter((item) => item.palletId !== pallet.id),
-        }));
+            availableItems: isInProduction
+                ? await this.findUnassignedWarehouseItemsForPalletAssignments(orderId, pallet.assignments.map((assignment) => assignment.orderId))
+                : unassignedItems!,
+        })));
     }
 
     async findPalletForOrder(order: OrderPalletContext, palletId: number): Promise<PalletWithDetails | null> {
@@ -237,12 +241,15 @@ export class PalletsRepository {
 
         if (!pallet) return null;
 
-        const availableItems = await this.findWarehouseItems(orderId);
+        const warehouseOrder = await this.findWarehouseContext(orderId);
+        const availableItems = warehouseOrder?.workflowStatus.code === 'IN_PRODUCTION_SHORTAGES'
+            ? await this.findUnassignedWarehouseItemsForPalletAssignments(
+                orderId,
+                pallet.assignments.map((assignment) => assignment.orderId),
+            )
+            : await this.findUnassignedWarehouseItems(orderId);
 
-        return {
-            ...pallet,
-            availableItems: availableItems.filter((item) => item.palletId !== pallet.id),
-        };
+        return { ...pallet, availableItems };
     }
 
     async warehouseOrderHasDepartmentOrder(orderId: number, departmentOrderId: number): Promise<boolean> {
@@ -390,7 +397,6 @@ export class PalletsRepository {
     async finalizeWarehousePalletsTransport(input: {
         orderId: number;
         weights: Array<{ palletId?: number; palletName?: string; manualWeightKg: number }>;
-        deliveredStatusId: number;
         waitingForTransportStatusId: number;
     }) {
         return prisma.$transaction(async (transaction) => {
@@ -413,11 +419,6 @@ export class PalletsRepository {
                     where: { id: pallet.id },
                     data: {
                         manualWeightKg: weight.manualWeightKg,
-                        statusId: input.deliveredStatusId,
-                        ready: true,
-                        readyForTransportAt: now,
-                        deliveredAt: now,
-                        finishedAt: now,
                     },
                 });
             }
@@ -476,7 +477,7 @@ export class PalletsRepository {
     async finalizeWarehouseNoPalletsTransport(input: {
         orderId: number;
         weights: number[];
-        deliveredStatusId: number;
+        initialPalletStatusId: number;
         waitingForTransportStatusId: number;
     }) {
         return prisma.$transaction(async (transaction) => {
@@ -489,6 +490,13 @@ export class PalletsRepository {
             await transaction.orderItem.updateMany({
                 where: { order: { sourceWarehouseOrderId: input.orderId } },
                 data: { palletId: null },
+            });
+            const pallets = await transaction.pallet.findMany({
+                where: { warehouseOrderId: input.orderId },
+                select: { id: true },
+            });
+            await transaction.palletOrderAssignment.deleteMany({
+                where: { palletId: { in: pallets.map((pallet) => pallet.id) } },
             });
             await transaction.pallet.deleteMany({
                 where: { warehouseOrderId: input.orderId },
@@ -503,11 +511,8 @@ export class PalletsRepository {
                         name: `M${String(index + 1).padStart(2, '0')}`,
                         manualWeightKg: input.weights[index],
                         sortOrder: index,
-                        statusId: input.deliveredStatusId,
-                        ready: true,
-                        readyForTransportAt: now,
-                        deliveredAt: now,
-                        finishedAt: now,
+                        statusId: input.initialPalletStatusId,
+                        ready: false,
                     },
                     select: { id: true },
                 });
@@ -636,6 +641,20 @@ export class PalletsRepository {
         });
     }
 
+    async isPalletAssignedToOrder(orderId: number, palletId: number): Promise<boolean> {
+        const assignment = await prisma.palletOrderAssignment.findUnique({
+            where: {
+                palletId_orderId: {
+                    palletId,
+                    orderId,
+                },
+            },
+            select: { palletId: true },
+        });
+
+        return Boolean(assignment);
+    }
+
     async findOrderItemsByIds(orderId: number, itemIds: number[]): Promise<PalletOrderItemWithPallet[]> {
         if (itemIds.length === 0) return [];
 
@@ -658,10 +677,35 @@ export class PalletsRepository {
         });
     }
 
+    async isWarehouseItemAvailableForPalletAssignments(
+        orderId: number,
+        palletId: number,
+        itemId: number,
+    ): Promise<boolean> {
+        const pallet = await prisma.pallet.findFirst({
+            where: { id: palletId, warehouseOrderId: orderId },
+            select: { assignments: { select: { orderId: true } } },
+        });
+        const departmentOrderIds = pallet?.assignments.map((assignment) => assignment.orderId) ?? [];
+        if (departmentOrderIds.length === 0) return false;
+
+        const item = await prisma.warehouseOrderItem.findFirst({
+            where: {
+                id: itemId,
+                warehouseOrderId: orderId,
+                palletId: null,
+                departmentOrderItems: { some: { orderId: { in: departmentOrderIds } } },
+            },
+            select: { id: true },
+        });
+
+        return Boolean(item);
+    }
+
     async addWarehouseItemToPallet(input: {
         itemId: number;
         palletId: number;
-        collectedStatusId: number;
+        collectedStatusId?: number;
     }): Promise<PalletWarehouseItem> {
         return prisma.warehouseOrderItem.update({
             where: { id: input.itemId },
@@ -669,7 +713,7 @@ export class PalletsRepository {
                 palletId: input.palletId,
                 packageId: null,
                 statusId: input.collectedStatusId,
-                errorReason: null,
+                errorReason: input.collectedStatusId ? null : undefined,
             },
             include: warehousePalletItemInclude,
         });
@@ -677,14 +721,14 @@ export class PalletsRepository {
 
     async removeWarehouseItemFromPallet(input: {
         itemId: number;
-        notCollectedStatusId: number;
+        notCollectedStatusId?: number;
     }): Promise<PalletWarehouseItem> {
         return prisma.warehouseOrderItem.update({
             where: { id: input.itemId },
             data: {
                 palletId: null,
                 statusId: input.notCollectedStatusId,
-                errorReason: null,
+                errorReason: input.notCollectedStatusId ? null : undefined,
             },
             include: warehousePalletItemInclude,
         });
@@ -710,9 +754,26 @@ export class PalletsRepository {
         });
     }
 
-    private async findWarehouseItems(orderId: number): Promise<PalletWarehouseItem[]> {
+    private async findUnassignedWarehouseItems(orderId: number): Promise<PalletWarehouseItem[]> {
         return prisma.warehouseOrderItem.findMany({
-            where: { warehouseOrderId: orderId },
+            where: { warehouseOrderId: orderId, palletId: null },
+            include: warehousePalletItemInclude,
+            orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+        });
+    }
+
+    private async findUnassignedWarehouseItemsForPalletAssignments(
+        orderId: number,
+        departmentOrderIds: number[],
+    ): Promise<PalletWarehouseItem[]> {
+        if (departmentOrderIds.length === 0) return [];
+
+        return prisma.warehouseOrderItem.findMany({
+            where: {
+                warehouseOrderId: orderId,
+                palletId: null,
+                departmentOrderItems: { some: { orderId: { in: departmentOrderIds } } },
+            },
             include: warehousePalletItemInclude,
             orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
         });

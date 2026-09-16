@@ -38,6 +38,8 @@ export const createWarehouseOrderSchema = z.object({
 
 export const startWarehouseCollectionSchema = z.object({
     createSession: requestBooleanSchema.optional().default(true),
+    noPallets: requestBooleanSchema.optional(),
+    invertedPacking: requestBooleanSchema.optional(),
 });
 
 export const finishWarehouseCollectionSchema = z.object({

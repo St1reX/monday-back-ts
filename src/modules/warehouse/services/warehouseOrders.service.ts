@@ -35,6 +35,7 @@ import type { WarehouseOrderImportValidationResponse } from '../types/warehouseO
 import type { UploadedFile } from '../../../types/upload.types.js';
 import type { WarehouseOrderFilesUploadResponse } from '../types/warehouseOrderFiles.response.types.js';
 import { WarehousePalletsService } from '../../pallets/services/warehousePallets.service.js';
+import { palletStatusCodes } from '../../pallets/constants/pallets.const.js';
 
 const warehouseOrdersRepository = new WarehouseOrdersRepository();
 const warehouseOrderImportService = new WarehouseOrderImportService(
@@ -212,12 +213,39 @@ export class WarehouseOrdersService {
             throw new AppError(ErrorNames.CONFLICT, 409, 'Zbieranie można rozpocząć wyłącznie dla zamówienia gotowego do zbierania.');
         }
         if (input.createSession && !user) throw new AppError(ErrorNames.UNAUTHORIZED, 401, 'Sesja zbierania wymaga zalogowanego użytkownika.');
+        const noPallets = input.noPallets ?? order.noPallets;
+        const invertedPacking = input.invertedPacking ?? order.invertedPacking;
+        if (order.orderType === 'SMALL' && (noPallets || invertedPacking)) {
+            throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Tryby bez palet i inwersji nie są dostępne dla małego zamówienia.');
+        }
+        if (invertedPacking && !noPallets) {
+            throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Inwersja pakowania jest dostępna tylko w trybie bez palet.');
+        }
+        if (order.packingStartedAt && (
+            noPallets !== order.noPallets ||
+            invertedPacking !== order.invertedPacking
+        )) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Tryb pakowania można wybrać wyłącznie przy pierwszym rozpoczęciu zbierania.');
+        }
         const collectingStatus = await this.ensureOrderStatusExists(warehouseOrderStatusCodes.collecting);
+        const collectedItemStatus = invertedPacking
+            ? await this.ensureItemStatusExists(warehouseItemStatusCodes.collected)
+            : null;
+        const virtualPalletStatus = noPallets
+            ? await warehouseOrdersRepository.findPalletStatusByCode(palletStatusCodes.inProgress)
+            : null;
+        if (noPallets && !virtualPalletStatus) {
+            throw new AppError(ErrorNames.INTERNAL_SERVER_ERROR, 500, 'Brakuje statusu początkowego palety magazynowej.');
+        }
         const updatedOrder = await warehouseOrdersRepository.startCollection({
             orderId: id,
             collectingStatusId: collectingStatus.id,
             createSession: input.createSession,
             userId: user?.id ?? null,
+            noPallets,
+            invertedPacking,
+            collectedItemStatusId: collectedItemStatus?.id ?? null,
+            virtualPalletStatusId: virtualPalletStatus?.id ?? null,
         });
         broadcastWarehouseOrderUpdated(id, user?.id ?? null);
         return toWarehouseOrderResponse(updatedOrder, true);
@@ -263,18 +291,11 @@ export class WarehouseOrdersService {
     async markReadyForTransport(id: number, input: MarkWarehouseOrderReadyForTransportRequest, user: AppUser | null): Promise<WarehouseOrderResponse> {
         const order = await this.ensureOrderExists(id);
         this.ensureStatus(order.workflowStatus.code, warehouseOrderStatusCodes.inProductionShortages);
-        const notReadyItems = order.items.some((item) => ![
-            warehouseItemStatusCodes.collected,
-            warehouseItemStatusCodes.productionReady,
-        ].includes(item.workflowStatus.code as never));
-        if (notReadyItems) {
-            throw new AppError(ErrorNames.CONFLICT, 409, 'Wszystkie pozycje muszą być zebrane albo gotowe na produkcji.');
-        }
         const pendingDepartmentOrders = order.departmentOrders.some(
-            (departmentOrder) => departmentOrder.workflowStatus?.code !== 'SENT_TO_WAREHOUSE',
+            (departmentOrder) => !departmentOrder.workflowStatus?.isTerminal,
         );
         if (pendingDepartmentOrders) {
-            throw new AppError(ErrorNames.CONFLICT, 409, 'Wszystkie zamówienia działowe muszą zostać przekazane do magazynu.');
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Wszystkie zamówienia działowe muszą osiągnąć status terminalny.');
         }
         if (order.orderType === 'SMALL') {
             const updatedOrder = await warehouseOrdersRepository.markSmallOrderReadyForTransport(id);

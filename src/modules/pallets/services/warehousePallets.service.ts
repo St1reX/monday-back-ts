@@ -44,7 +44,8 @@ export class WarehousePalletsService {
     }
 
     async addPallet(orderId: number, input: CreatePalletRequest, user: AppUser | null): Promise<PalletResponse> {
-        await this.ensureWarehouseOrderCanUsePallets(orderId);
+        const order = await this.ensureWarehouseOrderCanUsePallets(orderId);
+        this.ensureWarehousePalletManagementAllowed(order);
         await this.ensurePalletNameAvailable(orderId, input.name);
         const status = await this.ensureStatusExists(palletStatusCodes.inProgress);
         const pallet = await palletsRepository.createWarehousePallet(orderId, input, status.id, user?.id ?? null);
@@ -60,6 +61,7 @@ export class WarehousePalletsService {
         input: PatchPalletRequest,
         user: AppUser | null,
     ): Promise<PalletResponse> {
+        this.ensureWarehousePalletManagementAllowed(await this.ensureWarehouseOrderCanUsePallets(orderId));
         const pallet = await this.ensurePalletExists(orderId, palletId);
         this.ensurePalletUnlocked(pallet.workflowStatus);
 
@@ -80,6 +82,7 @@ export class WarehousePalletsService {
         input: PatchPalletStatusRequest,
         user: AppUser | null,
     ): Promise<PalletResponse> {
+        this.ensureWarehousePalletManagementAllowed(await this.ensureWarehouseOrderCanUsePallets(orderId));
         const pallet = await this.ensurePalletExists(orderId, palletId);
         const status = await this.ensureStatusExists(input.status);
         const updatedPallet = await palletsRepository.updatePallet(palletId, {
@@ -99,6 +102,7 @@ export class WarehousePalletsService {
     }
 
     async deletePallet(orderId: number, palletId: number, user: AppUser | null): Promise<DeletePalletResponse> {
+        this.ensureWarehousePalletManagementAllowed(await this.ensureWarehouseOrderCanUsePallets(orderId));
         const pallet = await this.ensurePalletExists(orderId, palletId);
         this.ensurePalletUnlocked(pallet.workflowStatus);
 
@@ -118,14 +122,31 @@ export class WarehousePalletsService {
         input: AddWarehousePalletItemRequest,
         user: AppUser | null,
     ): Promise<PalletItemResponse> {
+        const order = await this.ensureWarehouseOrderAllowsItemPalletAssignment(orderId);
         const pallet = await this.ensurePalletExists(orderId, palletId);
         this.ensurePalletUnlocked(pallet.workflowStatus);
-        await this.ensureWarehouseItemExists(orderId, input.itemId);
-        const collectedStatus = await this.ensureWarehouseItemStatusExists(warehouseItemStatusCodes.collected);
+        const warehouseItem = await this.ensureWarehouseItemExists(orderId, input.itemId);
+        this.ensureCollectedItemCanBeModifiedDuringProduction(order, warehouseItem.workflowStatus.code);
+        if (warehouseItem.palletId) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Pozycja jest już przypisana do palety.');
+        }
+        if (
+            order.workflowStatus.code === warehouseOrderStatusCodes.inProductionShortages &&
+            !await palletsRepository.isWarehouseItemAvailableForPalletAssignments(orderId, palletId, input.itemId)
+        ) {
+            throw new AppError(
+                ErrorNames.CONFLICT,
+                409,
+                'Pozycję można dodać wyłącznie do palety przypisanej do jej zamówienia działowego.',
+            );
+        }
+        const collectedStatus = order.workflowStatus.code === warehouseOrderStatusCodes.collecting
+            ? await this.ensureWarehouseItemStatusExists(warehouseItemStatusCodes.collected)
+            : null;
         const item = await palletsRepository.addWarehouseItemToPallet({
             itemId: input.itemId,
             palletId,
-            collectedStatusId: collectedStatus.id,
+            collectedStatusId: collectedStatus?.id,
         });
 
         broadcastWarehousePalletChanged(orderId, user?.id ?? null);
@@ -139,18 +160,22 @@ export class WarehousePalletsService {
         itemId: number,
         user: AppUser | null,
     ): Promise<PalletItemResponse> {
+        const order = await this.ensureWarehouseOrderAllowsItemPalletAssignment(orderId);
         const pallet = await this.ensurePalletExists(orderId, palletId);
         this.ensurePalletUnlocked(pallet.workflowStatus);
         const item = await this.ensureWarehouseItemExists(orderId, itemId);
+        this.ensureCollectedItemCanBeModifiedDuringProduction(order, item.workflowStatus.code);
 
         if (item.palletId !== palletId) {
             throw new AppError(ErrorNames.CONFLICT, 409, 'Ta pozycja nie jest przypisana do wskazanej palety.');
         }
 
-        const notCollectedStatus = await this.ensureWarehouseItemStatusExists(warehouseItemStatusCodes.notCollected);
+        const notCollectedStatus = order.workflowStatus.code === warehouseOrderStatusCodes.collecting
+            ? await this.ensureWarehouseItemStatusExists(warehouseItemStatusCodes.notCollected)
+            : null;
         const updatedItem = await palletsRepository.removeWarehouseItemFromPallet({
             itemId,
-            notCollectedStatusId: notCollectedStatus.id,
+            notCollectedStatusId: notCollectedStatus?.id,
         });
 
         broadcastWarehousePalletChanged(orderId, user?.id ?? null);
@@ -164,6 +189,7 @@ export class WarehousePalletsService {
         departmentOrderId: number,
         user: AppUser | null,
     ): Promise<PalletResponse> {
+        this.ensureWarehousePalletManagementAllowed(await this.ensureWarehouseOrderCanUsePallets(orderId));
         const pallet = await this.ensurePalletExists(orderId, palletId);
         this.ensurePalletUnlocked(pallet.workflowStatus);
 
@@ -179,6 +205,10 @@ export class WarehousePalletsService {
             throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Nie znaleziono zamówienia działowego tego zamówienia magazynowego.');
         }
 
+        if (pallet.assignments.some((assignment) => assignment.orderId === departmentOrderId)) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Paleta jest już przypisana do tego zamówienia działowego.');
+        }
+
         await palletsRepository.assignPalletToOrder(departmentOrderId, palletId, user.id);
         const updatedPallet = await this.ensurePalletExists(orderId, palletId);
         broadcastWarehousePalletChanged(orderId, user.id);
@@ -192,6 +222,7 @@ export class WarehousePalletsService {
         departmentOrderId: number,
         user: AppUser | null,
     ): Promise<PalletResponse> {
+        this.ensureWarehousePalletManagementAllowed(await this.ensureWarehouseOrderCanUsePallets(orderId));
         const pallet = await this.ensurePalletExists(orderId, palletId);
         this.ensurePalletUnlocked(pallet.workflowStatus);
 
@@ -223,12 +254,10 @@ export class WarehousePalletsService {
 
         this.ensureWarehouseOrderReadyForTransportWeights(order);
         await this.ensurePalletWeightsMatchOrder(orderId, input.pallets);
-        const deliveredStatus = await this.ensureStatusExists(palletStatusCodes.deliveredByDriver);
         const waitingForTransportStatus = await this.ensureWarehouseOrderStatusExists(warehouseOrderStatusCodes.waitingForTransport);
         await palletsRepository.finalizeWarehousePalletsTransport({
             orderId,
             weights: input.pallets,
-            deliveredStatusId: deliveredStatus.id,
             waitingForTransportStatusId: waitingForTransportStatus.id,
         });
 
@@ -249,12 +278,12 @@ export class WarehousePalletsService {
         }
 
         this.ensureWarehouseOrderReadyForTransportWeights(order);
-        const deliveredStatus = await this.ensureStatusExists(palletStatusCodes.deliveredByDriver);
+        const initialPalletStatus = await this.ensureStatusExists(palletStatusCodes.inProgress);
         const waitingForTransportStatus = await this.ensureWarehouseOrderStatusExists(warehouseOrderStatusCodes.waitingForTransport);
         await palletsRepository.finalizeWarehouseNoPalletsTransport({
             orderId,
             weights: input.pallets.map((pallet) => pallet.manualWeightKg),
-            deliveredStatusId: deliveredStatus.id,
+            initialPalletStatusId: initialPalletStatus.id,
             waitingForTransportStatusId: waitingForTransportStatus.id,
         });
 
@@ -291,6 +320,51 @@ export class WarehousePalletsService {
             ErrorNames.CONFLICT,
             409,
             'Wagi transportowe można zapisać dopiero po etapie produkcji braków.',
+        );
+    }
+
+    private async ensureWarehouseOrderAllowsItemPalletAssignment(orderId: number): Promise<WarehousePalletContext> {
+        const order = await this.ensureWarehouseOrderCanUsePallets(orderId);
+        if ([warehouseOrderStatusCodes.collecting, warehouseOrderStatusCodes.inProductionShortages]
+            .includes(order.workflowStatus.code as never)) {
+            return order;
+        }
+
+        throw new AppError(
+            ErrorNames.CONFLICT,
+            409,
+            'Pozycje można przypisywać do palet wyłącznie podczas zbierania lub produkcji braków.',
+        );
+    }
+
+    private ensureWarehousePalletManagementAllowed(order: WarehousePalletContext): void {
+        if ([
+            warehouseOrderStatusCodes.readyForCollection,
+            warehouseOrderStatusCodes.collecting,
+            warehouseOrderStatusCodes.inProductionShortages,
+        ].includes(order.workflowStatus.code as never)) {
+            return;
+        }
+
+        throw new AppError(
+            ErrorNames.CONFLICT,
+            409,
+            'Palety można edytować wyłącznie przed przygotowaniem transportu.',
+        );
+    }
+
+    private ensureCollectedItemCanBeModifiedDuringProduction(order: WarehousePalletContext, itemStatusCode: string): void {
+        if (
+            order.workflowStatus.code !== warehouseOrderStatusCodes.inProductionShortages ||
+            itemStatusCode !== warehouseItemStatusCodes.collected
+        ) {
+            return;
+        }
+
+        throw new AppError(
+            ErrorNames.CONFLICT,
+            409,
+            'Pozycja zebrana w magazynie zakończyła już swój etap i nie może być modyfikowana.',
         );
     }
 

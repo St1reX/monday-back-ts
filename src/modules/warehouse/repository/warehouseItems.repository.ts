@@ -38,6 +38,7 @@ const warehouseItemInclude = {
     warehouseOrder: {
         select: {
             workflowStatus: { select: { code: true } },
+            noPallets: true,
         },
     },
 } satisfies Prisma.WarehouseOrderItemInclude;
@@ -50,6 +51,7 @@ const errorWarehouseItemInclude = {
             orderNumber: true,
             company: true,
             dateTo: true,
+            noPallets: true,
             workflowStatus: { select: { code: true } },
         },
     },
@@ -82,6 +84,15 @@ export class WarehouseItemsRepository {
             },
             include: errorWarehouseItemInclude,
         });
+    }
+
+    async findVirtualPalletId(orderId: number): Promise<number | null> {
+        const pallet = await prisma.pallet.findFirst({
+            where: { warehouseOrderId: orderId, ownerDepartmentId: null, name: 'M01' },
+            select: { id: true },
+        });
+
+        return pallet?.id ?? null;
     }
 
     async findStatusByCode(code: string): Promise<WorkflowStatus | null> {
@@ -123,8 +134,12 @@ export class WarehouseItemsRepository {
         statusCode: string;
         quantity?: number;
         errorReason?: string;
+        palletId?: number | null;
     }): Promise<WarehouseItemWithDetails> {
         return prisma.$transaction(async (transaction) => {
+            const targetPalletId = input.statusCode === warehouseItemStatusCodes.collected
+                ? input.palletId ?? input.item.palletId
+                : null;
             if (
                 input.quantity &&
                 input.quantity < input.item.quantity
@@ -134,7 +149,7 @@ export class WarehouseItemsRepository {
                         warehouseOrderId: input.item.warehouseOrderId,
                         productId: input.item.productId,
                         statusId: input.statusId,
-                        palletId: input.item.palletId,
+                        palletId: targetPalletId,
                         packageId: input.item.packageId,
                         id: { not: input.item.id },
                     },
@@ -152,7 +167,7 @@ export class WarehouseItemsRepository {
                             productId: input.item.productId,
                             statusId: input.statusId,
                             quantity: input.quantity,
-                            palletId: input.item.palletId,
+                            palletId: targetPalletId,
                             packageId: input.item.packageId,
                             sortOrder: input.item.sortOrder,
                         },
@@ -174,7 +189,7 @@ export class WarehouseItemsRepository {
                         warehouseOrderId: input.item.warehouseOrderId,
                         productId: input.item.productId,
                         statusId: input.statusId,
-                        palletId: input.statusCode === warehouseItemStatusCodes.collected ? input.item.palletId : null,
+                        palletId: targetPalletId,
                         packageId: input.statusCode === warehouseItemStatusCodes.collected ? input.item.packageId : null,
                         id: { not: input.item.id },
                     },
@@ -197,7 +212,7 @@ export class WarehouseItemsRepository {
                 where: { id: input.item.id },
                 data: {
                     statusId: input.statusId,
-                    palletId: input.statusCode === warehouseItemStatusCodes.notCollected ? null : input.item.palletId,
+                    palletId: targetPalletId,
                     packageId: input.statusCode === warehouseItemStatusCodes.notCollected ? null : input.item.packageId,
                     errorReason: input.statusCode === warehouseItemStatusCodes.error ? input.errorReason ?? input.item.errorReason : null,
                 },

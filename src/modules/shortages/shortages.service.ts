@@ -2,6 +2,7 @@ import type { WorkflowStatus } from '@prisma/client';
 import { AppError, ErrorNames } from '../../errors/errors.js';
 import type { AppUser } from '../../types/appUser.types.js';
 import { warehouseItemStatusCodes } from '../warehouse/constants/warehouse.const.js';
+import { broadcastWarehouseOrderUpdated } from '../warehouse/sockets/warehouseOrderSockets.js';
 import { toStatusResponse } from '../statuses/mappers/status.mapper.js';
 import type { StatusResponse } from '../statuses/types/statuses.response.types.js';
 import {
@@ -140,6 +141,28 @@ export class ShortagesService {
                 : undefined,
         });
 
+        if (
+            statusChanged &&
+            shortage.sourceWarehouseOrderItemId &&
+            (status.isTerminal || shortage.workflowStatus.isTerminal)
+        ) {
+            const warehouseStatus = await shortagesRepository.findWarehouseItemStatusByCode(
+                status.isTerminal
+                    ? warehouseItemStatusCodes.productionReady
+                    : warehouseItemStatusCodes.inProduction,
+            );
+            if (!warehouseStatus) {
+                throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Status pozycji magazynowej nie istnieje.');
+            }
+            await shortagesRepository.markSourceWarehouseItemStatus(
+                shortage.sourceWarehouseOrderItemId,
+                warehouseStatus.id,
+            );
+            if (shortage.sourceWarehouseOrderId) {
+                broadcastWarehouseOrderUpdated(shortage.sourceWarehouseOrderId, user?.id ?? null);
+            }
+        }
+
         broadcastShortageUpdated(
             updatedShortage.department.slug,
             updatedShortage.id,
@@ -216,6 +239,9 @@ export class ShortagesService {
             user?.id ?? null,
             { sourceClientId },
         );
+        if (shortage.sourceWarehouseOrderId) {
+            broadcastWarehouseOrderUpdated(shortage.sourceWarehouseOrderId, user?.id ?? null);
+        }
 
         return toShortageResponse(archivedShortage);
     }

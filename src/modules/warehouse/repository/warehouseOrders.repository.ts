@@ -6,6 +6,7 @@ import {
     warehouseOrderStatusCodes,
     warehouseOrderStatusScope,
 } from '../constants/warehouse.const.js';
+import { palletStatusScope } from '../../pallets/constants/pallets.const.js';
 import type {
     CreateWarehouseOrderRequest,
     GetWarehouseOrdersQuery,
@@ -185,6 +186,12 @@ export class WarehouseOrdersRepository {
 
     async findShortageStatusByCode(code: string): Promise<WorkflowStatus | null> {
         return prisma.workflowStatus.findFirst({ where: { scope: 'shortage', code, active: true, departmentId: null } });
+    }
+
+    async findPalletStatusByCode(code: string): Promise<WorkflowStatus | null> {
+        return prisma.workflowStatus.findFirst({
+            where: { scope: palletStatusScope, code, active: true, departmentId: null },
+        });
     }
 
     async orderNumberExists(orderNumber: string): Promise<boolean> {
@@ -378,19 +385,53 @@ export class WarehouseOrdersRepository {
         collectingStatusId: number;
         createSession: boolean;
         userId: number | null;
+        noPallets: boolean;
+        invertedPacking: boolean;
+        collectedItemStatusId: number | null;
+        virtualPalletStatusId: number | null;
     }): Promise<WarehouseOrderWithDetails> {
         return prisma.$transaction(async (transaction) => {
             const currentOrder = await transaction.warehouseOrder.findUniqueOrThrow({
                 where: { id: input.orderId },
                 select: { packingStartedAt: true },
             });
+            const isFirstCollection = !currentOrder.packingStartedAt;
+            let virtualPalletId: number | null = null;
+            if (input.noPallets) {
+                const virtualPallet = await transaction.pallet.findFirst({
+                    where: { warehouseOrderId: input.orderId, ownerDepartmentId: null, name: 'M01' },
+                    select: { id: true },
+                });
+                if (virtualPallet) {
+                    virtualPalletId = virtualPallet.id;
+                } else {
+                    const createdPallet = await transaction.pallet.create({
+                        data: {
+                            warehouseOrderId: input.orderId,
+                            name: 'M01',
+                            statusId: input.virtualPalletStatusId!,
+                            sortOrder: 0,
+                        },
+                        select: { id: true },
+                    });
+                    virtualPalletId = createdPallet.id;
+                }
+            }
             await transaction.warehouseOrder.update({
                 where: { id: input.orderId },
                 data: {
                     statusId: input.collectingStatusId,
                     packingStartedAt: currentOrder.packingStartedAt ?? new Date(),
+                    noPallets: isFirstCollection ? input.noPallets : undefined,
+                    invertedPacking: isFirstCollection ? input.invertedPacking : undefined,
                 },
             });
+            if (isFirstCollection && input.invertedPacking && virtualPalletId && input.collectedItemStatusId) {
+                await transaction.warehouseOrderItem.updateMany({
+                    where: { warehouseOrderId: input.orderId },
+                    data: { statusId: input.collectedItemStatusId, palletId: virtualPalletId },
+                });
+            }
             if (input.createSession && input.userId) {
                 const activeSession = await transaction.warehouseOrderPackingSession.findFirst({
                     where: { warehouseOrderId: input.orderId, userId: input.userId, endedAt: null },

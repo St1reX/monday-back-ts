@@ -37,6 +37,18 @@ export class WarehouseItemsService {
             throw new AppError(ErrorNames.CONFLICT, 409, 'Można zebrać wyłącznie niezebraną pozycję.');
         }
         const status = await this.ensureStatusExists(warehouseItemStatusCodes.collected);
+        const palletId = item.warehouseOrder.noPallets
+            ? await warehouseItemsRepository.findVirtualPalletId(orderId)
+            : input.palletId;
+        if (item.warehouseOrder.noPallets && !palletId) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Brakuje automatycznej palety M01 dla trybu bez palet.');
+        }
+        if (!item.warehouseOrder.noPallets && !palletId) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Do zebrania pozycji w trybie paletowym wymagane jest wskazanie palety.');
+        }
+        if (palletId && !await warehouseItemsRepository.warehousePalletExists(orderId, palletId)) {
+            throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Wskazana paleta nie należy do tego zamówienia magazynowego.');
+        }
 
         if (input.quantity && input.quantity > item.quantity) {
             throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Ilość częściowa nie może przekraczać ilości pozycji.');
@@ -55,6 +67,7 @@ export class WarehouseItemsService {
             statusId: status.id,
             statusCode: status.code,
             quantity: input.quantity,
+            palletId,
         });
 
         broadcastWarehouseOrderUpdated(orderId, userId);

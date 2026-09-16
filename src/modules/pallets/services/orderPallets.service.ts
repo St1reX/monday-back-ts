@@ -124,11 +124,11 @@ export class OrderPalletsService {
         this.ensurePalletNotEmpty(pallet);
         this.ensurePalletItemsReady(pallet);
 
-        const status = await this.ensureStatusExists(palletStatusCodes.waitingForDriverPickup);
+        const status = await this.ensureStatusExists(palletStatusCodes.deliveredByDriver);
         const updatedPallet = await palletsRepository.updatePallet(pallet.id, {
             statusId: status.id,
             ready: true,
-            readyForTransportAt: pallet.readyForTransportAt || new Date(),
+            readyForTransportAt: null,
             finishedAt: pallet.finishedAt || new Date(),
         });
 
@@ -194,6 +194,10 @@ export class OrderPalletsService {
 
         if (!order.sourceWarehouseOrderId) {
             throw new AppError(ErrorNames.CONFLICT, 409, 'To zamówienie nie jest powiązane z zamówieniem magazynowym.');
+        }
+
+        if (await palletsRepository.isPalletAssignedToOrder(orderId, input.palletId)) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Ta paleta jest już przypisana do tego zamówienia działowego.');
         }
 
         const pallet = await palletsRepository.findImportablePalletForOrder(order, input.palletId);
@@ -299,7 +303,7 @@ export class OrderPalletsService {
     private ensurePalletUnlocked(status: WorkflowStatus): void {
         if (status.code === palletStatusCodes.inProgress) return;
 
-        throw new AppError(ErrorNames.CONFLICT, 409, 'Paleta jest już zgłoszona i nie można jej edytować.');
+        throw new AppError(ErrorNames.CONFLICT, 409, 'Paleta jest już ukończona i nie można jej edytować.');
     }
 
     private ensureOrderMutable(order: OrderPalletContext): void {
@@ -336,7 +340,7 @@ export class OrderPalletsService {
         throw new AppError(
             ErrorNames.CONFLICT,
             409,
-            'Paleta jest pusta. Dodaj pozycje przed zgłoszeniem gotowości kierowcy.',
+            'Paleta jest pusta. Dodaj pozycje przed jej ukończeniem.',
             true,
             details,
         );
@@ -358,7 +362,7 @@ export class OrderPalletsService {
         throw new AppError(
             ErrorNames.CONFLICT,
             409,
-            `Nie można zgłosić palety. ${notReadyItemsCount} ${
+            `Nie można ukończyć palety. ${notReadyItemsCount} ${
                 notReadyItemsCount === 1
                     ? 'pozycja nie ma statusu końcowego'
                     : 'pozycji nie ma statusu końcowego'
