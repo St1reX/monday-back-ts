@@ -4,6 +4,7 @@ import { AppError, ErrorNames } from '../../../../errors/errors.js';
 import { inpostLabelFormats } from './inpost.const.js';
 import type {
     InpostLabelOptions,
+    InpostShipmentInput,
     InpostShipmentRequest,
     InpostShipmentResponse,
 } from './types/inpost.types.js';
@@ -15,6 +16,72 @@ export class InpostClient {
     readonly service = env.INPOST_SERVICE;
     readonly labelRetryAttempts = env.INPOST_LABEL_RETRY_ATTEMPTS;
     readonly labelRetryDelayMs = env.INPOST_LABEL_RETRY_DELAY_MS;
+
+    createInpostShipment(input: InpostShipmentInput): InpostShipmentRequest {
+        const { contractor, package: shipmentPackage } = input;
+        const countryCode = contractor.country?.trim();
+        const missingAddressFields = [
+            ['phone', contractor.phone],
+            ['street', contractor.street],
+            ['buildingNumber', contractor.buildingNumber],
+            ['city', contractor.city],
+            ['postalCode', contractor.postalCode],
+            ['country', countryCode],
+        ].filter(([, value]) => !String(value || '').trim());
+
+        if (!countryCode || missingAddressFields.length > 0) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Kontrahent nie ma kompletnych danych dla InPost.');
+        }
+
+        const dimensions = shipmentPackage.items.reduce(
+            (current, item) => ({
+                lengthCm: Math.max(current.lengthCm, item.product.lengthCm || 0),
+                widthCm: Math.max(current.widthCm, item.product.widthCm || 0),
+                heightCm: Math.max(current.heightCm, item.product.heightCm || 0),
+            }),
+            { lengthCm: 0, widthCm: 0, heightCm: 0 },
+        );
+        const productsWeightKg = shipmentPackage.items.reduce(
+            (sum, item) => sum + (item.product.weightKg || 0) * item.quantity,
+            0,
+        );
+        const weightKg = shipmentPackage.weightKg ?? productsWeightKg;
+
+        if (!weightKg || !dimensions.lengthCm || !dimensions.widthCm || !dimensions.heightCm) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Paczka nie ma kompletnej wagi i wymiarów dla InPost.');
+        }
+
+        return {
+            receiver: {
+                company_name: contractor.name,
+                email: contractor.email || undefined,
+                phone: contractor.phone,
+                address: {
+                    street: contractor.street,
+                    building_number: contractor.buildingNumber,
+                    city: contractor.city,
+                    post_code: contractor.postalCode,
+                    country_code: countryCode.toUpperCase(),
+                },
+            },
+            parcels: [{
+                id: shipmentPackage.name,
+                dimensions: {
+                    length: String(Math.ceil(dimensions.lengthCm * 10)),
+                    width: String(Math.ceil(dimensions.widthCm * 10)),
+                    height: String(Math.ceil(dimensions.heightCm * 10)),
+                    unit: 'mm',
+                },
+                weight: {
+                    amount: String(Math.min(weightKg, 25)),
+                    unit: 'kg',
+                },
+                is_non_standard: false,
+            }],
+            service: this.service,
+            reference: input.references || input.orderNumber,
+        };
+    }
 
     async createShipment(shipment: InpostShipmentRequest): Promise<InpostShipmentResponse> {
         this.ensureConfig();

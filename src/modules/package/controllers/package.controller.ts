@@ -8,18 +8,18 @@ import {
     warehouseOrderPackagesParamsSchema,
     warehousePackageItemParamsSchema,
     warehousePackageParamsSchema,
-} from '../schemas/warehousePackages.schema.js';
-import { WarehousePackagesService } from '../services/warehousePackages.service.js';
+} from '../schemas/package.schema.js';
+import { PackageService } from '../services/package.service.js';
 import type {
     DeleteWarehousePackageResponse,
     PrintWarehousePackageLabelResponse,
     WarehousePackageItemResponse,
     WarehousePackageResponse,
-} from '../types/warehousePackages.response.types.js';
+} from '../types/package.response.types.js';
 
-const warehousePackagesService = new WarehousePackagesService();
+const packageService = new PackageService();
 
-export class WarehousePackagesController {
+export class PackageController {
     async getPackages(
         req: Request,
         res: Response<WarehousePackageResponse[]>,
@@ -27,7 +27,7 @@ export class WarehousePackagesController {
     ): Promise<void> {
         try {
             const params = warehouseOrderPackagesParamsSchema.parse(req.params);
-            const packages = await warehousePackagesService.getPackages(params.id);
+            const packages = await packageService.getPackages(params.id);
 
             res.json(packages);
         } catch (error) {
@@ -42,7 +42,7 @@ export class WarehousePackagesController {
     ): Promise<void> {
         try {
             const params = warehousePackageParamsSchema.parse(req.params);
-            const warehousePackage = await warehousePackagesService.getPackage(params.id, params.packageId);
+            const warehousePackage = await packageService.getPackage(params.id, params.packageId);
 
             res.json(warehousePackage);
         } catch (error) {
@@ -58,7 +58,7 @@ export class WarehousePackagesController {
         try {
             const params = warehouseOrderPackagesParamsSchema.parse(req.params);
             const input = createWarehousePackageSchema.parse(req.body);
-            const warehousePackage = await warehousePackagesService.addPackage(params.id, input, req.session.user ?? null);
+            const warehousePackage = await packageService.addPackage(params.id, input, req.session.user ?? null);
 
             res.status(201).json(warehousePackage);
         } catch (error) {
@@ -74,7 +74,7 @@ export class WarehousePackagesController {
         try {
             const params = warehousePackageParamsSchema.parse(req.params);
             const input = patchWarehousePackageSchema.parse(req.body);
-            const warehousePackage = await warehousePackagesService.patchPackage(params.id, params.packageId, input, req.session.user ?? null);
+            const warehousePackage = await packageService.patchPackage(params.id, params.packageId, input, req.session.user ?? null);
 
             res.json(warehousePackage);
         } catch (error) {
@@ -89,7 +89,7 @@ export class WarehousePackagesController {
     ): Promise<void> {
         try {
             const params = warehousePackageParamsSchema.parse(req.params);
-            const result = await warehousePackagesService.deletePackage(params.id, params.packageId, req.session.user ?? null);
+            const result = await packageService.deletePackage(params.id, params.packageId, req.session.user ?? null);
 
             res.json(result);
         } catch (error) {
@@ -105,7 +105,7 @@ export class WarehousePackagesController {
         try {
             const params = warehousePackageParamsSchema.parse(req.params);
             const input = addWarehousePackageItemSchema.parse(req.body);
-            const item = await warehousePackagesService.addItemToPackage(params.id, params.packageId, input, req.session.user ?? null);
+            const item = await packageService.addItemToPackage(params.id, params.packageId, input, req.session.user ?? null);
 
             res.json(item);
         } catch (error) {
@@ -120,7 +120,7 @@ export class WarehousePackagesController {
     ): Promise<void> {
         try {
             const params = warehousePackageItemParamsSchema.parse(req.params);
-            const item = await warehousePackagesService.removeItemFromPackage(params.id, params.packageId, params.itemId, req.session.user ?? null);
+            const item = await packageService.removeItemFromPackage(params.id, params.packageId, params.itemId, req.session.user ?? null);
 
             res.json(item);
         } catch (error) {
@@ -136,7 +136,7 @@ export class WarehousePackagesController {
         try {
             const params = warehousePackageParamsSchema.parse(req.params);
             const input = finishWarehousePackageSchema.parse(req.body);
-            const warehousePackage = await warehousePackagesService.finishPackage(params.id, params.packageId, input, req.session.user ?? null);
+            const warehousePackage = await packageService.finishPackage(params.id, params.packageId, input, req.session.user ?? null);
 
             res.json(warehousePackage);
         } catch (error) {
@@ -152,7 +152,7 @@ export class WarehousePackagesController {
         try {
             const params = warehousePackageParamsSchema.parse(req.params);
             const input = generateWarehousePackageLabelSchema.parse(req.body);
-            const warehousePackage = await warehousePackagesService.generatePackageLabel(params.id, params.packageId, input, req.session.user ?? null);
+            const warehousePackage = await packageService.generatePackageLabel(params.id, params.packageId, input, req.session.user ?? null);
 
             res.json(warehousePackage);
         } catch (error) {
@@ -167,7 +167,7 @@ export class WarehousePackagesController {
     ): Promise<void> {
         try {
             const params = warehousePackageParamsSchema.parse(req.params);
-            const result = await warehousePackagesService.printPackageLabel(params.id, params.packageId, req.session.user ?? null);
+            const result = await packageService.printPackageLabel(params.id, params.packageId, req.session.user ?? null);
 
             res.json(result);
         } catch (error) {
@@ -183,7 +183,7 @@ export class WarehousePackagesController {
         try {
             const params = warehousePackageParamsSchema.parse(req.params);
             const input = generateWarehousePackageLabelSchema.and(finishWarehousePackageSchema).parse(req.body);
-            const result = await warehousePackagesService.finishPackageWithLabelPrint(params.id, params.packageId, input, req.session.user ?? null);
+            const result = await packageService.finishPackageWithLabelPrint(params.id, params.packageId, input, req.session.user ?? null);
 
             res.json(result);
         } catch (error) {

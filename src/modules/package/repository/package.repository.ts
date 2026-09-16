@@ -5,7 +5,7 @@ import {
     warehouseItemStatusScope,
     warehouseOrderTypes,
     warehousePackageStatusScope,
-} from '../constants/warehouse.const.js';
+} from '../../warehouse/constants/warehouse.const.js';
 
 const warehousePackageItemInclude = {
     workflowStatus: true,
@@ -55,7 +55,7 @@ export type WarehouseSmallOrder = {
     orderType: string;
 };
 
-export class WarehousePackagesRepository {
+export class PackageRepository {
     async findOrderById(id: number): Promise<WarehouseSmallOrder | null> {
         return prisma.warehouseOrder.findUnique({
             where: { id },

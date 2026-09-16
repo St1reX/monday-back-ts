@@ -1,14 +1,14 @@
-import { warehousePackageStatusCodes } from '../constants/warehouse.const.js';
+import { warehousePackageStatusCodes } from '../../warehouse/constants/warehouse.const.js';
 import moment from '../../../shared/utils/formatDate.js';
 import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
 import type {
     WarehousePackageItem,
     WarehousePackageWithDetails,
-} from '../repository/warehousePackages.repository.js';
+} from '../repository/package.repository.js';
 import type {
     WarehousePackageItemResponse,
     WarehousePackageResponse,
-} from '../types/warehousePackages.response.types.js';
+} from '../types/package.response.types.js';
 
 export function toWarehousePackageItemResponse(
     item: WarehousePackageItem,

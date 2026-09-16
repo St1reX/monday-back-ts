@@ -4,7 +4,7 @@ import {
     nullablePositiveNumberSchema,
     positiveIntSchema,
 } from '../../../shared/schemas/common.schema.js';
-import { warehouseCouriers } from '../constants/warehouseCouriers.const.js';
+import { warehouseCouriers } from '../constants/packageCouriers.const.js';
 
 export const warehousePackageParamsSchema = z.object({
     id: positiveIntSchema,
