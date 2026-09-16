@@ -7,6 +7,7 @@ import {
     warehouseOrderTypes,
 } from '../../warehouse/constants/warehouse.const.js';
 import { toWarehouseOrderResponse } from '../../warehouse/mappers/warehouseOrder.mapper.js';
+import { WarehouseOrdersRepository } from '../../warehouse/repository/warehouseOrders.repository.js';
 import { toPalletItemResponse, toPalletResponse } from '../mappers/pallet.mapper.js';
 import {
     PalletsRepository,
@@ -26,6 +27,7 @@ import type {
 import type { DeletePalletResponse, PalletItemResponse, PalletResponse } from '../types/pallets.response.types.js';
 
 const palletsRepository = new PalletsRepository();
+const warehouseOrdersRepository = new WarehouseOrdersRepository();
 
 export class WarehousePalletsService {
     async getPallets(orderId: number): Promise<PalletResponse[]> {
@@ -171,7 +173,7 @@ export class WarehousePalletsService {
         await this.ensurePalletWeightsMatchOrder(orderId, input.pallets);
         const deliveredStatus = await this.ensureStatusExists(palletStatusCodes.deliveredByDriver);
         const waitingForTransportStatus = await this.ensureWarehouseOrderStatusExists(warehouseOrderStatusCodes.waitingForTransport);
-        const updatedOrder = await palletsRepository.finalizeWarehousePalletsTransport({
+        await palletsRepository.finalizeWarehousePalletsTransport({
             orderId,
             weights: input.pallets,
             deliveredStatusId: deliveredStatus.id,
@@ -180,7 +182,7 @@ export class WarehousePalletsService {
 
         broadcastWarehousePalletChanged(orderId, user?.id ?? null);
 
-        return toWarehouseOrderResponse(updatedOrder, true);
+        return toWarehouseOrderResponse(await this.getUpdatedWarehouseOrder(orderId), true);
     }
 
     async finalizeNoPalletsTransport(
@@ -197,7 +199,7 @@ export class WarehousePalletsService {
         this.ensureWarehouseOrderReadyForTransportWeights(order);
         const deliveredStatus = await this.ensureStatusExists(palletStatusCodes.deliveredByDriver);
         const waitingForTransportStatus = await this.ensureWarehouseOrderStatusExists(warehouseOrderStatusCodes.waitingForTransport);
-        const updatedOrder = await palletsRepository.finalizeWarehouseNoPalletsTransport({
+        await palletsRepository.finalizeWarehouseNoPalletsTransport({
             orderId,
             weights: input.pallets.map((pallet) => pallet.manualWeightKg),
             deliveredStatusId: deliveredStatus.id,
@@ -206,7 +208,7 @@ export class WarehousePalletsService {
 
         broadcastWarehousePalletChanged(orderId, user?.id ?? null);
 
-        return toWarehouseOrderResponse(updatedOrder, true);
+        return toWarehouseOrderResponse(await this.getUpdatedWarehouseOrder(orderId), true);
     }
 
     private async ensureWarehouseOrderCanUsePallets(orderId: number): Promise<WarehousePalletContext> {
@@ -221,6 +223,13 @@ export class WarehousePalletsService {
         }
 
         return order;
+    }
+
+    private async getUpdatedWarehouseOrder(orderId: number) {
+        const order = await warehouseOrdersRepository.findOrderById(orderId);
+        if (order) return order;
+
+        throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Nie znaleziono zamówienia magazynowego.');
     }
 
     private ensureWarehouseOrderReadyForTransportWeights(order: WarehousePalletContext): void {

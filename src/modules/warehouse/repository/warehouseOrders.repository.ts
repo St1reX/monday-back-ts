@@ -354,6 +354,10 @@ export class WarehouseOrdersRepository {
         });
     }
 
+    async deleteOrder(id: number): Promise<void> {
+        await prisma.warehouseOrder.delete({ where: { id } });
+    }
+
     async updateOrderStatus(input: {
         orderId: number;
         statusId: number;

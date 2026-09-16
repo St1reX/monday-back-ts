@@ -24,6 +24,7 @@ export function toPublicWarehouseOrderResponse(
         company: order.company,
         orderType: order.orderType,
         isSmallOrder: order.orderType === warehouseOrderTypes.small,
+        noPallets: order.noPallets,
         status: order.workflowStatus.code,
         statusLabel: order.workflowStatus.label,
         dateTo: order.dateTo ? moment(order.dateTo).toISOString() : null,

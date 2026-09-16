@@ -1,5 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
-import { deleteUploadedFile } from '../../../config/multer.js';
+import { ZipArchive } from 'archiver';
+import path from 'node:path';
+import { deleteUploadedFile, deleteUploadedFiles, toUploadedFile } from '../../../config/multer.js';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import type { StatusResponse } from '../../statuses/types/statuses.response.types.js';
 import {
@@ -11,6 +13,7 @@ import {
 } from '../schemas/warehouseOrders.schema.js';
 import { WarehouseOrdersService } from '../services/warehouseOrders.service.js';
 import type { WarehouseOrderResponse } from '../types/warehouseOrders.response.types.js';
+import type { WarehouseOrderFilesUploadResponse } from '../types/warehouseOrderFiles.response.types.js';
 
 const warehouseOrdersService = new WarehouseOrdersService();
 
@@ -40,6 +43,55 @@ export class WarehouseOrdersController {
             const order = await warehouseOrdersService.getOrder(params.id);
 
             res.json(order);
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async uploadOrderFiles(
+        req: Request,
+        res: Response<WarehouseOrderFilesUploadResponse>,
+        next: NextFunction,
+    ): Promise<void> {
+        const files = Array.isArray(req.files) ? req.files : [];
+
+        try {
+            if (!files.length) {
+                throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Wybierz co najmniej jeden plik.');
+            }
+
+            const params = warehouseOrderIdSchema.parse(req.params);
+            const result = await warehouseOrdersService.uploadOrderFiles(
+                params.id,
+                files.map(toUploadedFile),
+            );
+
+            res.status(201).json(result);
+        } catch (error) {
+            await deleteUploadedFiles(files);
+            next(error);
+        }
+    }
+
+    async downloadOrderFiles(
+        req: Request,
+        res: Response,
+        next: NextFunction,
+    ): Promise<void> {
+        try {
+            const params = warehouseOrderIdSchema.parse(req.params);
+            const archiveInfo = await warehouseOrdersService.getOrderFilesArchive(params.id);
+            const archive = new ZipArchive({ zlib: { level: 9 } });
+
+            archive.on('error', next);
+            res.attachment(archiveInfo.archiveName);
+            archive.pipe(res);
+
+            for (const file of archiveInfo.files) {
+                archive.file(path.join(archiveInfo.directory, file.fileName), { name: file.archiveName });
+            }
+
+            await archive.finalize();
         } catch (error) {
             next(error);
         }

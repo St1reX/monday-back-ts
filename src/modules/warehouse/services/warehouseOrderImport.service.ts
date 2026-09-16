@@ -56,10 +56,10 @@ export class WarehouseOrderImportService {
             throw new AppError(ErrorNames.CONFLICT, 409, 'Numer zamówienia magazynowego już istnieje.');
         }
 
-        const storedDocumentPath = await this.storeDocument(input.filePath, orderNumber);
+        let createdOrder: WarehouseOrderWithDetails | null = null;
 
         try {
-            return await this.repository.createImportedOrder({
+            createdOrder = await this.repository.createImportedOrder({
                 company: contractor.name,
                 orderNumber,
                 orderType: input.request.orderType,
@@ -79,11 +79,16 @@ export class WarehouseOrderImportService {
                         : {
                             departmentId: validation.departmentIds.get(item.skuCode)!,
                             model: item.model!,
-                        },
+                    },
                 })),
             });
+            await this.storeDocument(input.filePath, createdOrder.id);
+
+            return createdOrder;
         } catch (error) {
-            await fs.unlink(storedDocumentPath).catch(() => undefined);
+            if (createdOrder) {
+                await this.repository.deleteOrder(createdOrder.id);
+            }
             throw error;
         }
     }
@@ -188,8 +193,8 @@ export class WarehouseOrderImportService {
         return `${companySlug}-${date}-${suffix}`;
     }
 
-    private async storeDocument(filePath: string, orderNumber: string): Promise<string> {
-        const documentsDirectory = getUploadDirectory('warehouse', 'orders', orderNumber, 'documents');
+    private async storeDocument(filePath: string, orderId: number): Promise<string> {
+        const documentsDirectory = getUploadDirectory('warehouse', 'orders', String(orderId), 'documents');
         const destination = path.join(documentsDirectory, path.basename(filePath));
 
         await fs.mkdir(documentsDirectory, { recursive: true });

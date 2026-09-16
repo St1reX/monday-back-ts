@@ -1,4 +1,8 @@
 import type { WorkflowStatus } from '@prisma/client';
+import type { Dirent } from 'node:fs';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { getUploadDirectory } from '../../../config/multer.js';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import type { AppUser } from '../../../types/appUser.types.js';
 import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
@@ -28,6 +32,8 @@ import type {
 } from '../types/warehouseOrders.request.types.js';
 import type { WarehouseOrderResponse } from '../types/warehouseOrders.response.types.js';
 import type { WarehouseOrderImportValidationResponse } from '../types/warehouseOrderImport.types.js';
+import type { UploadedFile } from '../../../types/upload.types.js';
+import type { WarehouseOrderFilesUploadResponse } from '../types/warehouseOrderFiles.response.types.js';
 
 const warehouseOrdersRepository = new WarehouseOrdersRepository();
 const warehouseOrderImportService = new WarehouseOrderImportService(
@@ -49,6 +55,58 @@ export class WarehouseOrdersService {
         const order = await this.ensureOrderExists(id);
 
         return toWarehouseOrderResponse(order, true);
+    }
+
+    async uploadOrderFiles(
+        id: number,
+        files: UploadedFile[],
+    ): Promise<WarehouseOrderFilesUploadResponse> {
+        await this.ensureOrderExists(id);
+
+        return { orderId: id, files };
+    }
+
+    async getOrderFilesArchive(id: number): Promise<{
+        archiveName: string;
+        directory: string;
+        files: Array<{ fileName: string; archiveName: string }>;
+    }> {
+        const order = await this.ensureOrderExists(id);
+        const directory = getUploadDirectory('warehouse', 'orders', String(id), 'documents');
+        let entries: Dirent[] = [];
+
+        try {
+            entries = await fs.readdir(directory, { withFileTypes: true });
+        } catch {
+            entries = [];
+        }
+        const archiveNames = new Map<string, number>();
+        const files = entries
+            .filter((entry) => entry.isFile())
+            .map((entry) => {
+                const separatorIndex = entry.name.indexOf('--');
+                const originalName = separatorIndex >= 0
+                    ? entry.name.slice(separatorIndex + 2)
+                    : entry.name;
+                const occurrence = archiveNames.get(originalName) ?? 0;
+                archiveNames.set(originalName, occurrence + 1);
+                const extension = path.extname(originalName);
+                const baseName = path.basename(originalName, extension);
+
+                return {
+                    fileName: entry.name,
+                    archiveName: occurrence
+                        ? `${baseName} (${occurrence + 1})${extension}`
+                        : originalName,
+                };
+            });
+        const safeOrderNumber = order.orderNumber.replace(/[^a-zA-Z0-9._-]/g, '_');
+
+        return {
+            archiveName: `${safeOrderNumber || `zamowienie-${id}`}-pliki.zip`,
+            directory,
+            files,
+        };
     }
 
     async getOrderStatuses(): Promise<StatusResponse[]> {

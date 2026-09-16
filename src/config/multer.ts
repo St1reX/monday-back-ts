@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import fsPromises from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import express from 'express';
+import express, { type Request } from 'express';
 import multer from 'multer';
 import { AppError, ErrorNames } from '../errors/errors.js';
 import type { UploadedFile } from '../types/upload.types.js';
@@ -12,8 +12,11 @@ export const uploadsRootPath = path.resolve(process.cwd(), env.UPLOADS_ROOT_PATH
 export const uploadsPublicPath = '/uploads';
 
 type CreateMulterUploadOptions = {
-    directory: string | ((file: Express.Multer.File) => string);
+    directory:
+        | string
+        | ((file: Express.Multer.File, req?: Request) => string);
     allowedExtensions: string[] | ((file: Express.Multer.File) => string[]);
+    filename?: (file: Express.Multer.File, req?: Request) => string;
     maxFileSizeMb?: number;
 };
 
@@ -23,17 +26,19 @@ function sanitizeFilename(filename: string): string {
 
 export function createMulterUpload(options: CreateMulterUploadOptions) {
     const storage = multer.diskStorage({
-        destination: (_req, _file, callback) => {
+        destination: (req, file, callback) => {
             const directory = typeof options.directory === 'function'
-                ? options.directory(_file)
+                ? options.directory(file, req)
                 : options.directory;
 
             fs.mkdirSync(directory, { recursive: true });
             callback(null, directory);
         },
-        filename: (_req, file, callback) => {
+        filename: (req, file, callback) => {
             const extension = path.extname(file.originalname).toLowerCase();
-            const filename = `${Date.now()}-${randomUUID()}${extension}`;
+            const filename = options.filename
+                ? options.filename(file, req)
+                : `${Date.now()}-${randomUUID()}${extension}`;
 
             callback(null, sanitizeFilename(filename));
         },
