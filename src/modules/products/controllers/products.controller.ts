@@ -66,7 +66,7 @@ export class ProductsController {
                 params.id,
                 input,
                 req.session.user!,
-                req.header('x-client-id') || undefined,
+                req.header('x-client-id'),
             );
 
             res.json(product);

@@ -71,8 +71,8 @@ export class ShortagesController {
             const input = createShortageSchema.parse(req.body);
             const shortage = await shortagesService.createShortage(
                 input,
-                req.session.user ?? null,
-                req.header('x-client-id') || undefined,
+                req.session.user,
+                req.header('x-client-id'),
             );
 
             res.status(201).json(shortage);
@@ -92,8 +92,8 @@ export class ShortagesController {
             const shortage = await shortagesService.patchShortage(
                 params.id,
                 input,
-                req.session.user ?? null,
-                req.header('x-client-id') || undefined,
+                req.session.user,
+                req.header('x-client-id'),
             );
 
             res.json(shortage);
@@ -113,8 +113,8 @@ export class ShortagesController {
             const shortage = await shortagesService.patchShortageStatus(
                 params.id,
                 input,
-                req.session.user ?? null,
-                req.header('x-client-id') || undefined,
+                req.session.user,
+                req.header('x-client-id'),
             );
 
             res.json(shortage);
@@ -134,8 +134,8 @@ export class ShortagesController {
             const shortage = await shortagesService.moveShortageDepartment(
                 params.id,
                 input,
-                req.session.user ?? null,
-                req.header('x-client-id') || undefined,
+                req.session.user,
+                req.header('x-client-id'),
             );
 
             res.json(shortage);
@@ -153,8 +153,8 @@ export class ShortagesController {
             const params = shortageIdSchema.parse(req.params);
             const shortage = await shortagesService.archiveShortage(
                 params.id,
-                req.session.user ?? null,
-                req.header('x-client-id') || undefined,
+                req.session.user,
+                req.header('x-client-id'),
             );
 
             res.json(shortage);
@@ -174,8 +174,8 @@ export class ShortagesController {
             const shortage = await shortagesService.setShortageImage(
                 params.id,
                 imagePath,
-                req.session.user ?? null,
-                req.header('x-client-id') || undefined,
+                req.session.user,
+                req.header('x-client-id'),
             );
 
             res.json(shortage);

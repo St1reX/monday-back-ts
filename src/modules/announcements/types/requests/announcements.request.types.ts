@@ -3,7 +3,7 @@ import type {
     addAnnouncementCommentSchema,
     announcementSchema,
     toggleAnnouncementReactionSchema,
-} from '../schemas/announcements.schema.js';
+} from '../../schemas/announcements.schema.js';
 
 export type AnnouncementRequest = z.infer<typeof announcementSchema>;
 

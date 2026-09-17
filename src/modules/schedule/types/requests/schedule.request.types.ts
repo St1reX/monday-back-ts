@@ -3,7 +3,7 @@ import type {
     addScheduleEntrySchema,
     getScheduleEntriesQuerySchema,
     patchScheduleEntrySchema,
-} from '../schemas/schedule.schema.js';
+} from '../../schemas/schedule.schema.js';
 
 export type GetScheduleEntriesQuery = z.infer<typeof getScheduleEntriesQuerySchema>;
 

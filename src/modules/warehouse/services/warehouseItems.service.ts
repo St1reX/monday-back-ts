@@ -28,7 +28,6 @@ export class WarehouseItemsService {
         orderId: number,
         itemId: number,
         input: CollectWarehouseItemRequest,
-        userId: number | null,
     ): Promise<WarehouseOrderItemResponse> {
         const item = await this.ensureItemExists(orderId, itemId);
         this.ensureCollectionInProgress(item);
@@ -84,7 +83,7 @@ export class WarehouseItemsService {
         return toWarehouseOrderItemResponse(updatedItem);
     }
 
-    async uncollectItem(orderId: number, itemId: number, userId: number | null): Promise<WarehouseOrderItemResponse> {
+    async uncollectItem(orderId: number, itemId: number): Promise<WarehouseOrderItemResponse> {
         const item = await this.ensureItemExists(orderId, itemId);
         this.ensureCollectionInProgress(item);
         if (item.workflowStatus.code !== warehouseItemStatusCodes.collected) {
@@ -98,7 +97,6 @@ export class WarehouseItemsService {
     async deleteErrorItem(
         orderId: number,
         itemId: number,
-        userId: number | null,
     ): Promise<DeleteWarehouseErrorItemResponse> {
         const item = await this.ensureErrorItemExists(orderId, itemId);
         this.ensureWarehouseOrderStatus(
@@ -119,7 +117,6 @@ export class WarehouseItemsService {
         orderId: number,
         itemId: number,
         input: SendWarehouseErrorItemToDepartmentRequest,
-        userId: number | null,
     ): Promise<SendWarehouseErrorItemToDepartmentResponse> {
         const item = await this.ensureErrorItemExists(orderId, itemId);
         this.ensureWarehouseOrderStatus(
@@ -163,7 +160,6 @@ export class WarehouseItemsService {
         orderId: number,
         itemId: number,
         input: AddWarehouseErrorItemToPalletRequest,
-        userId: number | null,
     ): Promise<WarehouseOrderItemResponse> {
         const item = await this.ensureErrorItemExists(orderId, itemId);
         const palletExists = await warehouseItemsRepository.warehousePalletExists(orderId, input.palletId);

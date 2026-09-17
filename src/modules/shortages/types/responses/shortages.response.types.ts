@@ -1,5 +1,5 @@
-import type { StatusResponse } from '../../statuses/types/responses/statuses.response.types.js';
-import type { ShortageSourceCode } from '../constants/shortages.const.js';
+import type { StatusResponse } from '../../../statuses/types/responses/statuses.response.types.js';
+import type { ShortageSourceCode } from '../../constants/shortages.const.js';
 
 export type ShortageResponse = {
     id: number;

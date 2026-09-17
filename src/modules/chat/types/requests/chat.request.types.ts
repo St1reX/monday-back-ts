@@ -7,7 +7,7 @@ import type {
     createOrderMessageSchema,
     createPrivateMessageSchema,
     patchChatGroupSchema,
-} from '../schemas/chat.schema.js';
+} from '../../schemas/chat.schema.js';
 
 export type ChatHistoryQuery = z.infer<typeof chatHistoryQuerySchema>;
 

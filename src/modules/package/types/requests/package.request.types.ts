@@ -5,7 +5,7 @@ import type {
     finishWarehousePackageSchema,
     generateWarehousePackageLabelSchema,
     patchWarehousePackageSchema,
-} from '../schemas/package.schema.js';
+} from '../../schemas/package.schema.js';
 
 export type CreateWarehousePackageRequest = z.infer<typeof createWarehousePackageSchema>;
 export type PatchWarehousePackageRequest = z.infer<typeof patchWarehousePackageSchema>;

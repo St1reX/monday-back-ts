@@ -1,4 +1,4 @@
-import type { AnnouncementReaction } from '../constants/announcements.const.js';
+import type { AnnouncementReaction } from '../../constants/announcements.const.js';
 
 export type AnnouncementTargetResponse = {
     id: number;

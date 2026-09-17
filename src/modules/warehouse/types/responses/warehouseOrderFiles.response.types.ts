@@ -1,4 +1,4 @@
-import type { UploadedFile } from '../../../types/upload.types.js';
+import type { UploadedFile } from '../../../../types/upload.types.js';
 
 export type WarehouseOrderFilesUploadResponse = {
     orderId: number;

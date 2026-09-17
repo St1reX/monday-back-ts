@@ -71,7 +71,7 @@ export class OrderItemsController {
                 params.orderId,
                 input,
                 req.session.user!,
-                req.header('x-client-id') || undefined,
+                req.header('x-client-id'),
             );
 
             res.status(201).json(item);
@@ -89,7 +89,7 @@ export class OrderItemsController {
                 params.itemId,
                 input,
                 req.session.user!,
-                req.header('x-client-id') || undefined,
+                req.header('x-client-id'),
             );
 
             res.json(item);
@@ -107,7 +107,7 @@ export class OrderItemsController {
                 params.itemId,
                 input,
                 req.session.user!,
-                req.header('x-client-id') || undefined,
+                req.header('x-client-id'),
             );
 
             res.json(item);
@@ -125,7 +125,7 @@ export class OrderItemsController {
                 params.itemId,
                 input,
                 req.session.user!,
-                req.header('x-client-id') || undefined,
+                req.header('x-client-id'),
             );
 
             res.json(item);
@@ -142,7 +142,7 @@ export class OrderItemsController {
                 params.orderId,
                 params.itemId,
                 req.session.user!,
-                req.header('x-client-id') || undefined,
+                req.header('x-client-id'),
             );
 
             res.json({ message: 'Order item successfully deleted.' });

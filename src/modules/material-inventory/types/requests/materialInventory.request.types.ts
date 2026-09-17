@@ -3,7 +3,7 @@ import type {
     addRollSchema,
     installRollSchema,
     patchRollSchema,
-} from '../schemas/materialInventory.schema.js';
+} from '../../schemas/materialInventory.schema.js';
 
 export type AddRollRequest = z.infer<typeof addRollSchema>;
 

@@ -9,7 +9,7 @@ import type {
     importOrderPalletSchema,
     patchPalletSchema,
     patchPalletStatusSchema,
-} from '../schemas/pallets.schema.js';
+} from '../../schemas/pallets.schema.js';
 
 export type CreatePalletRequest = z.infer<typeof createPalletSchema>;
 export type PatchPalletRequest = z.infer<typeof patchPalletSchema>;

@@ -23,7 +23,7 @@ export class WarehouseItemsController {
         try {
             const params = warehouseItemParamsSchema.parse(req.params);
             const input = collectWarehouseItemSchema.parse(req.body);
-            const item = await warehouseItemsService.collectItem(params.id, params.itemId, input, req.session.user?.id ?? null);
+            const item = await warehouseItemsService.collectItem(params.id, params.itemId, input);
 
             res.json(item);
         } catch (error) {
@@ -34,7 +34,7 @@ export class WarehouseItemsController {
     async uncollectItem(req: Request, res: Response<WarehouseOrderItemResponse>, next: NextFunction): Promise<void> {
         try {
             const params = warehouseItemParamsSchema.parse(req.params);
-            const item = await warehouseItemsService.uncollectItem(params.id, params.itemId, req.session.user?.id ?? null);
+            const item = await warehouseItemsService.uncollectItem(params.id, params.itemId);
             res.json(item);
         } catch (error) { next(error); }
     }
@@ -46,7 +46,7 @@ export class WarehouseItemsController {
     ): Promise<void> {
         try {
             const params = warehouseItemParamsSchema.parse(req.params);
-            const result = await warehouseItemsService.deleteErrorItem(params.id, params.itemId, req.session.user?.id ?? null);
+            const result = await warehouseItemsService.deleteErrorItem(params.id, params.itemId);
 
             res.json(result);
         } catch (error) {
@@ -62,7 +62,7 @@ export class WarehouseItemsController {
         try {
             const params = warehouseItemParamsSchema.parse(req.params);
             const input = sendWarehouseErrorItemToDepartmentSchema.parse(req.body);
-            const result = await warehouseItemsService.sendErrorItemToDepartment(params.id, params.itemId, input, req.session.user?.id ?? null);
+            const result = await warehouseItemsService.sendErrorItemToDepartment(params.id, params.itemId, input);
 
             res.json(result);
         } catch (error) {
@@ -78,7 +78,7 @@ export class WarehouseItemsController {
         try {
             const params = warehouseItemParamsSchema.parse(req.params);
             const input = addWarehouseErrorItemToPalletSchema.parse(req.body);
-            const item = await warehouseItemsService.addErrorItemToPallet(params.id, params.itemId, input, req.session.user?.id ?? null);
+            const item = await warehouseItemsService.addErrorItemToPallet(params.id, params.itemId, input);
 
             res.json(item);
         } catch (error) {

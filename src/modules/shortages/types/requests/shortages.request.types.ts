@@ -5,7 +5,7 @@ import type {
     moveShortageDepartmentSchema,
     patchShortageSchema,
     patchShortageStatusSchema,
-} from '../schemas/shortages.schema.js';
+} from '../../schemas/shortages.schema.js';
 
 export type GetShortagesQuery = z.infer<typeof getShortagesQuerySchema>;
 

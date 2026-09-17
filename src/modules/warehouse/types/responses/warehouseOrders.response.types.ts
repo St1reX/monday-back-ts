@@ -1,5 +1,5 @@
-import type { StatusResponse } from '../../statuses/types/responses/statuses.response.types.js';
-import type { WarehouseOrderType } from '../constants/warehouse.const.js';
+import type { StatusResponse } from '../../../statuses/types/responses/statuses.response.types.js';
+import type { WarehouseOrderType } from '../../constants/warehouse.const.js';
 
 export type WarehouseOrderItemResponse = {
     id: number;

@@ -44,7 +44,7 @@ export class WarehousePalletsController {
         try {
             const params = warehouseOrderPalletsOrderIdSchema.parse(req.params);
             const input = createPalletSchema.parse(req.body);
-            const pallet = await warehousePalletsService.addPallet(params.id, input, req.session.user ?? null, req.header('x-client-id') || undefined);
+            const pallet = await warehousePalletsService.addPallet(params.id, input, req.session.user, req.header('x-client-id'));
 
             res.status(201).json(pallet);
         } catch (error) {
@@ -56,7 +56,7 @@ export class WarehousePalletsController {
         try {
             const params = warehouseOrderPalletIdSchema.parse(req.params);
             const input = patchPalletSchema.parse(req.body);
-            const pallet = await warehousePalletsService.patchPallet(params.id, params.palletId, input, req.session.user ?? null, req.header('x-client-id') || undefined);
+            const pallet = await warehousePalletsService.patchPallet(params.id, params.palletId, input, req.session.user, req.header('x-client-id'));
 
             res.json(pallet);
         } catch (error) {
@@ -68,7 +68,7 @@ export class WarehousePalletsController {
         try {
             const params = warehouseOrderPalletIdSchema.parse(req.params);
             const input = patchPalletStatusSchema.parse(req.body);
-            const pallet = await warehousePalletsService.patchPalletStatus(params.id, params.palletId, input, req.session.user ?? null, req.header('x-client-id') || undefined);
+            const pallet = await warehousePalletsService.patchPalletStatus(params.id, params.palletId, input, req.session.user, req.header('x-client-id'));
 
             res.json(pallet);
         } catch (error) {
@@ -79,7 +79,7 @@ export class WarehousePalletsController {
     async deletePallet(req: Request, res: Response<DeletePalletResponse>, next: NextFunction): Promise<void> {
         try {
             const params = warehouseOrderPalletIdSchema.parse(req.params);
-            const result = await warehousePalletsService.deletePallet(params.id, params.palletId, req.session.user ?? null, req.header('x-client-id') || undefined);
+            const result = await warehousePalletsService.deletePallet(params.id, params.palletId, req.session.user, req.header('x-client-id'));
 
             res.json(result);
         } catch (error) {
@@ -91,7 +91,7 @@ export class WarehousePalletsController {
         try {
             const params = warehouseOrderPalletIdSchema.parse(req.params);
             const input = addWarehousePalletItemSchema.parse(req.body);
-            const item = await warehousePalletsService.addItem(params.id, params.palletId, input, req.session.user ?? null, req.header('x-client-id') || undefined);
+            const item = await warehousePalletsService.addItem(params.id, params.palletId, input, req.session.user, req.header('x-client-id'));
 
             res.json(item);
         } catch (error) {
@@ -102,7 +102,7 @@ export class WarehousePalletsController {
     async removeItem(req: Request, res: Response<PalletItemResponse>, next: NextFunction): Promise<void> {
         try {
             const params = warehousePalletItemParamsSchema.parse(req.params);
-            const item = await warehousePalletsService.removeItem(params.id, params.palletId, params.itemId, req.session.user ?? null, req.header('x-client-id') || undefined);
+            const item = await warehousePalletsService.removeItem(params.id, params.palletId, params.itemId, req.session.user, req.header('x-client-id'));
 
             res.json(item);
         } catch (error) {
@@ -118,8 +118,8 @@ export class WarehousePalletsController {
                 params.id,
                 params.palletId,
                 input.departmentOrderId,
-                req.session.user ?? null,
-                req.header('x-client-id') || undefined,
+                req.session.user,
+                req.header('x-client-id'),
             );
 
             res.json(pallet);
@@ -135,8 +135,8 @@ export class WarehousePalletsController {
                 params.id,
                 params.palletId,
                 params.departmentOrderId,
-                req.session.user ?? null,
-                req.header('x-client-id') || undefined,
+                req.session.user,
+                req.header('x-client-id'),
             );
 
             res.json(pallet);
@@ -149,7 +149,7 @@ export class WarehousePalletsController {
         try {
             const params = warehouseOrderPalletsOrderIdSchema.parse(req.params);
             const input = finalizeWarehousePalletsTransportSchema.parse(req.body);
-            const order = await warehousePalletsService.finalizePalletsTransport(params.id, input, req.session.user ?? null);
+            const order = await warehousePalletsService.finalizePalletsTransport(params.id, input, req.session.user);
 
             res.json(order);
         } catch (error) {
@@ -161,7 +161,7 @@ export class WarehousePalletsController {
         try {
             const params = warehouseOrderPalletsOrderIdSchema.parse(req.params);
             const input = finalizeWarehouseNoPalletsTransportSchema.parse(req.body);
-            const order = await warehousePalletsService.finalizeNoPalletsTransport(params.id, input, req.session.user ?? null);
+            const order = await warehousePalletsService.finalizeNoPalletsTransport(params.id, input, req.session.user);
 
             res.json(order);
         } catch (error) {

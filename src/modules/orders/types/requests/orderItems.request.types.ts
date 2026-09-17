@@ -5,7 +5,7 @@ import type {
     patchOrderItemLaserStatusSchema,
     patchOrderItemStatusSchema,
     patchOrderItemSchema,
-} from '../schemas/orderItems.schema.js';
+} from '../../schemas/orderItems.schema.js';
 
 export type GetOrderItemStatusesQuery = z.infer<typeof getOrderItemStatusesQuerySchema>;
 

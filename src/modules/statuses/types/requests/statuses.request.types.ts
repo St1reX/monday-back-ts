@@ -3,7 +3,7 @@ import type {
     addStatusSchema,
     getStatusesQuerySchema,
     patchStatusSchema,
-} from '../schemas/statuses.schema.js';
+} from '../../schemas/statuses.schema.js';
 
 export type AddStatusRequest = z.infer<typeof addStatusSchema>;
 

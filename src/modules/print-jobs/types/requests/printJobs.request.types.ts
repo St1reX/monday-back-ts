@@ -4,7 +4,7 @@ import type {
     createPrintJobSchema,
     listPrintJobsQuerySchema,
     patchPrintJobStatusSchema,
-} from '../schemas/printJobs.schema.js';
+} from '../../schemas/printJobs.schema.js';
 
 export type ListPrintJobsQuery = z.infer<typeof listPrintJobsQuerySchema>;
 

@@ -3,7 +3,7 @@ import type {
     addContractorSchema,
     getContractorsQuerySchema,
     patchContractorSchema,
-} from '../schemas/contractors.schema.js';
+} from '../../schemas/contractors.schema.js';
 
 export type GetContractorsQuery = z.infer<typeof getContractorsQuerySchema>;
 

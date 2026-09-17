@@ -44,7 +44,7 @@ export class WarehousePalletsService {
         return toPalletResponse(pallet);
     }
 
-    async addPallet(orderId: number, input: CreatePalletRequest, user: AppUser | null, sourceClientId?: string): Promise<PalletResponse> {
+    async addPallet(orderId: number, input: CreatePalletRequest, user: AppUser | undefined, sourceClientId?: string): Promise<PalletResponse> {
         const order = await this.ensureWarehouseOrderCanUsePallets(orderId);
         this.ensureWarehousePalletManagementAllowed(order);
         await this.ensurePalletNameAvailable(orderId, input.name);
@@ -59,7 +59,7 @@ export class WarehousePalletsService {
         orderId: number,
         palletId: number,
         input: PatchPalletRequest,
-        user: AppUser | null,
+        user: AppUser | undefined,
         sourceClientId?: string,
     ): Promise<PalletResponse> {
         this.ensureWarehousePalletManagementAllowed(await this.ensureWarehouseOrderCanUsePallets(orderId));
@@ -80,7 +80,7 @@ export class WarehousePalletsService {
         orderId: number,
         palletId: number,
         input: PatchPalletStatusRequest,
-        user: AppUser | null,
+        user: AppUser | undefined,
         sourceClientId?: string,
     ): Promise<PalletResponse> {
         this.ensureWarehousePalletManagementAllowed(await this.ensureWarehouseOrderCanUsePallets(orderId));
@@ -101,7 +101,7 @@ export class WarehousePalletsService {
         return toPalletResponse(updatedPallet);
     }
 
-    async deletePallet(orderId: number, palletId: number, user: AppUser | null, sourceClientId?: string): Promise<DeletePalletResponse> {
+    async deletePallet(orderId: number, palletId: number, user: AppUser | undefined, sourceClientId?: string): Promise<DeletePalletResponse> {
         this.ensureWarehousePalletManagementAllowed(await this.ensureWarehouseOrderCanUsePallets(orderId));
         const pallet = await this.ensurePalletExists(orderId, palletId);
         this.ensurePalletUnlocked(pallet.workflowStatus);
@@ -120,7 +120,7 @@ export class WarehousePalletsService {
         orderId: number,
         palletId: number,
         input: AddWarehousePalletItemRequest,
-        user: AppUser | null,
+        user: AppUser | undefined,
         sourceClientId?: string,
     ): Promise<PalletItemResponse> {
         const order = await this.ensureWarehouseOrderAllowsItemPalletAssignment(orderId);
@@ -158,7 +158,7 @@ export class WarehousePalletsService {
         orderId: number,
         palletId: number,
         itemId: number,
-        user: AppUser | null,
+        user: AppUser | undefined,
         sourceClientId?: string,
     ): Promise<PalletItemResponse> {
         const order = await this.ensureWarehouseOrderAllowsItemPalletAssignment(orderId);
@@ -187,7 +187,7 @@ export class WarehousePalletsService {
         orderId: number,
         palletId: number,
         departmentOrderId: number,
-        user: AppUser | null,
+        user: AppUser | undefined,
         sourceClientId?: string,
     ): Promise<PalletResponse> {
         this.ensureWarehousePalletManagementAllowed(await this.ensureWarehouseOrderCanUsePallets(orderId));
@@ -221,7 +221,7 @@ export class WarehousePalletsService {
         orderId: number,
         palletId: number,
         departmentOrderId: number,
-        user: AppUser | null,
+        user: AppUser | undefined,
         sourceClientId?: string,
     ): Promise<PalletResponse> {
         this.ensureWarehousePalletManagementAllowed(await this.ensureWarehouseOrderCanUsePallets(orderId));
@@ -246,7 +246,7 @@ export class WarehousePalletsService {
     async finalizePalletsTransport(
         orderId: number,
         input: FinalizeWarehousePalletsTransportRequest,
-        user: AppUser | null,
+        user: AppUser | undefined,
     ) {
         const order = await this.ensureWarehouseOrderCanUsePallets(orderId);
 
@@ -270,7 +270,7 @@ export class WarehousePalletsService {
     async finalizeNoPalletsTransport(
         orderId: number,
         input: FinalizeWarehouseNoPalletsTransportRequest,
-        user: AppUser | null,
+        user: AppUser | undefined,
     ) {
         const order = await this.ensureWarehouseOrderCanUsePallets(orderId);
 

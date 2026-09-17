@@ -120,7 +120,7 @@ export class WarehouseOrdersController {
     ): Promise<void> {
         try {
             const input = createWarehouseOrderSchema.parse(req.body);
-            const order = await warehouseOrdersService.createOrder(input, req.session.user ?? null);
+            const order = await warehouseOrdersService.createOrder(input, req.session.user);
 
             res.status(201).json(order);
         } catch (error) {
@@ -159,7 +159,7 @@ export class WarehouseOrdersController {
             const order = await warehouseOrdersService.createOrderFromImport(
                 input,
                 req.file.path,
-                req.session.user ?? null,
+                req.session.user,
             );
 
             res.status(201).json(order);
@@ -177,7 +177,7 @@ export class WarehouseOrdersController {
     ): Promise<void> {
         try {
             const params = warehouseOrderIdSchema.parse(req.params);
-            const order = await warehouseOrdersService.sendToCollection(params.id, req.session.user ?? null);
+            const order = await warehouseOrdersService.sendToCollection(params.id, req.session.user);
 
             res.json(order);
         } catch (error) {
@@ -193,7 +193,7 @@ export class WarehouseOrdersController {
         try {
             const params = warehouseOrderIdSchema.parse(req.params);
             const input = startWarehouseCollectionSchema.parse(req.body);
-            const order = await warehouseOrdersService.startCollection(params.id, input, req.session.user ?? null);
+            const order = await warehouseOrdersService.startCollection(params.id, input, req.session.user);
 
             res.json(order);
         } catch (error) {
@@ -212,7 +212,7 @@ export class WarehouseOrdersController {
                 ...req.body,
                 force: req.path.endsWith('/force'),
             });
-            const order = await warehouseOrdersService.finishCollection(params.id, input, req.session.user ?? null);
+            const order = await warehouseOrdersService.finishCollection(params.id, input, req.session.user);
 
             res.json(order);
         } catch (error) {
@@ -228,7 +228,7 @@ export class WarehouseOrdersController {
         try {
             const params = warehouseOrderIdSchema.parse(req.params);
             const input = markWarehouseOrderReadyForTransportSchema.parse(req.body);
-            const order = await warehouseOrdersService.markReadyForTransport(params.id, input, req.session.user ?? null);
+            const order = await warehouseOrdersService.markReadyForTransport(params.id, input, req.session.user);
 
             res.json(order);
         } catch (error) {
@@ -243,7 +243,7 @@ export class WarehouseOrdersController {
     ): Promise<void> {
         try {
             const params = warehouseOrderIdSchema.parse(req.params);
-            const order = await warehouseOrdersService.ship(params.id, req.session.user ?? null);
+            const order = await warehouseOrdersService.ship(params.id, req.session.user);
 
             res.json(order);
         } catch (error) {
@@ -258,7 +258,7 @@ export class WarehouseOrdersController {
     ): Promise<void> {
         try {
             const params = warehouseOrderIdSchema.parse(req.params);
-            await warehouseOrdersService.deleteOrder(params.id, req.session.user ?? null);
+            await warehouseOrdersService.deleteOrder(params.id, req.session.user);
             res.status(204).send();
         } catch (error) {
             next(error);

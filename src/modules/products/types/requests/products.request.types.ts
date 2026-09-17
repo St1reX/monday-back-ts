@@ -1,11 +1,11 @@
-import type { UploadedFile } from '../../../types/upload.types.js';
+import type { UploadedFile } from '../../../../types/upload.types.js';
 import type { z } from 'zod';
 import type {
     addProductSchema,
     getProductsQuerySchema,
     patchProductSchema,
     setProductAssignmentSchema,
-} from '../schemas/products.schema.js';
+} from '../../schemas/products.schema.js';
 
 export type GetProductsQuery = z.infer<typeof getProductsQuerySchema>;
 

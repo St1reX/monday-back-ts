@@ -1,6 +1,6 @@
 import type { PalletType } from '@prisma/client';
-import type { PalletItemSourceType } from '../constants/pallets.const.js';
-import type { StatusResponse } from '../../statuses/types/responses/statuses.response.types.js';
+import type { PalletItemSourceType } from '../../constants/pallets.const.js';
+import type { StatusResponse } from '../../../statuses/types/responses/statuses.response.types.js';
 
 type PalletUserResponse = {
     id: number;

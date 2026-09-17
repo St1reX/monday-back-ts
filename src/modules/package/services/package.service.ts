@@ -60,7 +60,7 @@ export class PackageService {
     async addPackage(
         orderId: number,
         input: CreateWarehousePackageRequest,
-        user: AppUser | null,
+        user: AppUser | undefined,
         sourceClientId?: string,
     ): Promise<WarehousePackageResponse> {
         await this.ensureSmallOrderExists(orderId);
@@ -84,7 +84,7 @@ export class PackageService {
         orderId: number,
         packageId: number,
         input: PatchWarehousePackageRequest,
-        user: AppUser | null,
+        user: AppUser | undefined,
         sourceClientId?: string,
     ): Promise<WarehousePackageResponse> {
         await this.ensurePackageExists(orderId, packageId);
@@ -104,7 +104,7 @@ export class PackageService {
     async deletePackage(
         orderId: number,
         packageId: number,
-        user: AppUser | null,
+        user: AppUser | undefined,
         sourceClientId?: string,
     ): Promise<DeleteWarehousePackageResponse> {
         const warehousePackage = await this.ensurePackageExists(orderId, packageId);
@@ -128,7 +128,7 @@ export class PackageService {
         orderId: number,
         packageId: number,
         input: AddWarehousePackageItemRequest,
-        user: AppUser | null,
+        user: AppUser | undefined,
         sourceClientId?: string,
     ): Promise<WarehousePackageItemResponse> {
         const order = await this.ensureSmallOrderExists(orderId);
@@ -150,7 +150,7 @@ export class PackageService {
         orderId: number,
         packageId: number,
         itemId: number,
-        user: AppUser | null,
+        user: AppUser | undefined,
         sourceClientId?: string,
     ): Promise<WarehousePackageItemResponse> {
         const order = await this.ensureSmallOrderExists(orderId);
@@ -180,7 +180,7 @@ export class PackageService {
         orderId: number,
         packageId: number,
         input: FinishWarehousePackageRequest,
-        user: AppUser | null,
+        user: AppUser | undefined,
         sourceClientId?: string,
     ): Promise<WarehousePackageResponse> {
         const warehousePackage = await this.ensurePackageExists(orderId, packageId);
@@ -204,7 +204,7 @@ export class PackageService {
         orderId: number,
         packageId: number,
         input: GenerateWarehousePackageLabelRequest & { packageWeightKg?: number },
-        user: AppUser | null,
+        user: AppUser | undefined,
         sourceClientId?: string,
     ): Promise<WarehousePackageResponse> {
         const order = await this.ensureSmallOrderExists(orderId);
@@ -274,7 +274,7 @@ export class PackageService {
     async printPackageLabel(
         orderId: number,
         packageId: number,
-        user: AppUser | null,
+        user: AppUser | undefined,
     ): Promise<PrintWarehousePackageLabelResponse> {
         const order = await this.ensureSmallOrderExists(orderId);
         const warehousePackage = await this.ensurePackageExists(orderId, packageId);
@@ -317,7 +317,7 @@ export class PackageService {
         orderId: number,
         packageId: number,
         input: FinishWarehousePackageRequest & GenerateWarehousePackageLabelRequest,
-        user: AppUser | null,
+        user: AppUser | undefined,
     ): Promise<PrintWarehousePackageLabelResponse> {
         await this.finishPackage(orderId, packageId, input, user);
 
@@ -339,7 +339,7 @@ export class PackageService {
             glsRequestData?: Record<string, unknown>;
             inpostShipment?: Record<string, unknown>;
         }>,
-        user: AppUser | null,
+        user: AppUser | undefined,
     ): Promise<void> {
         await this.ensureSmallOrderExists(orderId);
         const existingPackages = await packageRepository.findPackages(orderId);

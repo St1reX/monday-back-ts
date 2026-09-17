@@ -1,4 +1,4 @@
-import type { NotificationTypeValue } from '../constants/notifications.const.js';
+import type { NotificationTypeValue } from '../../constants/notifications.const.js';
 
 export type NotificationRequest = {
     departmentId: number | null;

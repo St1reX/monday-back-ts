@@ -52,7 +52,7 @@ export class ShortagesService {
 
     async createShortage(
         input: CreateShortageRequest,
-        user: AppUser | null,
+        user: AppUser | undefined,
         sourceClientId?: string,
     ): Promise<ShortageResponse> {
         const product = await this.ensureProductExists({
@@ -91,7 +91,7 @@ export class ShortagesService {
     async patchShortage(
         id: number,
         input: PatchShortageRequest,
-        user: AppUser | null,
+        user: AppUser | undefined,
         sourceClientId?: string,
     ): Promise<ShortageResponse> {
         const shortage = await this.ensureShortageExists(id);
@@ -111,7 +111,7 @@ export class ShortagesService {
                 : null
         );
         const department = catalogProduct
-            ? await this.ensureDepartmentExists({ departmentId: catalogProduct.departmentId })
+            ? await this.ensureDepartmentExists({ departmentId: catalogProduct.departmentId, departmentSlug: undefined })
             : input.departmentId || input.departmentSlug
             ? await this.ensureDepartmentExists(input)
             : null;
@@ -173,7 +173,7 @@ export class ShortagesService {
     async patchShortageStatus(
         id: number,
         input: PatchShortageStatusRequest,
-        user: AppUser | null,
+        user: AppUser | undefined,
         sourceClientId?: string,
     ): Promise<ShortageResponse> {
         return this.patchShortage(id, input, user, sourceClientId);
@@ -182,7 +182,7 @@ export class ShortagesService {
     async moveShortageDepartment(
         id: number,
         input: MoveShortageDepartmentRequest,
-        user: AppUser | null,
+        user: AppUser | undefined,
         sourceClientId?: string,
     ): Promise<ShortageResponse> {
         const shortage = await this.ensureShortageExists(id);
@@ -214,7 +214,7 @@ export class ShortagesService {
 
     async archiveShortage(
         id: number,
-        user: AppUser | null,
+        user: AppUser | undefined,
         sourceClientId?: string,
     ): Promise<ShortageResponse> {
         const shortage = await this.ensureShortageExists(id);
@@ -242,7 +242,7 @@ export class ShortagesService {
     async setShortageImage(
         id: number,
         imagePath: string | null,
-        user: AppUser | null,
+        user: AppUser | undefined,
         sourceClientId?: string,
     ): Promise<ShortageResponse> {
         const shortage = await this.ensureShortageExists(id);

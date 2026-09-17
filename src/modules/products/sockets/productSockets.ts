@@ -21,7 +21,7 @@ type ProductShortageReference = {
 export function broadcastProductModified(input: {
     productId: number;
     orderItems: ProductOrderItemReference[];
-    shortages: ProductShortageReference[];
+    shortages?: ProductShortageReference[];
     actor: SocketActor;
     options?: ProductModifiedSocketOptions;
 }): void {
@@ -41,7 +41,7 @@ export function broadcastProductModified(input: {
         );
     });
 
-    groupShortageIds(input.shortages).forEach((shortageIds, departmentSlug) => {
+    groupShortageIds(input.shortages || []).forEach((shortageIds, departmentSlug) => {
         const event: ProductShortagesModifiedSocketEvent = {
             productId: input.productId,
             shortageIds,

@@ -6,7 +6,7 @@ import type {
     markWarehouseOrderReadyForTransportSchema,
     startWarehouseCollectionSchema,
     warehouseOrderImportSchema,
-} from '../schemas/warehouseOrders.schema.js';
+} from '../../schemas/warehouseOrders.schema.js';
 
 export type GetWarehouseOrdersQuery = z.infer<typeof getWarehouseOrdersQuerySchema>;
 

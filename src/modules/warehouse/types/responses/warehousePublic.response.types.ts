@@ -1,4 +1,4 @@
-import type { PublicWarehouseItemReadiness } from '../constants/warehouse.const.js';
+import type { PublicWarehouseItemReadiness } from '../../constants/warehouse.const.js';
 
 export type PublicWarehouseOrderResponse = {
     orderNumber: string;

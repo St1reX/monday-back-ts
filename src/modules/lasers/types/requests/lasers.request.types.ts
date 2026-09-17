@@ -3,7 +3,7 @@ import type {
     addLaserSchema,
     laserHistoryQuerySchema,
     patchLaserSchema,
-} from '../schemas/lasers.schema.js';
+} from '../../schemas/lasers.schema.js';
 
 export type AddLaserRequest = z.infer<typeof addLaserSchema>;
 

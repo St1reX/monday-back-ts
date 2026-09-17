@@ -6,7 +6,7 @@ import type {
     addPermissionUserSchema,
     patchPermissionUserSchema,
     patchPermissionUserPasswordSchema,
-} from '../schemas/permissions.schema.js';
+} from '../../schemas/permissions.schema.js';
 
 export type GetPermissionModulesQuery = z.infer<typeof getPermissionModulesQuerySchema>;
 

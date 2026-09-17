@@ -1,4 +1,4 @@
-import type { chatOrderTypes } from '../constants/chat.const.js';
+import type { chatOrderTypes } from '../../constants/chat.const.js';
 
 export type ChatOrderType = typeof chatOrderTypes[keyof typeof chatOrderTypes];
 

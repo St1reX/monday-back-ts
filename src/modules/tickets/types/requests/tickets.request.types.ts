@@ -3,7 +3,7 @@ import type {
     addTicketMessageSchema,
     createTicketSchema,
     patchTicketStatusSchema,
-} from '../schemas/tickets.schema.js';
+} from '../../schemas/tickets.schema.js';
 
 export type CreateTicketRequest = z.infer<typeof createTicketSchema>;
 

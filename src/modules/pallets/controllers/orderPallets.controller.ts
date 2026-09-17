@@ -46,7 +46,7 @@ export class OrderPalletsController {
                 params.orderId,
                 input,
                 req.session.user!,
-                req.header('x-client-id') || undefined,
+                req.header('x-client-id'),
             );
 
             res.status(201).json(pallet);
@@ -64,7 +64,7 @@ export class OrderPalletsController {
                 params.palletId,
                 input,
                 req.session.user!,
-                req.header('x-client-id') || undefined,
+                req.header('x-client-id'),
             );
 
             res.json(pallet);
@@ -82,7 +82,7 @@ export class OrderPalletsController {
                 params.palletId,
                 input,
                 req.session.user!,
-                req.header('x-client-id') || undefined,
+                req.header('x-client-id'),
             );
 
             res.json(pallet);
@@ -98,7 +98,7 @@ export class OrderPalletsController {
                 params.orderId,
                 params.palletId,
                 req.session.user!,
-                req.header('x-client-id') || undefined,
+                req.header('x-client-id'),
             );
 
             res.json(pallet);
@@ -116,7 +116,7 @@ export class OrderPalletsController {
                 params.palletId,
                 input,
                 req.session.user!,
-                req.header('x-client-id') || undefined,
+                req.header('x-client-id'),
             );
 
             res.json(pallet);
@@ -133,7 +133,7 @@ export class OrderPalletsController {
                 params.orderId,
                 input,
                 req.session.user!,
-                req.header('x-client-id') || undefined,
+                req.header('x-client-id'),
             );
 
             res.json(pallet);
@@ -150,7 +150,7 @@ export class OrderPalletsController {
                 params.orderId,
                 params.palletId,
                 req.session.user!,
-                req.header('x-client-id') || undefined,
+                req.header('x-client-id'),
             );
 
             res.json({ message: 'Paleta została usunięta.' });
@@ -169,7 +169,7 @@ export class OrderPalletsController {
                 params.itemId,
                 input,
                 req.session.user!,
-                req.header('x-client-id') || undefined,
+                req.header('x-client-id'),
             );
 
             res.sendStatus(204);

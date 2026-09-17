@@ -3,7 +3,7 @@ import type {
     addDepartmentSchema,
     getDepartmentsQuerySchema,
     patchDepartmentSchema,
-} from '../schemas/departments.schema.js';
+} from '../../schemas/departments.schema.js';
 
 export type GetDepartmentsQuery = z.infer<typeof getDepartmentsQuerySchema>;
 

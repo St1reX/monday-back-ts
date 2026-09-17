@@ -119,7 +119,7 @@ export class WarehouseOrdersService {
 
     async createOrder(
         input: CreateWarehouseOrderRequest,
-        user: AppUser | null,
+        user: AppUser | undefined,
     ): Promise<WarehouseOrderResponse> {
         const orderStatus = await this.ensureOrderStatusExists(
             warehouseOrderStatusCodes.new,
@@ -163,7 +163,7 @@ export class WarehouseOrdersService {
     async createOrderFromImport(
         input: WarehouseOrderImportRequest,
         filePath: string,
-        user: AppUser | null,
+        user: AppUser | undefined,
     ): Promise<WarehouseOrderResponse> {
         const orderStatus = await this.ensureOrderStatusExists(
             warehouseOrderStatusCodes.new,
@@ -183,7 +183,7 @@ export class WarehouseOrdersService {
         return toWarehouseOrderResponse(order, true);
     }
 
-    async sendToCollection(id: number, user: AppUser | null): Promise<WarehouseOrderResponse> {
+    async sendToCollection(id: number, user: AppUser | undefined): Promise<WarehouseOrderResponse> {
         const order = await this.ensureOrderExists(id);
         this.ensureStatus(order.workflowStatus.code, warehouseOrderStatusCodes.new);
         const status = await this.ensureOrderStatusExists(warehouseOrderStatusCodes.readyForCollection);
@@ -201,7 +201,7 @@ export class WarehouseOrdersService {
     async startCollection(
         id: number,
         input: StartWarehouseCollectionRequest,
-        user: AppUser | null,
+        user: AppUser | undefined,
     ): Promise<WarehouseOrderResponse> {
         const order = await this.ensureOrderExists(id);
         if (order.archivedAt) throw new AppError(ErrorNames.CONFLICT, 409, 'Nie można rozpocząć zarchiwizowanego zamówienia.');
@@ -249,7 +249,7 @@ export class WarehouseOrdersService {
     async finishCollection(
         id: number,
         input: FinishWarehouseCollectionRequest,
-        user: AppUser | null,
+        user: AppUser | undefined,
     ): Promise<WarehouseOrderResponse> {
         const order = await this.ensureOrderExists(id);
         this.ensureStatus(order.workflowStatus.code, warehouseOrderStatusCodes.collecting);
@@ -285,7 +285,7 @@ export class WarehouseOrdersService {
         return toWarehouseOrderResponse(updatedOrder, true);
     }
 
-    async markReadyForTransport(id: number, input: MarkWarehouseOrderReadyForTransportRequest, user: AppUser | null): Promise<WarehouseOrderResponse> {
+    async markReadyForTransport(id: number, input: MarkWarehouseOrderReadyForTransportRequest, user: AppUser | undefined): Promise<WarehouseOrderResponse> {
         const order = await this.ensureOrderExists(id);
         this.ensureStatus(order.workflowStatus.code, warehouseOrderStatusCodes.inProductionShortages);
         const pendingDepartmentOrders = order.departmentOrders.some(
@@ -318,7 +318,7 @@ export class WarehouseOrdersService {
 
     async ship(
         id: number,
-        user: AppUser | null,
+        user: AppUser | undefined,
     ): Promise<WarehouseOrderResponse> {
         const order = await this.ensureOrderExists(id);
         this.ensureStatus(order.workflowStatus.code, warehouseOrderStatusCodes.waitingForTransport);
@@ -337,7 +337,7 @@ export class WarehouseOrdersService {
         return toWarehouseOrderResponse(shippedOrder, true);
     }
 
-    async deleteOrder(id: number, user: AppUser | null): Promise<void> {
+    async deleteOrder(id: number, user: AppUser | undefined): Promise<void> {
         const order = await this.ensureOrderExists(id);
         if (order.workflowStatus.code === warehouseOrderStatusCodes.shipped || order.archivedAt) {
             throw new AppError(ErrorNames.CONFLICT, 409, 'Wysłanego zamówienia nie można usunąć.');

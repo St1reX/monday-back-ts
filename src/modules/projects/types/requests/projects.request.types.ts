@@ -5,7 +5,7 @@ import type {
     createProjectSchema,
     getProjectsQuerySchema,
     patchProjectSchema,
-} from '../schemas/projects.schema.js';
+} from '../../schemas/projects.schema.js';
 
 export type GetProjectsQuery = z.infer<typeof getProjectsQuerySchema>;
 

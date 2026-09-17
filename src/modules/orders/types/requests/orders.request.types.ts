@@ -4,7 +4,7 @@ import type {
     getOrdersQuerySchema,
     patchOrderMenuSchema,
     patchOrderSchema,
-} from '../schemas/orders.schema.js';
+} from '../../schemas/orders.schema.js';
 
 export type GetOrdersQuery = z.infer<typeof getOrdersQuerySchema>;
 
