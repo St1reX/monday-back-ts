@@ -482,8 +482,8 @@ export class WarehouseOrdersRepository {
         orderId: number;
         orderStatusId: number;
         warehouseItemStatusId: number;
-        departmentOrderStatusId: number;
-        laserStatusId: number;
+        departmentOrderStatusId: number | null;
+        laserStatusId: number | null;
         shortageStatusId: number;
     }): Promise<WarehouseOrderWithDetails> {
         return prisma.$transaction(async (transaction) => {
@@ -516,6 +516,9 @@ export class WarehouseOrdersRepository {
                     });
                 }
             } else {
+                if (!input.departmentOrderStatusId || !input.laserStatusId) {
+                    throw new AppError(ErrorNames.INTERNAL_SERVER_ERROR, 500, 'Brakuje statusów wymaganych do przekazania braków do produkcji.');
+                }
                 const itemsByDepartment = new Map<number, typeof missingItems>();
                 for (const item of missingItems) {
                     const group = itemsByDepartment.get(item.product.departmentId) ?? [];
@@ -530,7 +533,7 @@ export class WarehouseOrdersRepository {
                         create: {
                             departmentId, sourceWarehouseOrderId: order.id, statusId: input.departmentOrderStatusId,
                             type: 'standard', name, company: order.company, dateTo: order.dateTo,
-                            items: { create: items.map((item) => ({ productId: item.productId, sourceWarehouseOrderItemId: item.id, quantity: item.quantity, laserStatusId: input.laserStatusId, sortOrder: item.sortOrder })) },
+                            items: { create: items.map((item) => ({ productId: item.productId, sourceWarehouseOrderItemId: item.id, quantity: item.quantity, laserStatusId: input.laserStatusId!, sortOrder: item.sortOrder })) },
                         },
                         update: {},
                     });
@@ -543,14 +546,46 @@ export class WarehouseOrdersRepository {
         });
     }
 
-    async markSmallOrderReadyForTransport(orderId: number): Promise<WarehouseOrderWithDetails> {
+    async markSmallOrderReadyForTransport(input: {
+        orderId: number;
+        packages: Array<{ packageId: number; manualWeightKg: number }>;
+    }): Promise<WarehouseOrderWithDetails> {
         const waitingStatus = await this.findOrderStatusByCode(warehouseOrderStatusCodes.waitingForTransport);
         if (!waitingStatus) throw new Error('WAITING_FOR_TRANSPORT_STATUS_NOT_FOUND');
-        const order = await prisma.warehouseOrder.findUniqueOrThrow({ where: { id: orderId }, include: { packages: { include: { workflowStatus: true, items: true } } } });
-        if (!order.packages.length || order.packages.some((pkg) => pkg.workflowStatus.code !== 'READY' || !pkg.labelPath || !pkg.items.length)) {
-            throw new Error('SMALL_ORDER_PACKAGES_NOT_READY');
-        }
-        return prisma.warehouseOrder.update({ where: { id: orderId }, data: { statusId: waitingStatus.id, readyAt: new Date() }, include: warehouseOrderInclude });
+        const packageReadyStatus = await prisma.workflowStatus.findFirst({
+            where: { scope: 'warehouse_package', code: 'READY', active: true, departmentId: null },
+        });
+        if (!packageReadyStatus) throw new Error('WAREHOUSE_PACKAGE_READY_STATUS_NOT_FOUND');
+
+        return prisma.$transaction(async (transaction) => {
+            const order = await transaction.warehouseOrder.findUniqueOrThrow({
+                where: { id: input.orderId },
+                include: { packages: { include: { items: true } }, items: { include: { workflowStatus: true } } },
+            });
+            const submittedWeights = new Map(input.packages.map((warehousePackage) => [warehousePackage.packageId, warehousePackage.manualWeightKg]));
+            if (!order.packages.length || submittedWeights.size !== order.packages.length || order.packages.some((warehousePackage) => !submittedWeights.has(warehousePackage.id))) {
+                throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Podaj ręczną wagę każdej paczki zamówienia.');
+            }
+            if (order.items.some((item) => item.workflowStatus.code === 'COLLECTED' && !item.packageId)) {
+                throw new AppError(ErrorNames.CONFLICT, 409, 'Wszystkie zebrane pozycje muszą być przypisane do paczek.');
+            }
+            const pendingShortages = await transaction.brakiShortage.count({
+                where: { sourceWarehouseOrderId: input.orderId, isArchived: false, workflowStatus: { isTerminal: false } },
+            });
+            if (pendingShortages) {
+                throw new AppError(ErrorNames.CONFLICT, 409, 'Wszystkie braki muszą osiągnąć status terminalny.');
+            }
+            if (order.packages.some((warehousePackage) => !warehousePackage.items.length || !warehousePackage.labelPath)) {
+                throw new AppError(ErrorNames.CONFLICT, 409, 'Każda paczka musi zawierać pozycje i mieć wygenerowaną etykietę.');
+            }
+            await Promise.all(order.packages.map((warehousePackage) => transaction.warehouseOrderPackage.update({
+                where: { id: warehousePackage.id },
+                data: { weightKg: submittedWeights.get(warehousePackage.id)!, statusId: packageReadyStatus.id },
+            })));
+            // TO IMPLEMENT: create print job after warehouse and print-client assignment is available.
+            await transaction.warehouseOrder.update({ where: { id: input.orderId }, data: { statusId: waitingStatus.id, readyAt: new Date() } });
+            return transaction.warehouseOrder.findUniqueOrThrow({ where: { id: input.orderId }, include: warehouseOrderInclude });
+        });
     }
 
     async setReadyForCollection(input: {

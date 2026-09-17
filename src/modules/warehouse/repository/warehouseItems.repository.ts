@@ -39,6 +39,7 @@ const warehouseItemInclude = {
         select: {
             workflowStatus: { select: { code: true } },
             noPallets: true,
+            orderType: true,
         },
     },
 } satisfies Prisma.WarehouseOrderItemInclude;
@@ -52,6 +53,7 @@ const errorWarehouseItemInclude = {
             company: true,
             dateTo: true,
             noPallets: true,
+            orderType: true,
             workflowStatus: { select: { code: true } },
         },
     },
@@ -135,10 +137,14 @@ export class WarehouseItemsRepository {
         quantity?: number;
         errorReason?: string;
         palletId?: number | null;
+        packageId?: number | null;
     }): Promise<WarehouseItemWithDetails> {
         return prisma.$transaction(async (transaction) => {
             const targetPalletId = input.statusCode === warehouseItemStatusCodes.collected
                 ? input.palletId ?? input.item.palletId
+                : null;
+            const targetPackageId = input.statusCode === warehouseItemStatusCodes.collected
+                ? input.packageId ?? input.item.packageId
                 : null;
             if (
                 input.quantity &&
@@ -150,7 +156,7 @@ export class WarehouseItemsRepository {
                         productId: input.item.productId,
                         statusId: input.statusId,
                         palletId: targetPalletId,
-                        packageId: input.item.packageId,
+                        packageId: targetPackageId,
                         id: { not: input.item.id },
                     },
                     orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
@@ -168,7 +174,7 @@ export class WarehouseItemsRepository {
                             statusId: input.statusId,
                             quantity: input.quantity,
                             palletId: targetPalletId,
-                            packageId: input.item.packageId,
+                            packageId: targetPackageId,
                             sortOrder: input.item.sortOrder,
                         },
                     });
@@ -190,7 +196,7 @@ export class WarehouseItemsRepository {
                         productId: input.item.productId,
                         statusId: input.statusId,
                         palletId: targetPalletId,
-                        packageId: input.statusCode === warehouseItemStatusCodes.collected ? input.item.packageId : null,
+                        packageId: targetPackageId,
                         id: { not: input.item.id },
                     },
                     orderBy: { id: 'asc' },
@@ -213,7 +219,7 @@ export class WarehouseItemsRepository {
                 data: {
                     statusId: input.statusId,
                     palletId: targetPalletId,
-                    packageId: input.statusCode === warehouseItemStatusCodes.notCollected ? null : input.item.packageId,
+                    packageId: targetPackageId,
                     errorReason: input.statusCode === warehouseItemStatusCodes.error ? input.errorReason ?? input.item.errorReason : null,
                 },
                 include: warehouseItemInclude,
@@ -357,5 +363,14 @@ export class WarehouseItemsRepository {
         });
 
         return Boolean(pallet);
+    }
+
+    async warehousePackageExists(orderId: number, packageId: number): Promise<boolean> {
+        const warehousePackage = await prisma.warehouseOrderPackage.findFirst({
+            where: { id: packageId, warehouseOrderId: orderId },
+            select: { id: true },
+        });
+
+        return Boolean(warehousePackage);
     }
 }

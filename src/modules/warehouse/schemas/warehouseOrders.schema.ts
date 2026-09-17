@@ -7,6 +7,7 @@ import {
     requestBooleanSchema,
 } from '../../../shared/schemas/common.schema.js';
 import { warehouseOrderTypes } from '../constants/warehouse.const.js';
+import { warehouseCouriers } from '../../package/constants/packageCouriers.const.js';
 
 export const warehouseOrderIdSchema = z.object({
     id: positiveIntSchema,
@@ -52,8 +53,18 @@ const transportPalletSchema = z.object({
     manualWeightKg: z.number().nonnegative(),
 });
 
+const transportPackageSchema = z.object({
+    packageId: positiveIntSchema,
+    manualWeightKg: z.number().positive(),
+    provider: z.enum([warehouseCouriers.gls, warehouseCouriers.inpost]).optional(),
+    references: nonEmptyStringSchema.optional(),
+    glsRequestData: z.record(z.string(), z.unknown()).optional(),
+    inpostShipment: z.record(z.string(), z.unknown()).optional(),
+});
+
 export const markWarehouseOrderReadyForTransportSchema = z.object({
-    pallets: z.array(transportPalletSchema),
+    pallets: z.array(transportPalletSchema).default([]),
+    packages: z.array(transportPackageSchema).default([]),
 });
 
 export const warehouseOrderImportMappingSchema = z.object({

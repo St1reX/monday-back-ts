@@ -127,6 +127,8 @@ export class PackageService {
         input: AddWarehousePackageItemRequest,
         user: AppUser | null,
     ): Promise<WarehousePackageItemResponse> {
+        const order = await this.ensureSmallOrderExists(orderId);
+        this.ensureCollectionInProgress(order.workflowStatus.code);
         await this.ensurePackageExists(orderId, packageId);
         await this.ensureWarehouseItemExists(orderId, input.itemId);
         const collectedStatus = await this.ensureItemStatusExists(warehouseItemStatusCodes.collected);
@@ -147,6 +149,8 @@ export class PackageService {
         itemId: number,
         user: AppUser | null,
     ): Promise<WarehousePackageItemResponse> {
+        const order = await this.ensureSmallOrderExists(orderId);
+        this.ensureCollectionInProgress(order.workflowStatus.code);
         await this.ensurePackageExists(orderId, packageId);
         const item = await this.ensureWarehouseItemExists(orderId, itemId);
 
@@ -196,12 +200,15 @@ export class PackageService {
     async generatePackageLabel(
         orderId: number,
         packageId: number,
-        input: GenerateWarehousePackageLabelRequest,
+        input: GenerateWarehousePackageLabelRequest & { packageWeightKg?: number },
         user: AppUser | null,
     ): Promise<WarehousePackageResponse> {
         const order = await this.ensureSmallOrderExists(orderId);
         const warehousePackage = await this.ensurePackageExists(orderId, packageId);
         const contractor = await this.ensureContractorExists(order.company);
+        const labelPackage = input.packageWeightKg === undefined
+            ? warehousePackage
+            : { ...warehousePackage, weightKg: input.packageWeightKg };
         const provider = input.provider || contractor.preferredCourier;
         let labelBase64: string;
         let shipmentId: string | null = null;
@@ -225,7 +232,7 @@ export class PackageService {
             const shipment = await inpostClient.createShipment(
                 input.inpostShipment || inpostClient.createInpostShipment({
                     orderNumber: order.orderNumber,
-                    package: warehousePackage,
+                    package: labelPackage,
                     contractor,
                     references: input.references,
                 }),
@@ -320,6 +327,43 @@ export class PackageService {
         return this.printPackageLabel(orderId, packageId, user);
     }
 
+    async prepareMissingLabelsForTransport(
+        orderId: number,
+        packages: Array<{
+            packageId: number;
+            manualWeightKg: number;
+            provider?: 'gls' | 'inpost';
+            references?: string;
+            glsRequestData?: Record<string, unknown>;
+            inpostShipment?: Record<string, unknown>;
+        }>,
+        user: AppUser | null,
+    ): Promise<void> {
+        await this.ensureSmallOrderExists(orderId);
+        const existingPackages = await packageRepository.findPackages(orderId);
+        const submittedPackageIds = new Set(packages.map((warehousePackage) => warehousePackage.packageId));
+
+        if (
+            submittedPackageIds.size !== existingPackages.length ||
+            existingPackages.some((warehousePackage) => !submittedPackageIds.has(warehousePackage.id))
+        ) {
+            throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Podaj ręczną wagę każdej paczki zamówienia.');
+        }
+
+        for (const input of packages) {
+            const warehousePackage = await this.ensurePackageExists(orderId, input.packageId);
+            if (!warehousePackage.items.length) {
+                throw new AppError(ErrorNames.CONFLICT, 409, `Paczka ${warehousePackage.name} nie ma przypisanych pozycji.`);
+            }
+            if (!warehousePackage.labelPath) {
+                await this.generatePackageLabel(orderId, input.packageId, {
+                    ...input,
+                    packageWeightKg: input.manualWeightKg,
+                }, user);
+            }
+        }
+    }
+
     private async ensureSmallOrderExists(orderId: number) {
         const order = await packageRepository.findOrderById(orderId);
 
@@ -334,6 +378,12 @@ export class PackageService {
         if (order.orderType === 'SMALL') return order;
 
         throw new AppError(ErrorNames.CONFLICT, 409, 'Paczki są dostępne tylko dla małych zamówień magazynowych.');
+    }
+
+    private ensureCollectionInProgress(statusCode: string): void {
+        if (statusCode === 'COLLECTING') return;
+
+        throw new AppError(ErrorNames.CONFLICT, 409, 'Pozycje można przypisywać do paczki wyłącznie podczas zbierania zamówienia.');
     }
 
     private async ensurePackageExists(orderId: number, packageId: number) {

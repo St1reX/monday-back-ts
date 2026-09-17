@@ -37,13 +37,23 @@ export class WarehouseItemsService {
             throw new AppError(ErrorNames.CONFLICT, 409, 'Można zebrać wyłącznie niezebraną pozycję.');
         }
         const status = await this.ensureStatusExists(warehouseItemStatusCodes.collected);
-        const palletId = item.warehouseOrder.noPallets
+        if (item.warehouseOrder.orderType === 'SMALL') {
+            if (!input.packageId) {
+                throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Do zebrania pozycji małego zamówienia wymagane jest wskazanie paczki.');
+            }
+            if (!await warehouseItemsRepository.warehousePackageExists(orderId, input.packageId)) {
+                throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Wskazana paczka nie należy do tego zamówienia magazynowego.');
+            }
+        }
+        const palletId = item.warehouseOrder.orderType === 'SMALL'
+            ? null
+            : item.warehouseOrder.noPallets
             ? await warehouseItemsRepository.findVirtualPalletId(orderId)
             : input.palletId;
-        if (item.warehouseOrder.noPallets && !palletId) {
+        if (item.warehouseOrder.orderType !== 'SMALL' && item.warehouseOrder.noPallets && !palletId) {
             throw new AppError(ErrorNames.CONFLICT, 409, 'Brakuje automatycznej palety M01 dla trybu bez palet.');
         }
-        if (!item.warehouseOrder.noPallets && !palletId) {
+        if (item.warehouseOrder.orderType !== 'SMALL' && !item.warehouseOrder.noPallets && !palletId) {
             throw new AppError(ErrorNames.CONFLICT, 409, 'Do zebrania pozycji w trybie paletowym wymagane jest wskazanie palety.');
         }
         if (palletId && !await warehouseItemsRepository.warehousePalletExists(orderId, palletId)) {
@@ -68,6 +78,7 @@ export class WarehouseItemsService {
             statusCode: status.code,
             quantity: input.quantity,
             palletId,
+            packageId: input.packageId,
         });
 
         broadcastWarehouseOrderUpdated(orderId, userId);

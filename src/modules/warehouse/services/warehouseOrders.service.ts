@@ -36,12 +36,14 @@ import type { UploadedFile } from '../../../types/upload.types.js';
 import type { WarehouseOrderFilesUploadResponse } from '../types/warehouseOrderFiles.response.types.js';
 import { WarehousePalletsService } from '../../pallets/services/warehousePallets.service.js';
 import { palletStatusCodes } from '../../pallets/constants/pallets.const.js';
+import { PackageService } from '../../package/services/package.service.js';
 
 const warehouseOrdersRepository = new WarehouseOrdersRepository();
 const warehouseOrderImportService = new WarehouseOrderImportService(
     warehouseOrdersRepository,
 );
 const warehousePalletsService = new WarehousePalletsService();
+const packageService = new PackageService();
 
 export class WarehouseOrdersService {
     async getOrders(
@@ -270,18 +272,22 @@ export class WarehouseOrdersService {
             return toWarehouseOrderResponse(updatedOrder, true);
         }
         const itemStatus = await this.ensureItemStatusExists(warehouseItemStatusCodes.inProduction);
-        const departmentStatus = await warehouseOrdersRepository.findDepartmentOrderStatusByCode('ACTIVE');
-        const laserStatus = await warehouseOrdersRepository.findLaserStatusByCode('LASER_WAITING');
         const shortageStatus = await warehouseOrdersRepository.findShortageStatusByCode('TODO');
-        if (!departmentStatus || !laserStatus || !shortageStatus) {
+        const departmentStatus = latestOrder.orderType === 'SMALL'
+            ? null
+            : await warehouseOrdersRepository.findDepartmentOrderStatusByCode('ACTIVE');
+        const laserStatus = latestOrder.orderType === 'SMALL'
+            ? null
+            : await warehouseOrdersRepository.findLaserStatusByCode('LASER_WAITING');
+        if (!shortageStatus || (latestOrder.orderType !== 'SMALL' && (!departmentStatus || !laserStatus))) {
             throw new AppError(ErrorNames.INTERNAL_SERVER_ERROR, 500, 'Brakuje statusów wymaganych do przekazania braków do produkcji.');
         }
         const updatedOrder = await warehouseOrdersRepository.distributeUncollectedItems({
             orderId: id,
             orderStatusId: orderStatus.id,
             warehouseItemStatusId: itemStatus.id,
-            departmentOrderStatusId: departmentStatus.id,
-            laserStatusId: laserStatus.id,
+            departmentOrderStatusId: departmentStatus?.id ?? null,
+            laserStatusId: laserStatus?.id ?? null,
             shortageStatusId: shortageStatus.id,
         });
         broadcastWarehouseOrderUpdated(id, user?.id ?? null);
@@ -298,7 +304,11 @@ export class WarehouseOrdersService {
             throw new AppError(ErrorNames.CONFLICT, 409, 'Wszystkie zamówienia działowe muszą osiągnąć status terminalny.');
         }
         if (order.orderType === 'SMALL') {
-            const updatedOrder = await warehouseOrdersRepository.markSmallOrderReadyForTransport(id);
+            await packageService.prepareMissingLabelsForTransport(id, input.packages, user);
+            const updatedOrder = await warehouseOrdersRepository.markSmallOrderReadyForTransport({
+                orderId: id,
+                packages: input.packages,
+            });
             broadcastWarehouseOrderUpdated(id, user?.id ?? null);
             return toWarehouseOrderResponse(updatedOrder, true);
         }

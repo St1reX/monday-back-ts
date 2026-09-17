@@ -12,6 +12,7 @@ export const warehouseItemParamsSchema = z.object({
 export const collectWarehouseItemSchema = z.object({
     quantity: positiveIntSchema.optional(),
     palletId: positiveIntSchema.optional(),
+    packageId: positiveIntSchema.optional(),
 });
 
 export const sendWarehouseErrorItemToDepartmentSchema = z.object({

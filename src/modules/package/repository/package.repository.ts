@@ -53,6 +53,7 @@ export type WarehouseSmallOrder = {
     orderNumber: string;
     company: string | null;
     orderType: string;
+    workflowStatus: { code: string };
 };
 
 export class PackageRepository {
@@ -64,6 +65,7 @@ export class PackageRepository {
                 orderNumber: true,
                 company: true,
                 orderType: true,
+                workflowStatus: { select: { code: true } },
             },
         });
     }
@@ -214,15 +216,50 @@ export class PackageRepository {
         packageId: number;
         collectedStatusId: number;
     }): Promise<WarehousePackageItem> {
-        return prisma.warehouseOrderItem.update({
-            where: { id: input.itemId },
-            data: {
-                packageId: input.packageId,
-                palletId: null,
-                statusId: input.collectedStatusId,
-                errorReason: null,
-            },
-            include: warehousePackageItemInclude,
+        return prisma.$transaction(async (transaction) => {
+            const item = await transaction.warehouseOrderItem.findUniqueOrThrow({
+                where: { id: input.itemId },
+                select: {
+                    warehouseOrderId: true,
+                    productId: true,
+                    quantity: true,
+                },
+            });
+            const mergeTarget = await transaction.warehouseOrderItem.findFirst({
+                where: {
+                    warehouseOrderId: item.warehouseOrderId,
+                    productId: item.productId,
+                    statusId: input.collectedStatusId,
+                    palletId: null,
+                    packageId: input.packageId,
+                    id: { not: input.itemId },
+                },
+                orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+            });
+
+            if (mergeTarget) {
+                await transaction.warehouseOrderItem.update({
+                    where: { id: mergeTarget.id },
+                    data: { quantity: mergeTarget.quantity + item.quantity },
+                });
+                await transaction.warehouseOrderItem.delete({ where: { id: input.itemId } });
+
+                return transaction.warehouseOrderItem.findUniqueOrThrow({
+                    where: { id: mergeTarget.id },
+                    include: warehousePackageItemInclude,
+                });
+            }
+
+            return transaction.warehouseOrderItem.update({
+                where: { id: input.itemId },
+                data: {
+                    packageId: input.packageId,
+                    palletId: null,
+                    statusId: input.collectedStatusId,
+                    errorReason: null,
+                },
+                include: warehousePackageItemInclude,
+            });
         });
     }
 
@@ -230,14 +267,49 @@ export class PackageRepository {
         itemId: number;
         notCollectedStatusId: number;
     }): Promise<WarehousePackageItem> {
-        return prisma.warehouseOrderItem.update({
-            where: { id: input.itemId },
-            data: {
-                packageId: null,
-                statusId: input.notCollectedStatusId,
-                errorReason: null,
-            },
-            include: warehousePackageItemInclude,
+        return prisma.$transaction(async (transaction) => {
+            const item = await transaction.warehouseOrderItem.findUniqueOrThrow({
+                where: { id: input.itemId },
+                select: {
+                    warehouseOrderId: true,
+                    productId: true,
+                    quantity: true,
+                },
+            });
+            const mergeTarget = await transaction.warehouseOrderItem.findFirst({
+                where: {
+                    warehouseOrderId: item.warehouseOrderId,
+                    productId: item.productId,
+                    statusId: input.notCollectedStatusId,
+                    palletId: null,
+                    packageId: null,
+                    id: { not: input.itemId },
+                },
+                orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+            });
+
+            if (mergeTarget) {
+                await transaction.warehouseOrderItem.update({
+                    where: { id: mergeTarget.id },
+                    data: { quantity: mergeTarget.quantity + item.quantity },
+                });
+                await transaction.warehouseOrderItem.delete({ where: { id: input.itemId } });
+
+                return transaction.warehouseOrderItem.findUniqueOrThrow({
+                    where: { id: mergeTarget.id },
+                    include: warehousePackageItemInclude,
+                });
+            }
+
+            return transaction.warehouseOrderItem.update({
+                where: { id: input.itemId },
+                data: {
+                    packageId: null,
+                    statusId: input.notCollectedStatusId,
+                    errorReason: null,
+                },
+                include: warehousePackageItemInclude,
+            });
         });
     }
 
