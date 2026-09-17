@@ -10,6 +10,7 @@ import type { StatusResponse } from '../../statuses/types/statuses.response.type
 import {
     warehouseItemStatusCodes,
     warehouseOrderStatusCodes,
+    warehouseOrderTypes,
 } from '../constants/warehouse.const.js';
 import { toWarehouseOrderResponse } from '../mappers/warehouseOrder.mapper.js';
 import {
@@ -217,7 +218,7 @@ export class WarehouseOrdersService {
         if (input.createSession && !user) throw new AppError(ErrorNames.UNAUTHORIZED, 401, 'Sesja zbierania wymaga zalogowanego użytkownika.');
         const noPallets = input.noPallets ?? order.noPallets;
         const invertedPacking = input.invertedPacking ?? order.invertedPacking;
-        if (order.orderType === 'SMALL' && (noPallets || invertedPacking)) {
+        if (order.orderType === warehouseOrderTypes.small && (noPallets || invertedPacking)) {
             throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Tryby bez palet i inwersji nie są dostępne dla małego zamówienia.');
         }
         if (invertedPacking && !noPallets) {
@@ -273,13 +274,13 @@ export class WarehouseOrdersService {
         }
         const itemStatus = await this.ensureItemStatusExists(warehouseItemStatusCodes.inProduction);
         const shortageStatus = await warehouseOrdersRepository.findShortageStatusByCode('TODO');
-        const departmentStatus = latestOrder.orderType === 'SMALL'
+        const departmentStatus = latestOrder.orderType === warehouseOrderTypes.small
             ? null
             : await warehouseOrdersRepository.findDepartmentOrderStatusByCode('ACTIVE');
-        const laserStatus = latestOrder.orderType === 'SMALL'
+        const laserStatus = latestOrder.orderType === warehouseOrderTypes.small
             ? null
             : await warehouseOrdersRepository.findLaserStatusByCode('LASER_WAITING');
-        if (!shortageStatus || (latestOrder.orderType !== 'SMALL' && (!departmentStatus || !laserStatus))) {
+        if (!shortageStatus || (latestOrder.orderType !== warehouseOrderTypes.small && (!departmentStatus || !laserStatus))) {
             throw new AppError(ErrorNames.INTERNAL_SERVER_ERROR, 500, 'Brakuje statusów wymaganych do przekazania braków do produkcji.');
         }
         const updatedOrder = await warehouseOrdersRepository.distributeUncollectedItems({
@@ -303,7 +304,7 @@ export class WarehouseOrdersService {
         if (pendingDepartmentOrders) {
             throw new AppError(ErrorNames.CONFLICT, 409, 'Wszystkie zamówienia działowe muszą osiągnąć status terminalny.');
         }
-        if (order.orderType === 'SMALL') {
+        if (order.orderType === warehouseOrderTypes.small) {
             await packageService.prepareMissingLabelsForTransport(id, input.packages, user);
             const updatedOrder = await warehouseOrdersRepository.markSmallOrderReadyForTransport({
                 orderId: id,

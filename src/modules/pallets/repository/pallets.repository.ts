@@ -1,4 +1,4 @@
-import type { Prisma, WorkflowStatus } from '@prisma/client';
+import type { Prisma, WarehouseOrderType, WorkflowStatus } from '@prisma/client';
 import { prisma } from '../../../config/prisma.js';
 import {
     warehouseItemStatusScope,
@@ -109,7 +109,7 @@ export type OrderPalletContext = {
 export type WarehousePalletContext = {
     id: number;
     statusId: number;
-    orderType: string;
+    orderType: WarehouseOrderType;
     noPallets: boolean;
     readyAt: Date | null;
     workflowStatus: WorkflowStatus;

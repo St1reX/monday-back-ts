@@ -1,6 +1,8 @@
+import type { OrderContractorCourier } from '@prisma/client';
+
 export const warehouseCouriers = {
     gls: 'gls',
     inpost: 'inpost',
-} as const;
+} as const satisfies Record<OrderContractorCourier, OrderContractorCourier>;
 
-export type WarehouseCourier = typeof warehouseCouriers[keyof typeof warehouseCouriers];
+export type WarehouseCourier = OrderContractorCourier;

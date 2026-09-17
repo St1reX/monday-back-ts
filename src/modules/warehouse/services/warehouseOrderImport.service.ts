@@ -4,6 +4,7 @@ import * as XLSX from 'xlsx';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import { getUploadDirectory } from '../../../config/multer.js';
 import moment from '../../../shared/utils/formatDate.js';
+import { warehouseOrderTypes } from '../constants/warehouse.const.js';
 import type {
     WarehouseOrderWithDetails,
     WarehouseOrdersRepository,
@@ -102,7 +103,7 @@ export class WarehouseOrderImportService {
             throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Nie znaleziono aktywnego kontrahenta.');
         }
 
-        if (input.orderType === 'BULK' && !input.dateTo) {
+        if (input.orderType === warehouseOrderTypes.bulk && !input.dateTo) {
             throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Podaj termin realizacji zamówienia.');
         }
 

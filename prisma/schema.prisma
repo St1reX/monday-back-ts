@@ -35,6 +35,23 @@ enum NotificationType {
   @@map("notification_type")
 }
 
+enum AccessLevel {
+  read
+  write
+  manage
+}
+
+enum PrintSize {
+  small
+  medium
+  large
+}
+
+enum WarehouseOrderType {
+  BULK
+  SMALL
+}
+
 model SheetRoll {
   id                          Int               @id @default(autoincrement())
   number                      String
@@ -181,7 +198,7 @@ model AppModule {
 model UserDepartmentAccess {
   userId       Int        @map("user_id")
   departmentId Int        @map("department_id")
-  accessLevel  String     @default("read") @map("access_level")
+  accessLevel  AccessLevel @default(read) @map("access_level")
   createdAt    DateTime   @default(now()) @map("created_at")
   updatedAt    DateTime   @default(now()) @updatedAt @map("updated_at")
   user         AppUser    @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -196,7 +213,7 @@ model UserModuleAccess {
   id           Int         @id @default(autoincrement())
   userId       Int         @map("user_id")
   moduleId     Int         @map("module_id")
-  accessLevel  String      @default("read") @map("access_level")
+  accessLevel  AccessLevel @default(read) @map("access_level")
   createdAt    DateTime    @default(now()) @map("created_at")
   updatedAt    DateTime    @default(now()) @updatedAt @map("updated_at")
   user         AppUser     @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -458,7 +475,7 @@ model PrintJob {
   filePath          String?   @map("file_path")
   quantity          Int?
   isColor           Int       @default(0) @map("is_color")
-  printSize         String    @default("medium") @map("print_size")
+  printSize         PrintSize @default(medium) @map("print_size")
   statusId          Int       @map("status_id")
   claimedAt         DateTime? @map("claimed_at")
   completedAt       DateTime? @map("completed_at")
@@ -821,7 +838,7 @@ model WarehouseOrder {
   orderNumber      String                         @unique @map("order_number")
   publicShareToken String                         @unique @default(uuid()) @map("public_share_token")
   company          String?
-  orderType        String                         @default("BULK") @map("order_type")
+  orderType        WarehouseOrderType             @default(BULK) @map("order_type")
   statusId         Int                            @map("status_id")
   distributedAt    DateTime?                      @map("distributed_at")
   packingStartedAt DateTime?                      @map("packing_started_at")
@@ -899,7 +916,7 @@ model WarehouseOrderPackage {
   statusId         Int                  @map("status_id")
   name             String
   weightKg         Float?               @map("weight_kg")
-  labelProvider    String?              @map("label_provider")
+  labelProvider    OrderContractorCourier? @map("label_provider")
   shipmentId       String?              @map("shipment_id")
   trackingNumber   String?              @map("tracking_number")
   labelPath        String?              @map("label_path")

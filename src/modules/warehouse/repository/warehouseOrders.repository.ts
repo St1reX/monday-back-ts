@@ -3,6 +3,7 @@ import { prisma } from '../../../config/prisma.js';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import {
     warehouseItemStatusScope,
+    warehouseOrderTypes,
     warehouseOrderStatusCodes,
     warehouseOrderStatusScope,
 } from '../constants/warehouse.const.js';
@@ -308,7 +309,7 @@ export class WarehouseOrdersRepository {
                     orderNumber: input.orderNumber,
                     company: input.company,
                     orderType: input.orderType,
-                    dateTo: input.orderType === 'SMALL' ? null : input.dateTo,
+                    dateTo: input.orderType === warehouseOrderTypes.small ? null : input.dateTo,
                     noPallets: input.noPallets,
                     invertedPacking: input.invertedPacking,
                     createdBy: input.createdBy,
@@ -345,7 +346,7 @@ export class WarehouseOrdersRepository {
                 orderNumber: input.orderNumber,
                 company: input.data.company,
                 orderType: input.data.orderType,
-                dateTo: input.data.orderType === 'SMALL' ? null : input.data.dateTo ?? null,
+                dateTo: input.data.orderType === warehouseOrderTypes.small ? null : input.data.dateTo ?? null,
                 noPallets: input.data.noPallets,
                 invertedPacking: input.data.invertedPacking,
                 createdBy: input.createdBy,
@@ -494,7 +495,7 @@ export class WarehouseOrdersRepository {
                 },
             });
             const missingItems = order.items.filter((item) => item.workflowStatus.code === 'NOT_COLLECTED');
-            if (order.orderType === 'SMALL') {
+            if (order.orderType === warehouseOrderTypes.small) {
                 for (const item of missingItems) {
                     await transaction.brakiShortage.upsert({
                         where: { sourceWarehouseOrderItemId: item.id },

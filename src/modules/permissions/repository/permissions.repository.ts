@@ -1,4 +1,4 @@
-import type { AppModule, Prisma } from '@prisma/client';
+import type { AccessLevel, AppModule, Prisma } from '@prisma/client';
 import { prisma } from '../../../config/prisma.js';
 import type {
     AddPermissionModuleRequest,
@@ -94,7 +94,7 @@ export class PermissionsRepository {
         return { departments, modules };
     }
 
-    async createUser(data: { username: string; passwordHash: string; departmentAccesses: { departmentId: number; accessLevel: string }[]; moduleAccesses: { moduleId: number; accessLevel: string }[] }): Promise<PermissionUserWithAccess> {
+    async createUser(data: { username: string; passwordHash: string; departmentAccesses: { departmentId: number; accessLevel: AccessLevel }[]; moduleAccesses: { moduleId: number; accessLevel: AccessLevel }[] }): Promise<PermissionUserWithAccess> {
         return prisma.appUser.create({
             data: {
                 username: data.username,
@@ -107,7 +107,7 @@ export class PermissionsRepository {
         });
     }
 
-    async updateUser(id: number, data: { username?: string; departmentAccesses: { departmentId: number; accessLevel: string }[]; moduleAccesses: { moduleId: number; accessLevel: string }[] }): Promise<PermissionUserWithAccess> {
+    async updateUser(id: number, data: { username?: string; departmentAccesses: { departmentId: number; accessLevel: AccessLevel }[]; moduleAccesses: { moduleId: number; accessLevel: AccessLevel }[] }): Promise<PermissionUserWithAccess> {
         return prisma.appUser.update({
             where: { id },
             data: {

@@ -1,6 +1,6 @@
-import type { Prisma, WorkflowStatus } from '@prisma/client';
+import type { OrderContractorCourier, Prisma, WorkflowStatus } from '@prisma/client';
 import { prisma } from '../../../config/prisma.js';
-import { printJobStatusScope } from '../../print-jobs/constants/printJobs.const.js';
+import { printJobStatusScope, printSizes } from '../../print-jobs/constants/printJobs.const.js';
 import {
     warehouseItemStatusScope,
     warehouseOrderTypes,
@@ -52,7 +52,7 @@ export type WarehouseSmallOrder = {
     id: number;
     orderNumber: string;
     company: string | null;
-    orderType: string;
+    orderType: import('@prisma/client').WarehouseOrderType;
     workflowStatus: { code: string };
 };
 
@@ -330,7 +330,7 @@ export class PackageRepository {
 
     async updatePackageLabel(input: {
         packageId: number;
-        labelProvider: string;
+        labelProvider: OrderContractorCourier;
         shipmentId: string | null;
         trackingNumber: string | null;
         labelPath: string;
@@ -402,7 +402,7 @@ export class PackageRepository {
                 filePath: input.warehousePackage.labelPath,
                 quantity: 1,
                 isColor: 0,
-                printSize: 'medium',
+                printSize: printSizes.medium,
                 statusId: input.pendingStatusId,
             },
             select: { id: true },

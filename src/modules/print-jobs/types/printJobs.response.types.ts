@@ -1,3 +1,4 @@
+import type { PrintSize } from '@prisma/client';
 import type { StatusResponse } from '../../statuses/types/statuses.response.types.js';
 
 export type PrintDepartmentResponse = {
@@ -70,7 +71,7 @@ export type PrintJobResponse = {
     productName: string | null;
     quantity: number | null;
     isColor: boolean;
-    printSize: string;
+    printSize: PrintSize;
     filePath: string | null;
     status: StatusResponse;
     claimedAt: string | null;

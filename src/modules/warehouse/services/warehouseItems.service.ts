@@ -9,7 +9,7 @@ import {
 } from '../repository/warehouseItems.repository.js';
 import { broadcastWarehouseOrderUpdated } from '../sockets/warehouseOrderSockets.js';
 import {
-    warehouseItemStatusCodes,
+    warehouseItemStatusCodes, warehouseOrderTypes,
 } from '../constants/warehouse.const.js';
 import type {
     AddWarehouseErrorItemToPalletRequest,
@@ -37,7 +37,7 @@ export class WarehouseItemsService {
             throw new AppError(ErrorNames.CONFLICT, 409, 'Można zebrać wyłącznie niezebraną pozycję.');
         }
         const status = await this.ensureStatusExists(warehouseItemStatusCodes.collected);
-        if (item.warehouseOrder.orderType === 'SMALL') {
+        if (item.warehouseOrder.orderType === warehouseOrderTypes.small) {
             if (!input.packageId) {
                 throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Do zebrania pozycji małego zamówienia wymagane jest wskazanie paczki.');
             }
@@ -45,15 +45,15 @@ export class WarehouseItemsService {
                 throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Wskazana paczka nie należy do tego zamówienia magazynowego.');
             }
         }
-        const palletId = item.warehouseOrder.orderType === 'SMALL'
+        const palletId = item.warehouseOrder.orderType === warehouseOrderTypes.small
             ? null
             : item.warehouseOrder.noPallets
             ? await warehouseItemsRepository.findVirtualPalletId(orderId)
             : input.palletId;
-        if (item.warehouseOrder.orderType !== 'SMALL' && item.warehouseOrder.noPallets && !palletId) {
+        if (item.warehouseOrder.orderType !== warehouseOrderTypes.small && item.warehouseOrder.noPallets && !palletId) {
             throw new AppError(ErrorNames.CONFLICT, 409, 'Brakuje automatycznej palety M01 dla trybu bez palet.');
         }
-        if (item.warehouseOrder.orderType !== 'SMALL' && !item.warehouseOrder.noPallets && !palletId) {
+        if (item.warehouseOrder.orderType !== warehouseOrderTypes.small && !item.warehouseOrder.noPallets && !palletId) {
             throw new AppError(ErrorNames.CONFLICT, 409, 'Do zebrania pozycji w trybie paletowym wymagane jest wskazanie palety.');
         }
         if (palletId && !await warehouseItemsRepository.warehousePalletExists(orderId, palletId)) {

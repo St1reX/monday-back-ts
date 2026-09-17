@@ -11,10 +11,11 @@ import {
 } from '../../../config/multer.js';
 import { printJobStatusCodes } from '../../print-jobs/constants/printJobs.const.js';
 import type { AppUser } from '../../../types/appUser.types.js';
-import { warehouseCouriers } from '../constants/packageCouriers.const.js';
+import { warehouseCouriers, type WarehouseCourier } from '../constants/packageCouriers.const.js';
 import {
     warehouseItemStatusCodes,
     warehousePackageStatusCodes,
+    warehouseOrderTypes,
 } from '../../warehouse/constants/warehouse.const.js';
 import { GlsClient } from '../integrations/gls/gls.client.js';
 import { InpostClient } from '../integrations/inpost/inpost.client.js';
@@ -332,7 +333,7 @@ export class PackageService {
         packages: Array<{
             packageId: number;
             manualWeightKg: number;
-            provider?: 'gls' | 'inpost';
+            provider?: WarehouseCourier;
             references?: string;
             glsRequestData?: Record<string, unknown>;
             inpostShipment?: Record<string, unknown>;
@@ -375,7 +376,7 @@ export class PackageService {
             );
         }
 
-        if (order.orderType === 'SMALL') return order;
+        if (order.orderType === warehouseOrderTypes.small) return order;
 
         throw new AppError(ErrorNames.CONFLICT, 409, 'Paczki są dostępne tylko dla małych zamówień magazynowych.');
     }

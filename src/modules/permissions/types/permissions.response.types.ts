@@ -22,7 +22,7 @@ export type PermissionDepartmentResponse = {
 export type PermissionUserAccessResponse = {
     id: number;
     name: string;
-    accessLevel: string;
+    accessLevel: AccessLevel;
 };
 
 export type PermissionUserResponse = {
@@ -38,3 +38,4 @@ export type PermissionAccessOptionsResponse = {
     departments: PermissionDepartmentResponse[];
     modules: PermissionModuleResponse[];
 };
+import type { AccessLevel } from '@prisma/client';

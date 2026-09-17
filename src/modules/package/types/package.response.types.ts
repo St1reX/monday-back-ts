@@ -1,3 +1,4 @@
+import type { OrderContractorCourier } from '@prisma/client';
 import type { StatusResponse } from '../../statuses/types/statuses.response.types.js';
 
 export type WarehousePackageItemResponse = {
@@ -35,7 +36,7 @@ export type WarehousePackageResponse = {
     name: string;
     weightKg: number | null;
     manualWeightKg: number | null;
-    labelProvider: string | null;
+    labelProvider: OrderContractorCourier | null;
     shipmentId: string | null;
     trackingNumber: string | null;
     labelPath: string | null;
