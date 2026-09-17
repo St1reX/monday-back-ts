@@ -1,6 +1,6 @@
 import type { Prisma, SheetRollMachine } from '@prisma/client';
 import { prisma } from '../../../config/prisma.js';
-import type { AddRollRequest, PatchRollRequest } from '../types/materialInventory.request.types.js';
+import type { AddRollRequest, PatchRollRequest } from '../types/requests/materialInventory.request.types.js';
 
 const sheetRollInclude = {
     laser: true,

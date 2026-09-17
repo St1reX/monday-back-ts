@@ -17,13 +17,13 @@ import type {
     CreateChatGroupRequest,
     CreateGroupMessageRequest,
     PatchChatGroupRequest,
-} from '../types/chat.request.types.js';
+} from '../types/requests/chat.request.types.js';
 import type {
     ChatActionResponse,
     ChatGroupMessageResponse,
     ChatGroupResponse,
     ChatUnreadCountsResponse,
-} from '../types/chat.response.types.js';
+} from '../types/responses/chat.response.types.js';
 
 const chatRepository = new ChatRepository();
 

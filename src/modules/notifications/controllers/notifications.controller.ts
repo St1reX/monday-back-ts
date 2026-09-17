@@ -10,7 +10,7 @@ import type {
     NotificationMarkAllReadResponse,
     NotificationResponse,
     NotificationUnreadCountResponse,
-} from '../types/notifications.response.types.js';
+} from '../types/responses/notifications.response.types.js';
 
 const notificationsService = new NotificationsService();
 

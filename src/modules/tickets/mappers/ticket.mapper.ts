@@ -7,7 +7,7 @@ import type {
 import type {
     TicketMessageResponse,
     TicketResponse,
-} from '../types/tickets.response.types.js';
+} from '../types/responses/tickets.response.types.js';
 
 export function toTicketResponse(ticket: TicketWithDetails): TicketResponse {
     return {

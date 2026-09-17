@@ -10,11 +10,11 @@ import { LasersRepository } from './repository/lasers.repository.js';
 import type {
     AddLaserRequest,
     PatchLaserRequest,
-} from './types/lasers.request.types.js';
+} from './types/requests/lasers.request.types.js';
 import type {
     LaserQueueItemResponse,
     LaserResponse,
-} from './types/lasers.response.types.js';
+} from './types/responses/lasers.response.types.js';
 
 const lasersRepository = new LasersRepository();
 

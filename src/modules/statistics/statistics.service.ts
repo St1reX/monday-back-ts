@@ -6,11 +6,11 @@ import { StatisticsRepository } from './repository/statistics.repository.js';
 import type {
     StatisticsDepartmentQuery,
     StatisticsQuery,
-} from './types/statistics.request.types.js';
+} from './types/requests/statistics.request.types.js';
 import type {
     CurrentProductionStatisticsResponse,
     HistoricalStatisticsResponse,
-} from './types/statistics.response.types.js';
+} from './types/responses/statistics.response.types.js';
 
 const statisticsRepository = new StatisticsRepository();
 

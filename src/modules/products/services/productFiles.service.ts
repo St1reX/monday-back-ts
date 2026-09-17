@@ -6,7 +6,7 @@ import {
 } from '../mappers/product.mapper.js';
 import { ProductsRepository } from '../repository/products.repository.js';
 import type { UploadedFile } from '../../../types/upload.types.js';
-import type { ProductFileResponse, ProductResponse } from '../types/products.response.types.js';
+import type { ProductFileResponse, ProductResponse } from '../types/responses/products.response.types.js';
 
 const productsRepository = new ProductsRepository();
 

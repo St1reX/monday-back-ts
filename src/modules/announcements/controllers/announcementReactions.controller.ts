@@ -4,7 +4,7 @@ import {
     toggleAnnouncementReactionSchema,
 } from '../schemas/announcements.schema.js';
 import { AnnouncementReactionsService } from '../services/announcementReactions.service.js';
-import type { AnnouncementReactionResponse } from '../types/announcements.response.types.js';
+import type { AnnouncementReactionResponse } from '../types/responses/announcements.response.types.js';
 
 const announcementReactionsService = new AnnouncementReactionsService();
 

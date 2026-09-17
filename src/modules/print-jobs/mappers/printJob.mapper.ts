@@ -12,7 +12,7 @@ import type {
     PrintDepartmentResponse,
     PrintJobResponse,
     PrintWarehouseResponse,
-} from '../types/printJobs.response.types.js';
+} from '../types/responses/printJobs.response.types.js';
 
 type PrintClientCounts = {
     jobsCount: number;

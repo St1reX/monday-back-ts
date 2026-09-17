@@ -1,6 +1,6 @@
 import type { Department } from '@prisma/client';
 import moment from '../../../shared/utils/formatDate.js';
-import type { DepartmentResponse } from '../types/departments.response.types.js';
+import type { DepartmentResponse } from '../types/responses/departments.response.types.js';
 
 export function toDepartmentResponse(
     department: Department,

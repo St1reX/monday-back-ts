@@ -7,12 +7,12 @@ import {
     patchOrderSchema,
 } from '../schemas/orders.schema.js';
 import { OrdersService } from '../services/orders.service.js';
-import type { StatusResponse } from '../../statuses/types/statuses.response.types.js';
+import type { StatusResponse } from '../../statuses/types/responses/statuses.response.types.js';
 import type {
     DeleteOrderResponse,
     OrderContractorResponse,
     OrderResponse,
-} from '../types/orders.response.types.js';
+} from '../types/responses/orders.response.types.js';
 
 const ordersService = new OrdersService();
 

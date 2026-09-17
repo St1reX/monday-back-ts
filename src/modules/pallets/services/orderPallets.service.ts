@@ -1,5 +1,6 @@
 import type { WorkflowStatus } from '@prisma/client';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
+import { toSocketActor } from '../../../sockets/socketActor.js';
 import type { AppUser } from '../../../types/appUser.types.js';
 import { orderStatusCodes } from '../../orders/constants/orders.const.js';
 import { toPalletResponse } from '../mappers/pallet.mapper.js';
@@ -23,8 +24,8 @@ import type {
     ImportOrderPalletRequest,
     PatchPalletRequest,
     PatchPalletStatusRequest,
-} from '../types/pallets.request.types.js';
-import type { PalletReadyErrorDetails, PalletResponse } from '../types/pallets.response.types.js';
+} from '../types/requests/pallets.request.types.js';
+import type { PalletReadyErrorDetails, PalletResponse } from '../types/responses/pallets.response.types.js';
 
 const palletsRepository = new PalletsRepository();
 
@@ -56,7 +57,7 @@ export class OrderPalletsService {
         const status = await this.ensureStatusExists(palletStatusCodes.inProgress);
         const pallet = await palletsRepository.createOrderPallet(order, input, status.id, user.id);
 
-        broadcastOrderPalletCreated(orderId, pallet.id, user.id, sourceClientId);
+        broadcastOrderPalletCreated(orderId, pallet.id, toSocketActor(user), sourceClientId);
 
         return toPalletResponse(pallet);
     }
@@ -79,7 +80,7 @@ export class OrderPalletsService {
 
         const updatedPallet = await palletsRepository.updatePallet(palletId, input);
 
-        broadcastOrderPalletUpdated(orderId, updatedPallet.id, user.id, sourceClientId);
+        broadcastOrderPalletUpdated(orderId, updatedPallet.id, toSocketActor(user), sourceClientId);
 
         return toPalletResponse(updatedPallet);
     }
@@ -106,7 +107,7 @@ export class OrderPalletsService {
             finishedAt: status.code !== palletStatusCodes.inProgress ? new Date() : null,
         });
 
-        broadcastOrderPalletUpdated(orderId, updatedPallet.id, user.id, sourceClientId);
+        broadcastOrderPalletUpdated(orderId, updatedPallet.id, toSocketActor(user), sourceClientId);
 
         return toPalletResponse(updatedPallet);
     }
@@ -132,7 +133,7 @@ export class OrderPalletsService {
             finishedAt: pallet.finishedAt || new Date(),
         });
 
-        broadcastOrderPalletReady(orderId, updatedPallet.id, user.id, sourceClientId);
+        broadcastOrderPalletReady(orderId, updatedPallet.id, toSocketActor(user), sourceClientId);
 
         return toPalletResponse(updatedPallet);
     }
@@ -176,7 +177,7 @@ export class OrderPalletsService {
                 ...pallet.items.map((item) => item.id),
                 ...items.map((item) => item.id),
             ],
-            user.id,
+            toSocketActor(user),
             sourceClientId,
         );
 
@@ -210,7 +211,7 @@ export class OrderPalletsService {
         await palletsRepository.assignPalletToOrder(orderId, pallet.id, user.id);
         const importedPallet = await this.ensurePalletExists(order, pallet.id);
 
-        broadcastOrderPalletUpdated(orderId, importedPallet.id, user.id, sourceClientId);
+        broadcastOrderPalletUpdated(orderId, importedPallet.id, toSocketActor(user), sourceClientId);
 
         return toPalletResponse(importedPallet);
     }
@@ -236,7 +237,7 @@ export class OrderPalletsService {
             await palletsRepository.unassignOrderPallet(orderId, palletId);
         }
 
-        broadcastOrderPalletDeleted(orderId, palletId, user.id, sourceClientId);
+        broadcastOrderPalletDeleted(orderId, palletId, toSocketActor(user), sourceClientId);
     }
 
     async assignItemPallet(
@@ -274,7 +275,7 @@ export class OrderPalletsService {
             orderId,
             [item.palletId ?? 0, input.palletId ?? 0],
             [itemId],
-            user.id,
+            toSocketActor(user),
             sourceClientId,
         );
     }

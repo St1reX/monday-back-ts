@@ -1,7 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 import { publicWarehouseOrderParamsSchema } from '../schemas/warehousePublic.schema.js';
 import { WarehousePublicService } from '../services/warehousePublic.service.js';
-import type { PublicWarehouseOrderResponse } from '../types/warehousePublic.response.types.js';
+import type { PublicWarehouseOrderResponse } from '../types/responses/warehousePublic.response.types.js';
 
 const warehousePublicService = new WarehousePublicService();
 

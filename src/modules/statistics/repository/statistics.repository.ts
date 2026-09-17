@@ -1,7 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../../../config/prisma.js';
 import moment from '../../../shared/utils/formatDate.js';
-import type { StatisticsQuery } from '../types/statistics.request.types.js';
+import type { StatisticsQuery } from '../types/requests/statistics.request.types.js';
 
 export class StatisticsRepository {
     async findHistoricalOrderItems(query: StatisticsQuery) {

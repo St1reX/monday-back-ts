@@ -1,7 +1,7 @@
 import type { Prisma, TicketMessage, WorkflowStatus } from '@prisma/client';
 import { prisma } from '../../../config/prisma.js';
 import { ticketStatusScope } from '../constants/tickets.const.js';
-import type { CreateTicketRequest } from '../types/tickets.request.types.js';
+import type { CreateTicketRequest } from '../types/requests/tickets.request.types.js';
 
 const ticketInclude = {
     department: {

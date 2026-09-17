@@ -8,7 +8,7 @@ import type {
     AnnouncementCommentResponse,
     AnnouncementResponse,
     AnnouncementStatsResponse,
-} from '../types/announcements.response.types.js';
+} from '../types/responses/announcements.response.types.js';
 import moment from '../../../shared/utils/formatDate.js';
 
 export function toAnnouncementResponse(

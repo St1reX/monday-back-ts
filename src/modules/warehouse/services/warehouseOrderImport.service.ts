@@ -9,7 +9,7 @@ import type {
     WarehouseOrderWithDetails,
     WarehouseOrdersRepository,
 } from '../repository/warehouseOrders.repository.js';
-import type { WarehouseOrderImportRequest } from '../types/warehouseOrders.request.types.js';
+import type { WarehouseOrderImportRequest } from '../types/requests/warehouseOrders.request.types.js';
 import type {
     WarehouseImportedItem,
     WarehouseOrderImportIssue,

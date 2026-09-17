@@ -8,7 +8,7 @@ import type {
     CreateOrderRequest,
     GetOrdersQuery,
     PatchOrderRequest,
-} from '../types/orders.request.types.js';
+} from '../types/requests/orders.request.types.js';
 
 const orderInclude = {
     department: {

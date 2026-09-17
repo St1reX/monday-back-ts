@@ -9,7 +9,7 @@ import type {
     ChatOrdersQuery,
     CreateChatGroupRequest,
     PatchChatGroupRequest,
-} from '../types/chat.request.types.js';
+} from '../types/requests/chat.request.types.js';
 import { chatOrderTypes } from '../constants/chat.const.js';
 
 const chatUserSelect = {

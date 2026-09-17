@@ -14,11 +14,11 @@ import type {
     AddScheduleEntryRequest,
     GetScheduleEntriesQuery,
     PatchScheduleEntryRequest,
-} from './types/schedule.request.types.js';
+} from './types/requests/schedule.request.types.js';
 import type {
     ScheduleDepartmentResponse,
     ScheduleEntryResponse,
-} from './types/schedule.response.types.js';
+} from './types/responses/schedule.response.types.js';
 
 const scheduleRepository = new ScheduleRepository();
 

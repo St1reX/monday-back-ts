@@ -4,7 +4,7 @@ import {
     announcementIdSchema,
 } from '../schemas/announcements.schema.js';
 import { AnnouncementCommentsService } from '../services/announcementComments.service.js';
-import type { AnnouncementCommentResponse } from '../types/announcements.response.types.js';
+import type { AnnouncementCommentResponse } from '../types/responses/announcements.response.types.js';
 
 const announcementCommentsService = new AnnouncementCommentsService();
 

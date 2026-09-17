@@ -8,7 +8,7 @@ import type {
     PrintClientResponse,
     PrintJobActionResponse,
     PrintJobResponse,
-} from '../types/printJobs.response.types.js';
+} from '../types/responses/printJobs.response.types.js';
 
 const printClientsService = new PrintClientsService();
 

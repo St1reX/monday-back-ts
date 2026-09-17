@@ -5,7 +5,7 @@ import {
     warehouseOrderStatusScope,
 } from '../../warehouse/constants/warehouse.const.js';
 import { palletStatusCodes, palletStatusScope } from '../constants/pallets.const.js';
-import type { CreatePalletRequest, PatchPalletRequest } from '../types/pallets.request.types.js';
+import type { CreatePalletRequest, PatchPalletRequest } from '../types/requests/pallets.request.types.js';
 
 const palletItemProductSelect = {
     id: true,

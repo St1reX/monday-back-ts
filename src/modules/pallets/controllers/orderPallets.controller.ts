@@ -11,7 +11,7 @@ import {
     patchPalletStatusSchema,
 } from '../schemas/pallets.schema.js';
 import { OrderPalletsService } from '../services/orderPallets.service.js';
-import type { DeletePalletResponse, PalletResponse } from '../types/pallets.response.types.js';
+import type { DeletePalletResponse, PalletResponse } from '../types/responses/pallets.response.types.js';
 
 const orderPalletsService = new OrderPalletsService();
 

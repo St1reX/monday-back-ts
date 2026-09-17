@@ -3,7 +3,7 @@ import { ZipArchive } from 'archiver';
 import path from 'node:path';
 import { deleteUploadedFile, deleteUploadedFiles, toUploadedFile } from '../../../config/multer.js';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
-import type { StatusResponse } from '../../statuses/types/statuses.response.types.js';
+import type { StatusResponse } from '../../statuses/types/responses/statuses.response.types.js';
 import {
     createWarehouseOrderSchema,
     getWarehouseOrdersQuerySchema,
@@ -14,8 +14,8 @@ import {
     warehouseOrderImportFormDataSchema,
 } from '../schemas/warehouseOrders.schema.js';
 import { WarehouseOrdersService } from '../services/warehouseOrders.service.js';
-import type { WarehouseOrderResponse } from '../types/warehouseOrders.response.types.js';
-import type { WarehouseOrderFilesUploadResponse } from '../types/warehouseOrderFiles.response.types.js';
+import type { WarehouseOrderResponse } from '../types/responses/warehouseOrders.response.types.js';
+import type { WarehouseOrderFilesUploadResponse } from '../types/responses/warehouseOrderFiles.response.types.js';
 
 const warehouseOrdersService = new WarehouseOrdersService();
 

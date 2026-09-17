@@ -1,13 +1,14 @@
 import { AppError, ErrorNames } from '../../../errors/errors.js';
+import { toSocketActor } from '../../../sockets/socketActor.js';
 import { toProductAssignmentResponse } from '../mappers/product.mapper.js';
 import { ProductsRepository } from '../repository/products.repository.js';
 import { broadcastProductModified } from '../sockets/productSockets.ts';
 import type { AppUser } from '../../../types/appUser.types.js';
-import type { SetProductAssignmentRequest } from '../types/products.request.types.js';
+import type { SetProductAssignmentRequest } from '../types/requests/products.request.types.js';
 import type {
     ProductAssignmentResponse,
     ProductAssigneeResponse,
-} from '../types/products.response.types.js';
+} from '../types/responses/products.response.types.js';
 
 const productsRepository = new ProductsRepository();
 
@@ -43,7 +44,7 @@ export class ProductAssignmentsService {
             productId,
             orderItems,
             shortages,
-            updatedBy: user.id,
+            actor: toSocketActor(user),
             options: { sourceClientId },
         });
 

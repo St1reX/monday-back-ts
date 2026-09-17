@@ -10,7 +10,7 @@ import type {
     DeleteScheduleEntryResponse,
     ScheduleDepartmentResponse,
     ScheduleEntryResponse,
-} from './types/schedule.response.types.js';
+} from './types/responses/schedule.response.types.js';
 
 const scheduleService = new ScheduleService();
 

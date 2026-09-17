@@ -2,7 +2,7 @@ import type {
     CurrentProductionStatisticsResponse,
     HistoricalStatisticsResponse,
     StatisticsCompanyResponse,
-} from '../types/statistics.response.types.js';
+} from '../types/responses/statistics.response.types.js';
 import moment from '../../../shared/utils/formatDate.js';
 
 type HistoricalOrderItem = {

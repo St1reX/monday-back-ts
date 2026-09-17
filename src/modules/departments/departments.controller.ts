@@ -9,7 +9,7 @@ import { DepartmentsService } from './departments.service.js';
 import type {
     DeleteDepartmentResponse,
     DepartmentResponse,
-} from './types/departments.response.types.js';
+} from './types/responses/departments.response.types.js';
 
 const departmentsService = new DepartmentsService();
 

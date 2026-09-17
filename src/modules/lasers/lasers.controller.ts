@@ -10,7 +10,7 @@ import type {
     DeleteLaserResponse,
     LaserQueueItemResponse,
     LaserResponse,
-} from './types/lasers.response.types.js';
+} from './types/responses/lasers.response.types.js';
 
 const lasersService = new LasersService();
 

@@ -15,7 +15,6 @@ import {
     type WarehousePalletContext,
 } from '../repository/pallets.repository.js';
 import { palletItemSourceTypes, palletStatusCodes } from '../constants/pallets.const.js';
-import { broadcastWarehousePalletChanged } from '../sockets/warehousePalletSockets.js';
 import type {
     AddWarehousePalletItemRequest,
     CreatePalletRequest,
@@ -23,8 +22,8 @@ import type {
     FinalizeWarehousePalletsTransportRequest,
     PatchPalletRequest,
     PatchPalletStatusRequest,
-} from '../types/pallets.request.types.js';
-import type { DeletePalletResponse, PalletItemResponse, PalletResponse } from '../types/pallets.response.types.js';
+} from '../types/requests/pallets.request.types.js';
+import type { DeletePalletResponse, PalletItemResponse, PalletResponse } from '../types/responses/pallets.response.types.js';
 
 const palletsRepository = new PalletsRepository();
 const warehouseOrdersRepository = new WarehouseOrdersRepository();
@@ -50,7 +49,6 @@ export class WarehousePalletsService {
         const status = await this.ensureStatusExists(palletStatusCodes.inProgress);
         const pallet = await palletsRepository.createWarehousePallet(orderId, input, status.id, user?.id ?? null);
 
-        broadcastWarehousePalletChanged(orderId, user?.id ?? null);
 
         return toPalletResponse(pallet);
     }
@@ -71,7 +69,6 @@ export class WarehousePalletsService {
 
         const updatedPallet = await palletsRepository.updatePallet(palletId, input);
 
-        broadcastWarehousePalletChanged(orderId, user?.id ?? null);
 
         return toPalletResponse(updatedPallet);
     }
@@ -96,7 +93,6 @@ export class WarehousePalletsService {
             finishedAt: status.code !== palletStatusCodes.inProgress ? new Date() : null,
         });
 
-        broadcastWarehousePalletChanged(orderId, user?.id ?? null);
 
         return toPalletResponse(updatedPallet);
     }
@@ -111,7 +107,6 @@ export class WarehousePalletsService {
         }
 
         await palletsRepository.deletePallet(palletId);
-        broadcastWarehousePalletChanged(orderId, user?.id ?? null);
 
         return { message: 'Paleta została usunięta.' };
     }
@@ -149,7 +144,6 @@ export class WarehousePalletsService {
             collectedStatusId: collectedStatus?.id,
         });
 
-        broadcastWarehousePalletChanged(orderId, user?.id ?? null);
 
         return toPalletItemResponse(item, palletItemSourceTypes.warehouse);
     }
@@ -178,7 +172,6 @@ export class WarehousePalletsService {
             notCollectedStatusId: notCollectedStatus?.id,
         });
 
-        broadcastWarehousePalletChanged(orderId, user?.id ?? null);
 
         return toPalletItemResponse(updatedItem, palletItemSourceTypes.warehouse);
     }
@@ -211,7 +204,6 @@ export class WarehousePalletsService {
 
         await palletsRepository.assignPalletToOrder(departmentOrderId, palletId, user.id);
         const updatedPallet = await this.ensurePalletExists(orderId, palletId);
-        broadcastWarehousePalletChanged(orderId, user.id);
 
         return toPalletResponse(updatedPallet);
     }
@@ -236,7 +228,6 @@ export class WarehousePalletsService {
 
         await palletsRepository.unassignOrderPallet(departmentOrderId, palletId);
         const updatedPallet = await this.ensurePalletExists(orderId, palletId);
-        broadcastWarehousePalletChanged(orderId, user?.id ?? null);
 
         return toPalletResponse(updatedPallet);
     }
@@ -261,7 +252,6 @@ export class WarehousePalletsService {
             waitingForTransportStatusId: waitingForTransportStatus.id,
         });
 
-        broadcastWarehousePalletChanged(orderId, user?.id ?? null);
 
         return toWarehouseOrderResponse(await this.getUpdatedWarehouseOrder(orderId), true);
     }
@@ -287,7 +277,6 @@ export class WarehousePalletsService {
             waitingForTransportStatusId: waitingForTransportStatus.id,
         });
 
-        broadcastWarehousePalletChanged(orderId, user?.id ?? null);
 
         return toWarehouseOrderResponse(await this.getUpdatedWarehouseOrder(orderId), true);
     }

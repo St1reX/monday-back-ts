@@ -7,7 +7,7 @@ import { StatisticsService } from './statistics.service.js';
 import type {
     CurrentProductionStatisticsResponse,
     HistoricalStatisticsResponse,
-} from './types/statistics.response.types.js';
+} from './types/responses/statistics.response.types.js';
 
 const statisticsService = new StatisticsService();
 

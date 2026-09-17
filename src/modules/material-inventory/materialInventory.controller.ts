@@ -6,7 +6,7 @@ import {
     rollIdSchema,
 } from './schemas/materialInventory.schema.js';
 import { MaterialInventoryService } from './materialInventory.service.js';
-import type { DeleteRollResponse, MaterialRollResponse } from './types/materialInventory.response.types.js';
+import type { DeleteRollResponse, MaterialRollResponse } from './types/responses/materialInventory.response.types.js';
 
 const materialInventoryService = new MaterialInventoryService();
 

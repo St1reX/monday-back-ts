@@ -1,7 +1,7 @@
 import type { Laser, Prisma } from '@prisma/client';
 import { prisma } from '../../../config/prisma.js';
 import { shortageStatusScope } from '../../shortages/constants/shortages.const.js';
-import type { AddLaserRequest, PatchLaserRequest } from '../types/lasers.request.types.js';
+import type { AddLaserRequest, PatchLaserRequest } from '../types/requests/lasers.request.types.js';
 
 const laserOrderItemInclude = {
     product: {

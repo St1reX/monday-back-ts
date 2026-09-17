@@ -5,7 +5,7 @@ import type {
   CreateProjectRequest,
   GetProjectsQuery,
   PatchProjectRequest,
-} from "../types/projects.request.types.js";
+} from "../types/requests/projects.request.types.js";
 
 const projectInclude = {
   workflowStatus: true,

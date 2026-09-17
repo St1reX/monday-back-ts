@@ -13,7 +13,7 @@ import {
     warehousePalletAssignmentParamsSchema,
 } from '../schemas/pallets.schema.js';
 import { WarehousePalletsService } from '../services/warehousePallets.service.js';
-import type { DeletePalletResponse, PalletItemResponse, PalletResponse } from '../types/pallets.response.types.js';
+import type { DeletePalletResponse, PalletItemResponse, PalletResponse } from '../types/responses/pallets.response.types.js';
 
 const warehousePalletsService = new WarehousePalletsService();
 

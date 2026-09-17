@@ -1,10 +1,10 @@
 import type { WorkflowStatus } from '@prisma/client';
 import { AppError, ErrorNames } from '../../errors/errors.js';
+import { toSocketActor } from '../../sockets/socketActor.js';
 import type { AppUser } from '../../types/appUser.types.js';
 import { warehouseItemStatusCodes } from '../warehouse/constants/warehouse.const.js';
-import { broadcastWarehouseOrderUpdated } from '../warehouse/sockets/warehouseOrderSockets.js';
 import { toStatusResponse } from '../statuses/mappers/status.mapper.js';
-import type { StatusResponse } from '../statuses/types/statuses.response.types.js';
+import type { StatusResponse } from '../statuses/types/responses/statuses.response.types.js';
 import {
     recentShortageDuplicateWindowMs,
     shortageStatusCodes,
@@ -26,8 +26,8 @@ import type {
     MoveShortageDepartmentRequest,
     PatchShortageRequest,
     PatchShortageStatusRequest,
-} from './types/shortages.request.types.js';
-import type { ShortageResponse } from './types/shortages.response.types.js';
+} from './types/requests/shortages.request.types.js';
+import type { ShortageResponse } from './types/responses/shortages.response.types.js';
 
 const shortagesRepository = new ShortagesRepository();
 
@@ -83,7 +83,7 @@ export class ShortagesService {
             finishedAt: status.isTerminal ? new Date() : null,
         });
 
-        broadcastShortageCreated(shortage.department.slug, shortage.id, user?.id ?? null, { sourceClientId });
+        broadcastShortageCreated(shortage.department.slug, shortage.id, toSocketActor(user), { sourceClientId });
 
         return toShortageResponse(shortage);
     }
@@ -158,15 +158,12 @@ export class ShortagesService {
                 shortage.sourceWarehouseOrderItemId,
                 warehouseStatus.id,
             );
-            if (shortage.sourceWarehouseOrderId) {
-                broadcastWarehouseOrderUpdated(shortage.sourceWarehouseOrderId, user?.id ?? null);
-            }
         }
 
         broadcastShortageUpdated(
             updatedShortage.department.slug,
             updatedShortage.id,
-            user?.id ?? null,
+            toSocketActor(user),
             { sourceClientId },
         );
 
@@ -208,7 +205,7 @@ export class ShortagesService {
         broadcastShortageUpdated(
             updatedShortage.department.slug,
             updatedShortage.id,
-            user?.id ?? null,
+            toSocketActor(user),
             { sourceClientId },
         );
 
@@ -236,13 +233,9 @@ export class ShortagesService {
         broadcastShortageArchived(
             archivedShortage.department.slug,
             archivedShortage.id,
-            user?.id ?? null,
+            toSocketActor(user),
             { sourceClientId },
         );
-        if (shortage.sourceWarehouseOrderId) {
-            broadcastWarehouseOrderUpdated(shortage.sourceWarehouseOrderId, user?.id ?? null);
-        }
-
         return toShortageResponse(archivedShortage);
     }
 
@@ -271,7 +264,7 @@ export class ShortagesService {
         broadcastShortageUpdated(
             updatedShortage.department.slug,
             updatedShortage.id,
-            user?.id ?? null,
+            toSocketActor(user),
             { sourceClientId },
         );
 

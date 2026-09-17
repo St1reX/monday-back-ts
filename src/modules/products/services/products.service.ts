@@ -1,5 +1,6 @@
 import { deleteUploadFileByPublicPath } from '../../../config/multer.js';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
+import { toSocketActor } from '../../../sockets/socketActor.js';
 import { toProductResponse } from '../mappers/product.mapper.js';
 import { ProductsRepository } from '../repository/products.repository.js';
 import { broadcastProductModified } from '../sockets/productSockets.ts';
@@ -9,8 +10,8 @@ import type {
     AddProductFilesRequest,
     GetProductsQuery,
     PatchProductRequest,
-} from '../types/products.request.types.js';
-import type { ProductResponse, ProductsPageResponse } from '../types/products.response.types.js';
+} from '../types/requests/products.request.types.js';
+import type { ProductResponse, ProductsPageResponse } from '../types/responses/products.response.types.js';
 
 const productsRepository = new ProductsRepository();
 
@@ -102,7 +103,7 @@ export class ProductsService {
                 productId: product.id,
                 orderItems,
                 shortages,
-                updatedBy: user.id,
+                actor: toSocketActor(user),
                 options: { sourceClientId },
             });
         }

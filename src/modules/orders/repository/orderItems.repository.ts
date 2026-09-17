@@ -9,7 +9,7 @@ import type {
     CreateOrderItemRequest,
     GetOrderItemStatusesQuery,
     PatchOrderItemRequest,
-} from '../types/orderItems.request.types.js';
+} from '../types/requests/orderItems.request.types.js';
 
 const orderItemInclude = {
     product: {

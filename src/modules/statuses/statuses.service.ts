@@ -5,8 +5,8 @@ import type {
     AddStatusRequest,
     GetStatusesQuery,
     PatchStatusRequest,
-} from './types/statuses.request.types.js';
-import type { StatusResponse } from './types/statuses.response.types.js';
+} from './types/requests/statuses.request.types.js';
+import type { StatusResponse } from './types/responses/statuses.response.types.js';
 
 const statusesRepository = new StatusesRepository();
 

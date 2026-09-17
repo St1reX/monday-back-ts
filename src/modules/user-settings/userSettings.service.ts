@@ -1,12 +1,12 @@
 import { deleteUploadFileByPublicPath } from '../../config/multer.js';
 import { UserSettingsRepository } from './repository/userSettings.repository.js';
-import type { SaveUserSettingRequest } from './types/userSettings.request.types.js';
+import type { SaveUserSettingRequest } from './types/requests/userSettings.request.types.js';
 import type { UploadedFile } from '../../types/upload.types.js';
 import type {
     UserAvatarResponse,
     UserSettingResponse,
     UserSettingsResponse,
-} from './types/userSettings.response.types.js';
+} from './types/responses/userSettings.response.types.js';
 
 const userSettingsRepository = new UserSettingsRepository();
 

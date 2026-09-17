@@ -6,7 +6,7 @@ import { getUploadDirectory } from '../../../config/multer.js';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import type { AppUser } from '../../../types/appUser.types.js';
 import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
-import type { StatusResponse } from '../../statuses/types/statuses.response.types.js';
+import type { StatusResponse } from '../../statuses/types/responses/statuses.response.types.js';
 import {
     warehouseItemStatusCodes,
     warehouseOrderStatusCodes,
@@ -19,10 +19,6 @@ import {
     type WarehouseOrderWithDetails,
 } from '../repository/warehouseOrders.repository.js';
 import { WarehouseOrderImportService } from './warehouseOrderImport.service.js';
-import {
-    broadcastWarehouseOrderCreated,
-    broadcastWarehouseOrderUpdated,
-} from '../sockets/warehouseOrderSockets.js';
 import type {
     CreateWarehouseOrderRequest,
     FinishWarehouseCollectionRequest,
@@ -30,11 +26,11 @@ import type {
     MarkWarehouseOrderReadyForTransportRequest,
     StartWarehouseCollectionRequest,
     WarehouseOrderImportRequest,
-} from '../types/warehouseOrders.request.types.js';
-import type { WarehouseOrderResponse } from '../types/warehouseOrders.response.types.js';
+} from '../types/requests/warehouseOrders.request.types.js';
+import type { WarehouseOrderResponse } from '../types/responses/warehouseOrders.response.types.js';
 import type { WarehouseOrderImportValidationResponse } from '../types/warehouseOrderImport.types.js';
 import type { UploadedFile } from '../../../types/upload.types.js';
-import type { WarehouseOrderFilesUploadResponse } from '../types/warehouseOrderFiles.response.types.js';
+import type { WarehouseOrderFilesUploadResponse } from '../types/responses/warehouseOrderFiles.response.types.js';
 import { WarehousePalletsService } from '../../pallets/services/warehousePallets.service.js';
 import { palletStatusCodes } from '../../pallets/constants/pallets.const.js';
 import { PackageService } from '../../package/services/package.service.js';
@@ -153,7 +149,6 @@ export class WarehouseOrdersService {
             products,
         });
 
-        broadcastWarehouseOrderCreated(order.id, user?.id ?? null);
 
         return toWarehouseOrderResponse(order, true);
     }
@@ -184,7 +179,6 @@ export class WarehouseOrdersService {
             itemStatusId: itemStatus.id,
         });
 
-        broadcastWarehouseOrderCreated(order.id, user?.id ?? null);
 
         return toWarehouseOrderResponse(order, true);
     }
@@ -200,7 +194,6 @@ export class WarehouseOrdersService {
             statusCode: status.code,
         });
 
-        broadcastWarehouseOrderUpdated(updatedOrder.id, user?.id ?? null);
 
         return toWarehouseOrderResponse(updatedOrder, true);
     }
@@ -250,7 +243,6 @@ export class WarehouseOrdersService {
             collectedItemStatusId: collectedItemStatus?.id ?? null,
             virtualPalletStatusId: virtualPalletStatus?.id ?? null,
         });
-        broadcastWarehouseOrderUpdated(id, user?.id ?? null);
         return toWarehouseOrderResponse(updatedOrder, true);
     }
 
@@ -269,7 +261,6 @@ export class WarehouseOrdersService {
         const orderStatus = await this.ensureOrderStatusExists(warehouseOrderStatusCodes.inProductionShortages);
         if (!latestOrder.items.some((item) => item.workflowStatus.code === warehouseItemStatusCodes.notCollected)) {
             const updatedOrder = await warehouseOrdersRepository.completeCollectionWithoutShortages(id, orderStatus.id);
-            broadcastWarehouseOrderUpdated(id, user?.id ?? null);
             return toWarehouseOrderResponse(updatedOrder, true);
         }
         const itemStatus = await this.ensureItemStatusExists(warehouseItemStatusCodes.inProduction);
@@ -291,7 +282,6 @@ export class WarehouseOrdersService {
             laserStatusId: laserStatus?.id ?? null,
             shortageStatusId: shortageStatus.id,
         });
-        broadcastWarehouseOrderUpdated(id, user?.id ?? null);
         return toWarehouseOrderResponse(updatedOrder, true);
     }
 
@@ -310,7 +300,6 @@ export class WarehouseOrdersService {
                 orderId: id,
                 packages: input.packages,
             });
-            broadcastWarehouseOrderUpdated(id, user?.id ?? null);
             return toWarehouseOrderResponse(updatedOrder, true);
         }
         if (input.pallets.length === 0) {
@@ -345,7 +334,6 @@ export class WarehouseOrdersService {
             terminalShortageStatusIds,
         });
 
-        broadcastWarehouseOrderUpdated(shippedOrder.id, user?.id ?? null);
         return toWarehouseOrderResponse(shippedOrder, true);
     }
 
@@ -355,7 +343,6 @@ export class WarehouseOrdersService {
             throw new AppError(ErrorNames.CONFLICT, 409, 'Wysłanego zamówienia nie można usunąć.');
         }
         await warehouseOrdersRepository.deleteOrderWithDependencies(id);
-        broadcastWarehouseOrderUpdated(id, user?.id ?? null);
     }
 
     private async ensureOrderExists(

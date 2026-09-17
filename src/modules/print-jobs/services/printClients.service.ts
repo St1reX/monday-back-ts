@@ -9,11 +9,11 @@ import {
     type PrintClientWithContext,
     PrintJobsRepository,
 } from '../repository/printJobs.repository.js';
-import type { CreatePrintClientRequest } from '../types/printJobs.request.types.js';
+import type { CreatePrintClientRequest } from '../types/requests/printJobs.request.types.js';
 import type {
     PrintClientResponse,
     PrintJobResponse,
-} from '../types/printJobs.response.types.js';
+} from '../types/responses/printJobs.response.types.js';
 
 const printJobsRepository = new PrintJobsRepository();
 

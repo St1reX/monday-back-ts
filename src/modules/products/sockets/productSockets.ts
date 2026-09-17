@@ -1,5 +1,7 @@
 import { socketClient } from '../../../sockets/socketClientInstance.ts';
+import type { SocketActor } from '../../../types/socket.types.ts';
 import { orderDetailsSocketPage } from '../../orders/sockets/orderSocketPages.ts';
+import type { ProductOrderItemsModifiedSocketEvent, ProductShortagesModifiedSocketEvent } from '../types/sockets/products.socket.types.ts';
 import { shortageSocketPage } from '../../shortages/sockets/shortageSocketPages.ts';
 
 type ProductModifiedSocketOptions = {
@@ -20,26 +22,36 @@ export function broadcastProductModified(input: {
     productId: number;
     orderItems: ProductOrderItemReference[];
     shortages: ProductShortageReference[];
-    updatedBy: number;
+    actor: SocketActor;
     options?: ProductModifiedSocketOptions;
 }): void {
-    const orderItemsByOrder = groupOrderItemIds(input.orderItems);
-    orderItemsByOrder.forEach((itemIds, orderId) => {
+    groupOrderItemIds(input.orderItems).forEach((itemIds, orderId) => {
+        const event: ProductOrderItemsModifiedSocketEvent = {
+            productId: input.productId,
+            itemIds,
+            actor: input.actor,
+        };
+
         socketClient?.broadcastToView(
             orderDetailsSocketPage,
             String(orderId),
             'products_product_modified',
-            { productId: input.productId, itemIds, updatedBy: input.updatedBy },
+            event,
             { excludeClientId: input.options?.sourceClientId },
         );
     });
 
-    const shortagesByDepartment = groupShortageIds(input.shortages);
-    shortagesByDepartment.forEach((shortageIds, departmentSlug) => {
+    groupShortageIds(input.shortages).forEach((shortageIds, departmentSlug) => {
+        const event: ProductShortagesModifiedSocketEvent = {
+            productId: input.productId,
+            shortageIds,
+            actor: input.actor,
+        };
+
         socketClient?.broadcastToPage(
             shortageSocketPage(departmentSlug),
             'products_product_modified',
-            { productId: input.productId, shortageIds, updatedBy: input.updatedBy },
+            event,
             { excludeClientId: input.options?.sourceClientId },
         );
     });

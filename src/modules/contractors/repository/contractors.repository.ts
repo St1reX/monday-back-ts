@@ -4,7 +4,7 @@ import type {
     AddContractorRequest,
     GetContractorsQuery,
     PatchContractorRequest,
-} from '../types/contractors.request.types.js';
+} from '../types/requests/contractors.request.types.js';
 import { contractorCouriers } from '../constants/contractorCouriers.const.js';
 
 export class ContractorsRepository {

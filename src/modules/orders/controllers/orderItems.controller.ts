@@ -14,8 +14,8 @@ import type {
     DeleteOrderItemResponse,
     OrderItemsByOrderResponse,
     OrderItemResponse,
-} from '../types/orderItems.response.types.js';
-import type { StatusResponse } from '../../statuses/types/statuses.response.types.js';
+} from '../types/responses/orderItems.response.types.js';
+import type { StatusResponse } from '../../statuses/types/responses/statuses.response.types.js';
 
 const orderItemsService = new OrderItemsService();
 

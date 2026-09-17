@@ -4,7 +4,7 @@ import type {
     AddProductRequest,
     GetProductsQuery,
     PatchProductRequest,
-} from '../types/products.request.types.js';
+} from '../types/requests/products.request.types.js';
 
 type ProductFileCreateData = {
     filePath: string;

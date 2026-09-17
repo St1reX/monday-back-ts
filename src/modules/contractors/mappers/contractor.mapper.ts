@@ -1,7 +1,7 @@
 import type { OrderContractor } from '@prisma/client';
 import moment from '../../../shared/utils/formatDate.js';
 import { contractorCourierLabels } from '../constants/contractorCouriers.const.js';
-import type { ContractorResponse } from '../types/contractors.response.types.js';
+import type { ContractorResponse } from '../types/responses/contractors.response.types.js';
 
 export function toContractorResponse(
     contractor: OrderContractor,

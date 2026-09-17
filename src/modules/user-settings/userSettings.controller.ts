@@ -6,7 +6,7 @@ import type {
     UserSettingResponse,
     UserSettingsResponse,
     UserAvatarResponse,
-} from './types/userSettings.response.types.js';
+} from './types/responses/userSettings.response.types.js';
 
 const userSettingsService = new UserSettingsService();
 

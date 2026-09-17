@@ -12,7 +12,7 @@ import { ProjectCommentsService } from '../services/projectComments.service.js';
 import type {
     ProjectActionResponse,
     ProjectCommentResponse,
-} from '../types/projects.response.types.js';
+} from '../types/responses/projects.response.types.js';
 
 const projectCommentsService = new ProjectCommentsService();
 

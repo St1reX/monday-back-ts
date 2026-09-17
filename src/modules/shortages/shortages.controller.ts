@@ -3,7 +3,7 @@ import {
     deleteUploadedFile,
     toUploadPublicPath,
 } from '../../config/multer.js';
-import type { StatusResponse } from '../statuses/types/statuses.response.types.js';
+import type { StatusResponse } from '../statuses/types/responses/statuses.response.types.js';
 import {
     createShortageSchema,
     getShortagesQuerySchema,
@@ -13,7 +13,7 @@ import {
     shortageIdSchema,
 } from './schemas/shortages.schema.js';
 import { ShortagesService } from './shortages.service.js';
-import type { ShortageResponse } from './types/shortages.response.types.js';
+import type { ShortageResponse } from './types/responses/shortages.response.types.js';
 
 const shortagesService = new ShortagesService();
 

@@ -1,9 +1,8 @@
 import type { AppUser } from '../../../types/appUser.types.js';
 import { defaultAnnouncementReactionCounts } from '../constants/announcements.const.js';
 import { AnnouncementsRepository } from '../repository/announcements.repository.js';
-import { broadcastAnnouncementReactionUpdated } from '../sockets/announcementSockets.js';
-import type { ToggleAnnouncementReactionRequest } from '../types/announcements.request.types.js';
-import type { AnnouncementReactionResponse } from '../types/announcements.response.types.js';
+import type { ToggleAnnouncementReactionRequest } from '../types/requests/announcements.request.types.js';
+import type { AnnouncementReactionResponse } from '../types/responses/announcements.response.types.js';
 import { AnnouncementsService } from './announcements.service.js';
 
 const announcementsRepository = new AnnouncementsRepository();
@@ -35,13 +34,6 @@ export class AnnouncementReactionsService {
 
         const reactionCounts = await announcementsService.getReactionCounts(announcementId);
         const reactions = reactionCounts[announcementId] || { ...defaultAnnouncementReactionCounts };
-
-        broadcastAnnouncementReactionUpdated({
-            announcementId,
-            reactions,
-            userId: user.id,
-            userReaction,
-        });
 
         return { reactions, userReaction };
     }

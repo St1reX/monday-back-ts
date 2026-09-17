@@ -1,4 +1,6 @@
 import { socketClient } from '../../../sockets/socketClientInstance.js';
+import type { SocketActor } from '../../../types/socket.types.js';
+import type { ShortageSocketEvent } from '../types/sockets/shortages.socket.types.js';
 import { shortageSocketPage } from './shortageSocketPages.js';
 
 type ShortageSocketOptions = {
@@ -8,41 +10,43 @@ type ShortageSocketOptions = {
 export function broadcastShortageCreated(
     departmentSlug: string,
     shortageId: number,
-    createdBy: number | null,
+    actor: SocketActor | null,
     options: ShortageSocketOptions = {},
 ): void {
-    socketClient?.broadcastToPage(
-        shortageSocketPage(departmentSlug),
-        'shortages_shortage_created',
-        { shortageId, createdBy },
-        { excludeClientId: options.sourceClientId },
-    );
+    broadcastShortageChange('shortages_shortage_created', departmentSlug, shortageId, actor, options);
 }
 
 export function broadcastShortageUpdated(
     departmentSlug: string,
     shortageId: number,
-    updatedBy: number | null,
+    actor: SocketActor | null,
     options: ShortageSocketOptions = {},
 ): void {
-    socketClient?.broadcastToPage(
-        shortageSocketPage(departmentSlug),
-        'shortages_shortage_updated',
-        { shortageId, updatedBy },
-        { excludeClientId: options.sourceClientId },
-    );
+    broadcastShortageChange('shortages_shortage_updated', departmentSlug, shortageId, actor, options);
 }
 
 export function broadcastShortageArchived(
     departmentSlug: string,
     shortageId: number,
-    archivedBy: number | null,
+    actor: SocketActor | null,
     options: ShortageSocketOptions = {},
 ): void {
+    broadcastShortageChange('shortages_shortage_archived', departmentSlug, shortageId, actor, options);
+}
+
+function broadcastShortageChange(
+    eventName: string,
+    departmentSlug: string,
+    shortageId: number,
+    actor: SocketActor | null,
+    options: ShortageSocketOptions,
+): void {
+    const event: ShortageSocketEvent = { shortageId, actor };
+
     socketClient?.broadcastToPage(
         shortageSocketPage(departmentSlug),
-        'shortages_shortage_archived',
-        { shortageId, archivedBy },
+        eventName,
+        event,
         { excludeClientId: options.sourceClientId },
     );
 }

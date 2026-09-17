@@ -10,7 +10,7 @@ import type {
     DeleteProductResponse,
     ProductResponse,
     ProductsPageResponse,
-} from '../types/products.response.types.js';
+} from '../types/responses/products.response.types.js';
 import {
     deleteProductCreateUploads,
     parseProductCreateUploads,

@@ -10,7 +10,7 @@ import type {
     DeleteProductFileResponse,
     ProductFileResponse,
     ProductResponse,
-} from '../types/products.response.types.js';
+} from '../types/responses/products.response.types.js';
 
 const productFilesService = new ProductFilesService();
 

@@ -1,7 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../../../config/prisma.js';
 import type { AppUser } from '../../../types/appUser.types.js';
-import type { NotificationRequest } from '../types/notifications.request.types.js';
+import type { NotificationRequest } from '../types/requests/notifications.request.types.js';
 
 const notificationInclude = {
     department: {

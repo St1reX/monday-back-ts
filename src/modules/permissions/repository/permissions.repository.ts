@@ -4,7 +4,7 @@ import type {
     AddPermissionModuleRequest,
     GetPermissionModulesQuery,
     PatchPermissionModuleRequest,
-} from '../types/permissions.request.types.js';
+} from '../types/requests/permissions.request.types.js';
 
 const userAccessInclude = {
     departmentAccesses: {

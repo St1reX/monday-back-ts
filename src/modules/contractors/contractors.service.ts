@@ -7,9 +7,9 @@ import type {
     AddContractorRequest,
     GetContractorsQuery,
     PatchContractorRequest,
-} from './types/contractors.request.types.js';
-import type { ContractorResponse } from './types/contractors.response.types.js';
-import type { ContractorCourierResponse } from './types/contractors.response.types.js';
+} from './types/requests/contractors.request.types.js';
+import type { ContractorResponse } from './types/responses/contractors.response.types.js';
+import type { ContractorCourierResponse } from './types/responses/contractors.response.types.js';
 
 const contractorsRepository = new ContractorsRepository();
 

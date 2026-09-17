@@ -9,9 +9,9 @@ import type {
     AddPermissionUserRequest,
     PatchPermissionUserRequest,
     PatchPermissionUserPasswordRequest,
-} from './types/permissions.request.types.js';
-import type { PermissionModuleResponse } from './types/permissions.response.types.js';
-import type { PermissionAccessOptionsResponse, PermissionUserResponse } from './types/permissions.response.types.js';
+} from './types/requests/permissions.request.types.js';
+import type { PermissionModuleResponse } from './types/responses/permissions.response.types.js';
+import type { PermissionAccessOptionsResponse, PermissionUserResponse } from './types/responses/permissions.response.types.js';
 import type { PermissionUserWithAccess } from './repository/permissions.repository.js';
 
 const permissionsRepository = new PermissionsRepository();

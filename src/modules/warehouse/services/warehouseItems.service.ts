@@ -7,7 +7,6 @@ import {
     type ErrorWarehouseItemWithDetails,
     type WarehouseItemWithDetails,
 } from '../repository/warehouseItems.repository.js';
-import { broadcastWarehouseOrderUpdated } from '../sockets/warehouseOrderSockets.js';
 import {
     warehouseItemStatusCodes, warehouseOrderTypes,
 } from '../constants/warehouse.const.js';
@@ -15,12 +14,12 @@ import type {
     AddWarehouseErrorItemToPalletRequest,
     CollectWarehouseItemRequest,
     SendWarehouseErrorItemToDepartmentRequest,
-} from '../types/warehouseItems.request.types.js';
+} from '../types/requests/warehouseItems.request.types.js';
 import type {
     DeleteWarehouseErrorItemResponse,
     SendWarehouseErrorItemToDepartmentResponse,
-} from '../types/warehouseItems.response.types.js';
-import type { WarehouseOrderItemResponse } from '../types/warehouseOrders.response.types.js';
+} from '../types/responses/warehouseItems.response.types.js';
+import type { WarehouseOrderItemResponse } from '../types/responses/warehouseOrders.response.types.js';
 
 const warehouseItemsRepository = new WarehouseItemsRepository();
 
@@ -81,7 +80,6 @@ export class WarehouseItemsService {
             packageId: input.packageId,
         });
 
-        broadcastWarehouseOrderUpdated(orderId, userId);
 
         return toWarehouseOrderItemResponse(updatedItem);
     }
@@ -94,7 +92,6 @@ export class WarehouseItemsService {
         }
         const status = await this.ensureStatusExists(warehouseItemStatusCodes.notCollected);
         const updatedItem = await warehouseItemsRepository.updateItemStatus({ item, statusId: status.id, statusCode: status.code });
-        broadcastWarehouseOrderUpdated(orderId, userId);
         return toWarehouseOrderItemResponse(updatedItem);
     }
 
@@ -111,7 +108,6 @@ export class WarehouseItemsService {
         );
         const deletedItem = await warehouseItemsRepository.deleteErrorItem(item);
 
-        broadcastWarehouseOrderUpdated(orderId, userId);
 
         return {
             message: 'Pozycja została usunięta.',
@@ -150,7 +146,6 @@ export class WarehouseItemsService {
             );
         }
 
-        broadcastWarehouseOrderUpdated(orderId, userId);
 
         return {
             item: toWarehouseOrderItemResponse(result.item),
@@ -184,7 +179,6 @@ export class WarehouseItemsService {
             collectedStatusId: collectedStatus.id,
         });
 
-        broadcastWarehouseOrderUpdated(orderId, userId);
 
         return toWarehouseOrderItemResponse(updatedItem);
     }

@@ -2,12 +2,12 @@ import { AppError, ErrorNames } from '../../../errors/errors.js';
 import type { AppUser } from '../../../types/appUser.types.js';
 import { toNotificationResponse, toNotificationWithReadResponse } from '../mappers/notification.mapper.js';
 import { NotificationsRepository } from '../repository/notifications.repository.js';
-import type { NotificationRequest } from '../types/notifications.request.types.js';
+import type { NotificationRequest } from '../types/requests/notifications.request.types.js';
 import type {
     NotificationMarkAllReadResponse,
     NotificationResponse,
     NotificationUnreadCountResponse,
-} from '../types/notifications.response.types.js';
+} from '../types/responses/notifications.response.types.js';
 
 const notificationsRepository = new NotificationsRepository();
 

@@ -1,6 +1,6 @@
 import type { Laser } from '@prisma/client';
 import moment from '../../../shared/utils/formatDate.js';
-import type { LaserResponse } from '../types/lasers.response.types.js';
+import type { LaserResponse } from '../types/responses/lasers.response.types.js';
 
 export function toLaserResponse(laser: Laser): LaserResponse {
     return {

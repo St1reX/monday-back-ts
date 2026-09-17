@@ -6,12 +6,12 @@ import {
     ticketIdSchema,
 } from './schemas/tickets.schema.js';
 import { TicketsService } from './tickets.service.js';
-import type { StatusResponse } from '../statuses/types/statuses.response.types.js';
+import type { StatusResponse } from '../statuses/types/responses/statuses.response.types.js';
 import type {
     DeleteTicketResponse,
     TicketMessageResponse,
     TicketResponse,
-} from './types/tickets.response.types.js';
+} from './types/responses/tickets.response.types.js';
 
 const ticketsService = new TicketsService();
 

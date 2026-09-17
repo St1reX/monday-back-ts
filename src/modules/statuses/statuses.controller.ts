@@ -6,7 +6,7 @@ import {
     statusIdSchema,
 } from './schemas/statuses.schema.js';
 import { StatusesService } from './statuses.service.js';
-import type { DeleteStatusResponse, StatusResponse } from './types/statuses.response.types.js';
+import type { DeleteStatusResponse, StatusResponse } from './types/responses/statuses.response.types.js';
 
 const statusesService = new StatusesService();
 

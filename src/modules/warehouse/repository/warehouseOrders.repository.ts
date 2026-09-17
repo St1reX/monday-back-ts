@@ -11,7 +11,7 @@ import { palletStatusScope } from '../../pallets/constants/pallets.const.js';
 import type {
     CreateWarehouseOrderRequest,
     GetWarehouseOrdersQuery,
-} from '../types/warehouseOrders.request.types.js';
+} from '../types/requests/warehouseOrders.request.types.js';
 
 const warehouseOrderItemInclude = {
     workflowStatus: true,

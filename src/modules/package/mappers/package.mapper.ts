@@ -8,7 +8,7 @@ import type {
 import type {
     WarehousePackageItemResponse,
     WarehousePackageResponse,
-} from '../types/package.response.types.js';
+} from '../types/responses/package.response.types.js';
 
 export function toWarehousePackageItemResponse(
     item: WarehousePackageItem,

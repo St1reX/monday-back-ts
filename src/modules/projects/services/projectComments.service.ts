@@ -4,12 +4,8 @@ import type { AppUser } from '../../../types/appUser.types.js';
 import { toProjectCommentResponse } from '../mappers/project.mapper.js';
 import { ProjectsRepository } from '../repository/projects.repository.js';
 import { ProjectsService } from './projects.service.js';
-import {
-    broadcastProjectComment,
-    broadcastProjectUpdated,
-} from '../sockets/projectSockets.js';
-import type { AddProjectCommentRequest } from '../types/projects.request.types.js';
-import type { ProjectCommentResponse } from '../types/projects.response.types.js';
+import type { AddProjectCommentRequest } from '../types/requests/projects.request.types.js';
+import type { ProjectCommentResponse } from '../types/responses/projects.response.types.js';
 
 const projectsRepository = new ProjectsRepository();
 const projectsService = new ProjectsService();
@@ -29,7 +25,6 @@ export class ProjectCommentsService {
             comment: input.comment,
             image: imagePath,
         });
-        broadcastProjectComment(projectId, user.id, comment.id);
 
         return toProjectCommentResponse(comment);
     }
@@ -64,6 +59,5 @@ export class ProjectCommentsService {
 
         await projectsRepository.deleteComment(commentId);
         await deleteUploadFileByPublicPath(comment.image);
-        broadcastProjectUpdated(projectId, user.id);
     }
 }

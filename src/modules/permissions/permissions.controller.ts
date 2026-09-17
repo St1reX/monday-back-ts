@@ -15,7 +15,7 @@ import type {
     PermissionModuleResponse,
     PermissionAccessOptionsResponse,
     PermissionUserResponse,
-} from './types/permissions.response.types.js';
+} from './types/responses/permissions.response.types.js';
 
 const permissionsService = new PermissionsService();
 

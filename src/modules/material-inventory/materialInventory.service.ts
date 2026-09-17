@@ -5,8 +5,8 @@ import type {
     AddRollRequest,
     InstallRollRequest,
     PatchRollRequest,
-} from './types/materialInventory.request.types.js';
-import type { MaterialRollResponse } from './types/materialInventory.response.types.js';
+} from './types/requests/materialInventory.request.types.js';
+import type { MaterialRollResponse } from './types/responses/materialInventory.response.types.js';
 
 const materialInventoryRepository = new MaterialInventoryRepository();
 

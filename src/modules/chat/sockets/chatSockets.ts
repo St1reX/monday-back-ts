@@ -7,7 +7,7 @@ import type {
     ChatOrderMessageResponse,
     ChatOrderTypingResponse,
     PrivateChatMessageResponse,
-} from '../types/chat.response.types.js';
+} from '../types/responses/chat.response.types.js';
 
 export function broadcastPrivateMessage(message: PrivateChatMessageResponse): void {
     socketClient?.broadcastToRooms(

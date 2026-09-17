@@ -12,7 +12,7 @@ import type {
     ChatGroupMessageResponse,
     ChatGroupResponse,
     ChatUnreadCountsResponse,
-} from '../types/chat.response.types.js';
+} from '../types/responses/chat.response.types.js';
 
 const chatGroupsService = new ChatGroupsService();
 

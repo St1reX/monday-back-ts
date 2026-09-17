@@ -4,7 +4,7 @@ import type {
     AddDepartmentRequest,
     GetDepartmentsQuery,
     PatchDepartmentRequest,
-} from '../types/departments.request.types.js';
+} from '../types/requests/departments.request.types.js';
 
 export class DepartmentsRepository {
     async findDepartments(query: GetDepartmentsQuery): Promise<Department[]> {

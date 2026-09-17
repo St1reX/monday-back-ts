@@ -14,7 +14,7 @@ import type {
     PalletAssignmentResponse,
     PalletItemResponse,
     PalletResponse,
-} from '../types/pallets.response.types.js';
+} from '../types/responses/pallets.response.types.js';
 
 export function toPalletItemResponse(
     item: PalletOrderItem | PalletWarehouseItem,

@@ -5,7 +5,7 @@ import {
     type ShortageSourceCode,
 } from '../constants/shortages.const.js';
 import type { ShortageWithDetails } from '../repository/shortages.repository.js';
-import type { ShortageResponse } from '../types/shortages.response.types.js';
+import type { ShortageResponse } from '../types/responses/shortages.response.types.js';
 
 export function toShortageResponse(
     shortage: ShortageWithDetails,

@@ -9,8 +9,8 @@ import { WarehouseItemsService } from '../services/warehouseItems.service.js';
 import type {
     DeleteWarehouseErrorItemResponse,
     SendWarehouseErrorItemToDepartmentResponse,
-} from '../types/warehouseItems.response.types.js';
-import type { WarehouseOrderItemResponse } from '../types/warehouseOrders.response.types.js';
+} from '../types/responses/warehouseItems.response.types.js';
+import type { WarehouseOrderItemResponse } from '../types/responses/warehouseOrders.response.types.js';
 
 const warehouseItemsService = new WarehouseItemsService();
 

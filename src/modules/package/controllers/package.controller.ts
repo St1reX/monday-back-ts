@@ -15,7 +15,7 @@ import type {
     PrintWarehousePackageLabelResponse,
     WarehousePackageItemResponse,
     WarehousePackageResponse,
-} from '../types/package.response.types.js';
+} from '../types/responses/package.response.types.js';
 
 const packageService = new PackageService();
 

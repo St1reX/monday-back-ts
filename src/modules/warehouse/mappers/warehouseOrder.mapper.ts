@@ -11,7 +11,7 @@ import type { WarehouseOrderWithDetails } from '../repository/warehouseOrders.re
 import type {
     WarehouseOrderItemResponse,
     WarehouseOrderResponse,
-} from '../types/warehouseOrders.response.types.js';
+} from '../types/responses/warehouseOrders.response.types.js';
 
 function toDepartmentProgress(
     order: WarehouseOrderWithDetails,

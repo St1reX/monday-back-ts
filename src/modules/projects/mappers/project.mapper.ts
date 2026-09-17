@@ -1,7 +1,7 @@
 import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
 import moment from '../../../shared/utils/formatDate.js';
 import type { WorkflowStatus } from '@prisma/client';
-import type { StatusResponse } from '../../statuses/types/statuses.response.types.js';
+import type { StatusResponse } from '../../statuses/types/responses/statuses.response.types.js';
 import type {
     ProjectCommentWithUser,
     ProjectWithDetails,
@@ -9,7 +9,7 @@ import type {
 import type {
     ProjectCommentResponse,
     ProjectResponse,
-} from '../types/projects.response.types.js';
+} from '../types/responses/projects.response.types.js';
 
 export function toProjectResponse(
     project: ProjectWithDetails,

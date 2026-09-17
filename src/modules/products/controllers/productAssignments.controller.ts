@@ -4,7 +4,7 @@ import {
     setProductAssignmentSchema,
 } from '../schemas/products.schema.js';
 import { ProductAssignmentsService } from '../services/productAssignments.service.js';
-import type { ProductAssignmentResponse, ProductAssigneeResponse } from '../types/products.response.types.js';
+import type { ProductAssignmentResponse, ProductAssigneeResponse } from '../types/responses/products.response.types.js';
 
 const productAssignmentsService = new ProductAssignmentsService();
 

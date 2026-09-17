@@ -4,7 +4,7 @@ import type {
     AddStatusRequest,
     GetStatusesQuery,
     PatchStatusRequest,
-} from '../types/statuses.request.types.js';
+} from '../types/requests/statuses.request.types.js';
 
 export class StatusesRepository {
     async findStatuses(query: GetStatusesQuery): Promise<WorkflowStatus[]> {

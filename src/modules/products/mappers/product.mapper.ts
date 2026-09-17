@@ -4,7 +4,7 @@ import type {
     ProductAssignmentResponse,
     ProductFileResponse,
     ProductResponse,
-} from '../types/products.response.types.js';
+} from '../types/responses/products.response.types.js';
 
 export function toProductResponse(
     product: ProductWithDetails,

@@ -1,5 +1,6 @@
 import type { WorkflowStatus } from '@prisma/client';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
+import { toSocketActor } from '../../../sockets/socketActor.js';
 import type { AppUser } from '../../../types/appUser.types.js';
 import { palletStatusCodes } from '../../pallets/constants/pallets.const.js';
 import {
@@ -26,19 +27,18 @@ import {
     broadcastOrderReadyForWarehouse,
     broadcastOrderUpdated,
 } from '../sockets/orderSockets.js';
-import { broadcastWarehouseOrderUpdated } from '../../warehouse/sockets/warehouseOrderSockets.js';
 import type {
     CreateOrderRequest,
     GetOrdersQuery,
     PatchOrderMenuRequest,
     PatchOrderRequest,
-} from '../types/orders.request.types.js';
+} from '../types/requests/orders.request.types.js';
 import type {
     OrderContractorResponse,
     OrderResponse,
     ReadyForWarehouseErrorDetails,
-} from '../types/orders.response.types.js';
-import type { StatusResponse } from '../../statuses/types/statuses.response.types.js';
+} from '../types/responses/orders.response.types.js';
+import type { StatusResponse } from '../../statuses/types/responses/statuses.response.types.js';
 
 const ordersRepository = new OrdersRepository();
 
@@ -76,7 +76,7 @@ export class OrdersService {
         const status = await this.ensureStatusExists(input.status);
         const order = await ordersRepository.createOrder(input, status.id);
 
-        broadcastOrderCreated(order.id, user.id);
+        broadcastOrderCreated(order.id, toSocketActor(user));
 
         return toOrderResponse(order);
     }
@@ -99,7 +99,7 @@ export class OrdersService {
             statusId: status?.id,
         });
 
-        broadcastOrderUpdated(order.id, user.id);
+        broadcastOrderUpdated(order.id, toSocketActor(user));
 
         return toOrderResponse(order);
     }
@@ -124,7 +124,7 @@ export class OrdersService {
             notes: input.notes,
         });
 
-        broadcastOrderMetadataUpdated(order.department.slug, order.id, user.id, sourceClientId);
+        broadcastOrderMetadataUpdated(order.department.slug, order.id, toSocketActor(user), sourceClientId);
 
         return toOrderResponse(order);
     }
@@ -136,7 +136,7 @@ export class OrdersService {
         const archivedStatus = await ordersRepository.findStatusByCode(orderStatusCodes.archived);
         const order = await ordersRepository.archiveOrder(id, archivedStatus?.id || null);
 
-        broadcastOrderArchived(order.id, user.id);
+        broadcastOrderArchived(order.id, toSocketActor(user));
     }
 
     async deleteOrderPermanently(id: number, user: AppUser): Promise<void> {
@@ -153,7 +153,7 @@ export class OrdersService {
         });
 
         await ordersRepository.deleteOrderPermanently(id);
-        broadcastOrderArchived(id, user.id);
+        broadcastOrderArchived(id, toSocketActor(user));
     }
 
     async markReadyForWarehouse(id: number, user: AppUser): Promise<OrderResponse> {
@@ -172,16 +172,7 @@ export class OrdersService {
             sourceWarehouseOrderItemIds,
         });
 
-        const sourceWarehouseOrderIds = new Set(
-            order.items
-                .map((item) => item.sourceWarehouseOrderItem?.warehouseOrderId)
-                .filter((orderId): orderId is number => Number.isInteger(orderId)),
-        );
-        sourceWarehouseOrderIds.forEach((warehouseOrderId) => {
-            broadcastWarehouseOrderUpdated(warehouseOrderId, user.id);
-        });
-
-        broadcastOrderReadyForWarehouse(order.id, user.id);
+        broadcastOrderReadyForWarehouse(order.id, toSocketActor(user));
 
         return toOrderResponse(updatedOrder);
     }

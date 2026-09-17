@@ -6,7 +6,7 @@ import {
     toUploadedFile,
     toUploadPublicPath,
 } from '../../../config/multer.js';
-import type { AddProductFilesRequest } from '../types/products.request.types.js';
+import type { AddProductFilesRequest } from '../types/requests/products.request.types.js';
 
 export const productPhotosDirectory = getUploadDirectory('products', 'product-photos');
 export const productDxfDirectory = getUploadDirectory('products', 'dxf');

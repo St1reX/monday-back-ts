@@ -1,7 +1,7 @@
 import type {
     NotificationResponse,
     NotificationScopeResponse,
-} from '../types/notifications.response.types.js';
+} from '../types/responses/notifications.response.types.js';
 import type {
     NotificationWithRead,
     NotificationWithScope,

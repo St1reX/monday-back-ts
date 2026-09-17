@@ -14,12 +14,12 @@ import type {
     AddTicketMessageRequest,
     CreateTicketRequest,
     PatchTicketStatusRequest,
-} from './types/tickets.request.types.js';
+} from './types/requests/tickets.request.types.js';
 import type {
     TicketMessageResponse,
     TicketResponse,
-} from './types/tickets.response.types.js';
-import type { StatusResponse } from '../statuses/types/statuses.response.types.js';
+} from './types/responses/tickets.response.types.js';
+import type { StatusResponse } from '../statuses/types/responses/statuses.response.types.js';
 
 const ticketsRepository = new TicketsRepository();
 

@@ -23,20 +23,19 @@ import { toWarehousePackageItemResponse, toWarehousePackageResponse } from '../m
 import {
     PackageRepository,
 } from '../repository/package.repository.js';
-import { broadcastWarehousePackageChanged, broadcastWarehousePackageLabelChanged } from '../sockets/packageSockets.js';
 import type {
     AddWarehousePackageItemRequest,
     CreateWarehousePackageRequest,
     FinishWarehousePackageRequest,
     GenerateWarehousePackageLabelRequest,
     PatchWarehousePackageRequest,
-} from '../types/package.request.types.js';
+} from '../types/requests/package.request.types.js';
 import type {
     DeleteWarehousePackageResponse,
     PrintWarehousePackageLabelResponse,
     WarehousePackageItemResponse,
     WarehousePackageResponse,
-} from '../types/package.response.types.js';
+} from '../types/responses/package.response.types.js';
 
 const packageRepository = new PackageRepository();
 const glsClient = new GlsClient();
@@ -74,7 +73,6 @@ export class PackageService {
             sortOrder: nextPackage.sortOrder,
         });
 
-        broadcastWarehousePackageChanged(orderId, user?.id ?? null);
 
         return toWarehousePackageResponse(warehousePackage);
     }
@@ -95,7 +93,6 @@ export class PackageService {
             weightKg: input.weightKg,
         });
 
-        broadcastWarehousePackageChanged(orderId, user?.id ?? null);
 
         return toWarehousePackageResponse(warehousePackage);
     }
@@ -117,7 +114,6 @@ export class PackageService {
 
         await packageRepository.deletePackage(packageId);
         await deleteUploadFileByPublicPath(warehousePackage.labelPath);
-        broadcastWarehousePackageChanged(orderId, user?.id ?? null);
 
         return { message: 'Paczka została usunięta.' };
     }
@@ -139,7 +135,6 @@ export class PackageService {
             collectedStatusId: collectedStatus.id,
         });
 
-        broadcastWarehousePackageChanged(orderId, user?.id ?? null);
 
         return toWarehousePackageItemResponse(item);
     }
@@ -169,7 +164,6 @@ export class PackageService {
             notCollectedStatusId: notCollectedStatus.id,
         });
 
-        broadcastWarehousePackageChanged(orderId, user?.id ?? null);
 
         return toWarehousePackageItemResponse(updatedItem);
     }
@@ -193,7 +187,6 @@ export class PackageService {
             weightKg: input.weightKg,
         });
 
-        broadcastWarehousePackageChanged(orderId, user?.id ?? null);
 
         return toWarehousePackageResponse(updatedPackage);
     }
@@ -264,7 +257,6 @@ export class PackageService {
             await deleteUploadFileByPublicPath(previousLabelPath);
         }
 
-        broadcastWarehousePackageLabelChanged(orderId, user?.id ?? null);
 
         return toWarehousePackageResponse(updatedPackage);
     }
@@ -304,7 +296,6 @@ export class PackageService {
         });
         const updatedPackage = await packageRepository.updatePackagePrintJob(packageId, printJob.id);
 
-        broadcastWarehousePackageLabelChanged(orderId, user?.id ?? null);
 
         return {
             package: toWarehousePackageResponse(updatedPackage),

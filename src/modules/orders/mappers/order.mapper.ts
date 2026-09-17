@@ -6,7 +6,7 @@ import type { OrderWithDetails } from '../repository/orders.repository.js';
 import type {
     OrderContractorResponse,
     OrderResponse,
-} from '../types/orders.response.types.js';
+} from '../types/responses/orders.response.types.js';
 
 export function toOrderResponse(order: OrderWithDetails): OrderResponse {
     return {

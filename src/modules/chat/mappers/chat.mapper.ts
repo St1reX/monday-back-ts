@@ -9,7 +9,7 @@ import type {
     ChatGroupResponse,
     ChatOrderMessageResponse,
     PrivateChatMessageResponse,
-} from '../types/chat.response.types.js';
+} from '../types/responses/chat.response.types.js';
 import moment from '../../../shared/utils/formatDate.js';
 
 export function toPrivateChatMessageResponse(

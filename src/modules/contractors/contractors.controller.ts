@@ -14,7 +14,7 @@ import type {
     ContractorCourierResponse,
     ContractorResponse,
     DeleteContractorResponse,
-} from './types/contractors.response.types.js';
+} from './types/responses/contractors.response.types.js';
 
 const contractorsService = new ContractorsService();
 

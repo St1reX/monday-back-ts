@@ -11,7 +11,7 @@ import type {
     AnnouncementStatsResponse,
     AnnouncementTargetResponse,
     AnnouncementUnreadCountResponse,
-} from '../types/announcements.response.types.js';
+} from '../types/responses/announcements.response.types.js';
 
 const announcementsService = new AnnouncementsService();
 

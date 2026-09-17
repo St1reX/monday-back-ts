@@ -5,7 +5,7 @@ import type {
     CreatePrintClientRequest,
     CreatePrintJobRequest,
     ListPrintJobsQuery,
-} from '../types/printJobs.request.types.js';
+} from '../types/requests/printJobs.request.types.js';
 
 const printJobInclude = {
     department: true,

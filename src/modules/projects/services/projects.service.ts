@@ -8,26 +8,20 @@ import type { AppUser } from '../../../types/appUser.types.js';
 import { projectStatusCodes } from '../constants/projects.const.js';
 import { toProjectStatusResponse, toProjectResponse } from '../mappers/project.mapper.js';
 import { ProjectsRepository } from '../repository/projects.repository.js';
-import {
-    broadcastProjectAssigned,
-    broadcastProjectCreated,
-    broadcastProjectDeleted,
-    broadcastProjectUpdated,
-} from '../sockets/projectSockets.js';
 import type {
     AssignProjectRequest,
     CreateProjectRequest,
     GetProjectsQuery,
     PatchProjectRequest,
-} from '../types/projects.request.types.js';
-import type { StatusResponse } from '../../statuses/types/statuses.response.types.js';
+} from '../types/requests/projects.request.types.js';
+import type { StatusResponse } from '../../statuses/types/responses/statuses.response.types.js';
 import type {
     CreateProjectResponse,
     ProjectActionResponse,
     ProjectResponse,
     ProjectUnreadCountsResponse,
     ProjectUserResponse,
-} from '../types/projects.response.types.js';
+} from '../types/responses/projects.response.types.js';
 
 const projectsRepository = new ProjectsRepository();
 
@@ -84,7 +78,6 @@ export class ProjectsService {
             statusId: status.id,
             data: input,
         });
-        broadcastProjectCreated(project.id, user.id);
 
         return { id: project.id };
     }
@@ -113,7 +106,6 @@ export class ProjectsService {
             data: input,
             statusId: status?.id,
         });
-        broadcastProjectUpdated(id, user.id);
 
         return toProjectResponse(updatedProject);
     }
@@ -128,7 +120,6 @@ export class ProjectsService {
         await Promise.all(
             project.comments.map((comment) => deleteUploadFileByPublicPath(comment.image)),
         );
-        broadcastProjectDeleted(id, user.id);
     }
 
     async assignUser(
@@ -151,7 +142,6 @@ export class ProjectsService {
             userId: input.userId,
             assignedBy: user.id,
         });
-        broadcastProjectAssigned(projectId, input.userId, user.id);
 
         return { message: 'User successfully assigned.' };
     }
@@ -171,7 +161,6 @@ export class ProjectsService {
         }
 
         await projectsRepository.unassignUser(projectId, userId);
-        broadcastProjectUpdated(projectId, user.id);
 
         return { message: 'User successfully unassigned.' };
     }

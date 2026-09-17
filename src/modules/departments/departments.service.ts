@@ -5,8 +5,8 @@ import type {
     AddDepartmentRequest,
     GetDepartmentsQuery,
     PatchDepartmentRequest,
-} from './types/departments.request.types.js';
-import type { DepartmentResponse } from './types/departments.response.types.js';
+} from './types/requests/departments.request.types.js';
+import type { DepartmentResponse } from './types/responses/departments.response.types.js';
 
 const departmentsRepository = new DepartmentsRepository();
 

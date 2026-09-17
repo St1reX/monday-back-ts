@@ -7,7 +7,7 @@ import {
 import moment from '../../../shared/utils/formatDate.js';
 import { palletStatusCodes } from '../../pallets/constants/pallets.const.js';
 import type { PublicWarehouseOrder } from '../repository/warehousePublic.repository.js';
-import type { PublicWarehouseOrderResponse } from '../types/warehousePublic.response.types.js';
+import type { PublicWarehouseOrderResponse } from '../types/responses/warehousePublic.response.types.js';
 
 export function toPublicWarehouseOrderResponse(
     order: PublicWarehouseOrder,

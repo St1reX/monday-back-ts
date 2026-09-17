@@ -7,7 +7,7 @@ import {
   projectAssigneeIdSchema,
   projectIdSchema,
 } from "../schemas/projects.schema.js";
-import type { StatusResponse } from "../../statuses/types/statuses.response.types.js";
+import type { StatusResponse } from "../../statuses/types/responses/statuses.response.types.js";
 import { ProjectsService } from "../services/projects.service.js";
 import type {
   CreateProjectResponse,
@@ -15,7 +15,7 @@ import type {
   ProjectResponse,
   ProjectUnreadCountsResponse,
   ProjectUserResponse,
-} from "../types/projects.response.types.js";
+} from "../types/responses/projects.response.types.js";
 
 const projectsService = new ProjectsService();
 

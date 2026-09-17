@@ -18,7 +18,7 @@ import type {
     GetShortagesQuery,
     MoveShortageDepartmentRequest,
     PatchShortageRequest,
-} from '../types/shortages.request.types.js';
+} from '../types/requests/shortages.request.types.js';
 
 const shortageInclude = {
     department: {

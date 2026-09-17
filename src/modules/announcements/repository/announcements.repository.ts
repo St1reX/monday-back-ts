@@ -6,7 +6,7 @@ import type {
     Prisma,
 } from '@prisma/client';
 import { prisma } from '../../../config/prisma.js';
-import type { AnnouncementRequest } from '../types/announcements.request.types.js';
+import type { AnnouncementRequest } from '../types/requests/announcements.request.types.js';
 
 const announcementInclude = {
     author: {

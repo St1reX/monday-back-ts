@@ -1,8 +1,9 @@
 import type { WorkflowStatus } from '@prisma/client';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
+import { toSocketActor } from '../../../sockets/socketActor.js';
 import type { AppUser } from '../../../types/appUser.types.js';
 import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
-import type { StatusResponse } from '../../statuses/types/statuses.response.types.js';
+import type { StatusResponse } from '../../statuses/types/responses/statuses.response.types.js';
 import {
     getReadyItemStatusCode,
     laserStatusCodes,
@@ -10,7 +11,6 @@ import {
     orderStatusCodes,
 } from '../constants/orders.const.js';
 import { warehouseItemStatusCodes } from '../../warehouse/constants/warehouse.const.js';
-import { broadcastWarehouseOrderUpdated } from '../../warehouse/sockets/warehouseOrderSockets.js';
 import { toOrderItemResponse } from '../mappers/orderItem.mapper.js';
 import { OrderItemsRepository } from '../repository/orderItems.repository.js';
 import { ProductsRepository } from '../../products/repository/products.repository.js';
@@ -27,11 +27,11 @@ import type {
     PatchOrderItemLaserStatusRequest,
     PatchOrderItemRequest,
     PatchOrderItemStatusRequest,
-} from '../types/orderItems.request.types.js';
+} from '../types/requests/orderItems.request.types.js';
 import type {
     OrderItemsByOrderResponse,
     OrderItemResponse,
-} from '../types/orderItems.response.types.js';
+} from '../types/responses/orderItems.response.types.js';
 
 const orderItemsRepository = new OrderItemsRepository();
 const productsRepository = new ProductsRepository();
@@ -104,7 +104,7 @@ export class OrderItemsService {
             isFinished || input.finishedAt ? user.id : null,
         );
 
-        broadcastOrderItemCreated(orderId, item.id, user.id, { sourceClientId });
+        broadcastOrderItemCreated(orderId, item.id, toSocketActor(user), { sourceClientId });
 
         return toOrderItemResponse(item);
     }
@@ -165,21 +165,17 @@ export class OrderItemsService {
             );
         }
 
-        broadcastOrderItemUpdated(orderId, item.id, user.id, { sourceClientId });
+        broadcastOrderItemUpdated(orderId, item.id, toSocketActor(user), { sourceClientId });
         if (status?.isTerminal && !currentItem.workflowStatus?.isTerminal) {
-            broadcastOrderItemCompleted(order.department.slug, orderId, item.id, user.id);
+            broadcastOrderItemCompleted(order.department.slug, orderId, item.id, toSocketActor(user));
         }
 
         if (input.assignedToId !== undefined) {
-            const [orderItems, shortages] = await Promise.all([
-                productsRepository.findOrderItemReferences(item.productId),
-                productsRepository.findShortageReferences(item.productId),
-            ]);
+            const orderItems = await productsRepository.findOrderItemReferences(item.productId);
             broadcastProductModified({
                 productId: item.productId,
                 orderItems,
-                shortages,
-                updatedBy: user.id,
+                actor: toSocketActor(user),
                 options: { sourceClientId },
             });
         }
@@ -215,9 +211,9 @@ export class OrderItemsService {
             user.id,
         );
 
-        broadcastOrderItemUpdated(orderId, item.id, user.id, { sourceClientId });
+        broadcastOrderItemUpdated(orderId, item.id, toSocketActor(user), { sourceClientId });
         if (status?.isTerminal && !currentItem.workflowStatus?.isTerminal) {
-            broadcastOrderItemCompleted(order.department.slug, orderId, item.id, user.id);
+            broadcastOrderItemCompleted(order.department.slug, orderId, item.id, toSocketActor(user));
         }
 
         return toOrderItemResponse(item);
@@ -240,7 +236,7 @@ export class OrderItemsService {
             cutAt: laserStatus.isTerminal && !currentItem.cutAt ? new Date() : undefined,
         });
 
-        broadcastOrderItemUpdated(orderId, item.id, user.id, { sourceClientId });
+        broadcastOrderItemUpdated(orderId, item.id, toSocketActor(user), { sourceClientId });
 
         return toOrderItemResponse(item);
     }
@@ -266,11 +262,7 @@ export class OrderItemsService {
         }
         await orderItemsRepository.deleteItem(orderId, itemId);
 
-        if (sourceWarehouseItem) {
-            broadcastWarehouseOrderUpdated(sourceWarehouseItem.warehouseOrderId, user.id);
-        }
-
-        broadcastOrderItemDeleted(orderId, itemId, user.id, { sourceClientId });
+        broadcastOrderItemDeleted(orderId, itemId, toSocketActor(user), { sourceClientId });
     }
 
     private async ensureOrderExists(orderId: number): Promise<{
@@ -375,7 +367,7 @@ export class OrderItemsService {
     }
 
     private async syncSourceWarehouseItemStatus(
-        item: { sourceWarehouseOrderItem: { id: number; warehouseOrderId: number } | null },
+        item: { sourceWarehouseOrderItem: { id: number } | null },
         isFinished: boolean,
         userId: number,
     ): Promise<void> {
@@ -396,7 +388,6 @@ export class OrderItemsService {
             statusId: status.id,
             onlyWhenProductionReady: !isFinished,
         });
-        broadcastWarehouseOrderUpdated(sourceItem.warehouseOrderId, userId);
     }
 
     private async getStatusWorkflowData(

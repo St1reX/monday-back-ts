@@ -13,7 +13,7 @@ import {
     type AnnouncementWithAuthor,
     AnnouncementsRepository,
 } from '../repository/announcements.repository.js';
-import type { AnnouncementRequest } from '../types/announcements.request.types.js';
+import type { AnnouncementRequest } from '../types/requests/announcements.request.types.js';
 import type {
     AnnouncementCommentResponse,
     AnnouncementMarkAllReadResponse,
@@ -22,7 +22,7 @@ import type {
     AnnouncementStatsResponse,
     AnnouncementTargetResponse,
     AnnouncementUnreadCountResponse,
-} from '../types/announcements.response.types.js';
+} from '../types/responses/announcements.response.types.js';
 
 const announcementsRepository = new AnnouncementsRepository();
 
