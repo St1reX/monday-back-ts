@@ -15,6 +15,7 @@ import { toOrderItemResponse } from '../mappers/orderItem.mapper.js';
 import { OrderItemsRepository } from '../repository/orderItems.repository.js';
 import { ProductsRepository } from '../../products/repository/products.repository.js';
 import { broadcastProductModified } from '../../products/sockets/productSockets.ts';
+import { broadcastWarehouseChange } from '../../warehouse/sockets/warehouseSockets.js';
 import {
     broadcastOrderItemCreated,
     broadcastOrderItemCompleted,
@@ -167,7 +168,16 @@ export class OrderItemsService {
 
         broadcastOrderItemUpdated(orderId, item.id, toSocketActor(user), { sourceClientId });
         if (status?.isTerminal && !currentItem.workflowStatus?.isTerminal) {
-            broadcastOrderItemCompleted(order.department.slug, orderId, item.id, toSocketActor(user));
+            broadcastOrderItemCompleted(order.department.slug, orderId, item.id, toSocketActor(user), sourceClientId);
+            if (item.sourceWarehouseOrderItem?.warehouseOrderId) {
+                broadcastWarehouseChange({
+                    eventName: 'orders_item_completed',
+                    warehouseOrderId: item.sourceWarehouseOrderItem.warehouseOrderId,
+                    actor: toSocketActor(user),
+                    sourceClientId,
+                    departmentOrderIds: [orderId],
+                });
+            }
         }
 
         if (input.assignedToId !== undefined) {
@@ -213,7 +223,16 @@ export class OrderItemsService {
 
         broadcastOrderItemUpdated(orderId, item.id, toSocketActor(user), { sourceClientId });
         if (status?.isTerminal && !currentItem.workflowStatus?.isTerminal) {
-            broadcastOrderItemCompleted(order.department.slug, orderId, item.id, toSocketActor(user));
+            broadcastOrderItemCompleted(order.department.slug, orderId, item.id, toSocketActor(user), sourceClientId);
+            if (item.sourceWarehouseOrderItem?.warehouseOrderId) {
+                broadcastWarehouseChange({
+                    eventName: 'orders_item_completed',
+                    warehouseOrderId: item.sourceWarehouseOrderItem.warehouseOrderId,
+                    actor: toSocketActor(user),
+                    sourceClientId,
+                    departmentOrderIds: [orderId],
+                });
+            }
         }
 
         return toOrderItemResponse(item);

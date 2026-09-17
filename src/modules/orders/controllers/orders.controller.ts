@@ -130,7 +130,7 @@ export class OrdersController {
     async markReadyForWarehouse(req: Request, res: Response<OrderResponse>, next: NextFunction): Promise<void> {
         try {
             const params = orderIdSchema.parse(req.params);
-            const order = await ordersService.markReadyForWarehouse(params.id, req.session.user!);
+            const order = await ordersService.markReadyForWarehouse(params.id, req.session.user!, req.header('x-client-id') || undefined);
 
             res.json(order);
         } catch (error) {

@@ -156,7 +156,7 @@ export class OrdersService {
         broadcastOrderArchived(id, toSocketActor(user));
     }
 
-    async markReadyForWarehouse(id: number, user: AppUser): Promise<OrderResponse> {
+    async markReadyForWarehouse(id: number, user: AppUser, sourceClientId?: string): Promise<OrderResponse> {
         const order = await this.ensureOrderReadyForWarehouse(id);
         const readyOrderStatus = await this.ensureStatusExists(orderStatusCodes.sentToWarehouse);
         const warehouseReadyStatus = await ordersRepository.findWarehouseItemStatusByCode(
@@ -172,7 +172,7 @@ export class OrdersService {
             sourceWarehouseOrderItemIds,
         });
 
-        broadcastOrderReadyForWarehouse(order.id, toSocketActor(user));
+        broadcastOrderReadyForWarehouse(order.id, toSocketActor(user), sourceClientId);
 
         return toOrderResponse(updatedOrder);
     }

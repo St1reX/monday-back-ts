@@ -11,6 +11,8 @@ import {
 } from '../../../config/multer.js';
 import { printJobStatusCodes } from '../../print-jobs/constants/printJobs.const.js';
 import type { AppUser } from '../../../types/appUser.types.js';
+import { toSocketActor } from '../../../sockets/socketActor.js';
+import { broadcastWarehouseChange, broadcastWarehouseContainersChange } from '../../warehouse/sockets/warehouseSockets.js';
 import { warehouseCouriers, type WarehouseCourier } from '../constants/packageCouriers.const.js';
 import {
     warehouseItemStatusCodes,
@@ -59,6 +61,7 @@ export class PackageService {
         orderId: number,
         input: CreateWarehousePackageRequest,
         user: AppUser | null,
+        sourceClientId?: string,
     ): Promise<WarehousePackageResponse> {
         await this.ensureSmallOrderExists(orderId);
         const nextPackage = await packageRepository.findNextPackageData(orderId);
@@ -72,7 +75,7 @@ export class PackageService {
             weightKg: input.weightKg ?? null,
             sortOrder: nextPackage.sortOrder,
         });
-
+        broadcastWarehouseChange({ eventName: 'warehouse_package_created', warehouseOrderId: orderId, packageId: warehousePackage.id, actor: toSocketActor(user), sourceClientId });
 
         return toWarehousePackageResponse(warehousePackage);
     }
@@ -82,9 +85,10 @@ export class PackageService {
         packageId: number,
         input: PatchWarehousePackageRequest,
         user: AppUser | null,
+        sourceClientId?: string,
     ): Promise<WarehousePackageResponse> {
         await this.ensurePackageExists(orderId, packageId);
-
+        broadcastWarehouseChange({ eventName: 'warehouse_package_updated', warehouseOrderId: orderId, packageId, actor: toSocketActor(user), sourceClientId });
         if (input.name) await this.ensurePackageNameAvailable(orderId, input.name, packageId);
 
         const warehousePackage = await packageRepository.updatePackage({
@@ -101,6 +105,7 @@ export class PackageService {
         orderId: number,
         packageId: number,
         user: AppUser | null,
+        sourceClientId?: string,
     ): Promise<DeleteWarehousePackageResponse> {
         const warehousePackage = await this.ensurePackageExists(orderId, packageId);
 
@@ -114,6 +119,7 @@ export class PackageService {
 
         await packageRepository.deletePackage(packageId);
         await deleteUploadFileByPublicPath(warehousePackage.labelPath);
+        broadcastWarehouseChange({ eventName: 'warehouse_package_deleted', warehouseOrderId: orderId, packageId, actor: toSocketActor(user), sourceClientId });
 
         return { message: 'Paczka została usunięta.' };
     }
@@ -123,6 +129,7 @@ export class PackageService {
         packageId: number,
         input: AddWarehousePackageItemRequest,
         user: AppUser | null,
+        sourceClientId?: string,
     ): Promise<WarehousePackageItemResponse> {
         const order = await this.ensureSmallOrderExists(orderId);
         this.ensureCollectionInProgress(order.workflowStatus.code);
@@ -134,7 +141,7 @@ export class PackageService {
             packageId,
             collectedStatusId: collectedStatus.id,
         });
-
+        broadcastWarehouseChange({ eventName: 'warehouse_package_item_added', warehouseOrderId: orderId, packageId, actor: toSocketActor(user), sourceClientId });
 
         return toWarehousePackageItemResponse(item);
     }
@@ -144,12 +151,13 @@ export class PackageService {
         packageId: number,
         itemId: number,
         user: AppUser | null,
+        sourceClientId?: string,
     ): Promise<WarehousePackageItemResponse> {
         const order = await this.ensureSmallOrderExists(orderId);
         this.ensureCollectionInProgress(order.workflowStatus.code);
         await this.ensurePackageExists(orderId, packageId);
         const item = await this.ensureWarehouseItemExists(orderId, itemId);
-
+        broadcastWarehouseChange({ eventName: 'warehouse_package_item_removed', warehouseOrderId: orderId, packageId, actor: toSocketActor(user), sourceClientId });
         if (item.packageId !== packageId) {
             throw new AppError(
                 ErrorNames.CONFLICT,
@@ -173,9 +181,10 @@ export class PackageService {
         packageId: number,
         input: FinishWarehousePackageRequest,
         user: AppUser | null,
+        sourceClientId?: string,
     ): Promise<WarehousePackageResponse> {
         const warehousePackage = await this.ensurePackageExists(orderId, packageId);
-
+        broadcastWarehouseChange({ eventName: 'warehouse_package_updated', warehouseOrderId: orderId, packageId, actor: toSocketActor(user), sourceClientId });
         if (warehousePackage.items.length === 0) {
             throw new AppError(ErrorNames.CONFLICT, 409, 'Paczka nie ma przypisanych pozycji.');
         }
@@ -196,6 +205,7 @@ export class PackageService {
         packageId: number,
         input: GenerateWarehousePackageLabelRequest & { packageWeightKg?: number },
         user: AppUser | null,
+        sourceClientId?: string,
     ): Promise<WarehousePackageResponse> {
         const order = await this.ensureSmallOrderExists(orderId);
         const warehousePackage = await this.ensurePackageExists(orderId, packageId);
@@ -207,7 +217,7 @@ export class PackageService {
         let labelBase64: string;
         let shipmentId: string | null = null;
         let trackingNumber: string | null = null;
-
+        broadcastWarehouseContainersChange({ eventName: 'warehouse_package_label_generated', warehouseOrderId: orderId, packageId, actor: toSocketActor(user), sourceClientId });
         if (provider === warehouseCouriers.gls) {
             if (!input.glsRequestData) {
                 throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Podaj dane przesyłki GLS.');

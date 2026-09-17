@@ -42,11 +42,26 @@ export function broadcastOrderArchived(orderId: number, actor: SocketActor): voi
     socketClient?.broadcastToPages(orderSocketPages, 'orders_order_archived', createOrderSocketEvent(orderId, actor));
 }
 
-export function broadcastOrderReadyForWarehouse(orderId: number, actor: SocketActor): void {
+export function broadcastOrderReadyForWarehouse(orderId: number, actor: SocketActor, sourceClientId?: string): void {
     socketClient?.broadcastToPages(
         orderSocketPages,
         'orders_order_ready_for_warehouse',
         createOrderSocketEvent(orderId, actor),
+        { excludeClientId: sourceClientId },
+    );
+    socketClient?.broadcastToView(
+        orderDetailsSocketPage,
+        String(orderId),
+        'orders_order_ready_for_warehouse',
+        createOrderSocketEvent(orderId, actor),
+        { excludeClientId: sourceClientId },
+    );
+    socketClient?.broadcastToView(
+        'orders-pallets',
+        String(orderId),
+        'orders_order_ready_for_warehouse',
+        createOrderSocketEvent(orderId, actor),
+        { excludeClientId: sourceClientId },
     );
 }
 

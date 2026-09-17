@@ -35,11 +35,18 @@ export function broadcastOrderItemDeleted(orderId: number, itemId: number, actor
     broadcastOrderItemChange('orders_item_deleted', orderId, itemId, actor, options);
 }
 
-export function broadcastOrderItemCompleted(departmentSlug: string, orderId: number, itemId: number, actor: SocketActor): void {
+export function broadcastOrderItemCompleted(
+    departmentSlug: string,
+    orderId: number,
+    itemId: number,
+    actor: SocketActor,
+    sourceClientId?: string,
+): void {
     socketClient?.broadcastToPage(
         ordersMenuSocketPage(departmentSlug),
         'orders_item_completed',
         createOrderItemSocketEvent(orderId, itemId, actor),
+        { excludeClientId: sourceClientId },
     );
 }
 

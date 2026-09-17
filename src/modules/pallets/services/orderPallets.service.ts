@@ -26,6 +26,7 @@ import type {
     PatchPalletStatusRequest,
 } from '../types/requests/pallets.request.types.js';
 import type { PalletReadyErrorDetails, PalletResponse } from '../types/responses/pallets.response.types.js';
+import { broadcastWarehouseChange } from '../../warehouse/sockets/warehouseSockets.js';
 
 const palletsRepository = new PalletsRepository();
 
@@ -58,6 +59,7 @@ export class OrderPalletsService {
         const pallet = await palletsRepository.createOrderPallet(order, input, status.id, user.id);
 
         broadcastOrderPalletCreated(orderId, pallet.id, toSocketActor(user), sourceClientId);
+        this.broadcastWarehousePalletChange(order.sourceWarehouseOrderId, 'department_order_pallet_created', orderId, pallet.id, user, sourceClientId);
 
         return toPalletResponse(pallet);
     }
@@ -81,6 +83,7 @@ export class OrderPalletsService {
         const updatedPallet = await palletsRepository.updatePallet(palletId, input);
 
         broadcastOrderPalletUpdated(orderId, updatedPallet.id, toSocketActor(user), sourceClientId);
+        this.broadcastWarehousePalletChange(order.sourceWarehouseOrderId, 'department_order_pallet_updated', orderId, updatedPallet.id, user, sourceClientId);
 
         return toPalletResponse(updatedPallet);
     }
@@ -108,6 +111,7 @@ export class OrderPalletsService {
         });
 
         broadcastOrderPalletUpdated(orderId, updatedPallet.id, toSocketActor(user), sourceClientId);
+        this.broadcastWarehousePalletChange(order.sourceWarehouseOrderId, 'department_order_pallet_updated', orderId, updatedPallet.id, user, sourceClientId);
 
         return toPalletResponse(updatedPallet);
     }
@@ -134,6 +138,7 @@ export class OrderPalletsService {
         });
 
         broadcastOrderPalletReady(orderId, updatedPallet.id, toSocketActor(user), sourceClientId);
+        this.broadcastWarehousePalletChange(order.sourceWarehouseOrderId, 'department_order_pallet_updated', orderId, updatedPallet.id, user, sourceClientId);
 
         return toPalletResponse(updatedPallet);
     }
@@ -180,6 +185,7 @@ export class OrderPalletsService {
             toSocketActor(user),
             sourceClientId,
         );
+        this.broadcastWarehousePalletChange(order.sourceWarehouseOrderId, 'department_order_pallet_updated', orderId, palletId, user, sourceClientId);
 
         return toPalletResponse(updatedPallet);
     }
@@ -238,6 +244,7 @@ export class OrderPalletsService {
         }
 
         broadcastOrderPalletDeleted(orderId, palletId, toSocketActor(user), sourceClientId);
+        this.broadcastWarehousePalletChange(order.sourceWarehouseOrderId, 'department_order_pallet_deleted', orderId, palletId, user, sourceClientId);
     }
 
     async assignItemPallet(
@@ -299,6 +306,26 @@ export class OrderPalletsService {
         if (!existingPallet) return;
 
         throw new AppError(ErrorNames.CONFLICT, 409, 'Paleta o takiej nazwie już istnieje.');
+    }
+
+    private broadcastWarehousePalletChange(
+        warehouseOrderId: number | null,
+        eventName: string,
+        departmentOrderId: number,
+        palletId: number,
+        user: AppUser,
+        sourceClientId?: string,
+    ): void {
+        if (!warehouseOrderId) return;
+
+        broadcastWarehouseChange({
+            eventName,
+            warehouseOrderId,
+            palletId,
+            actor: toSocketActor(user),
+            sourceClientId,
+            departmentOrderIds: [departmentOrderId],
+        });
     }
 
     private ensurePalletUnlocked(status: WorkflowStatus): void {
