@@ -4,6 +4,7 @@ import type {
     OrderPalletContentsUpdatedSocketEvent,
     OrderPalletSocketEvent,
 } from '../types/sockets/pallets.socket.types.js';
+import { broadcastWarehouseChange } from '../../warehouse/sockets/warehouseSockets.js';
 import { orderPalletSocketPages } from './orderPalletSocketPages.js';
 
 export function broadcastOrderPalletCreated(orderId: number, palletId: number, actor: SocketActor, sourceClientId?: string): void {
@@ -42,6 +43,26 @@ export function broadcastOrderPalletContentsUpdated(
         event,
         { excludeClientId: sourceClientId },
     );
+}
+
+export function broadcastOrderPalletWarehouseChange(
+    warehouseOrderId: number | null,
+    eventName: string,
+    orderId: number,
+    palletId: number,
+    actor: SocketActor,
+    sourceClientId?: string,
+): void {
+    if (!warehouseOrderId) return;
+
+    broadcastWarehouseChange({
+        eventName,
+        warehouseOrderId,
+        palletId,
+        actor,
+        sourceClientId,
+        departmentOrderIds: [orderId],
+    });
 }
 
 function broadcastOrderPalletChange(
