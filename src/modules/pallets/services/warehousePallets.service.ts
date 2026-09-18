@@ -101,6 +101,23 @@ export class WarehousePalletsService {
         return toPalletResponse(updatedPallet);
     }
 
+    /**
+     * Usuwa paletę magazynową, która nie jest używana przez żaden dział.
+     *
+     * Preconditions:
+     *
+     * - Zamówienie i paleta są edytowalne.
+     *
+     * - Paleta nie ma pozycji magazynowych ani działowych oraz nie jest przypisana do zamówienia działowego.
+     *
+     * Side effects:
+     *
+     * - Trwale usuwa paletę i wysyła zmianę do widoku magazynu.
+     *
+     * Important:
+     *
+     * - Przypisania działowe trzeba najpierw odpiąć osobno; odpięcie jest możliwe tylko dla działu bez pozycji na palecie.
+     */
     async deletePallet(orderId: number, palletId: number, user: AppUser | undefined, sourceClientId?: string): Promise<DeletePalletResponse> {
         this.ensureWarehousePalletManagementAllowed(await this.ensureWarehouseOrderCanUsePallets(orderId));
         const pallet = await this.ensurePalletExists(orderId, palletId);
@@ -108,6 +125,14 @@ export class WarehousePalletsService {
 
         if (pallet.items.length > 0 || pallet.warehouseItems.length > 0) {
             throw new AppError(ErrorNames.CONFLICT, 409, 'Nie można usunąć palety z przypisanymi pozycjami.');
+        }
+
+        if (pallet.assignments.length > 0) {
+            throw new AppError(
+                ErrorNames.CONFLICT,
+                409,
+                'Nie można usunąć palety przypisanej do działu. Najpierw usuń wszystkie przypisania działowe.',
+            );
         }
 
         await palletsRepository.deletePallet(palletId);
