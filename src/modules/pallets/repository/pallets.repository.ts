@@ -605,6 +605,18 @@ export class PalletsRepository {
         });
     }
 
+    async hasOrderItemsOnPallet(orderId: number, palletId: number): Promise<boolean> {
+        const item = await prisma.orderItem.findFirst({
+            where: {
+                orderId,
+                palletId,
+            },
+            select: { id: true },
+        });
+
+        return Boolean(item);
+    }
+
     async assignOrderItemToPallet(orderId: number, itemId: number, palletId: number | null): Promise<void> {
         await prisma.orderItem.update({
             where: { id: itemId, orderId },

@@ -16,7 +16,6 @@ const canWriteOrders = requireModule([
 const canManageOrders = requireModule([
     { module: modules.orders, level: accessLevels.manage },
 ]);
-
 const ordersRouter = Router();
 const ordersController = new OrdersController();
 const orderItemsController = new OrderItemsController();
@@ -29,12 +28,10 @@ ordersRouter.get('/laser-statuses', canReadOrders, orderItemsController.getLaser
 ordersRouter.get('/contractors', canReadOrders, ordersController.getContractors);
 ordersRouter.post('/:id/ready-for-warehouse', canWriteOrders, ordersController.markReadyForWarehouse);
 ordersRouter.get('/:orderId/items', canReadOrders, orderItemsController.getItems);
-ordersRouter.post('/:orderId/items', canWriteOrders, orderItemsController.addItem);
 ordersRouter.patch('/:orderId/items/:itemId/status', canWriteOrders, orderItemsController.patchItemStatus);
 ordersRouter.patch('/:orderId/items/:itemId/laser-status', canWriteOrders, orderItemsController.patchItemLaserStatus);
 ordersRouter.put('/:orderId/items/:itemId/pallet', canWriteOrders, orderPalletsController.assignItemPallet);
 ordersRouter.patch('/:orderId/items/:itemId', canWriteOrders, orderItemsController.patchItem);
-ordersRouter.delete('/:orderId/items/:itemId', canManageOrders, orderItemsController.deleteItem);
 ordersRouter.get('/:orderId/pallets', canReadOrders, orderPalletsController.getPallets);
 ordersRouter.get('/:orderId/pallets/importable', canReadOrders, orderPalletsController.getImportablePallets);
 ordersRouter.post('/:orderId/pallets/import', canWriteOrders, orderPalletsController.importPallet);

@@ -7,6 +7,7 @@ import type {
     LaserQueueProductResponse,
 } from '../types/responses/lasers.response.types.js';
 import moment from '../../../shared/utils/formatDate.js';
+import { laserQueueItemSources } from '../constants/lasers.const.js';
 
 export function toLaserOrderItemQueueResponse(
     item: LaserOrderItemWithDetails,
@@ -17,7 +18,7 @@ export function toLaserOrderItemQueueResponse(
 
     return {
         id: item.id,
-        source: 'order-item',
+        source: laserQueueItemSources.orderItem,
         product: toLaserQueueProductResponse(item.product),
         department: item.order.department,
         quantity: item.quantity,
@@ -54,7 +55,7 @@ export function toLaserShortageQueueResponse(
 
     return {
         id: shortage.id,
-        source: 'shortage',
+        source: laserQueueItemSources.shortage,
         product: toLaserQueueProductResponse(shortage.product, {
             model: shortage.productName,
             skuCode: shortage.skuCode,

@@ -1,3 +1,5 @@
+import type { LaserQueueItemSource } from '../constants/lasers.const.js';
+
 export type LaserResponse = {
     id: number;
     name: string;
@@ -41,7 +43,7 @@ export type LaserQueueWarehouseOrderResponse = {
     dateTo: string | null;
 };
 
-export type LaserQueueItemSource = 'order-item' | 'shortage';
+export type { LaserQueueItemSource };
 
 export type LaserQueueItemResponse = {
     id: number;

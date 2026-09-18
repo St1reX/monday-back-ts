@@ -17,13 +17,10 @@ import { ProductsRepository } from '../../products/repository/products.repositor
 import { broadcastProductModified } from '../../products/sockets/productSockets.ts';
 import { broadcastWarehouseChange } from '../../warehouse/sockets/warehouseSockets.js';
 import {
-    broadcastOrderItemCreated,
     broadcastOrderItemCompleted,
-    broadcastOrderItemDeleted,
     broadcastOrderItemUpdated,
 } from '../sockets/orderItemSockets.js';
 import type {
-    CreateOrderItemRequest,
     GetOrderItemStatusesQuery,
     PatchOrderItemLaserStatusRequest,
     PatchOrderItemRequest,
@@ -75,53 +72,18 @@ export class OrderItemsService {
         return statuses.map(toStatusResponse);
     }
 
-    async addItem(
-        orderId: number,
-        input: CreateOrderItemRequest,
-        user: AppUser,
-        sourceClientId?: string,
-    ): Promise<OrderItemResponse> {
-        const order = await this.ensureOrderExists(orderId);
-        this.ensureOrderMutable(order);
-        await this.ensureProductMatchesOrderDepartment(input.productId, order.departmentId);
-        if (input.laserId) {
-            await this.ensureLaserExists(input.laserId);
-        }
-        await this.ensureUserExists(input.assignedToId);
-
-        const status = input.status
-            ? await this.ensureStatusExists(input.status, order.departmentId)
-            : null;
-        const laserStatus = await this.ensureLaserStatusExists(input.laserStatus);
-        const isFinished = status ? this.isFinishedStatus(status, order.department.slug) : false;
-        const item = await orderItemsRepository.createItem(
-            orderId,
-            {
-                ...input,
-                finishedAt: isFinished ? input.finishedAt || new Date() : input.finishedAt,
-            },
-            status?.id ?? null,
-            laserStatus.id,
-            isFinished || input.finishedAt ? user.id : null,
-        );
-
-        broadcastOrderItemCreated(orderId, item.id, toSocketActor(user), { sourceClientId });
-
-        return toOrderItemResponse(item);
-    }
-
     /**
-     * Edytuje pozycję zamówienia i synchronizuje jej etap produkcji z pozycją źródłową magazynu.
+     * Edytuje dane produkcyjne pozycji zamówienia i synchronizuje jej etap z pozycją źródłową magazynu.
      *
      * Preconditions:
      *
      * - Zamówienie jest edytowalne, a wersja pozycji nie została zmieniona przez innego użytkownika.
      *
-     * - Produkt, laser, użytkownik i statusy należą do właściwego kontekstu.
+     * - Laser, użytkownik i statusy należą do właściwego kontekstu.
      *
      * Side effects:
      *
-     * - Aktualizuje pozycję, daty cięcia i ukończenia oraz status źródłowej pozycji magazynowej.
+     * - Aktualizuje dane produkcyjne pozycji, daty cięcia i ukończenia oraz status źródłowej pozycji magazynowej.
      *
      * - Wysyła sockety dla zamówienia, magazynu i — przy zmianie przypisania — produktu.
      *
@@ -145,10 +107,6 @@ export class OrderItemsService {
         const currentItem = await this.ensureItemExists(orderId, itemId);
         this.ensureItemVersion(currentItem.updatedAt, input.expectedUpdatedAt);
 
-        if (input.productId) {
-            await this.ensureProductMatchesOrderDepartment(input.productId, order.departmentId);
-        }
-
         if (input.laserId) {
             await this.ensureLaserExists(input.laserId);
         }
@@ -157,28 +115,20 @@ export class OrderItemsService {
         const status = input.status
             ? await this.ensureStatusExists(input.status, order.departmentId)
             : null;
-        const laserStatus = input.laserStatus
-            ? await this.ensureLaserStatusExists(input.laserStatus)
-            : null;
         const workflowData = status
             ? await this.getStatusWorkflowData(status, currentItem, order.department.slug, user.id)
             : input.status === null
               ? { finishedAt: null, finishedById: null }
               : null;
-        const laserCutAt = laserStatus?.isTerminal && !currentItem.cutAt ? new Date() : undefined;
         const item = await orderItemsRepository.updateItem(orderId, itemId, {
             ...input,
             statusId: input.status === undefined ? undefined : (status?.id ?? null),
-            laserStatusId: laserStatus?.id ?? workflowData?.laserStatusId,
-            cutAt: workflowData?.cutAt ?? laserCutAt ?? input.cutAt,
-            finishedAt: workflowData ? workflowData.finishedAt : input.finishedAt,
+            laserStatusId: workflowData?.laserStatusId,
+            cutAt: workflowData?.cutAt,
+            finishedAt: workflowData?.finishedAt,
             finishedById: workflowData
                 ? workflowData.finishedById
-                : input.finishedAt === undefined
-                  ? undefined
-                  : input.finishedAt
-                    ? user.id
-                    : null,
+                : undefined,
         });
 
         if (input.status !== undefined) {
@@ -283,30 +233,6 @@ export class OrderItemsService {
         return toOrderItemResponse(item);
     }
 
-    async deleteItem(
-        orderId: number,
-        itemId: number,
-        user: AppUser,
-        sourceClientId?: string,
-    ): Promise<void> {
-        const order = await this.ensureOrderExists(orderId);
-        this.ensureOrderMutable(order);
-        const item = await this.ensureItemExists(orderId, itemId);
-        const sourceWarehouseItem = item.sourceWarehouseOrderItem;
-        if (sourceWarehouseItem) {
-            const errorStatus = await orderItemsRepository.findWarehouseItemStatusByCode(
-                warehouseItemStatusCodes.error,
-            );
-            if (!errorStatus) {
-                throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Status pozycji magazynowej nie istnieje.');
-            }
-            await orderItemsRepository.markSourceWarehouseItemAsError(sourceWarehouseItem.id, errorStatus.id);
-        }
-        await orderItemsRepository.deleteItem(orderId, itemId);
-
-        broadcastOrderItemDeleted(orderId, itemId, toSocketActor(user), { sourceClientId });
-    }
-
     private async ensureOrderExists(orderId: number): Promise<{
         departmentId: number;
         isArchived: boolean;
@@ -358,20 +284,6 @@ export class OrderItemsService {
             true,
             { updatedAt: updatedAt.toISOString() },
         );
-    }
-
-    private async ensureProductMatchesOrderDepartment(
-        productId: number,
-        departmentId: number,
-    ): Promise<void> {
-        const product = await orderItemsRepository.findProductById(productId);
-        if (!product) {
-            throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Produkt nie istnieje.');
-        }
-
-        if (product.departmentId === departmentId) return;
-
-        throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Produkt nie należy do działu zamówienia.');
     }
 
     private async ensureLaserExists(id: number): Promise<void> {

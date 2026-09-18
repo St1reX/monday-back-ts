@@ -1,6 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
 import {
-    createOrderItemSchema,
     getOrderItemStatusesQuerySchema,
     orderItemsBatchQuerySchema,
     orderItemIdSchema,
@@ -10,11 +9,7 @@ import {
     patchOrderItemSchema,
 } from '../schemas/orderItems.schema.js';
 import { OrderItemsService } from '../services/orderItems.service.js';
-import type {
-    DeleteOrderItemResponse,
-    OrderItemsByOrderResponse,
-    OrderItemResponse,
-} from '../types/responses/orderItems.response.types.js';
+import type { OrderItemsByOrderResponse, OrderItemResponse } from '../types/responses/orderItems.response.types.js';
 import type { StatusResponse } from '../../statuses/types/responses/statuses.response.types.js';
 
 const orderItemsService = new OrderItemsService();
@@ -58,23 +53,6 @@ export class OrderItemsController {
             const statuses = await orderItemsService.getLaserStatuses();
 
             res.json(statuses);
-        } catch (error) {
-            next(error);
-        }
-    }
-
-    async addItem(req: Request, res: Response<OrderItemResponse>, next: NextFunction): Promise<void> {
-        try {
-            const params = orderItemsOrderIdSchema.parse(req.params);
-            const input = createOrderItemSchema.parse(req.body);
-            const item = await orderItemsService.addItem(
-                params.orderId,
-                input,
-                req.session.user!,
-                req.header('x-client-id'),
-            );
-
-            res.status(201).json(item);
         } catch (error) {
             next(error);
         }
@@ -134,20 +112,4 @@ export class OrderItemsController {
         }
     }
 
-    async deleteItem(req: Request, res: Response<DeleteOrderItemResponse>, next: NextFunction): Promise<void> {
-        try {
-            const params = orderItemIdSchema.parse(req.params);
-
-            await orderItemsService.deleteItem(
-                params.orderId,
-                params.itemId,
-                req.session.user!,
-                req.header('x-client-id'),
-            );
-
-            res.json({ message: 'Order item successfully deleted.' });
-        } catch (error) {
-            next(error);
-        }
-    }
 }

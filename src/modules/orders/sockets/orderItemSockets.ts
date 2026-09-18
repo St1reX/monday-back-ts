@@ -23,16 +23,8 @@ function broadcastOrderItemChange(
     );
 }
 
-export function broadcastOrderItemCreated(orderId: number, itemId: number, actor: SocketActor, options?: OrderItemSocketOptions): void {
-    broadcastOrderItemChange('orders_item_created', orderId, itemId, actor, options);
-}
-
 export function broadcastOrderItemUpdated(orderId: number, itemId: number, actor: SocketActor, options?: OrderItemSocketOptions): void {
     broadcastOrderItemChange('orders_item_updated', orderId, itemId, actor, options);
-}
-
-export function broadcastOrderItemDeleted(orderId: number, itemId: number, actor: SocketActor, options?: OrderItemSocketOptions): void {
-    broadcastOrderItemChange('orders_item_deleted', orderId, itemId, actor, options);
 }
 
 export function broadcastOrderItemCompleted(

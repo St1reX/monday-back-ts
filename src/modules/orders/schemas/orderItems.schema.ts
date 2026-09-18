@@ -2,8 +2,6 @@ import { z } from 'zod';
 import {
     nonEmptyPatchSchema,
     nonEmptyStringSchema,
-    nullableDateSchema,
-    nullableIntSchema,
     nullableTextSchema,
     positiveIntSchema,
 } from '../../../shared/schemas/common.schema.js';
@@ -32,20 +30,11 @@ export const getOrderItemStatusesQuerySchema = z.object({
     departmentId: positiveIntSchema.optional(),
 });
 
-export const createOrderItemSchema = z.object({
-    productId: positiveIntSchema,
+export const patchOrderItemSchema = nonEmptyPatchSchema(z.object({
     laserId: positiveIntSchema.nullable().optional(),
     status: nonEmptyStringSchema.nullable(),
-    laserStatus: nonEmptyStringSchema,
-    quantity: positiveIntSchema,
     assignedToId: positiveIntSchema.nullable().optional(),
     notes: nullableTextSchema,
-    sortOrder: nullableIntSchema.optional(),
-    cutAt: nullableDateSchema,
-    finishedAt: nullableDateSchema,
-});
-
-export const patchOrderItemSchema = nonEmptyPatchSchema(createOrderItemSchema.extend({
     expectedUpdatedAt: z.string().datetime({ offset: true }).optional(),
 }));
 

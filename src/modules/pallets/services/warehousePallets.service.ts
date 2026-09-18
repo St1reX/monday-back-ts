@@ -291,17 +291,19 @@ export class WarehousePalletsService {
      *
      * - Paleta i zamówienie działowe należą do tego samego zamówienia magazynowego.
      *
-     * - Paleta nie jest ukończona.
+     * - Paleta nie jest ukończona, a dział nie ma na niej przypisanych pozycji.
      *
      * Side effects:
      *
-     * - Usuwa wyłącznie relację paleta–zamówienie działowe.
+     * - Usuwa wyłącznie pustą relację paleta–zamówienie działowe.
      *
      * - Wysyła socket do magazynu i odpiętego działu.
      *
      * Important:
      *
      * - Po odpięciu paleta oraz jej pozycje nadal należą do magazynu; nie wolno usuwać ich razem z relacją.
+     *
+     * - Pozycje innych działów i pozycje magazynowe nie blokują odpięcia tego działu.
      */
     async removePalletDepartmentOrderAssignment(
         orderId: number,
@@ -320,6 +322,14 @@ export class WarehousePalletsService {
         );
         if (!belongsToWarehouseOrder) {
             throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Nie znaleziono zamówienia działowego tego zamówienia magazynowego.');
+        }
+
+        if (await palletsRepository.hasOrderItemsOnPallet(departmentOrderId, palletId)) {
+            throw new AppError(
+                ErrorNames.CONFLICT,
+                409,
+                'Nie można odpiąć palety: dział ma na niej przypisane pozycje.',
+            );
         }
 
         await palletsRepository.unassignOrderPallet(departmentOrderId, palletId);

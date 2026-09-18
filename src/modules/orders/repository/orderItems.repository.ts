@@ -1,15 +1,11 @@
-import type { Prisma, Product, WorkflowStatus } from '@prisma/client';
+import type { Prisma, WorkflowStatus } from '@prisma/client';
 import { prisma } from '../../../config/prisma.js';
 import {
     laserStatusScope,
     orderItemStatusScope,
 } from '../constants/orders.const.js';
 import { warehouseItemStatusScope } from '../../warehouse/constants/warehouse.const.js';
-import type {
-    CreateOrderItemRequest,
-    GetOrderItemStatusesQuery,
-    PatchOrderItemRequest,
-} from '../types/requests/orderItems.request.types.js';
+import type { GetOrderItemStatusesQuery, PatchOrderItemRequest } from '../types/requests/orderItems.request.types.js';
 
 const orderItemInclude = {
     product: {
@@ -175,21 +171,6 @@ export class OrderItemsRepository {
         });
     }
 
-    async markSourceWarehouseItemAsError(
-        sourceWarehouseOrderItemId: number,
-        statusId: number,
-    ): Promise<void> {
-        await prisma.warehouseOrderItem.update({
-            where: { id: sourceWarehouseOrderItemId },
-            data: {
-                palletId: null,
-                packageId: null,
-                statusId,
-                errorReason: 'Pozycja usunięta z zamówienia działowego.',
-            },
-        });
-    }
-
     async findOrderDepartment(orderId: number): Promise<{
         departmentId: number;
         isArchived: boolean;
@@ -215,16 +196,6 @@ export class OrderItemsRepository {
         });
     }
 
-    async findProductById(id: number): Promise<Pick<Product, 'id' | 'departmentId'> | null> {
-        return prisma.product.findUnique({
-            where: { id },
-            select: {
-                id: true,
-                departmentId: true,
-            },
-        });
-    }
-
     async laserExists(id: number): Promise<boolean> {
         const laser = await prisma.laser.findFirst({
             where: {
@@ -246,52 +217,15 @@ export class OrderItemsRepository {
         return Boolean(user);
     }
 
-    async createItem(
-        orderId: number,
-        input: CreateOrderItemRequest,
-        statusId: number | null,
-        laserStatusId: number,
-        finishedById: number | null,
-    ): Promise<OrderItemWithDetails> {
-        return prisma.$transaction(async (transaction) => {
-            if (input.assignedToId !== undefined) {
-                await transaction.product.update({
-                    where: { id: input.productId },
-                    data: { assignedToId: input.assignedToId },
-                });
-            }
-
-            return transaction.orderItem.create({
-                data: {
-                    orderId,
-                    productId: input.productId,
-                    laserId: input.laserId ?? null,
-                    statusId,
-                    laserStatusId,
-                    quantity: input.quantity,
-                    notes: input.notes ?? null,
-                    sortOrder: input.sortOrder ?? null,
-                    cutAt: input.cutAt ?? null,
-                    finishedAt: input.finishedAt ?? null,
-                    finishedById,
-                },
-                include: orderItemInclude,
-            });
-        });
-    }
-
     async updateItem(orderId: number, itemId: number, input: PatchOrderItemData): Promise<OrderItemWithDetails> {
         return prisma.$transaction(async (transaction) => {
             const item = await transaction.orderItem.update({
                 where: { id: itemId, orderId },
                 data: {
-                    productId: input.productId,
                     laserId: input.laserId,
                     statusId: input.statusId,
                     laserStatusId: input.laserStatusId,
-                    quantity: input.quantity,
                     notes: input.notes,
-                    sortOrder: input.sortOrder,
                     cutAt: input.cutAt,
                     finishedAt: input.finishedAt,
                     finishedById: input.finishedById,
@@ -341,9 +275,4 @@ export class OrderItemsRepository {
         });
     }
 
-    async deleteItem(orderId: number, itemId: number): Promise<void> {
-        await prisma.orderItem.delete({
-            where: { id: itemId, orderId },
-        });
-    }
 }

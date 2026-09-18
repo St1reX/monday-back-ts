@@ -285,11 +285,11 @@ export class OrderPalletsService {
      *
      * Preconditions:
      *
-     * - Paleta jest edytowalna i nie zawiera pozycji działowych ani magazynowych.
+     * - Paleta jest edytowalna i dział nie ma na niej przypisanych pozycji.
      *
      * Side effects:
      *
-     * - Własna paleta działu zostaje usunięta; paleta magazynowa traci tylko przypisanie do działu.
+     * - Własna pusta paleta działu zostaje usunięta; pusta relacja palety magazynowej traci tylko przypisanie do działu.
      *
      * - Wysyła sockety do zamówienia działowego i powiązanego magazynu.
      *
@@ -300,6 +300,8 @@ export class OrderPalletsService {
      * Important:
      *
      * - Warunek właściciela i źródłowego zamówienia rozróżnia usunięcie encji od odpięcia współdzielonej palety.
+     *
+     * - Pozycje innych działów i pozycje magazynowe nie blokują tej operacji.
      */
     async deletePallet(
         orderId: number,
@@ -312,8 +314,12 @@ export class OrderPalletsService {
         const pallet = await this.ensurePalletExists(order, palletId);
         this.ensurePalletUnlocked(pallet.workflowStatus);
 
-        if (pallet.items.length > 0 || pallet.warehouseItems.length > 0) {
-            throw new AppError(ErrorNames.CONFLICT, 409, 'Nie można usunąć palety z przypisanymi pozycjami.');
+        if (await palletsRepository.hasOrderItemsOnPallet(orderId, palletId)) {
+            throw new AppError(
+                ErrorNames.CONFLICT,
+                409,
+                'Nie można usunąć palety: dział ma na niej przypisane pozycje.',
+            );
         }
 
         if (pallet.ownerDepartmentId === order.departmentId && pallet.warehouseOrderId === order.sourceWarehouseOrderId) {
