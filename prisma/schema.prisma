@@ -484,8 +484,8 @@ model PrintJob {
 
   department      Department?    @relation(fields: [departmentId], references: [id])
   warehouse       Warehouse?     @relation(fields: [warehouseId], references: [id])
-  printClient     PrintClient?   @relation("PrintJobCreatorClient", fields: [printClientId], references: [id])
-  claimedByClient PrintClient?   @relation("PrintJobClaimedClient", fields: [claimedByClientId], references: [id])
+  printClient     PrintClient?   @relation("PrintJobCreatorClient", fields: [printClientId], references: [id], onDelete: Cascade)
+  claimedByClient PrintClient?   @relation("PrintJobClaimedClient", fields: [claimedByClientId], references: [id], onDelete: Cascade)
   workflowStatus  WorkflowStatus @relation("PrintJobWorkflowStatus", fields: [statusId], references: [id])
 
   @@index([claimedByClientId, statusId, createdAt], map: "idx_print_jobs_client_status")
