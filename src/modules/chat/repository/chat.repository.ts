@@ -6,11 +6,9 @@ import type {
 } from '@prisma/client';
 import { prisma } from '../../../config/prisma.js';
 import type {
-    ChatOrdersQuery,
     CreateChatGroupRequest,
     PatchChatGroupRequest,
 } from '../types/requests/chat.request.types.js';
-import { chatOrderTypes } from '../constants/chat.const.js';
 
 const chatUserSelect = {
     id: true,
@@ -381,49 +379,7 @@ export class ChatRepository {
         await prisma.chatGroupMessage.deleteMany({ where: { groupId } });
     }
 
-    async departmentExists(slug: string): Promise<boolean> {
-        const department = await prisma.department.findUnique({
-            where: { slug },
-            select: { id: true },
-        });
-
-        return Boolean(department);
-    }
-
-    async findChatOrders(query: ChatOrdersQuery) {
-        if (query.type === chatOrderTypes.orders) {
-            return prisma.order.findMany({
-                where: {
-                    isArchived: false,
-                    type: 'standard',
-                    department: { slug: query.department },
-                },
-                select: {
-                    id: true,
-                    name: true,
-                    company: true,
-                    department: { select: { slug: true } },
-                },
-                orderBy: { updatedAt: 'desc' },
-                take: 50,
-            });
-        }
-
-        return prisma.brakiShortage.findMany({
-            where: {
-                isArchived: false,
-                department: { slug: query.department },
-            },
-            include: {
-                department: { select: { slug: true } },
-                product: { select: { model: true } },
-            },
-            orderBy: { updatedAt: 'desc' },
-            take: 50,
-        });
-    }
-
-    async findStandardOrderDepartmentSlug(orderId: string): Promise<string | null> {
+    async findStandardOrder(orderId: string): Promise<{ id: number; departmentSlug: string } | null> {
         const id = Number(orderId);
         if (!Number.isSafeInteger(id) || id <= 0) return null;
 
@@ -433,17 +389,23 @@ export class ChatRepository {
                 type: 'standard',
             },
             select: {
+                id: true,
                 department: {
                     select: { slug: true },
                 },
             },
         });
 
-        return order?.department.slug || null;
+        if (!order) return null;
+
+        return {
+            id: order.id,
+            departmentSlug: order.department.slug,
+        };
     }
 
     async findOrderMessages(input: {
-        orderId: string;
+        orderId: number;
         limit: number;
     }): Promise<ChatOrderMessageWithDetails[]> {
         const messages = await prisma.chatOrderMessage.findMany({
@@ -457,7 +419,7 @@ export class ChatRepository {
     }
 
     async findOrderMessage(input: {
-        orderId: string;
+        orderId: number;
         messageId: number;
     }): Promise<ChatOrderMessageWithDetails | null> {
         return prisma.chatOrderMessage.findFirst({
@@ -470,7 +432,7 @@ export class ChatRepository {
     }
 
     async createOrderMessage(input: {
-        orderId: string;
+        orderId: number;
         userId: number;
         text: string;
     }): Promise<ChatOrderMessageWithDetails> {
@@ -493,7 +455,7 @@ export class ChatRepository {
         });
     }
 
-    async markOrderRead(orderId: string, userId: number): Promise<void> {
+    async markOrderRead(orderId: number, userId: number): Promise<void> {
         const messages = await prisma.chatOrderMessage.findMany({
             where: {
                 orderId,
@@ -518,7 +480,7 @@ export class ChatRepository {
     }
 
     async softDeleteOrderMessage(input: {
-        orderId: string;
+        orderId: number;
         messageId: number;
         deletedById: number;
     }): Promise<ChatOrderMessageWithDetails> {

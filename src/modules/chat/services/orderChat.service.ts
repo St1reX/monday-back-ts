@@ -1,6 +1,5 @@
 import type { AppUser } from '../../../types/appUser.types.js';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
-import { chatOrderTypes } from '../constants/chat.const.js';
 import { toChatOrderMessageResponse } from '../mappers/chat.mapper.js';
 import {
     type ChatOrderMessageWithDetails,
@@ -13,51 +12,24 @@ import {
 } from '../sockets/chatSockets.js';
 import type {
     ChatHistoryQuery,
-    ChatOrdersQuery,
     CreateOrderMessageRequest,
 } from '../types/requests/chat.request.types.js';
 import type {
     ChatOrderMessageResponse,
-    ChatOrderResponse,
     ChatUnreadCountsResponse,
 } from '../types/responses/chat.response.types.js';
 
 const chatRepository = new ChatRepository();
 
 export class OrderChatService {
-    async getOrders(query: ChatOrdersQuery): Promise<ChatOrderResponse[]> {
-        await this.ensureDepartmentExists(query.department);
-
-        const orders = await chatRepository.findChatOrders(query);
-
-        return orders.map((order) => {
-            if ('productName' in order) {
-                return {
-                    id: String(order.id),
-                    name: order.product?.model || order.productName,
-                    customer: null,
-                    department: order.department.slug,
-                    type: chatOrderTypes.shortages,
-                };
-            }
-
-            return {
-                id: String(order.id),
-                name: order.name,
-                customer: order.company,
-                department: order.department.slug,
-                type: chatOrderTypes.orders,
-            };
-        });
-    }
-
     async getMessages(
         orderId: string,
         query: ChatHistoryQuery,
         user: AppUser,
     ): Promise<ChatOrderMessageResponse[]> {
+        const order = await this.ensureStandardOrderExists(orderId);
         const messages = await chatRepository.findOrderMessages({
-            orderId,
+            orderId: order.id,
             limit: query.limit,
         });
 
@@ -69,32 +41,32 @@ export class OrderChatService {
         input: CreateOrderMessageRequest,
         user: AppUser,
     ): Promise<ChatOrderMessageResponse> {
+        const order = await this.ensureStandardOrderExists(orderId);
         const message = await chatRepository.createOrderMessage({
-            orderId,
+            orderId: order.id,
             userId: user.id,
             text: input.text,
         });
         const response = toChatOrderMessageResponse(message, user.id);
 
-        broadcastOrderMessage(
-            response,
-            (await chatRepository.findStandardOrderDepartmentSlug(orderId)) ?? undefined,
-        );
+        broadcastOrderMessage(response, order.departmentSlug);
 
         return response;
     }
 
     async markAsRead(orderId: string, user: AppUser): Promise<void> {
-        await chatRepository.markOrderRead(orderId, user.id);
+        const order = await this.ensureStandardOrderExists(orderId);
+        await chatRepository.markOrderRead(order.id, user.id);
     }
 
     async notifyTyping(orderId: string, user: AppUser): Promise<void> {
+        const order = await this.ensureStandardOrderExists(orderId);
         broadcastOrderTyping({
             orderId,
             userId: user.id,
             username: user.username,
             userAvatar: user.avatar,
-        }, (await chatRepository.findStandardOrderDepartmentSlug(orderId)) ?? undefined);
+        }, order.departmentSlug);
     }
 
     async deleteMessage(
@@ -102,19 +74,17 @@ export class OrderChatService {
         messageId: number,
         user: AppUser,
     ): Promise<ChatOrderMessageResponse> {
-        await this.ensureOrderMessageExists(orderId, messageId);
+        const order = await this.ensureStandardOrderExists(orderId);
+        await this.ensureOrderMessageExists(order.id, messageId);
 
         const deletedMessage = await chatRepository.softDeleteOrderMessage({
-            orderId,
+            orderId: order.id,
             messageId,
             deletedById: user.id,
         });
         const response = toChatOrderMessageResponse(deletedMessage, user.id);
 
-        broadcastOrderMessageDeleted(
-            response,
-            (await chatRepository.findStandardOrderDepartmentSlug(orderId)) ?? undefined,
-        );
+        broadcastOrderMessageDeleted(response, order.departmentSlug);
 
         return response;
     }
@@ -130,19 +100,21 @@ export class OrderChatService {
         return counts;
     }
 
-    private async ensureDepartmentExists(slug: string): Promise<void> {
-        const departmentExists = await chatRepository.departmentExists(slug);
-        if (departmentExists) return;
+    private async ensureStandardOrderExists(
+        orderId: string,
+    ): Promise<{ id: number; departmentSlug: string }> {
+        const order = await chatRepository.findStandardOrder(orderId);
+        if (order) return order;
 
         throw new AppError(
-            ErrorNames.BAD_REQUEST,
-            400,
-            'Dział nie istnieje.',
+            ErrorNames.RESOURCE_NOT_FOUND,
+            404,
+            'Zamówienie nie istnieje.',
         );
     }
 
     private async ensureOrderMessageExists(
-        orderId: string,
+        orderId: number,
         messageId: number,
     ): Promise<ChatOrderMessageWithDetails> {
         const message = await chatRepository.findOrderMessage({ orderId, messageId });

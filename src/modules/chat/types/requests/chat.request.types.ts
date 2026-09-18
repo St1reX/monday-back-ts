@@ -1,7 +1,6 @@
 import type { z } from 'zod';
 import type {
     chatHistoryQuerySchema,
-    chatOrdersQuerySchema,
     createChatGroupSchema,
     createGroupMessageSchema,
     createOrderMessageSchema,
@@ -10,8 +9,6 @@ import type {
 } from '../../schemas/chat.schema.js';
 
 export type ChatHistoryQuery = z.infer<typeof chatHistoryQuerySchema>;
-
-export type ChatOrdersQuery = z.infer<typeof chatOrdersQuerySchema>;
 
 export type CreatePrivateMessageRequest = z.infer<typeof createPrivateMessageSchema>;
 

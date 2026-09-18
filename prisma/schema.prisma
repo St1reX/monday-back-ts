@@ -611,7 +611,7 @@ model ChatPrivateMessageRead {
 
 model ChatOrderMessage {
   id          Int                    @id @default(autoincrement())
-  orderId     String                 @map("order_id")
+  orderId     Int                    @map("order_id")
   userId      Int                    @map("user_id")
   text        String                 @default("")
   createdAt   DateTime               @default(now()) @map("created_at")
@@ -619,6 +619,7 @@ model ChatOrderMessage {
   deletedById Int?                   @map("deleted_by_id")
   user        AppUser                @relation("OrderChatMessageAuthor", fields: [userId], references: [id], onDelete: Cascade)
   deletedBy   AppUser?               @relation("OrderChatMessageDeletedBy", fields: [deletedById], references: [id], onDelete: SetNull)
+  order       Order                  @relation(fields: [orderId], references: [id], onDelete: Cascade)
   reads       ChatOrderMessageRead[]
 
   @@index([orderId, createdAt])
@@ -784,6 +785,7 @@ model Order {
   sourceWarehouseOrder   WarehouseOrder?         @relation(fields: [sourceWarehouseOrderId], references: [id], onDelete: SetNull)
   workflowStatus         WorkflowStatus?         @relation("DepartmentOrderWorkflowStatus", fields: [statusId], references: [id], onDelete: SetNull)
   items                  OrderItem[]
+  chatMessages           ChatOrderMessage[]
   palletAssignments      PalletOrderAssignment[]
   cuttingPallets         CuttingPallet[]
 

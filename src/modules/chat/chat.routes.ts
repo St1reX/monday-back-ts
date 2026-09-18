@@ -38,7 +38,6 @@ chatRouter.post('/groups/:id/messages', canWriteChat, chatGroupsController.creat
 chatRouter.post('/groups/:id/read', canReadChat, chatGroupsController.markGroupRead);
 chatRouter.delete('/groups/:id/history', canManageChat, chatGroupsController.clearHistory);
 
-chatRouter.get('/orders', canReadChat, orderChatController.getOrders);
 chatRouter.get('/orders/unread-counts', canReadChat, orderChatController.getUnreadCounts);
 chatRouter.get('/orders/:orderId/messages', canReadChat, orderChatController.getMessages);
 chatRouter.post('/orders/:orderId/messages', canWriteChat, orderChatController.createMessage);

@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import { nonEmptyStringSchema, positiveIntSchema } from '../../../shared/schemas/common.schema.js';
-import { chatOrderTypes } from '../constants/chat.const.js';
 
 export const privateChatParamsSchema = z.object({
     partnerId: positiveIntSchema,
@@ -21,11 +20,6 @@ export const orderChatMessageParamsSchema = z.object({
 
 export const chatHistoryQuerySchema = z.object({
     limit: positiveIntSchema.max(500).optional().default(100),
-});
-
-export const chatOrdersQuerySchema = z.object({
-    department: nonEmptyStringSchema,
-    type: z.enum([chatOrderTypes.orders, chatOrderTypes.shortages]),
 });
 
 export const createPrivateMessageSchema = z.object({

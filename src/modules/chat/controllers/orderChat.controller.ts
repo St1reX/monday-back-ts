@@ -1,7 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
 import {
     chatHistoryQuerySchema,
-    chatOrdersQuerySchema,
     createOrderMessageSchema,
     orderChatMessageParamsSchema,
     orderChatParamsSchema,
@@ -10,28 +9,12 @@ import { OrderChatService } from '../services/orderChat.service.js';
 import type {
     ChatActionResponse,
     ChatOrderMessageResponse,
-    ChatOrderResponse,
     ChatUnreadCountsResponse,
 } from '../types/responses/chat.response.types.js';
 
 const orderChatService = new OrderChatService();
 
 export class OrderChatController {
-    async getOrders(
-        req: Request,
-        res: Response<ChatOrderResponse[]>,
-        next: NextFunction,
-    ): Promise<void> {
-        try {
-            const query = chatOrdersQuerySchema.parse(req.query);
-            const orders = await orderChatService.getOrders(query);
-
-            res.json(orders);
-        } catch (error) {
-            next(error);
-        }
-    }
-
     async getMessages(
         req: Request,
         res: Response<ChatOrderMessageResponse[]>,

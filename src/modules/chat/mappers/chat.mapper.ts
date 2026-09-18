@@ -68,7 +68,7 @@ export function toChatOrderMessageResponse(
 ): ChatOrderMessageResponse {
     return {
         id: message.id,
-        orderId: message.orderId,
+        orderId: String(message.orderId),
         userId: message.userId,
         username: message.user?.username || null,
         userDept: message.user?.department || null,
