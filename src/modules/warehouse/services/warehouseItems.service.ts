@@ -162,6 +162,11 @@ export class WarehouseItemsService {
         input: AddWarehouseErrorItemToPalletRequest,
     ): Promise<WarehouseOrderItemResponse> {
         const item = await this.ensureErrorItemExists(orderId, itemId);
+        this.ensureWarehouseOrderStatus(
+            item.warehouseOrder.workflowStatus.code,
+            ['COLLECTING', 'IN_PRODUCTION_SHORTAGES'],
+            'Pozycję można dodać do palety tylko podczas zbierania albo realizacji braków na produkcji.',
+        );
         const palletExists = await warehouseItemsRepository.warehousePalletExists(orderId, input.palletId);
 
         if (!palletExists) {

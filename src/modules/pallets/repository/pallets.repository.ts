@@ -104,6 +104,11 @@ export type OrderPalletContext = {
     workflowStatus: {
         code: string;
     } | null;
+    sourceWarehouseOrder: {
+        workflowStatus: {
+            code: string;
+        };
+    } | null;
 };
 
 export type WarehousePalletContext = {
@@ -138,6 +143,15 @@ export class PalletsRepository {
                 workflowStatus: {
                     select: {
                         code: true,
+                    },
+                },
+                sourceWarehouseOrder: {
+                    select: {
+                        workflowStatus: {
+                            select: {
+                                code: true,
+                            },
+                        },
                     },
                 },
             },

@@ -3,6 +3,7 @@ import { AppError, ErrorNames } from '../../../errors/errors.js';
 import { toSocketActor } from '../../../sockets/socketActor.js';
 import type { AppUser } from '../../../types/appUser.types.js';
 import { orderStatusCodes } from '../../orders/constants/orders.const.js';
+import { warehouseOrderStatusCodes } from '../../warehouse/constants/warehouse.const.js';
 import { toPalletResponse } from '../mappers/pallet.mapper.js';
 import {
     PalletsRepository,
@@ -53,7 +54,7 @@ export class OrderPalletsService {
         sourceClientId?: string,
     ): Promise<PalletResponse> {
         const order = await this.ensureOrderExists(orderId);
-        this.ensureOrderMutable(order);
+        this.ensureOrderPalletManagementAllowed(order);
         await this.ensurePalletNameAvailable(order, input.name);
         const status = await this.ensureStatusExists(palletStatusCodes.inProgress);
         const pallet = await palletsRepository.createOrderPallet(order, input, status.id, user.id);
@@ -72,7 +73,7 @@ export class OrderPalletsService {
         sourceClientId?: string,
     ): Promise<PalletResponse> {
         const order = await this.ensureOrderExists(orderId);
-        this.ensureOrderMutable(order);
+        this.ensureOrderPalletManagementAllowed(order);
         const pallet = await this.ensurePalletExists(order, palletId);
         this.ensurePalletUnlocked(pallet.workflowStatus);
 
@@ -96,7 +97,7 @@ export class OrderPalletsService {
         sourceClientId?: string,
     ): Promise<PalletResponse> {
         const order = await this.ensureOrderExists(orderId);
-        this.ensureOrderMutable(order);
+        this.ensureOrderPalletManagementAllowed(order);
         const pallet = await this.ensurePalletExists(order, palletId);
         const status = await this.ensureStatusExists(input.status);
         const updatedPallet = await palletsRepository.updatePallet(pallet.id, {
@@ -123,7 +124,7 @@ export class OrderPalletsService {
         sourceClientId?: string,
     ): Promise<PalletResponse> {
         const order = await this.ensureOrderExists(orderId);
-        this.ensureOrderMutable(order);
+        this.ensureOrderPalletManagementAllowed(order);
         const pallet = await this.ensurePalletExists(order, palletId);
         this.ensurePalletUnlocked(pallet.workflowStatus);
         this.ensurePalletNotEmpty(pallet);
@@ -151,7 +152,7 @@ export class OrderPalletsService {
         sourceClientId?: string,
     ): Promise<PalletResponse> {
         const order = await this.ensureOrderExists(orderId);
-        this.ensureOrderMutable(order);
+        this.ensureOrderPalletManagementAllowed(order);
         const pallet = await this.ensurePalletExists(order, palletId);
         this.ensurePalletUnlocked(pallet.workflowStatus);
 
@@ -197,7 +198,7 @@ export class OrderPalletsService {
         sourceClientId?: string,
     ): Promise<PalletResponse> {
         const order = await this.ensureOrderExists(orderId);
-        this.ensureOrderMutable(order);
+        this.ensureOrderPalletManagementAllowed(order);
 
         if (!order.sourceWarehouseOrderId) {
             throw new AppError(ErrorNames.CONFLICT, 409, 'To zamówienie nie jest powiązane z zamówieniem magazynowym.');
@@ -229,7 +230,7 @@ export class OrderPalletsService {
         sourceClientId?: string,
     ): Promise<void> {
         const order = await this.ensureOrderExists(orderId);
-        this.ensureOrderMutable(order);
+        this.ensureOrderPalletManagementAllowed(order);
         const pallet = await this.ensurePalletExists(order, palletId);
         this.ensurePalletUnlocked(pallet.workflowStatus);
 
@@ -255,7 +256,7 @@ export class OrderPalletsService {
         sourceClientId?: string,
     ): Promise<void> {
         const order = await this.ensureOrderExists(orderId);
-        this.ensureOrderMutable(order);
+        this.ensureOrderPalletManagementAllowed(order);
         const item = (await palletsRepository.findOrderItemsByIds(orderId, [itemId]))[0] ?? null;
 
         if (!item) {
@@ -334,6 +335,23 @@ export class OrderPalletsService {
         throw new AppError(ErrorNames.CONFLICT, 409, 'Paleta jest już ukończona i nie można jej edytować.');
     }
 
+    private ensureOrderPalletManagementAllowed(order: OrderPalletContext): void {
+        this.ensureOrderMutable(order);
+
+        if (!order.sourceWarehouseOrder || [
+            warehouseOrderStatusCodes.collecting,
+            warehouseOrderStatusCodes.inProductionShortages,
+        ].includes(order.sourceWarehouseOrder.workflowStatus.code as never)) {
+            return;
+        }
+
+        throw new AppError(
+            ErrorNames.CONFLICT,
+            409,
+            'Palety zamówienia działowego można edytować wyłącznie podczas zbierania lub produkcji braków powiązanego zamówienia magazynowego.',
+        );
+    }
+
     private ensureOrderMutable(order: OrderPalletContext): void {
         if (order.isArchived) {
             throw new AppError(ErrorNames.CONFLICT, 409, 'Nie można zmieniać archiwalnego zamówienia.');
@@ -342,6 +360,7 @@ export class OrderPalletsService {
         if (order.workflowStatus?.code === orderStatusCodes.sentToWarehouse) {
             throw new AppError(ErrorNames.CONFLICT, 409, 'Nie można zmieniać zamówienia wysłanego na magazyn.');
         }
+
     }
 
     private ensureItemVersion(updatedAt: Date, expectedUpdatedAt?: string): void {

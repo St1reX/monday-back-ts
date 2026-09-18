@@ -339,7 +339,6 @@ export class WarehousePalletsService {
 
     private ensureWarehousePalletManagementAllowed(order: WarehousePalletContext): void {
         if ([
-            warehouseOrderStatusCodes.readyForCollection,
             warehouseOrderStatusCodes.collecting,
             warehouseOrderStatusCodes.inProductionShortages,
         ].includes(order.workflowStatus.code as never)) {
@@ -349,7 +348,7 @@ export class WarehousePalletsService {
         throw new AppError(
             ErrorNames.CONFLICT,
             409,
-            'Palety można edytować wyłącznie przed przygotowaniem transportu.',
+            'Palety można edytować wyłącznie podczas zbierania lub produkcji braków.',
         );
     }
 

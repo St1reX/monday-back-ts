@@ -17,6 +17,7 @@ import { warehouseCouriers, type WarehouseCourier } from '../constants/packageCo
 import {
     warehouseItemStatusCodes,
     warehousePackageStatusCodes,
+    warehouseOrderStatusCodes,
     warehouseOrderTypes,
 } from '../../warehouse/constants/warehouse.const.js';
 import { GlsClient } from '../integrations/gls/gls.client.js';
@@ -63,7 +64,8 @@ export class PackageService {
         user: AppUser | undefined,
         sourceClientId?: string,
     ): Promise<WarehousePackageResponse> {
-        await this.ensureSmallOrderExists(orderId);
+        const order = await this.ensureSmallOrderExists(orderId);
+        this.ensurePackageManagementAllowed(order.workflowStatus.code);
         const nextPackage = await packageRepository.findNextPackageData(orderId);
         const name = input.name || nextPackage.name;
         await this.ensurePackageNameAvailable(orderId, name);
@@ -87,6 +89,8 @@ export class PackageService {
         user: AppUser | undefined,
         sourceClientId?: string,
     ): Promise<WarehousePackageResponse> {
+        const order = await this.ensureSmallOrderExists(orderId);
+        this.ensurePackageManagementAllowed(order.workflowStatus.code);
         await this.ensurePackageExists(orderId, packageId);
         broadcastWarehouseChange({ eventName: 'warehouse_package_updated', warehouseOrderId: orderId, packageId, actor: toSocketActor(user), sourceClientId });
         if (input.name) await this.ensurePackageNameAvailable(orderId, input.name, packageId);
@@ -107,6 +111,8 @@ export class PackageService {
         user: AppUser | undefined,
         sourceClientId?: string,
     ): Promise<DeleteWarehousePackageResponse> {
+        const order = await this.ensureSmallOrderExists(orderId);
+        this.ensurePackageManagementAllowed(order.workflowStatus.code);
         const warehousePackage = await this.ensurePackageExists(orderId, packageId);
 
         if (warehousePackage.items.length > 0) {
@@ -132,7 +138,7 @@ export class PackageService {
         sourceClientId?: string,
     ): Promise<WarehousePackageItemResponse> {
         const order = await this.ensureSmallOrderExists(orderId);
-        this.ensureCollectionInProgress(order.workflowStatus.code);
+        this.ensurePackageManagementAllowed(order.workflowStatus.code);
         await this.ensurePackageExists(orderId, packageId);
         await this.ensureWarehouseItemExists(orderId, input.itemId);
         const collectedStatus = await this.ensureItemStatusExists(warehouseItemStatusCodes.collected);
@@ -154,7 +160,7 @@ export class PackageService {
         sourceClientId?: string,
     ): Promise<WarehousePackageItemResponse> {
         const order = await this.ensureSmallOrderExists(orderId);
-        this.ensureCollectionInProgress(order.workflowStatus.code);
+        this.ensurePackageManagementAllowed(order.workflowStatus.code);
         await this.ensurePackageExists(orderId, packageId);
         const item = await this.ensureWarehouseItemExists(orderId, itemId);
         broadcastWarehouseChange({ eventName: 'warehouse_package_item_removed', warehouseOrderId: orderId, packageId, actor: toSocketActor(user), sourceClientId });
@@ -183,6 +189,8 @@ export class PackageService {
         user: AppUser | undefined,
         sourceClientId?: string,
     ): Promise<WarehousePackageResponse> {
+        const order = await this.ensureSmallOrderExists(orderId);
+        this.ensurePackageManagementAllowed(order.workflowStatus.code);
         const warehousePackage = await this.ensurePackageExists(orderId, packageId);
         broadcastWarehouseChange({ eventName: 'warehouse_package_updated', warehouseOrderId: orderId, packageId, actor: toSocketActor(user), sourceClientId });
         if (warehousePackage.items.length === 0) {
@@ -208,6 +216,7 @@ export class PackageService {
         sourceClientId?: string,
     ): Promise<WarehousePackageResponse> {
         const order = await this.ensureSmallOrderExists(orderId);
+        this.ensurePackageManagementAllowed(order.workflowStatus.code);
         const warehousePackage = await this.ensurePackageExists(orderId, packageId);
         const contractor = await this.ensureContractorExists(order.company);
         const labelPackage = input.packageWeightKg === undefined
@@ -382,10 +391,13 @@ export class PackageService {
         throw new AppError(ErrorNames.CONFLICT, 409, 'Paczki są dostępne tylko dla małych zamówień magazynowych.');
     }
 
-    private ensureCollectionInProgress(statusCode: string): void {
-        if (statusCode === 'COLLECTING') return;
+    private ensurePackageManagementAllowed(statusCode: string): void {
+        if ([
+            warehouseOrderStatusCodes.collecting,
+            warehouseOrderStatusCodes.inProductionShortages,
+        ].includes(statusCode as never)) return;
 
-        throw new AppError(ErrorNames.CONFLICT, 409, 'Pozycje można przypisywać do paczki wyłącznie podczas zbierania zamówienia.');
+        throw new AppError(ErrorNames.CONFLICT, 409, 'Paczki można edytować wyłącznie podczas zbierania lub produkcji braków.');
     }
 
     private async ensurePackageExists(orderId: number, packageId: number) {
