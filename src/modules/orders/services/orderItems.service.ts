@@ -110,6 +110,29 @@ export class OrderItemsService {
         return toOrderItemResponse(item);
     }
 
+    /**
+     * Edytuje pozycję zamówienia i synchronizuje jej etap produkcji z pozycją źródłową magazynu.
+     *
+     * Preconditions:
+     *
+     * - Zamówienie jest edytowalne, a wersja pozycji nie została zmieniona przez innego użytkownika.
+     *
+     * - Produkt, laser, użytkownik i statusy należą do właściwego kontekstu.
+     *
+     * Side effects:
+     *
+     * - Aktualizuje pozycję, daty cięcia i ukończenia oraz status źródłowej pozycji magazynowej.
+     *
+     * - Wysyła sockety dla zamówienia, magazynu i — przy zmianie przypisania — produktu.
+     *
+     * Touches:
+     *
+     * - Orders / Warehouse / Products / Sockets.
+     *
+     * Important:
+     *
+     * - Przejście do statusu końcowego jest jednorazowe: tylko wtedy emituje zdarzenie ukończenia pozycji.
+     */
     async patchItem(
         orderId: number,
         itemId: number,
@@ -385,6 +408,21 @@ export class OrderItemsService {
         return status.isTerminal || status.code === getReadyItemStatusCode(departmentSlug);
     }
 
+    /**
+     * Utrzymuje status pozycji magazynowej zgodny z realizacją jej kopii w dziale.
+     *
+     * Preconditions:
+     *
+     * - Pozycja działowa pochodzi z zamówienia magazynowego.
+     *
+     * Side effects:
+     *
+     * - Aktualizuje status źródłowej pozycji magazynowej.
+     *
+     * Important:
+     *
+     * - Cofnięcie statusu nie może nadpisać pozycji, która została już oznaczona jako gotowa produkcyjnie przez inny proces.
+     */
     private async syncSourceWarehouseItemStatus(
         item: { sourceWarehouseOrderItem: { id: number } | null },
         isFinished: boolean,

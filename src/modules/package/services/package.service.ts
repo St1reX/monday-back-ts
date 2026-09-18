@@ -208,6 +208,29 @@ export class PackageService {
         return toWarehousePackageResponse(updatedPackage);
     }
 
+    /**
+     * Tworzy etykietę przewozową paczki u wybranego przewoźnika i zapisuje jej metadane.
+     *
+     * Preconditions:
+     *
+     * - Paczka należy do małego zamówienia w etapie umożliwiającym pakowanie.
+     *
+     * - Kontrahent i dane wymagane przez GLS albo InPost są dostępne.
+     *
+     * Side effects:
+     *
+     * - Tworzy przesyłkę w zewnętrznym API, zapisuje plik etykiety oraz numer śledzenia.
+     *
+     * - Usuwa poprzedni plik etykiety po udanym zapisie nowego i emituje socket dla kontenerów magazynowych.
+     *
+     * Touches:
+     *
+     * - Packages / Warehouse / GLS / InPost / Uploads / Sockets.
+     *
+     * Important:
+     *
+     * - Poprzednia etykieta jest usuwana dopiero po udanej odpowiedzi przewoźnika i zapisie nowej ścieżki.
+     */
     async generatePackageLabel(
         orderId: number,
         packageId: number,
@@ -322,6 +345,21 @@ export class PackageService {
         };
     }
 
+    /**
+     * Zamyka paczkę, zapewnia etykietę i zleca jej wydruk jako jedną sekwencję biznesową.
+     *
+     * Preconditions:
+     *
+     * - Paczka ma co najmniej jedną pozycję i może być edytowana na obecnym etapie zamówienia.
+     *
+     * Side effects:
+     *
+     * - Kończy paczkę, opcjonalnie tworzy etykietę i tworzy zadanie wydruku.
+     *
+     * Important:
+     *
+     * - Istniejąca etykieta jest zachowywana; generator uruchamia się tylko, gdy paczka jeszcze jej nie ma.
+     */
     async finishPackageWithLabelPrint(
         orderId: number,
         packageId: number,
@@ -338,6 +376,23 @@ export class PackageService {
         return this.printPackageLabel(orderId, packageId, user);
     }
 
+    /**
+     * Uzupełnia etykiety wszystkich paczek małego zamówienia przed przekazaniem go do transportu.
+     *
+     * Preconditions:
+     *
+     * - Wejście zawiera dokładnie jedną wagę dla każdej paczki zamówienia.
+     *
+     * - Każda paczka zawiera pozycje.
+     *
+     * Side effects:
+     *
+     * - Generuje tylko brakujące etykiety przewozowe.
+     *
+     * Important:
+     *
+     * - Pełna lista paczek zapobiega przygotowaniu transportu z pominiętą paczką bez zweryfikowanej wagi.
+     */
     async prepareMissingLabelsForTransport(
         orderId: number,
         packages: Array<{

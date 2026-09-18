@@ -24,6 +24,27 @@ import type { WarehouseOrderItemResponse } from '../types/responses/warehouseOrd
 const warehouseItemsRepository = new WarehouseItemsRepository();
 
 export class WarehouseItemsService {
+    /**
+     * Potwierdza zebranie pozycji magazynowej i przypisuje ją do właściwego nośnika pakowania.
+     *
+     * Preconditions:
+     *
+     * - Zamówienie jest w trakcie zbierania, a pozycja nie była wcześniej zebrana.
+     *
+     * - Małe zamówienie wymaga paczki; pozostałe wymagają palety albo automatycznej palety M01 w trybie bez palet.
+     *
+     * Side effects:
+     *
+     * - Zmienia status pozycji na zebraną oraz zapisuje paczkę, paletę i ewentualną ilość częściową.
+     *
+     * Touches:
+     *
+     * - Warehouse / Packages / Pallets.
+     *
+     * Important:
+     *
+     * - W trybie bez palet nie wolno pobierać palety z wejścia — wszystkie pozycje muszą trafić do tej samej wirtualnej palety M01.
+     */
     async collectItem(
         orderId: number,
         itemId: number,
@@ -113,6 +134,25 @@ export class WarehouseItemsService {
         };
     }
 
+    /**
+     * Przekazuje niezebraną pozycję błędną do realizacji przez dział produkcyjny.
+     *
+     * Preconditions:
+     *
+     * - Pozycja ma status błędu, a zamówienie jest podczas zbierania lub obsługi braków.
+     *
+     * Side effects:
+     *
+     * - Tworzy albo wykorzystuje aktywne zamówienie działowe, tworzy jego pozycję i ustawia magazynową pozycję jako produkowaną.
+     *
+     * Touches:
+     *
+     * - Warehouse / Orders / Lasers.
+     *
+     * Important:
+     *
+     * - Gdy brak aktywnego zamówienia działowego, metoda nie tworzy go bez wyraźnej flagi `createIfMissing`.
+     */
     async sendErrorItemToDepartment(
         orderId: number,
         itemId: number,

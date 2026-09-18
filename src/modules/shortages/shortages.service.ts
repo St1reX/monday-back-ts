@@ -50,6 +50,29 @@ export class ShortagesService {
         return statuses.map(toStatusResponse);
     }
 
+    /**
+     * Rejestruje brak produkcyjny, ręczny albo utworzony z pozycji magazynowej.
+     *
+     * Preconditions:
+     *
+     * - Produkt, dział, status i opcjonalny laser istnieją.
+     *
+     * - Dla kodu SKU nie istnieje świeży duplikat, chyba że został jawnie dopuszczony.
+     *
+     * Side effects:
+     *
+     * - Tworzy brak wraz z datą cięcia lub zakończenia wynikającą ze statusu.
+     *
+     * - Wysyła zdarzenie socketowe do działu braku.
+     *
+     * Touches:
+     *
+     * - Shortages / Products / Departments / Sockets.
+     *
+     * Why:
+     *
+     * - Okno duplikatów chroni przed wielokrotnym utworzeniem tego samego braku przez integracje i szybkie ponowienia formularza.
+     */
     async createShortage(
         input: CreateShortageRequest,
         user: AppUser | undefined,
@@ -88,6 +111,29 @@ export class ShortagesService {
         return toShortageResponse(shortage);
     }
 
+    /**
+     * Aktualizuje brak i, gdy pochodzi on z magazynu, odzwierciedla zmianę ukończenia w pozycji źródłowej.
+     *
+     * Preconditions:
+     *
+     * - Brak nie jest archiwalny, a przesłana wersja nie jest starsza od zapisanej.
+     *
+     * - Produkt katalogowy determinuje dział braku.
+     *
+     * Side effects:
+     *
+     * - Aktualizuje brak, jego daty workflow oraz opcjonalnie status pozycji magazynowej.
+     *
+     * - Wysyła zdarzenie socketowe do właściwego działu.
+     *
+     * Touches:
+     *
+     * - Shortages / Warehouse / Products / Sockets.
+     *
+     * Important:
+     *
+     * - Synchronizacja magazynu zachodzi wyłącznie przy przejściu między statusem końcowym i niekońcowym.
+     */
     async patchShortage(
         id: number,
         input: PatchShortageRequest,
@@ -212,6 +258,23 @@ export class ShortagesService {
         return toShortageResponse(updatedShortage);
     }
 
+    /**
+     * Archiwizuje brak i zwalnia powiązaną pozycję magazynową jako gotową produkcyjnie.
+     *
+     * Preconditions:
+     *
+     * - Brak istnieje.
+     *
+     * Side effects:
+     *
+     * - Ustawia status archiwalny oraz końcowy status źródłowej pozycji magazynowej.
+     *
+     * - Wysyła zdarzenie archiwizacji przez socket.
+     *
+     * Touches:
+     *
+     * - Shortages / Warehouse / Sockets.
+     */
     async archiveShortage(
         id: number,
         user: AppUser | undefined,

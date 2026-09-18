@@ -117,6 +117,29 @@ export class OrderPalletsService {
         return toPalletResponse(updatedPallet);
     }
 
+    /**
+     * Zamyka paletę działową po zakończeniu wszystkich przypisanych do niej pozycji.
+     *
+     * Preconditions:
+     *
+     * - Zamówienie i paleta są edytowalne, a paleta nie jest pusta.
+     *
+     * - Każda pozycja działowa i magazynowa na palecie ma status końcowy.
+     *
+     * Side effects:
+     *
+     * - Oznacza paletę jako gotową i zapisuje datę zakończenia.
+     *
+     * - Wysyła sockety do widoku zamówienia działowego i powiązanego magazynu.
+     *
+     * Touches:
+     *
+     * - Pallets / Orders / Warehouse / Sockets.
+     *
+     * Important:
+     *
+     * - Zamkniętej palety nie można później edytować, dlatego walidacja zawartości musi poprzedzać zmianę statusu.
+     */
     async markPalletReady(
         orderId: number,
         palletId: number,
@@ -144,6 +167,25 @@ export class OrderPalletsService {
         return toPalletResponse(updatedPallet);
     }
 
+    /**
+     * Zastępuje skład palety wskazanym kompletem pozycji zamówienia.
+     *
+     * Preconditions:
+     *
+     * - Paleta i zamówienie są edytowalne, a wszystkie pozycje należą do zamówienia.
+     *
+     * - Pozycje nie mogą zostać zabrane z ukończonej palety.
+     *
+     * Side effects:
+     *
+     * - Przypisuje i odpina pozycje w jednej operacji repozytorium.
+     *
+     * - Powiadamia socketami o zmianie zawartości zarówno docelowej, jak i źródłowych palet.
+     *
+     * Touches:
+     *
+     * - Pallets / Orders / Warehouse / Sockets.
+     */
     async setPalletItems(
         orderId: number,
         palletId: number,
@@ -191,6 +233,21 @@ export class OrderPalletsService {
         return toPalletResponse(updatedPallet);
     }
 
+    /**
+     * Udostępnia paletę magazynową powiązanemu zamówieniu działowemu bez kopiowania jej zawartości.
+     *
+     * Preconditions:
+     *
+     * - Zamówienie działowe pochodzi z zamówienia magazynowego, a paleta jest dostępna do importu.
+     *
+     * Side effects:
+     *
+     * - Tworzy przypisanie palety do zamówienia działowego i powiadamia jego widok.
+     *
+     * Important:
+     *
+     * - Importowana paleta zachowuje wspólną tożsamość magazynową; nie wolno tworzyć jej niezależnej kopii.
+     */
     async importPallet(
         orderId: number,
         input: ImportOrderPalletRequest,
@@ -223,6 +280,27 @@ export class OrderPalletsService {
         return toPalletResponse(importedPallet);
     }
 
+    /**
+     * Usuwa własną paletę działu albo odpina paletę zaimportowaną z magazynu.
+     *
+     * Preconditions:
+     *
+     * - Paleta jest edytowalna i nie zawiera pozycji działowych ani magazynowych.
+     *
+     * Side effects:
+     *
+     * - Własna paleta działu zostaje usunięta; paleta magazynowa traci tylko przypisanie do działu.
+     *
+     * - Wysyła sockety do zamówienia działowego i powiązanego magazynu.
+     *
+     * Touches:
+     *
+     * - Pallets / Orders / Warehouse / Sockets.
+     *
+     * Important:
+     *
+     * - Warunek właściciela i źródłowego zamówienia rozróżnia usunięcie encji od odpięcia współdzielonej palety.
+     */
     async deletePallet(
         orderId: number,
         palletId: number,
@@ -248,6 +326,27 @@ export class OrderPalletsService {
         this.broadcastWarehousePalletChange(order.sourceWarehouseOrderId, 'department_order_pallet_deleted', orderId, palletId, user, sourceClientId);
     }
 
+    /**
+     * Przypisuje pojedynczą pozycję działową do palety albo zdejmuje z niej przypisanie.
+     *
+     * Preconditions:
+     *
+     * - Zamówienie jest edytowalne, a wersja pozycji jest aktualna.
+     *
+     * - Pozycja nie może zostać przeniesiona z ukończonej palety.
+     *
+     * Side effects:
+     *
+     * - Zmienia relację pozycja–paleta i powiadamia widoki wszystkich palet, których dotyczy zmiana.
+     *
+     * Touches:
+     *
+     * - Pallets / Orders / Sockets.
+     *
+     * Important:
+     *
+     * - `palletId: null` świadomie odpina pozycję; nie należy traktować go jak brakującego parametru.
+     */
     async assignItemPallet(
         orderId: number,
         itemId: number,

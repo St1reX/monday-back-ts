@@ -156,6 +156,29 @@ export class OrdersService {
         broadcastOrderArchived(id, toSocketActor(user));
     }
 
+    /**
+     * Przekazuje kompletne zamówienie działowe do realizacji przez magazyn.
+     *
+     * Preconditions:
+     *
+     * - Zamówienie nie jest archiwalne ani wcześniej wysłane na magazyn.
+     *
+     * - Każda pozycja jest ukończona i przypisana do palety, a każda paleta jest gotowa.
+     *
+     * Side effects:
+     *
+     * - Aktualizuje status zamówienia oraz źródłowych pozycji zamówienia magazynowego.
+     *
+     * - Wysyła zdarzenie socketowe do widoków zamówienia i magazynu.
+     *
+     * Touches:
+     *
+     * - Orders / Warehouse / Pallets / Sockets.
+     *
+     * Important:
+     *
+     * - Status źródłowych pozycji magazynowych zmienia się tylko dla pozycji powiązanych z tym zamówieniem działowym.
+     */
     async markReadyForWarehouse(id: number, user: AppUser, sourceClientId?: string): Promise<OrderResponse> {
         const order = await this.ensureOrderReadyForWarehouse(id);
         const readyOrderStatus = await this.ensureStatusExists(orderStatusCodes.sentToWarehouse);
@@ -221,6 +244,21 @@ export class OrdersService {
         );
     }
 
+    /**
+     * Weryfikuje, czy zamówienie może bezpiecznie opuścić dział i trafić do magazynu.
+     *
+     * Preconditions:
+     *
+     * - Zamówienie istnieje.
+     *
+     * Side effects:
+     *
+     * - Brak; w razie niespełnienia warunków zwraca błąd z danymi dla interfejsu.
+     *
+     * Important:
+     *
+     * - Sprawdzane są wyłącznie palety widoczne dla zamówienia, również te zaimportowane z magazynu.
+     */
     private async ensureOrderReadyForWarehouse(id: number) {
         const order = await ordersRepository.findOrderReadySummary(id);
         if (!order) {

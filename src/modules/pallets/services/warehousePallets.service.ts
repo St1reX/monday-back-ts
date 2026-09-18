@@ -116,6 +116,31 @@ export class WarehousePalletsService {
         return { message: 'Paleta została usunięta.' };
     }
 
+    /**
+     * Dodaje pozycję magazynową do palety w trakcie zbierania albo obsługi braków.
+     *
+     * Preconditions:
+     *
+     * - Paleta, pozycja i zamówienie są edytowalne w aktualnym etapie workflow.
+     *
+     * - Pozycja nie jest już przypisana do innej palety.
+     *
+     * - Podczas obsługi braków paleta musi być przypisana do zamówienia działowego realizującego tę pozycję.
+     *
+     * Side effects:
+     *
+     * - Przypisuje pozycję do palety i podczas zbierania zmienia jej status na zebraną.
+     *
+     * - Wysyła zmianę do magazynu oraz wszystkich działów przypisanych do palety.
+     *
+     * Touches:
+     *
+     * - Warehouse / Pallets / Orders / Sockets.
+     *
+     * Important:
+     *
+     * - Ograniczenie działowe obowiązuje tylko po przejściu do produkcji braków — wcześniej magazyn może kompletować paletę niezależnie od działu.
+     */
     async addItem(
         orderId: number,
         palletId: number,
@@ -154,6 +179,25 @@ export class WarehousePalletsService {
         return toPalletItemResponse(item, palletItemSourceTypes.warehouse);
     }
 
+    /**
+     * Zdejmuje pozycję magazynową z palety i, podczas zbierania, przywraca ją do stanu niezebranego.
+     *
+     * Preconditions:
+     *
+     * - Pozycja należy do wskazanej, nieukończonej palety.
+     *
+     * - Zamówienie pozwala jeszcze na zmianę przypisania pozycji.
+     *
+     * Side effects:
+     *
+     * - Usuwa przypisanie palety oraz opcjonalnie cofa status zebrania.
+     *
+     * - Wysyła zmianę do magazynu i działów powiązanych z paletą.
+     *
+     * Touches:
+     *
+     * - Warehouse / Pallets / Orders / Sockets.
+     */
     async removeItem(
         orderId: number,
         palletId: number,
@@ -183,6 +227,29 @@ export class WarehousePalletsService {
         return toPalletItemResponse(updatedItem, palletItemSourceTypes.warehouse);
     }
 
+    /**
+     * Przypisuje paletę magazynową do zamówienia działowego, aby dział mógł pracować na wspólnej palecie.
+     *
+     * Preconditions:
+     *
+     * - Zalogowany użytkownik, paleta i zamówienie działowe należą do tego samego zamówienia magazynowego.
+     *
+     * - Paleta pozostaje w statusie edytowalnym i nie ma już tego przypisania.
+     *
+     * Side effects:
+     *
+     * - Tworzy relację paleta–zamówienie działowe z użytkownikiem przypisującym.
+     *
+     * - Wysyła socket do magazynu i wskazanego działu.
+     *
+     * Touches:
+     *
+     * - Warehouse / Pallets / Orders / Sockets.
+     *
+     * Important:
+     *
+     * - Relacja nie kopiuje palety; zmiany jej zawartości pozostają wspólne dla magazynu i działu.
+     */
     async assignPalletToDepartmentOrder(
         orderId: number,
         palletId: number,
@@ -217,6 +284,25 @@ export class WarehousePalletsService {
         return toPalletResponse(updatedPallet);
     }
 
+    /**
+     * Odpina paletę magazynową od zamówienia działowego bez usuwania samej palety.
+     *
+     * Preconditions:
+     *
+     * - Paleta i zamówienie działowe należą do tego samego zamówienia magazynowego.
+     *
+     * - Paleta nie jest ukończona.
+     *
+     * Side effects:
+     *
+     * - Usuwa wyłącznie relację paleta–zamówienie działowe.
+     *
+     * - Wysyła socket do magazynu i odpiętego działu.
+     *
+     * Important:
+     *
+     * - Po odpięciu paleta oraz jej pozycje nadal należą do magazynu; nie wolno usuwać ich razem z relacją.
+     */
     async removePalletDepartmentOrderAssignment(
         orderId: number,
         palletId: number,
@@ -243,6 +329,21 @@ export class WarehousePalletsService {
         return toPalletResponse(updatedPallet);
     }
 
+    /**
+     * Finalizuje transport standardowego zamówienia na fizycznych paletach.
+     *
+     * Preconditions:
+     *
+     * - Zamówienie może korzystać z palet i wszystkie palety mają podaną wagę.
+     *
+     * Side effects:
+     *
+     * - Zapisuje wagi palet, kończy ich workflow i zmienia status zamówienia na oczekujące na transport.
+     *
+     * Touches:
+     *
+     * - Warehouse / Pallets / Sockets.
+     */
     async finalizePalletsTransport(
         orderId: number,
         input: FinalizeWarehousePalletsTransportRequest,
@@ -267,6 +368,21 @@ export class WarehousePalletsService {
         return toWarehouseOrderResponse(await this.getUpdatedWarehouseOrder(orderId), true);
     }
 
+    /**
+     * Finalizuje transport zamówienia w trybie bez palet na podstawie ręcznych deklaracji wag.
+     *
+     * Preconditions:
+     *
+     * - Zamówienie działa w trybie bez palet, a liczba deklaracji wag odpowiada wymaganym jednostkom transportowym.
+     *
+     * Side effects:
+     *
+     * - Zapisuje deklaracje wag i przełącza zamówienie do oczekiwania na transport.
+     *
+     * Important:
+     *
+     * - Nie należy mieszać tej ścieżki z fizycznymi paletami: pozycje są wtedy zbierane do wirtualnej palety M01.
+     */
     async finalizeNoPalletsTransport(
         orderId: number,
         input: FinalizeWarehouseNoPalletsTransportRequest,

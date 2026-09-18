@@ -29,6 +29,27 @@ export class WarehouseOrderImportService {
         return this.toValidationResponse(validation);
     }
 
+    /**
+     * Tworzy zamówienie magazynowe z poprawnego importu i przenosi do niego dokument źródłowy.
+     *
+     * Preconditions:
+     *
+     * - Plik przechodzi pełną walidację, a wybrany kontrahent nadal istnieje.
+     *
+     * Side effects:
+     *
+     * - Tworzy zamówienie, pozycje oraz brakujące definicje produktów.
+     *
+     * - Przenosi zaimportowany plik do katalogu dokumentów zamówienia.
+     *
+     * Touches:
+     *
+     * - Warehouse / Products / Departments / Uploads.
+     *
+     * Important:
+     *
+     * - Jeżeli zapis dokumentu zawiedzie po utworzeniu zamówienia, zależności zamówienia są usuwane, aby nie pozostawić importu bez pliku źródłowego.
+     */
     async create(input: {
         request: WarehouseOrderImportRequest;
         filePath: string;
@@ -94,6 +115,21 @@ export class WarehouseOrderImportService {
         }
     }
 
+    /**
+     * Łączy dane z pliku z katalogiem produktów i wykrywa dane potrzebne do utworzenia nowych produktów.
+     *
+     * Preconditions:
+     *
+     * - Kontrahent istnieje, a zamówienie zbiorcze ma termin realizacji.
+     *
+     * Side effects:
+     *
+     * - Brak; zwraca komplet błędów i rozstrzygnięć wymaganych przez późniejsze tworzenie importu.
+     *
+     * Important:
+     *
+     * - Dział dla nieznanego SKU jest rozpoznawany po slug-u, nazwie albo skrócie, dlatego kolejność i normalizacja aliasów muszą pozostać zgodne z katalogiem działów.
+     */
     private async buildValidation(
         input: WarehouseOrderImportRequest,
         filePath: string,

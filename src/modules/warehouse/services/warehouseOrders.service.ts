@@ -117,6 +117,19 @@ export class WarehouseOrdersService {
         return statuses.map(toStatusResponse);
     }
 
+    /**
+     * Tworzy nowe zamówienie magazynowe z pozycjami katalogowymi.
+     *
+     * Preconditions:
+     *
+     * - Wszystkie produkty z wejścia istnieją.
+     *
+     * - Numer zamówienia jest unikalny; przy braku numeru jest generowany dla kontrahenta.
+     *
+     * Side effects:
+     *
+     * - Tworzy zamówienie wraz z pozycjami w początkowych statusach workflow.
+     */
     async createOrder(
         input: CreateWarehouseOrderRequest,
         user: AppUser | undefined,
@@ -198,6 +211,27 @@ export class WarehouseOrdersService {
         return toWarehouseOrderResponse(updatedOrder, true);
     }
 
+    /**
+     * Rozpoczyna zbieranie zamówienia i jednorazowo ustala model pakowania.
+     *
+     * Preconditions:
+     *
+     * - Zamówienie jest gotowe do zbierania albo ma już otwarte zbieranie.
+     *
+     * - Dla sesji zbierania wymagany jest zalogowany użytkownik.
+     *
+     * Side effects:
+     *
+     * - Ustawia status zbierania, tworzy sesję oraz w trybie bez palet przygotowuje wirtualną paletę M01.
+     *
+     * Touches:
+     *
+     * - Warehouse / Pallets / Collection sessions.
+     *
+     * Important:
+     *
+     * - Po rozpoczęciu pakowania nie można zmienić trybu palet ani inwersji; inaczej pozycje mogłyby trafić do niespójnej struktury pakowania.
+     */
     async startCollection(
         id: number,
         input: StartWarehouseCollectionRequest,
@@ -246,6 +280,29 @@ export class WarehouseOrdersService {
         return toWarehouseOrderResponse(updatedOrder, true);
     }
 
+    /**
+     * Kończy sesję zbierania, a po zamknięciu wszystkich sesji przekazuje niezebrane pozycje do produkcji jako braki.
+     *
+     * Preconditions:
+     *
+     * - Zamówienie jest w trakcie zbierania.
+     *
+     * - Użytkownik kończący sesję jest zalogowany, chyba że operacja jest wymuszona.
+     *
+     * Side effects:
+     *
+     * - Zamyka sesję zbierania i zmienia status zamówienia.
+     *
+     * - Tworzy braki lub zamówienia działowe dla niezebranych pozycji oraz oznacza je jako produkowane.
+     *
+     * Touches:
+     *
+     * - Warehouse / Shortages / Orders / Lasers / Collection sessions.
+     *
+     * Important:
+     *
+     * - Dystrybucja braków uruchamia się dopiero po zakończeniu ostatniej aktywnej sesji, aby równoległe zbieranie nie tworzyło duplikatów.
+     */
     async finishCollection(
         id: number,
         input: FinishWarehouseCollectionRequest,
@@ -285,6 +342,27 @@ export class WarehouseOrdersService {
         return toWarehouseOrderResponse(updatedOrder, true);
     }
 
+    /**
+     * Finalizuje pakowanie i przygotowuje zamówienie magazynowe do transportu.
+     *
+     * Preconditions:
+     *
+     * - Wszystkie zamówienia działowe powiązane z brakami są zakończone.
+     *
+     * - Dla małego zamówienia podano wagę każdej paczki; dla pozostałych — wagę każdej palety lub deklarację trybu bez palet.
+     *
+     * Side effects:
+     *
+     * - Generuje brakujące etykiety paczek albo kończy workflow transportu palet.
+     *
+     * Touches:
+     *
+     * - Warehouse / Packages / Pallets / Orders.
+     *
+     * Important:
+     *
+     * - Ścieżka końcowa zależy od typu i trybu pakowania zamówienia; nie należy jej ujednolicać bez zachowania tych rozgałęzień.
+     */
     async markReadyForTransport(id: number, input: MarkWarehouseOrderReadyForTransportRequest, user: AppUser | undefined): Promise<WarehouseOrderResponse> {
         const order = await this.ensureOrderExists(id);
         this.ensureStatus(order.workflowStatus.code, warehouseOrderStatusCodes.inProductionShortages);
