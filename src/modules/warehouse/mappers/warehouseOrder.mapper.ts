@@ -139,6 +139,8 @@ export function toWarehouseOrderResponse(
 export function toWarehouseOrderItemResponse(
     item: WarehouseOrderWithDetails['items'][number],
 ): WarehouseOrderItemResponse {
+    const departmentOrder = item.departmentOrderItems[0]?.order;
+
     return {
         id: item.id,
         warehouseOrderId: item.warehouseOrderId,
@@ -150,6 +152,14 @@ export function toWarehouseOrderItemResponse(
         package: item.package,
         status: toStatusResponse(item.workflowStatus),
         errorReason: item.errorReason,
+        departmentOrder: departmentOrder
+            ? {
+                id: departmentOrder.id,
+                name: departmentOrder.name,
+                departmentName: departmentOrder.department.name,
+                itemCount: departmentOrder._count.items,
+            }
+            : null,
         quantity: item.quantity,
         sortOrder: item.sortOrder,
         createdAt: moment(item.createdAt).toISOString(),

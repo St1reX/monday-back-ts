@@ -1,5 +1,7 @@
 import type { WorkflowStatus } from '@prisma/client';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
+import { toSocketActor } from '../../../sockets/socketActor.js';
+import type { AppUser } from '../../../types/appUser.types.js';
 import { laserStatusCodes, orderStatusCodes } from '../../orders/constants/orders.const.js';
 import { toWarehouseOrderItemResponse } from '../mappers/warehouseOrder.mapper.js';
 import {
@@ -16,10 +18,11 @@ import type {
     SendWarehouseErrorItemToDepartmentRequest,
 } from '../types/requests/warehouseItems.request.types.js';
 import type {
-    DeleteWarehouseErrorItemResponse,
+    DeleteWarehouseItemResponse,
     SendWarehouseErrorItemToDepartmentResponse,
 } from '../types/responses/warehouseItems.response.types.js';
 import type { WarehouseOrderItemResponse } from '../types/responses/warehouseOrders.response.types.js';
+import { broadcastWarehouseChange } from '../sockets/warehouseSockets.js';
 
 const warehouseItemsRepository = new WarehouseItemsRepository();
 
@@ -115,23 +118,24 @@ export class WarehouseItemsService {
         return toWarehouseOrderItemResponse(updatedItem);
     }
 
-    async deleteErrorItem(
+    async deleteItem(
         orderId: number,
         itemId: number,
-    ): Promise<DeleteWarehouseErrorItemResponse> {
-        const item = await this.ensureErrorItemExists(orderId, itemId);
-        this.ensureWarehouseOrderStatus(
-            item.warehouseOrder.workflowStatus.code,
-            ['IN_PRODUCTION_SHORTAGES'],
-            'Pozycję można wysłać do działu wyłącznie podczas realizacji braków na produkcji.',
-        );
-        const deletedItem = await warehouseItemsRepository.deleteErrorItem(item);
+        user: AppUser,
+        sourceClientId?: string,
+    ): Promise<DeleteWarehouseItemResponse> {
+        const item = await this.ensureItemExists(orderId, itemId);
+        const result = await warehouseItemsRepository.deleteItem(item);
 
+        broadcastWarehouseChange({
+            eventName: 'warehouse_order_item_deleted',
+            warehouseOrderId: orderId,
+            departmentOrderIds: result.departmentOrderIds,
+            actor: toSocketActor(user),
+            sourceClientId,
+        });
 
-        return {
-            message: 'Pozycja została usunięta.',
-            item: toWarehouseOrderItemResponse(deletedItem),
-        };
+        return { message: 'Pozycja została usunięta.' };
     }
 
     /**

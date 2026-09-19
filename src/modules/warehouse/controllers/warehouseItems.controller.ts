@@ -7,7 +7,7 @@ import {
 } from '../schemas/warehouseItems.schema.js';
 import { WarehouseItemsService } from '../services/warehouseItems.service.js';
 import type {
-    DeleteWarehouseErrorItemResponse,
+    DeleteWarehouseItemResponse,
     SendWarehouseErrorItemToDepartmentResponse,
 } from '../types/responses/warehouseItems.response.types.js';
 import type { WarehouseOrderItemResponse } from '../types/responses/warehouseOrders.response.types.js';
@@ -39,14 +39,19 @@ export class WarehouseItemsController {
         } catch (error) { next(error); }
     }
 
-    async deleteErrorItem(
+    async deleteItem(
         req: Request,
-        res: Response<DeleteWarehouseErrorItemResponse>,
+        res: Response<DeleteWarehouseItemResponse>,
         next: NextFunction,
     ): Promise<void> {
         try {
             const params = warehouseItemParamsSchema.parse(req.params);
-            const result = await warehouseItemsService.deleteErrorItem(params.id, params.itemId);
+            const result = await warehouseItemsService.deleteItem(
+                params.id,
+                params.itemId,
+                req.session.user!,
+                req.header('x-client-id'),
+            );
 
             res.json(result);
         } catch (error) {

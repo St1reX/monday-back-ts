@@ -28,6 +28,12 @@ export type WarehouseOrderItemResponse = {
     } | null;
     status: StatusResponse;
     errorReason: string | null;
+    departmentOrder: {
+        id: number;
+        name: string | null;
+        departmentName: string;
+        itemCount: number;
+    } | null;
     quantity: number;
     sortOrder: number | null;
     createdAt: string;

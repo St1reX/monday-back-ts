@@ -35,6 +35,26 @@ const warehouseItemInclude = {
             name: true,
         },
     },
+    departmentOrderItems: {
+        select: {
+            order: {
+                select: {
+                    id: true,
+                    name: true,
+                    department: {
+                        select: {
+                            name: true,
+                        },
+                    },
+                    _count: {
+                        select: {
+                            items: true,
+                        },
+                    },
+                },
+            },
+        },
+    },
     warehouseOrder: {
         select: {
             workflowStatus: { select: { code: true } },
@@ -227,17 +247,40 @@ export class WarehouseItemsRepository {
         });
     }
 
-    async deleteErrorItem(item: ErrorWarehouseItemWithDetails): Promise<WarehouseItemWithDetails> {
-        await prisma.$transaction(async (transaction) => {
-            await transaction.orderItem.deleteMany({
+    async deleteItem(item: WarehouseItemWithDetails): Promise<{ departmentOrderIds: number[] }> {
+        return prisma.$transaction(async (transaction) => {
+            const departmentOrderItems = await transaction.orderItem.findMany({
                 where: { sourceWarehouseOrderItemId: item.id },
+                select: {
+                    id: true,
+                    orderId: true,
+                    order: {
+                        select: {
+                            _count: {
+                                select: {
+                                    items: true,
+                                },
+                            },
+                        },
+                    },
+                },
             });
+            const departmentOrderIds = departmentOrderItems.map((departmentOrderItem) => departmentOrderItem.orderId);
+
+            for (const departmentOrderItem of departmentOrderItems) {
+                if (departmentOrderItem.order._count.items === 1) {
+                    await transaction.order.delete({ where: { id: departmentOrderItem.orderId } });
+                    continue;
+                }
+
+                await transaction.orderItem.delete({ where: { id: departmentOrderItem.id } });
+            }
             await transaction.warehouseOrderItem.delete({
                 where: { id: item.id },
             });
-        });
 
-        return item;
+            return { departmentOrderIds };
+        });
     }
 
     async sendErrorItemToDepartment(input: {

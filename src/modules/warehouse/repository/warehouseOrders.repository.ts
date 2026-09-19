@@ -42,6 +42,26 @@ const warehouseOrderItemInclude = {
             name: true,
         },
     },
+    departmentOrderItems: {
+        select: {
+            order: {
+                select: {
+                    id: true,
+                    name: true,
+                    department: {
+                        select: {
+                            name: true,
+                        },
+                    },
+                    _count: {
+                        select: {
+                            items: true,
+                        },
+                    },
+                },
+            },
+        },
+    },
 } satisfies Prisma.WarehouseOrderItemInclude;
 
 const warehouseOrderInclude = {
