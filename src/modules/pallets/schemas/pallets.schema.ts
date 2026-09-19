@@ -46,7 +46,7 @@ export const assignWarehousePalletSchema = z.object({
 
 export const createPalletSchema = z.object({
     name: nonEmptyStringSchema,
-    type: z.enum([PalletType.EuPaleta, PalletType.Skrzynia]).nullable().optional(),
+    type: z.enum([PalletType.EuPaleta, PalletType.Skrzynia]),
     weight: nullableNumberSchema.optional(),
     extraWeight: nullableNumberSchema.optional(),
     manualWeightKg: nullableNumberSchema.optional(),
