@@ -76,6 +76,7 @@ export class OrderPalletsService {
         this.ensureOrderPalletManagementAllowed(order);
         const pallet = await this.ensurePalletExists(order, palletId);
         this.ensurePalletUnlocked(pallet.workflowStatus);
+        this.ensureOrderOwnsPallet(order, pallet);
 
         if (input.name && input.name !== pallet.name) {
             await this.ensurePalletNameAvailable(order, input.name);
@@ -99,6 +100,7 @@ export class OrderPalletsService {
         const order = await this.ensureOrderExists(orderId);
         this.ensureOrderPalletManagementAllowed(order);
         const pallet = await this.ensurePalletExists(order, palletId);
+        this.ensureOrderOwnsPallet(order, pallet);
         const status = await this.ensureStatusExists(input.status);
         const updatedPallet = await palletsRepository.updatePallet(pallet.id, {
             statusId: status.id,
@@ -150,6 +152,7 @@ export class OrderPalletsService {
         this.ensureOrderPalletManagementAllowed(order);
         const pallet = await this.ensurePalletExists(order, palletId);
         this.ensurePalletUnlocked(pallet.workflowStatus);
+        this.ensureOrderOwnsPallet(order, pallet);
         this.ensurePalletNotEmpty(pallet);
         this.ensurePalletItemsReady(pallet);
 
@@ -281,15 +284,15 @@ export class OrderPalletsService {
     }
 
     /**
-     * Usuwa własną paletę działu albo odpina paletę zaimportowaną z magazynu.
+     * Usuwa własną, pustą paletę działu.
      *
      * Preconditions:
      *
-     * - Paleta jest edytowalna i dział nie ma na niej przypisanych pozycji.
+     * - Paleta jest edytowalna, należy do działu i nie ma żadnych przypisanych pozycji.
      *
      * Side effects:
      *
-     * - Własna pusta paleta działu zostaje usunięta; pusta relacja palety magazynowej traci tylko przypisanie do działu.
+     * - Usuwa encję palety wraz z jej pustymi przypisaniami.
      *
      * - Wysyła sockety do zamówienia działowego i powiązanego magazynu.
      *
@@ -299,9 +302,7 @@ export class OrderPalletsService {
      *
      * Important:
      *
-     * - Warunek właściciela i źródłowego zamówienia rozróżnia usunięcie encji od odpięcia współdzielonej palety.
-     *
-     * - Pozycje innych działów i pozycje magazynowe nie blokują tej operacji.
+     * - Dział nie może usunąć palety utworzonej przez inny dział ani palety zawierającej pozycje innego działu lub magazynu.
      */
     async deletePallet(
         orderId: number,
@@ -313,20 +314,17 @@ export class OrderPalletsService {
         this.ensureOrderPalletManagementAllowed(order);
         const pallet = await this.ensurePalletExists(order, palletId);
         this.ensurePalletUnlocked(pallet.workflowStatus);
+        this.ensureOrderOwnsPallet(order, pallet);
 
-        if (await palletsRepository.hasOrderItemsOnPallet(orderId, palletId)) {
+        if (pallet.items.length > 0 || pallet.warehouseItems.length > 0) {
             throw new AppError(
                 ErrorNames.CONFLICT,
                 409,
-                'Nie można usunąć palety: dział ma na niej przypisane pozycje.',
+                'Nie można usunąć palety z przypisanymi pozycjami.',
             );
         }
 
-        if (pallet.ownerDepartmentId === order.departmentId && pallet.warehouseOrderId === order.sourceWarehouseOrderId) {
-            await palletsRepository.deletePallet(palletId);
-        } else {
-            await palletsRepository.unassignOrderPallet(orderId, palletId);
-        }
+        await palletsRepository.deletePallet(palletId);
 
         broadcastOrderPalletDeleted(orderId, palletId, toSocketActor(user), sourceClientId);
         broadcastOrderPalletWarehouseChange(order.sourceWarehouseOrderId, 'department_order_pallet_deleted', orderId, palletId, toSocketActor(user), sourceClientId);
@@ -418,6 +416,12 @@ export class OrderPalletsService {
         if (status.code === palletStatusCodes.inProgress) return;
 
         throw new AppError(ErrorNames.CONFLICT, 409, 'Paleta jest już ukończona i nie można jej edytować.');
+    }
+
+    private ensureOrderOwnsPallet(order: OrderPalletContext, pallet: PalletWithDetails): void {
+        if (pallet.ownerDepartmentId === order.departmentId) return;
+
+        throw new AppError(ErrorNames.FORBIDDEN, 403, 'Tylko dział-właściciel może zmieniać tę paletę.');
     }
 
     private ensureOrderPalletManagementAllowed(order: OrderPalletContext): void {

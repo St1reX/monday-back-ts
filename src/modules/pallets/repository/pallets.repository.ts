@@ -16,6 +16,17 @@ const palletItemProductSelect = {
 
 const orderPalletItemInclude = {
     workflowStatus: true,
+    order: {
+        select: {
+            department: {
+                select: {
+                    id: true,
+                    slug: true,
+                    name: true,
+                },
+            },
+        },
+    },
     product: {
         select: palletItemProductSelect,
     },
@@ -881,18 +892,7 @@ export class PalletsRepository {
     }
 
     private orderVisiblePalletWhere(order: OrderPalletContext): Prisma.PalletWhereInput {
-        const filters: Prisma.PalletWhereInput[] = [
-            { assignments: { some: { orderId: order.id } } },
-        ];
-
-        if (order.sourceWarehouseOrderId) {
-            filters.push({
-                warehouseOrderId: order.sourceWarehouseOrderId,
-                ownerDepartmentId: order.departmentId,
-            });
-        }
-
-        return { OR: filters };
+        return { assignments: { some: { orderId: order.id } } };
     }
 
     private importablePalletWhere(order: OrderPalletContext): Prisma.PalletWhereInput {
