@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
+import { ZipArchive } from 'archiver';
 import {
     createOrderSchema,
     getOrdersQuerySchema,
@@ -34,6 +35,30 @@ export class OrdersController {
             const order = await ordersService.getOrder(params.id);
 
             res.json(order);
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async downloadOrderDxfArchive(req: Request, res: Response, next: NextFunction): Promise<void> {
+        try {
+            const params = orderIdSchema.parse(req.params);
+            const archiveInfo = await ordersService.getOrderDxfArchive(params.id);
+            if (!archiveInfo) {
+                res.sendStatus(204);
+                return;
+            }
+
+            const archive = new ZipArchive({ zlib: { level: 9 } });
+            archive.on('error', next);
+            res.attachment(archiveInfo.archiveName);
+            archive.pipe(res);
+
+            archiveInfo.files.forEach((file) => {
+                archive.file(file.filePath, { name: file.archiveName });
+            });
+
+            await archive.finalize();
         } catch (error) {
             next(error);
         }

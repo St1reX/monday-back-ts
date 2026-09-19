@@ -1,4 +1,7 @@
 import type { WorkflowStatus } from '@prisma/client';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { getUploadFilePathByPublicPath } from '../../../config/multer.js';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import { toSocketActor } from '../../../sockets/socketActor.js';
 import type { AppUser } from '../../../types/appUser.types.js';
@@ -53,6 +56,60 @@ export class OrdersService {
         const order = await this.ensureOrderExists(id);
 
         return toOrderResponse(order);
+    }
+
+    async getOrderDxfArchive(id: number): Promise<{
+        archiveName: string;
+        files: Array<{ filePath: string; archiveName: string }>;
+    } | null> {
+        const order = await ordersRepository.findOrderDxfArchive(id);
+        if (!order) {
+            throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Zamówienie nie istnieje.');
+        }
+
+        const archiveNames = new Map<string, number>();
+        const addedFilePaths = new Set<string>();
+        const files: Array<{ filePath: string; archiveName: string }> = [];
+
+        for (const item of order.items) {
+            for (const dxfFile of item.product.dxfFiles) {
+                if (addedFilePaths.has(dxfFile.filePath)) continue;
+
+                const filePath = getUploadFilePathByPublicPath(dxfFile.filePath);
+                if (!filePath) continue;
+
+                try {
+                    if (!(await fs.stat(filePath)).isFile()) continue;
+                } catch {
+                    continue;
+                }
+
+                addedFilePaths.add(dxfFile.filePath);
+                const originalName = path.basename(dxfFile.originalName || dxfFile.filePath);
+                const safeName = path
+                    .basename(`${item.product.skuCode}--${originalName}`)
+                    .replace(/[^a-zA-Z0-9._-]/g, '_') || 'plik.dxf';
+                const occurrence = archiveNames.get(safeName) ?? 0;
+                archiveNames.set(safeName, occurrence + 1);
+                const extension = path.extname(safeName);
+                const archiveName = occurrence === 0
+                    ? safeName
+                    : `${path.basename(safeName, extension)} (${occurrence + 1})${extension}`;
+
+                files.push({ filePath, archiveName });
+            }
+        }
+
+        if (!files.length) return null;
+
+        const safeOrderName = path
+            .basename(order.name || `zamowienie-${id}`)
+            .replace(/[^a-zA-Z0-9._-]/g, '_') || `zamowienie-${id}`;
+
+        return {
+            archiveName: `${safeOrderName}.zip`,
+            files,
+        };
     }
 
     async getStatuses(): Promise<StatusResponse[]> {
@@ -332,4 +389,5 @@ export class OrdersService {
             throw new AppError(ErrorNames.CONFLICT, 409, 'Nie można zmieniać zamówienia wysłanego na magazyn.');
         }
     }
+
 }

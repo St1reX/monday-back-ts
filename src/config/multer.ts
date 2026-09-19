@@ -93,14 +93,21 @@ export function toUploadedFile(file: Express.Multer.File): UploadedFile {
     };
 }
 
-export async function deleteUploadFileByPublicPath(publicPath: string | null): Promise<void> {
-    if (!publicPath?.startsWith(`${uploadsPublicPath}/`)) return;
+export function getUploadFilePathByPublicPath(publicPath: string | null): string | null {
+    if (!publicPath?.startsWith(`${uploadsPublicPath}/`)) return null;
 
-    const relativePath = publicPath.replace(`${uploadsPublicPath}/`, '');
+    const relativePath = publicPath.slice(uploadsPublicPath.length + 1);
     const filePath = path.resolve(uploadsRootPath, relativePath);
-    const relativeTargetPath = path.relative(uploadsRootPath, filePath);
+    const relativeFilePath = path.relative(uploadsRootPath, filePath);
 
-    if (relativeTargetPath.startsWith('..') || path.isAbsolute(relativeTargetPath)) return;
+    if (relativeFilePath.startsWith('..') || path.isAbsolute(relativeFilePath)) return null;
+
+    return filePath;
+}
+
+export async function deleteUploadFileByPublicPath(publicPath: string | null): Promise<void> {
+    const filePath = getUploadFilePathByPublicPath(publicPath);
+    if (!filePath) return;
 
     await fsPromises.unlink(filePath).catch(() => undefined);
 }

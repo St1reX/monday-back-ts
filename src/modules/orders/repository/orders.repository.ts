@@ -66,12 +66,36 @@ const orderReadyInclude = {
     },
 } satisfies Prisma.OrderInclude;
 
+const orderDxfArchiveInclude = {
+    items: {
+        select: {
+            product: {
+                select: {
+                    skuCode: true,
+                    dxfFiles: {
+                        select: {
+                            filePath: true,
+                            originalName: true,
+                        },
+                        orderBy: { createdAt: 'asc' },
+                    },
+                },
+            },
+        },
+        orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+    },
+} satisfies Prisma.OrderInclude;
+
 export type OrderWithDetails = Prisma.OrderGetPayload<{
     include: typeof orderInclude;
 }>;
 
 export type OrderReadySummary = Prisma.OrderGetPayload<{
     include: typeof orderReadyInclude;
+}>;
+
+export type OrderDxfArchive = Prisma.OrderGetPayload<{
+    include: typeof orderDxfArchiveInclude;
 }>;
 
 type PatchOrderData = PatchOrderRequest & {
@@ -109,6 +133,13 @@ export class OrdersRepository {
         return prisma.order.findUnique({
             where: { id },
             include: orderReadyInclude,
+        });
+    }
+
+    async findOrderDxfArchive(id: number): Promise<OrderDxfArchive | null> {
+        return prisma.order.findUnique({
+            where: { id },
+            include: orderDxfArchiveInclude,
         });
     }
 
