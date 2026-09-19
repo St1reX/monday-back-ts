@@ -6,6 +6,7 @@ import {
     orderStatusCodes,
 } from '../constants/orders.const.js';
 import { toCuttingPalletResponse } from '../mappers/cuttingPallet.mapper.js';
+import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
 import {
     CuttingPalletsRepository,
     type CuttingPalletOrderContext,
@@ -17,7 +18,10 @@ import type {
     AssignCuttingPalletItemRequest,
     CreateCuttingPalletRequest,
 } from '../types/requests/cuttingPallets.request.types.js';
-import type { CuttingPalletResponse } from '../types/responses/cuttingPallets.response.types.js';
+import type {
+    CuttingPalletItemUpdateResponse,
+    CuttingPalletResponse,
+} from '../types/responses/cuttingPallets.response.types.js';
 
 const cuttingPalletsRepository = new CuttingPalletsRepository();
 
@@ -72,7 +76,7 @@ export class CuttingPalletsService {
         input: AssignCuttingPalletItemRequest,
         user: AppUser,
         sourceClientId?: string,
-    ): Promise<void> {
+    ): Promise<CuttingPalletItemUpdateResponse> {
         const order = await this.ensureOrderExists(orderId);
         this.ensureOrderMutable(order);
         const item = await cuttingPalletsRepository.findOrderItem(orderId, itemId);
@@ -106,6 +110,17 @@ export class CuttingPalletsService {
         result.affectedPalletIds.forEach((palletId) => {
             broadcastCuttingPalletChanged('orders_cutting_pallet_items_updated', orderId, palletId, toSocketActor(user), sourceClientId);
         });
+
+        const updatedItem = await cuttingPalletsRepository.findOrderItemState(orderId, itemId);
+        if (!updatedItem) {
+            throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Pozycja zamówienia nie istnieje.');
+        }
+
+        return {
+            id: itemId,
+            updatedAt: updatedItem.updatedAt.toISOString(),
+            status: updatedItem.workflowStatus ? toStatusResponse(updatedItem.workflowStatus) : null,
+        };
     }
 
     private async ensureOrderExists(orderId: number): Promise<CuttingPalletOrderContext> {

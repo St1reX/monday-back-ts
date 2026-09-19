@@ -28,3 +28,9 @@ export type CuttingPalletResponse = {
     updatedAt: string;
     items: CuttingPalletItemResponse[];
 };
+
+export type CuttingPalletItemUpdateResponse = {
+    id: number;
+    updatedAt: string;
+    status: StatusResponse | null;
+};

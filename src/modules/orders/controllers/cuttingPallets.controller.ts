@@ -7,7 +7,10 @@ import {
     cuttingPalletParamsSchema,
 } from '../schemas/cuttingPallets.schema.js';
 import { CuttingPalletsService } from '../services/cuttingPallets.service.js';
-import type { CuttingPalletResponse } from '../types/responses/cuttingPallets.response.types.js';
+import type {
+    CuttingPalletItemUpdateResponse,
+    CuttingPalletResponse,
+} from '../types/responses/cuttingPallets.response.types.js';
 
 const cuttingPalletsService = new CuttingPalletsService();
 
@@ -54,11 +57,15 @@ export class CuttingPalletsController {
         }
     }
 
-    async assignItem(req: Request, res: Response<void>, next: NextFunction): Promise<void> {
+    async assignItem(
+        req: Request,
+        res: Response<CuttingPalletItemUpdateResponse>,
+        next: NextFunction,
+    ): Promise<void> {
         try {
             const params = cuttingPalletItemParamsSchema.parse(req.params);
             const input = assignCuttingPalletItemSchema.parse(req.body);
-            await cuttingPalletsService.assignItem(
+            const item = await cuttingPalletsService.assignItem(
                 params.orderId,
                 params.itemId,
                 input,
@@ -66,7 +73,7 @@ export class CuttingPalletsController {
                 req.header('x-client-id'),
             );
 
-            res.sendStatus(204);
+            res.json(item);
         } catch (error) {
             next(error);
         }

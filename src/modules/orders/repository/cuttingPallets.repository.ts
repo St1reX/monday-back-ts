@@ -136,6 +136,19 @@ export class CuttingPalletsRepository {
         });
     }
 
+    async findOrderItemState(orderId: number, itemId: number): Promise<{
+        updatedAt: Date;
+        workflowStatus: WorkflowStatus | null;
+    } | null> {
+        return prisma.orderItem.findFirst({
+            where: { id: itemId, orderId },
+            select: {
+                updatedAt: true,
+                workflowStatus: true,
+            },
+        });
+    }
+
     async assignItem(input: {
         orderId: number;
         itemId: number;
