@@ -21,6 +21,13 @@ export const laserStatusCodes = {
     cut: 'LASER_CUT',
 } as const;
 
+export const cuttingPalletStatusByDepartment: Record<string, string> = {
+    progi: 'CUT',
+    blotniki: 'LASER_CUT',
+    opaski: 'IN_PROGRESS',
+    ss: 'LASER_CUT',
+};
+
 const readyItemStatusByDepartment: Record<string, string> = {
     blotniki: orderItemStatusCodes.packed,
     opaski: orderItemStatusCodes.packed,

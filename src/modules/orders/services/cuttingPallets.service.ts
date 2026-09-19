@@ -1,0 +1,153 @@
+import { AppError, ErrorNames } from '../../../errors/errors.js';
+import { toSocketActor } from '../../../sockets/socketActor.js';
+import type { AppUser } from '../../../types/appUser.types.js';
+import {
+    cuttingPalletStatusByDepartment,
+    orderStatusCodes,
+} from '../constants/orders.const.js';
+import { toCuttingPalletResponse } from '../mappers/cuttingPallet.mapper.js';
+import {
+    CuttingPalletsRepository,
+    type CuttingPalletOrderContext,
+    type CuttingPalletWithDetails,
+} from '../repository/cuttingPallets.repository.js';
+import { broadcastOrderItemUpdated } from '../sockets/orderItemSockets.js';
+import { broadcastCuttingPalletChanged } from '../sockets/cuttingPalletSockets.js';
+import type {
+    AssignCuttingPalletItemRequest,
+    CreateCuttingPalletRequest,
+} from '../types/requests/cuttingPallets.request.types.js';
+import type { CuttingPalletResponse } from '../types/responses/cuttingPallets.response.types.js';
+
+const cuttingPalletsRepository = new CuttingPalletsRepository();
+
+export class CuttingPalletsService {
+    async getPallets(orderId: number): Promise<CuttingPalletResponse[]> {
+        await this.ensureOrderExists(orderId);
+        const pallets = await cuttingPalletsRepository.findPallets(orderId);
+
+        return pallets.map(toCuttingPalletResponse);
+    }
+
+    async createPallet(
+        orderId: number,
+        input: CreateCuttingPalletRequest,
+        user: AppUser,
+        sourceClientId?: string,
+    ): Promise<CuttingPalletResponse> {
+        const order = await this.ensureOrderExists(orderId);
+        this.ensureOrderMutable(order);
+
+        if (await cuttingPalletsRepository.findPalletByName(orderId, input.name)) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Paleta cięcia o takiej nazwie już istnieje.');
+        }
+
+        const pallet = await cuttingPalletsRepository.createPallet(order, input);
+        broadcastCuttingPalletChanged('orders_cutting_pallet_created', orderId, pallet.id, toSocketActor(user), sourceClientId);
+
+        return toCuttingPalletResponse(pallet);
+    }
+
+    async deletePallet(
+        orderId: number,
+        cuttingPalletId: number,
+        user: AppUser,
+        sourceClientId?: string,
+    ): Promise<void> {
+        const order = await this.ensureOrderExists(orderId);
+        this.ensureOrderMutable(order);
+        const pallet = await this.ensurePalletExists(orderId, cuttingPalletId);
+
+        if (pallet.items.length > 0) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Nie można usunąć palety cięcia z przypisanymi pozycjami.');
+        }
+
+        await cuttingPalletsRepository.deletePallet(cuttingPalletId);
+        broadcastCuttingPalletChanged('orders_cutting_pallet_deleted', orderId, cuttingPalletId, toSocketActor(user), sourceClientId);
+    }
+
+    async assignItem(
+        orderId: number,
+        itemId: number,
+        input: AssignCuttingPalletItemRequest,
+        user: AppUser,
+        sourceClientId?: string,
+    ): Promise<void> {
+        const order = await this.ensureOrderExists(orderId);
+        this.ensureOrderMutable(order);
+        const item = await cuttingPalletsRepository.findOrderItem(orderId, itemId);
+
+        if (!item) {
+            throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Pozycja zamówienia nie istnieje.');
+        }
+        this.ensureItemVersion(item.updatedAt, input.expectedUpdatedAt);
+
+        if (input.cuttingPalletId) {
+            await this.ensurePalletExists(orderId, input.cuttingPalletId);
+        }
+
+        const existingAssignment = await cuttingPalletsRepository.findItemAssignment(orderId, itemId);
+        const appliedStatus = input.cuttingPalletId && !existingAssignment
+            ? await this.ensureCuttingStatus(order.departmentId, order.department.slug)
+            : null;
+        const result = await cuttingPalletsRepository.assignItem({
+            orderId,
+            itemId,
+            departmentId: order.departmentId,
+            cuttingPalletId: input.cuttingPalletId,
+            previousStatus: item.workflowStatus?.code ?? null,
+            appliedStatus: appliedStatus?.code ?? null,
+            appliedStatusId: appliedStatus?.id ?? null,
+        });
+
+        if (result.statusChanged) {
+            broadcastOrderItemUpdated(orderId, itemId, toSocketActor(user), { sourceClientId });
+        }
+        result.affectedPalletIds.forEach((palletId) => {
+            broadcastCuttingPalletChanged('orders_cutting_pallet_items_updated', orderId, palletId, toSocketActor(user), sourceClientId);
+        });
+    }
+
+    private async ensureOrderExists(orderId: number): Promise<CuttingPalletOrderContext> {
+        const order = await cuttingPalletsRepository.findOrderContext(orderId);
+        if (!order) throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Zamówienie nie istnieje.');
+
+        return order;
+    }
+
+    private async ensurePalletExists(orderId: number, cuttingPalletId: number): Promise<CuttingPalletWithDetails> {
+        const pallet = await cuttingPalletsRepository.findPallet(orderId, cuttingPalletId);
+        if (pallet) return pallet;
+
+        throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Paleta cięcia nie istnieje.');
+    }
+
+    private async ensureCuttingStatus(departmentId: number, departmentSlug: string) {
+        const statusCode = cuttingPalletStatusByDepartment[departmentSlug] ?? 'CUT';
+        const status = await cuttingPalletsRepository.findCuttingStatus(statusCode, departmentId);
+        if (status) return status;
+
+        throw new AppError(ErrorNames.CONFLICT, 409, 'Brakuje statusu docelowego dla palety cięcia.');
+    }
+
+    private ensureOrderMutable(order: CuttingPalletOrderContext): void {
+        if (order.isArchived) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Nie można zmieniać archiwalnego zamówienia.');
+        }
+        if (order.workflowStatus?.code === orderStatusCodes.sentToWarehouse) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Nie można zmieniać zamówienia wysłanego na magazyn.');
+        }
+    }
+
+    private ensureItemVersion(updatedAt: Date, expectedUpdatedAt?: string): void {
+        if (!expectedUpdatedAt || updatedAt.getTime() <= new Date(expectedUpdatedAt).getTime()) return;
+
+        throw new AppError(
+            ErrorNames.CONFLICT,
+            409,
+            'Pozycja zamówienia została zmieniona przez innego użytkownika.',
+            true,
+            { updatedAt: updatedAt.toISOString() },
+        );
+    }
+}

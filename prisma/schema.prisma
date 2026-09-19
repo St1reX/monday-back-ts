@@ -1008,13 +1008,16 @@ model CuttingPallet {
 
   @@index([orderId])
   @@index([departmentId])
+  @@unique([orderId, name])
   @@map("cutting_pallets_rel")
 }
 
 model CuttingPalletItem {
   id              Int           @id @default(autoincrement())
   cuttingPalletId Int           @map("cutting_pallet_id")
-  orderItemId     Int?          @map("order_item_id")
+  orderItemId     Int?          @unique @map("order_item_id")
+  previousStatus  String?       @map("previous_status")
+  appliedStatus   String?       @map("applied_status")
   sortOrder       Int?          @map("sort_order")
   createdAt       DateTime      @default(now()) @map("created_at")
   updatedAt       DateTime      @default(now()) @updatedAt @map("updated_at")

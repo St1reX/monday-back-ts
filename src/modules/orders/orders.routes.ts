@@ -4,6 +4,7 @@ import { requireModule } from '../../middleware/auth/access.middleware.js';
 import { accessLevels } from '../../shared/constants/accessLevels.js';
 import { modules } from '../../shared/constants/modules.js';
 import { OrderPalletsController } from '../pallets/controllers/orderPallets.controller.js';
+import { CuttingPalletsController } from './controllers/cuttingPallets.controller.js';
 import { OrderItemsController } from './controllers/orderItems.controller.js';
 import { OrdersController } from './controllers/orders.controller.js';
 
@@ -20,6 +21,7 @@ const ordersRouter = Router();
 const ordersController = new OrdersController();
 const orderItemsController = new OrderItemsController();
 const orderPalletsController = new OrderPalletsController();
+const cuttingPalletsController = new CuttingPalletsController();
 
 ordersRouter.get('/statuses', canReadOrders, ordersController.getStatuses);
 ordersRouter.get('/item-statuses', canReadOrders, orderItemsController.getStatuses);
@@ -31,8 +33,12 @@ ordersRouter.get('/:orderId/items', canReadOrders, orderItemsController.getItems
 ordersRouter.patch('/:orderId/items/:itemId/status', canWriteOrders, orderItemsController.patchItemStatus);
 ordersRouter.patch('/:orderId/items/:itemId/laser-status', canWriteOrders, orderItemsController.patchItemLaserStatus);
 ordersRouter.put('/:orderId/items/:itemId/pallet', canWriteOrders, orderPalletsController.assignItemPallet);
+ordersRouter.put('/:orderId/items/:itemId/cutting-pallet', canWriteOrders, cuttingPalletsController.assignItem);
 ordersRouter.patch('/:orderId/items/:itemId', canWriteOrders, orderItemsController.patchItem);
 ordersRouter.get('/:orderId/pallets', canReadOrders, orderPalletsController.getPallets);
+ordersRouter.get('/:orderId/cutting-pallets', canReadOrders, cuttingPalletsController.getPallets);
+ordersRouter.post('/:orderId/cutting-pallets', canWriteOrders, cuttingPalletsController.createPallet);
+ordersRouter.delete('/:orderId/cutting-pallets/:cuttingPalletId', canManageOrders, cuttingPalletsController.deletePallet);
 ordersRouter.get('/:orderId/pallets/importable', canReadOrders, orderPalletsController.getImportablePallets);
 ordersRouter.post('/:orderId/pallets/import', canWriteOrders, orderPalletsController.importPallet);
 ordersRouter.post('/:orderId/pallets', canWriteOrders, orderPalletsController.addPallet);
