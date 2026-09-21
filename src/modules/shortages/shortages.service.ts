@@ -23,7 +23,6 @@ import {
 import type {
     CreateShortageRequest,
     GetShortagesQuery,
-    MoveShortageDepartmentRequest,
     PatchShortageRequest,
     PatchShortageStatusRequest,
 } from './types/requests/shortages.request.types.js';
@@ -36,12 +35,6 @@ export class ShortagesService {
         const shortages = await shortagesRepository.findShortages(query);
 
         return shortages.map(toShortageResponse);
-    }
-
-    async getShortage(id: number): Promise<ShortageResponse> {
-        const shortage = await this.ensureShortageExists(id);
-
-        return toShortageResponse(shortage);
     }
 
     async getStatuses(): Promise<StatusResponse[]> {
@@ -225,39 +218,6 @@ export class ShortagesService {
         return this.patchShortage(id, input, user, sourceClientId);
     }
 
-    async moveShortageDepartment(
-        id: number,
-        input: MoveShortageDepartmentRequest,
-        user: AppUser | undefined,
-        sourceClientId?: string,
-    ): Promise<ShortageResponse> {
-        const shortage = await this.ensureShortageExists(id);
-
-        if (shortage.productId) {
-            throw new AppError(
-                ErrorNames.BAD_REQUEST,
-                400,
-                'Dział braku z produktem katalogowym wynika z produktu. Najpierw odłącz produkt.',
-            );
-        }
-        const department = await this.ensureDepartmentExists(input);
-
-        if (shortage.departmentId === department.id) {
-            throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Brak jest już w wybranym dziale.');
-        }
-
-        const updatedShortage = await shortagesRepository.moveShortageDepartment(id, department.id);
-
-        broadcastShortageUpdated(
-            updatedShortage.department.slug,
-            updatedShortage.id,
-            toSocketActor(user),
-            { sourceClientId },
-        );
-
-        return toShortageResponse(updatedShortage);
-    }
-
     /**
      * Archiwizuje brak i zwalnia powiązaną pozycję magazynową jako gotową produkcyjnie.
      *
@@ -354,7 +314,7 @@ export class ShortagesService {
     }
 
     private async ensureDepartmentExists(
-        input: Pick<CreateShortageRequest | MoveShortageDepartmentRequest, 'departmentId' | 'departmentSlug'>,
+        input: Pick<CreateShortageRequest, 'departmentId' | 'departmentSlug'>,
     ) {
         if (!input.departmentId && !input.departmentSlug) {
             throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Podaj dział braku.');

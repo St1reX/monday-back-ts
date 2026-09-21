@@ -7,7 +7,6 @@ import type { StatusResponse } from '../statuses/types/responses/statuses.respon
 import {
     createShortageSchema,
     getShortagesQuerySchema,
-    moveShortageDepartmentSchema,
     patchShortageSchema,
     patchShortageStatusSchema,
     shortageIdSchema,
@@ -28,21 +27,6 @@ export class ShortagesController {
             const shortages = await shortagesService.getShortages(query);
 
             res.json(shortages);
-        } catch (error) {
-            next(error);
-        }
-    }
-
-    async getShortage(
-        req: Request,
-        res: Response<ShortageResponse>,
-        next: NextFunction,
-    ): Promise<void> {
-        try {
-            const params = shortageIdSchema.parse(req.params);
-            const shortage = await shortagesService.getShortage(params.id);
-
-            res.json(shortage);
         } catch (error) {
             next(error);
         }
@@ -111,27 +95,6 @@ export class ShortagesController {
             const params = shortageIdSchema.parse(req.params);
             const input = patchShortageStatusSchema.parse(req.body);
             const shortage = await shortagesService.patchShortageStatus(
-                params.id,
-                input,
-                req.session.user,
-                req.header('x-client-id'),
-            );
-
-            res.json(shortage);
-        } catch (error) {
-            next(error);
-        }
-    }
-
-    async moveShortageDepartment(
-        req: Request,
-        res: Response<ShortageResponse>,
-        next: NextFunction,
-    ): Promise<void> {
-        try {
-            const params = shortageIdSchema.parse(req.params);
-            const input = moveShortageDepartmentSchema.parse(req.body);
-            const shortage = await shortagesService.moveShortageDepartment(
                 params.id,
                 input,
                 req.session.user,

@@ -145,17 +145,6 @@ paths:
     /shortages/{id}:
         parameters:
             - $ref: '#/components/parameters/PositiveId'
-        get:
-            tags: [Shortages]
-            summary: Get a shortage
-            security: [{ sessionCookie: [] }, { apiKey: [] }]
-            responses:
-                '200':
-                    description: Shortage
-                    content:
-                        application/json:
-                            schema: { $ref: '#/components/schemas/Shortage' }
-                '404': { $ref: '#/components/responses/NotFound' }
         patch:
             tags: [Shortages]
             summary: Update a shortage
@@ -196,30 +185,6 @@ paths:
                         application/json:
                             schema: { $ref: '#/components/schemas/Shortage' }
                 '422': { $ref: '#/components/responses/ValidationError' }
-    /shortages/{id}/department:
-        patch:
-            tags: [Shortages]
-            summary: Move a shortage to another department
-            security: [{ sessionCookie: [] }, { apiKey: [] }]
-            parameters: [{ $ref: '#/components/parameters/PositiveId' }]
-            requestBody:
-                required: true
-                content:
-                    application/json:
-                        schema:
-                            type: object
-                            properties:
-                                departmentId: { type: integer, minimum: 1 }
-                                departmentSlug: { type: string, minLength: 1 }
-                            anyOf:
-                                - required: [departmentId]
-                                - required: [departmentSlug]
-            responses:
-                '200':
-                    description: Updated shortage
-                    content:
-                        application/json:
-                            schema: { $ref: '#/components/schemas/Shortage' }
     /shortages/{id}/archive:
         post:
             tags: [Shortages]
@@ -279,23 +244,6 @@ paths:
                 - { name: isArchived, in: query, schema: { type: boolean, default: false } }
             responses:
                 '200': { $ref: '#/components/responses/OrderList' }
-        post:
-            tags: [Orders]
-            summary: Create a department order
-            description: Requires `orders:write` access.
-            security: [{ sessionCookie: [] }]
-            requestBody:
-                {
-                    required: true,
-                    content:
-                        {
-                            application/json:
-                                { schema: { $ref: '#/components/schemas/OrderRequest' } },
-                        },
-                }
-            responses:
-                '201': { $ref: '#/components/responses/Order' }
-                '422': { $ref: '#/components/responses/ValidationError' }
     /orders/statuses:
         get:
             tags: [Orders]
@@ -315,12 +263,6 @@ paths:
             summary: List laser item statuses
             security: [{ sessionCookie: [] }]
             responses: { '200': { $ref: '#/components/responses/StatusList' } }
-    /orders/contractors:
-        get:
-            tags: [Orders]
-            summary: List contractors available for orders
-            security: [{ sessionCookie: [] }]
-            responses: { '200': { $ref: '#/components/responses/ResourceList' } }
     /orders/items/batch:
         get:
             tags: [Orders]
@@ -339,26 +281,6 @@ paths:
             summary: Get a department order
             security: [{ sessionCookie: [] }]
             responses: { '200': { $ref: '#/components/responses/Order' } }
-        patch:
-            tags: [Orders]
-            summary: Update a department order
-            security: [{ sessionCookie: [] }]
-            requestBody:
-                {
-                    required: true,
-                    content:
-                        {
-                            application/json:
-                                { schema: { $ref: '#/components/schemas/OrderPatchRequest' } },
-                        },
-                }
-            responses: { '200': { $ref: '#/components/responses/Order' } }
-        delete:
-            tags: [Orders]
-            summary: Delete a department order
-            description: Requires `orders:manage` access.
-            security: [{ sessionCookie: [] }]
-            responses: { '200': { $ref: '#/components/responses/Message' } }
     /orders/{id}/menu:
         patch:
             tags: [Orders]
@@ -575,10 +497,27 @@ paths:
             responses: { '200': { $ref: '#/components/responses/Message' } }
     /products/{id}/assignment:
         parameters: [{ $ref: '#/components/parameters/PositiveId' }]
-        get:
+        put:
             tags: [Products]
-            summary: Get product assignee
+            summary: Assign or unassign a product user
             security: [{ sessionCookie: [] }]
+            requestBody:
+                {
+                    required: true,
+                    content:
+                        {
+                            application/json:
+                                {
+                                    schema:
+                                        {
+                                            type: object,
+                                            required: [assignedToId],
+                                            properties:
+                                                { assignedToId: { type: [integer, 'null'] } },
+                                        },
+                                },
+                        },
+                }
             responses: { '200': { $ref: '#/components/responses/Resource' } }
     /products/{id}/images:
         parameters: [{ $ref: '#/components/parameters/PositiveId' }]
@@ -762,26 +701,6 @@ paths:
             summary: Delete an order pallet
             security: [{ sessionCookie: [] }]
             responses: { '200': { $ref: '#/components/responses/Message' } }
-    /orders/{orderId}/pallets/{palletId}/status:
-        patch:
-            tags: [Pallets]
-            summary: Change a pallet status
-            security: [{ sessionCookie: [] }]
-            parameters:
-                [
-                    { $ref: '#/components/parameters/OrderId' },
-                    { $ref: '#/components/parameters/PalletId' },
-                ]
-            requestBody:
-                {
-                    required: true,
-                    content:
-                        {
-                            application/json:
-                                { schema: { $ref: '#/components/schemas/StatusPatchRequest' } },
-                        },
-                }
-            responses: { '200': { $ref: '#/components/responses/Pallet' } }
     /orders/{orderId}/pallets/{palletId}/ready:
         post:
             tags: [Pallets]
@@ -1443,28 +1362,6 @@ paths:
             summary: Delete a package
             security: [{ sessionCookie: [] }]
             responses: { '200': { $ref: '#/components/responses/Message' } }
-        put:
-            tags: [Products]
-            summary: Assign or unassign a product user
-            security: [{ sessionCookie: [] }]
-            requestBody:
-                {
-                    required: true,
-                    content:
-                        {
-                            application/json:
-                                {
-                                    schema:
-                                        {
-                                            type: object,
-                                            required: [assignedToId],
-                                            properties:
-                                                { assignedToId: { type: [integer, 'null'] } },
-                                        },
-                                },
-                        },
-                }
-            responses: { '200': { $ref: '#/components/responses/Resource' } }
     /warehouse/orders/{id}/packages/{packageId}/items:
         post:
             tags: [Warehouse, Packages]
@@ -1784,32 +1681,6 @@ components:
                         },
                 }
     schemas:
-        OrderRequest:
-            type: object
-            required: [departmentId, status]
-            properties:
-                departmentId: { type: integer, minimum: 1 }
-                contractorId: { type: [integer, 'null'] }
-                status: { type: string, minLength: 1 }
-                type: { type: string }
-                name: { type: [string, 'null'] }
-                company: { type: [string, 'null'] }
-                dateFrom: { type: [string, 'null'], format: date-time }
-                dateTo: { type: [string, 'null'], format: date-time }
-                notes: { type: [string, 'null'] }
-        OrderPatchRequest:
-            type: object
-            description: Send at least one property.
-            properties:
-                departmentId: { type: integer, minimum: 1 }
-                contractorId: { type: [integer, 'null'] }
-                status: { type: string, minLength: 1 }
-                type: { type: string }
-                name: { type: [string, 'null'] }
-                company: { type: [string, 'null'] }
-                dateFrom: { type: [string, 'null'], format: date-time }
-                dateTo: { type: [string, 'null'], format: date-time }
-                notes: { type: [string, 'null'] }
         OrderMenuPatchRequest:
             type: object
             properties:

@@ -16,7 +16,6 @@ import {
 import type {
     CreateShortageRequest,
     GetShortagesQuery,
-    MoveShortageDepartmentRequest,
     PatchShortageRequest,
 } from '../types/requests/shortages.request.types.js';
 
@@ -121,7 +120,7 @@ export class ShortagesRepository {
 
     async findDepartment(
         input: Pick<
-            CreateShortageRequest | MoveShortageDepartmentRequest,
+            CreateShortageRequest,
             'departmentId' | 'departmentSlug'
         >,
     ): Promise<Department | null> {
@@ -269,17 +268,6 @@ export class ShortagesRepository {
                 cutAt: input.cutAt,
                 finishedAt: input.finishedAt,
             },
-            include: shortageInclude,
-        });
-    }
-
-    async moveShortageDepartment(
-        id: number,
-        departmentId: number,
-    ): Promise<ShortageWithDetails> {
-        return prisma.brakiShortage.update({
-            where: { id },
-            data: { departmentId },
             include: shortageInclude,
         });
     }

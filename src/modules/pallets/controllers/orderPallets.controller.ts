@@ -8,7 +8,6 @@ import {
     orderPalletIdSchema,
     orderPalletsOrderIdSchema,
     patchPalletSchema,
-    patchPalletStatusSchema,
 } from '../schemas/pallets.schema.js';
 import { OrderPalletsService } from '../services/orderPallets.service.js';
 import type { DeletePalletResponse, PalletResponse } from '../types/responses/pallets.response.types.js';
@@ -60,24 +59,6 @@ export class OrderPalletsController {
             const params = orderPalletIdSchema.parse(req.params);
             const input = patchPalletSchema.parse(req.body);
             const pallet = await orderPalletsService.patchPallet(
-                params.orderId,
-                params.palletId,
-                input,
-                req.session.user!,
-                req.header('x-client-id'),
-            );
-
-            res.json(pallet);
-        } catch (error) {
-            next(error);
-        }
-    }
-
-    async patchPalletStatus(req: Request, res: Response<PalletResponse>, next: NextFunction): Promise<void> {
-        try {
-            const params = orderPalletIdSchema.parse(req.params);
-            const input = patchPalletStatusSchema.parse(req.body);
-            const pallet = await orderPalletsService.patchPalletStatus(
                 params.orderId,
                 params.palletId,
                 input,

@@ -23,21 +23,6 @@ export class ProductAssignmentsController {
         }
     }
 
-    async getSkuAssignment(
-        req: Request,
-        res: Response<ProductAssignmentResponse>,
-        next: NextFunction,
-    ): Promise<void> {
-        try {
-            const params = productIdSchema.parse(req.params);
-            const assignment = await productAssignmentsService.getSkuAssignment(params.id);
-
-            res.json(assignment);
-        } catch (error) {
-            next(error);
-        }
-    }
-
     async setSkuAssignment(
         req: Request,
         res: Response<ProductAssignmentResponse>,

@@ -21,26 +21,17 @@ import {
     warehouseOrderUsesPallets,
 } from '../../warehouse/constants/warehouse.const.js';
 import {
-    toOrderContractorResponse,
     toOrderResponse,
     toReadyForWarehouseErrorMessage,
 } from '../mappers/order.mapper.js';
 import { OrdersRepository } from '../repository/orders.repository.js';
 import {
     broadcastOrderArchived,
-    broadcastOrderCreated,
     broadcastOrderMetadataUpdated,
     broadcastOrderReadyForWarehouse,
-    broadcastOrderUpdated,
 } from '../sockets/orderSockets.js';
+import type { GetOrdersQuery, PatchOrderMenuRequest } from '../types/requests/orders.request.types.js';
 import type {
-    CreateOrderRequest,
-    GetOrdersQuery,
-    PatchOrderMenuRequest,
-    PatchOrderRequest,
-} from '../types/requests/orders.request.types.js';
-import type {
-    OrderContractorResponse,
     OrderResponse,
     ReadyForWarehouseErrorDetails,
 } from '../types/responses/orders.response.types.js';
@@ -121,49 +112,6 @@ export class OrdersService {
         return statuses.map(toStatusResponse);
     }
 
-    async getContractors(): Promise<OrderContractorResponse[]> {
-        const contractors = await ordersRepository.findContractors();
-
-        return contractors.map(toOrderContractorResponse);
-    }
-
-    async createOrder(input: CreateOrderRequest, user: AppUser): Promise<OrderResponse> {
-        await this.ensureDepartmentExists(input.departmentId);
-        if (input.contractorId) {
-            await this.ensureContractorExists(input.contractorId);
-        }
-
-        const status = await this.ensureStatusExists(input.status);
-        const order = await ordersRepository.createOrder(input, status.id);
-
-        broadcastOrderCreated(order.id, toSocketActor(user));
-
-        return toOrderResponse(order);
-    }
-
-    async patchOrder(id: number, input: PatchOrderRequest, user: AppUser): Promise<OrderResponse> {
-        const currentOrder = await this.ensureOrderExists(id);
-        this.ensureOrderMutable(currentOrder);
-
-        if (input.departmentId) {
-            await this.ensureDepartmentExists(input.departmentId);
-        }
-
-        if (input.contractorId) {
-            await this.ensureContractorExists(input.contractorId);
-        }
-
-        const status = input.status ? await this.ensureStatusExists(input.status) : null;
-        const order = await ordersRepository.updateOrder(id, {
-            ...input,
-            statusId: status?.id,
-        });
-
-        broadcastOrderUpdated(order.id, toSocketActor(user));
-
-        return toOrderResponse(order);
-    }
-
     async patchOrderFromMenu(
         id: number,
         input: PatchOrderMenuRequest,
@@ -179,24 +127,11 @@ export class OrdersService {
         });
         assertModuleAccess(user, { module: modules.orders, level: accessLevels.write });
 
-        const order = await ordersRepository.updateOrder(id, {
-            dateTo: input.dateTo,
-            notes: input.notes,
-        });
+        const order = await ordersRepository.updateOrderMetadata(id, input);
 
         broadcastOrderMetadataUpdated(order.department.slug, order.id, toSocketActor(user), sourceClientId);
 
         return toOrderResponse(order);
-    }
-
-    async deleteOrder(id: number, user: AppUser): Promise<void> {
-        const currentOrder = await this.ensureOrderExists(id);
-        this.ensureOrderMutable(currentOrder);
-
-        const archivedStatus = await ordersRepository.findStatusByCode(orderStatusCodes.archived);
-        const order = await ordersRepository.archiveOrder(id, archivedStatus?.id || null);
-
-        broadcastOrderArchived(order.id, toSocketActor(user));
     }
 
     async deleteOrderPermanently(id: number, user: AppUser): Promise<void> {
@@ -268,28 +203,6 @@ export class OrdersService {
             ErrorNames.RESOURCE_NOT_FOUND,
             404,
             'Zamówienie nie istnieje.',
-        );
-    }
-
-    private async ensureDepartmentExists(id: number): Promise<void> {
-        const exists = await ordersRepository.departmentExists(id);
-        if (exists) return;
-
-        throw new AppError(
-            ErrorNames.BAD_REQUEST,
-            400,
-            'Dział nie istnieje.',
-        );
-    }
-
-    private async ensureContractorExists(id: number): Promise<void> {
-        const exists = await ordersRepository.contractorExists(id);
-        if (exists) return;
-
-        throw new AppError(
-            ErrorNames.BAD_REQUEST,
-            400,
-            'Kontrahent nie istnieje.',
         );
     }
 

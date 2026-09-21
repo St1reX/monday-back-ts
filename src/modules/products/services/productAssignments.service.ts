@@ -17,12 +17,6 @@ export class ProductAssignmentsService {
         return productsRepository.findAssignees();
     }
 
-    async getSkuAssignment(productId: number): Promise<ProductAssignmentResponse> {
-        const product = await this.ensureProductExists(productId);
-
-        return toProductAssignmentResponse(product);
-    }
-
     async setSkuAssignment(
         productId: number,
         input: SetProductAssignmentRequest,

@@ -28,7 +28,6 @@ import type {
     CreatePalletRequest,
     ImportOrderPalletRequest,
     PatchPalletRequest,
-    PatchPalletStatusRequest,
 } from '../types/requests/pallets.request.types.js';
 import type { PalletReadyErrorDetails, PalletResponse } from '../types/responses/pallets.response.types.js';
 
@@ -87,35 +86,6 @@ export class OrderPalletsService {
         }
 
         const updatedPallet = await palletsRepository.updatePallet(palletId, input);
-
-        broadcastOrderPalletUpdated(orderId, updatedPallet.id, toSocketActor(user), sourceClientId);
-        broadcastOrderPalletWarehouseChange(order.sourceWarehouseOrderId, 'department_order_pallet_updated', orderId, updatedPallet.id, toSocketActor(user), sourceClientId);
-
-        return toPalletResponse(updatedPallet);
-    }
-
-    async patchPalletStatus(
-        orderId: number,
-        palletId: number,
-        input: PatchPalletStatusRequest,
-        user: AppUser,
-        sourceClientId?: string,
-    ): Promise<PalletResponse> {
-        const order = await this.ensureOrderExists(orderId);
-        this.ensureOrderPalletManagementAllowed(order);
-        const pallet = await this.ensurePalletExists(order, palletId);
-        this.ensureOrderOwnsPallet(order, pallet);
-        const status = await this.ensureStatusExists(input.status);
-        const updatedPallet = await palletsRepository.updatePallet(pallet.id, {
-            statusId: status.id,
-            ready: status.code !== palletStatusCodes.inProgress,
-            readyForTransportAt: status.code === palletStatusCodes.waitingForDriverPickup ? new Date() : null,
-            pickedUpAt: status.code === palletStatusCodes.pickedUpByDriver ? new Date() : pallet.pickedUpAt,
-            pickedUpById: status.code === palletStatusCodes.pickedUpByDriver ? user.id : pallet.pickedUpById,
-            deliveredAt: status.code === palletStatusCodes.deliveredByDriver ? new Date() : pallet.deliveredAt,
-            deliveredById: status.code === palletStatusCodes.deliveredByDriver ? user.id : pallet.deliveredById,
-            finishedAt: status.code !== palletStatusCodes.inProgress ? new Date() : null,
-        });
 
         broadcastOrderPalletUpdated(orderId, updatedPallet.id, toSocketActor(user), sourceClientId);
         broadcastOrderPalletWarehouseChange(order.sourceWarehouseOrderId, 'department_order_pallet_updated', orderId, updatedPallet.id, toSocketActor(user), sourceClientId);

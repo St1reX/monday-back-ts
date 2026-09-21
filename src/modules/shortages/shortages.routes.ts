@@ -19,10 +19,8 @@ const shortagesController = new ShortagesController();
 
 shortagesRouter.get('/', canReadShortages, shortagesController.getShortages);
 shortagesRouter.get('/statuses', canReadShortages, shortagesController.getStatuses);
-shortagesRouter.get('/:id', canReadShortages, shortagesController.getShortage);
 shortagesRouter.post('/', canWriteShortages, shortagesController.createShortage);
 shortagesRouter.patch('/:id/status', canWriteShortages, shortagesController.patchShortageStatus);
-shortagesRouter.patch('/:id/department', canWriteShortages, shortagesController.moveShortageDepartment);
 shortagesRouter.post('/:id/archive', canWriteShortages, shortagesController.archiveShortage);
 shortagesRouter.post('/:id/image', canWriteShortages, shortageImageUpload.single('image'), shortagesController.uploadShortageImage);
 shortagesRouter.patch('/:id', canWriteShortages, shortagesController.patchShortage);

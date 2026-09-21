@@ -49,11 +49,3 @@ export const patchShortageStatusSchema = z.object({
     status: nonEmptyStringSchema,
     expectedUpdatedAt: z.string().datetime({ offset: true }).optional(),
 });
-
-export const moveShortageDepartmentSchema = z.object({
-    departmentId: positiveIntSchema.optional(),
-    departmentSlug: nonEmptyStringSchema.optional(),
-}).refine(
-    (input) => Boolean(input.departmentId || input.departmentSlug),
-    { message: 'Podaj dział docelowy.' },
-);

@@ -1,14 +1,10 @@
-import type { OrderContractor, Prisma, WorkflowStatus } from '@prisma/client';
+import type { Prisma, WorkflowStatus } from '@prisma/client';
 import { prisma } from '../../../config/prisma.js';
 import {
     orderStatusScope,
 } from '../constants/orders.const.js';
 import { warehouseItemStatusScope } from '../../warehouse/constants/warehouse.const.js';
-import type {
-    CreateOrderRequest,
-    GetOrdersQuery,
-    PatchOrderRequest,
-} from '../types/requests/orders.request.types.js';
+import type { GetOrdersQuery, PatchOrderMenuRequest } from '../types/requests/orders.request.types.js';
 
 const orderInclude = {
     department: {
@@ -108,10 +104,6 @@ export type OrderDxfArchive = Prisma.OrderGetPayload<{
     include: typeof orderDxfArchiveInclude;
 }>;
 
-type PatchOrderData = PatchOrderRequest & {
-    statusId?: number | null;
-};
-
 export class OrdersRepository {
     async findOrders(query: GetOrdersQuery): Promise<OrderWithDetails[]> {
         return prisma.order.findMany({
@@ -207,78 +199,12 @@ export class OrdersRepository {
         });
     }
 
-    async departmentExists(id: number): Promise<boolean> {
-        const department = await prisma.department.findFirst({
-            where: {
-                id,
-                active: 1,
-            },
-            select: { id: true },
-        });
-
-        return Boolean(department);
-    }
-
-    async contractorExists(id: number): Promise<boolean> {
-        const contractor = await prisma.orderContractor.findFirst({
-            where: {
-                id,
-                active: true,
-            },
-            select: { id: true },
-        });
-
-        return Boolean(contractor);
-    }
-
-    async findContractors(): Promise<OrderContractor[]> {
-        return prisma.orderContractor.findMany({
-            where: { active: true },
-            orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
-        });
-    }
-
-    async createOrder(input: CreateOrderRequest, statusId: number): Promise<OrderWithDetails> {
-        return prisma.order.create({
-            data: {
-                departmentId: input.departmentId,
-                contractorId: input.contractorId ?? null,
-                statusId,
-                type: input.type || undefined,
-                name: input.name ?? null,
-                company: input.company ?? null,
-                dateFrom: input.dateFrom ?? null,
-                dateTo: input.dateTo ?? null,
-                notes: input.notes ?? null,
-            },
-            include: orderInclude,
-        });
-    }
-
-    async updateOrder(id: number, input: PatchOrderData): Promise<OrderWithDetails> {
+    async updateOrderMetadata(id: number, input: PatchOrderMenuRequest): Promise<OrderWithDetails> {
         return prisma.order.update({
             where: { id },
             data: {
-                departmentId: input.departmentId,
-                contractorId: input.contractorId,
-                statusId: input.statusId,
-                type: input.type,
-                name: input.name,
-                company: input.company,
-                dateFrom: input.dateFrom,
                 dateTo: input.dateTo,
                 notes: input.notes,
-            },
-            include: orderInclude,
-        });
-    }
-
-    async archiveOrder(id: number, statusId: number | null): Promise<OrderWithDetails> {
-        return prisma.order.update({
-            where: { id },
-            data: {
-                isArchived: true,
-                statusId: statusId ?? undefined,
             },
             include: orderInclude,
         });

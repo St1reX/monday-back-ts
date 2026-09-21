@@ -43,7 +43,6 @@ productsRouter.post(
 productsRouter.patch('/:id', canWriteProducts, productsController.patchProduct);
 productsRouter.delete('/:id', canManageProducts, productsController.deleteProduct);
 
-productsRouter.get('/:id/assignment', canReadProducts, productAssignmentsController.getSkuAssignment);
 productsRouter.put('/:id/assignment', canWriteProducts, productAssignmentsController.setSkuAssignment);
 
 productsRouter.post(

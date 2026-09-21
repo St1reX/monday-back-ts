@@ -27,7 +27,6 @@ ordersRouter.get('/statuses', canReadOrders, ordersController.getStatuses);
 ordersRouter.get('/item-statuses', canReadOrders, orderItemsController.getStatuses);
 ordersRouter.get('/items/batch', canReadOrders, orderItemsController.getItemsBatch);
 ordersRouter.get('/laser-statuses', canReadOrders, orderItemsController.getLaserStatuses);
-ordersRouter.get('/contractors', canReadOrders, ordersController.getContractors);
 ordersRouter.post('/:id/ready-for-warehouse', canWriteOrders, ordersController.markReadyForWarehouse);
 ordersRouter.get('/:id/dxf/download', canReadOrders, ordersController.downloadOrderDxfArchive);
 ordersRouter.get('/:orderId/items', canReadOrders, orderItemsController.getItems);
@@ -43,17 +42,13 @@ ordersRouter.delete('/:orderId/cutting-pallets/:cuttingPalletId', canManageOrder
 ordersRouter.get('/:orderId/pallets/importable', canReadOrders, orderPalletsController.getImportablePallets);
 ordersRouter.post('/:orderId/pallets/import', canWriteOrders, orderPalletsController.importPallet);
 ordersRouter.post('/:orderId/pallets', canWriteOrders, orderPalletsController.addPallet);
-ordersRouter.patch('/:orderId/pallets/:palletId/status', canWriteOrders, orderPalletsController.patchPalletStatus);
 ordersRouter.post('/:orderId/pallets/:palletId/ready', canWriteOrders, orderPalletsController.markPalletReady);
 ordersRouter.put('/:orderId/pallets/:palletId/items', canWriteOrders, orderPalletsController.setPalletItems);
 ordersRouter.patch('/:orderId/pallets/:palletId', canWriteOrders, orderPalletsController.patchPallet);
 ordersRouter.delete('/:orderId/pallets/:palletId', canManageOrders, orderPalletsController.deletePallet);
 ordersRouter.get('/', canReadOrders, ordersController.getOrders);
 ordersRouter.get('/:id', canReadOrders, ordersController.getOrder);
-ordersRouter.post('/', canWriteOrders, ordersController.createOrder);
 ordersRouter.patch('/:id/menu', requireAuth, ordersController.patchOrderFromMenu);
-ordersRouter.patch('/:id', canWriteOrders, ordersController.patchOrder);
 ordersRouter.delete('/:id/permanent', requireAuth, ordersController.deleteOrderPermanently);
-ordersRouter.delete('/:id', canManageOrders, ordersController.deleteOrder);
 
 export default ordersRouter;
