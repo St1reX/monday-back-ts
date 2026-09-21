@@ -1,0 +1,70 @@
+# API documentation
+
+The OpenAPI contract lives in [`openapi.yaml`](./openapi.yaml). The backend serves
+the interactive Swagger UI at `/docs` and the same document as JSON at
+`/docs/openapi.json`. Open the YAML file in [Swagger Editor](https://editor.swagger.io/)
+when you want to edit or generate a client outside the application.
+
+## Current scope
+
+`openapi.yaml` is deliberately an incremental contract. It contains every
+implemented operation for the agreed modules, verified request validation and
+the core response shapes for:
+
+- authentication (`/auth`),
+- shortages (`/shortages`),
+- health checks (`/health`).
+- department orders and their items (`/orders`),
+- products and their files (`/products`),
+- warehouse orders, items and uploads (`/warehouse/orders`),
+- pallets and cutting pallets (nested under orders),
+- packages and shipping labels (nested under warehouse orders).
+
+Small nested action responses that repeat an internal resource are intentionally
+shown as a generic object for now. Their route, method, parameters and request
+payload are already contractual; the detailed response object can be expanded
+without changing the endpoint contract.
+
+The shortage module is ready for a mobile client: it supports session auth or
+an integration key, creating records with `source: "mobile app"`, filtering, status
+changes, moving between departments, archiving and image uploads.
+
+The API currently uses server sessions, not Bearer tokens. A mobile application
+must preserve and send the cookie returned by `/auth/login` (`credentials:
+'include'` for browser-like clients). The `x-api-key` mechanism is only enabled
+for the modules that explicitly permit it; it is not a replacement for session
+authentication everywhere.
+
+## Modules outside the agreed scope
+
+These routes are implemented. Add a module to `openapi.yaml` only after checking
+both its Zod request schema and controller response type.
+
+| Module | Base path |
+| --- | --- |
+| Announcements | `/announcements` |
+| Chat | `/chat` |
+| Contractors | `/contractors` |
+| Departments | `/departments` |
+| Lasers | `/lasers` |
+| Material inventory | `/material-inventory` |
+| Notifications | `/notifications` |
+| Permissions | `/permissions` |
+| Print jobs | `/print-jobs` |
+| Projects | `/projects` |
+| Schedule | `/schedule` |
+| Statistics | `/statistics` |
+| Statuses | `/statuses` |
+| Tickets | `/tickets` |
+| User settings | `/user-settings` |
+
+## Conventions confirmed by the backend
+
+- Identifiers in path parameters are positive integers unless a module's Zod
+  schema says otherwise.
+- Invalid request data returns `422` with `{ error: [{ path, message, code }] }`.
+- Application errors return `{ error: { message, name, details? } }`.
+- File uploads use `multipart/form-data`; the upload field name is declared in
+  the OpenAPI operation.
+- The server exposes no `/api/v1` prefix today. Do not invent one in a mobile
+  client; versioning needs a separate migration decision.

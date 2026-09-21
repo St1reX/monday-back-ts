@@ -1,0 +1,2178 @@
+openapi: 3.1.0
+info:
+    title: Monday API
+    version: 0.1.0
+    description: |
+        Kontrakt API dla aplikacji webowej i mobilnej.
+servers:
+    - url: http://localhost:3000
+      description: Local development
+tags:
+    - name: Authentication
+    - name: Shortages
+    - name: Health
+    - name: Orders
+    - name: Products
+    - name: Warehouse
+    - name: Packages
+    - name: Pallets
+paths:
+    /auth/login:
+        post:
+            tags: [Authentication]
+            summary: Log in and create a session
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/AuthCredentials'
+            responses:
+                '200':
+                    description: Session created. The session cookie is sent in Set-Cookie.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/AuthUser'
+                '401': { $ref: '#/components/responses/Unauthorized' }
+                '422': { $ref: '#/components/responses/ValidationError' }
+    /auth/logout:
+        post:
+            tags: [Authentication]
+            summary: Log out and invalidate the current session
+            security: [{ sessionCookie: [] }]
+            responses:
+                '200':
+                    description: Session invalidated
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/SuccessResponse'
+                '401': { $ref: '#/components/responses/Unauthorized' }
+    /auth/change-password:
+        post:
+            tags: [Authentication]
+            summary: Change password of the current user
+            security: [{ sessionCookie: [] }]
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/ChangePasswordRequest'
+            responses:
+                '200':
+                    description: Password changed
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/SuccessResponse'
+                '401': { $ref: '#/components/responses/Unauthorized' }
+                '422': { $ref: '#/components/responses/ValidationError' }
+    /auth/me:
+        get:
+            tags: [Authentication]
+            summary: Get the current user
+            security: [{ sessionCookie: [] }]
+            responses:
+                '200':
+                    description: Current user
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/AuthUser'
+                '401': { $ref: '#/components/responses/Unauthorized' }
+    /shortages:
+        get:
+            tags: [Shortages]
+            summary: List shortages
+            description: Requires `shortages:read` access or a valid `x-api-key` header.
+            security: [{ sessionCookie: [] }, { apiKey: [] }]
+            parameters:
+                - $ref: '#/components/parameters/DepartmentIdQuery'
+                - name: departmentSlug
+                  in: query
+                  schema: { type: string, minLength: 1 }
+                - name: status
+                  in: query
+                  schema: { type: string, minLength: 1 }
+                - name: isArchived
+                  in: query
+                  schema: { type: boolean, default: false }
+            responses:
+                '200':
+                    description: Shortages
+                    content:
+                        application/json:
+                            schema:
+                                type: array
+                                items: { $ref: '#/components/schemas/Shortage' }
+                '401': { $ref: '#/components/responses/Unauthorized' }
+        post:
+            tags: [Shortages]
+            summary: Create a shortage
+            description: |
+                Requires `shortages:write` access or a valid `x-api-key` header.
+                A mobile client should set `source` to `mobile app`.
+            security: [{ sessionCookie: [] }, { apiKey: [] }]
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema: { $ref: '#/components/schemas/CreateShortageRequest' }
+            responses:
+                '201':
+                    description: Shortage created
+                    content:
+                        application/json:
+                            schema: { $ref: '#/components/schemas/Shortage' }
+                '401': { $ref: '#/components/responses/Unauthorized' }
+                '422': { $ref: '#/components/responses/ValidationError' }
+    /shortages/statuses:
+        get:
+            tags: [Shortages]
+            summary: List available shortage statuses
+            security: [{ sessionCookie: [] }, { apiKey: [] }]
+            responses:
+                '200':
+                    description: Statuses
+                    content:
+                        application/json:
+                            schema:
+                                type: array
+                                items: { $ref: '#/components/schemas/Status' }
+                '401': { $ref: '#/components/responses/Unauthorized' }
+    /shortages/{id}:
+        parameters:
+            - $ref: '#/components/parameters/PositiveId'
+        get:
+            tags: [Shortages]
+            summary: Get a shortage
+            security: [{ sessionCookie: [] }, { apiKey: [] }]
+            responses:
+                '200':
+                    description: Shortage
+                    content:
+                        application/json:
+                            schema: { $ref: '#/components/schemas/Shortage' }
+                '404': { $ref: '#/components/responses/NotFound' }
+        patch:
+            tags: [Shortages]
+            summary: Update a shortage
+            security: [{ sessionCookie: [] }, { apiKey: [] }]
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema: { $ref: '#/components/schemas/PatchShortageRequest' }
+            responses:
+                '200':
+                    description: Updated shortage
+                    content:
+                        application/json:
+                            schema: { $ref: '#/components/schemas/Shortage' }
+                '404': { $ref: '#/components/responses/NotFound' }
+                '422': { $ref: '#/components/responses/ValidationError' }
+    /shortages/{id}/status:
+        patch:
+            tags: [Shortages]
+            summary: Change a shortage status
+            security: [{ sessionCookie: [] }, { apiKey: [] }]
+            parameters: [{ $ref: '#/components/parameters/PositiveId' }]
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required: [status]
+                            properties:
+                                status: { type: string, minLength: 1 }
+                                expectedUpdatedAt: { type: string, format: date-time }
+            responses:
+                '200':
+                    description: Updated shortage
+                    content:
+                        application/json:
+                            schema: { $ref: '#/components/schemas/Shortage' }
+                '422': { $ref: '#/components/responses/ValidationError' }
+    /shortages/{id}/department:
+        patch:
+            tags: [Shortages]
+            summary: Move a shortage to another department
+            security: [{ sessionCookie: [] }, { apiKey: [] }]
+            parameters: [{ $ref: '#/components/parameters/PositiveId' }]
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            properties:
+                                departmentId: { type: integer, minimum: 1 }
+                                departmentSlug: { type: string, minLength: 1 }
+                            anyOf:
+                                - required: [departmentId]
+                                - required: [departmentSlug]
+            responses:
+                '200':
+                    description: Updated shortage
+                    content:
+                        application/json:
+                            schema: { $ref: '#/components/schemas/Shortage' }
+    /shortages/{id}/archive:
+        post:
+            tags: [Shortages]
+            summary: Archive a shortage
+            security: [{ sessionCookie: [] }, { apiKey: [] }]
+            parameters: [{ $ref: '#/components/parameters/PositiveId' }]
+            responses:
+                '200':
+                    description: Archived shortage
+                    content:
+                        application/json:
+                            schema: { $ref: '#/components/schemas/Shortage' }
+    /shortages/{id}/image:
+        post:
+            tags: [Shortages]
+            summary: Upload or replace a shortage image
+            security: [{ sessionCookie: [] }, { apiKey: [] }]
+            parameters: [{ $ref: '#/components/parameters/PositiveId' }]
+            requestBody:
+                required: true
+                content:
+                    multipart/form-data:
+                        schema:
+                            type: object
+                            required: [image]
+                            properties:
+                                image: { type: string, format: binary }
+            responses:
+                '200':
+                    description: Shortage with its new image path
+                    content:
+                        application/json:
+                            schema: { $ref: '#/components/schemas/Shortage' }
+    /health/live:
+        get:
+            tags: [Health]
+            summary: Liveness probe
+            responses:
+                '200': { description: API process is running }
+    /health/ready:
+        get:
+            tags: [Health]
+            summary: Readiness probe
+            responses:
+                '200': { description: API is ready to handle requests }
+    /orders:
+        get:
+            tags: [Orders]
+            summary: List department orders
+            description: Requires `orders:read` access.
+            security: [{ sessionCookie: [] }]
+            parameters:
+                - $ref: '#/components/parameters/DepartmentIdQuery'
+                - { name: contractorId, in: query, schema: { type: integer, minimum: 1 } }
+                - { name: status, in: query, schema: { type: string } }
+                - { name: type, in: query, schema: { type: string } }
+                - { name: isArchived, in: query, schema: { type: boolean, default: false } }
+            responses:
+                '200': { $ref: '#/components/responses/OrderList' }
+        post:
+            tags: [Orders]
+            summary: Create a department order
+            description: Requires `orders:write` access.
+            security: [{ sessionCookie: [] }]
+            requestBody:
+                {
+                    required: true,
+                    content:
+                        {
+                            application/json:
+                                { schema: { $ref: '#/components/schemas/OrderRequest' } },
+                        },
+                }
+            responses:
+                '201': { $ref: '#/components/responses/Order' }
+                '422': { $ref: '#/components/responses/ValidationError' }
+    /orders/statuses:
+        get:
+            tags: [Orders]
+            summary: List order statuses
+            security: [{ sessionCookie: [] }]
+            responses: { '200': { $ref: '#/components/responses/StatusList' } }
+    /orders/item-statuses:
+        get:
+            tags: [Orders]
+            summary: List order item statuses
+            security: [{ sessionCookie: [] }]
+            parameters: [{ name: departmentId, in: query, schema: { type: integer, minimum: 1 } }]
+            responses: { '200': { $ref: '#/components/responses/StatusList' } }
+    /orders/laser-statuses:
+        get:
+            tags: [Orders]
+            summary: List laser item statuses
+            security: [{ sessionCookie: [] }]
+            responses: { '200': { $ref: '#/components/responses/StatusList' } }
+    /orders/contractors:
+        get:
+            tags: [Orders]
+            summary: List contractors available for orders
+            security: [{ sessionCookie: [] }]
+            responses: { '200': { $ref: '#/components/responses/ResourceList' } }
+    /orders/items/batch:
+        get:
+            tags: [Orders]
+            summary: Get items for multiple orders
+            security: [{ sessionCookie: [] }]
+            parameters:
+                - name: orderIds
+                  in: query
+                  description: Comma-separated positive order IDs.
+                  schema: { type: string, example: '12,15,18' }
+            responses: { '200': { $ref: '#/components/responses/Resource' } }
+    /orders/{id}:
+        parameters: [{ $ref: '#/components/parameters/PositiveId' }]
+        get:
+            tags: [Orders]
+            summary: Get a department order
+            security: [{ sessionCookie: [] }]
+            responses: { '200': { $ref: '#/components/responses/Order' } }
+        patch:
+            tags: [Orders]
+            summary: Update a department order
+            security: [{ sessionCookie: [] }]
+            requestBody:
+                {
+                    required: true,
+                    content:
+                        {
+                            application/json:
+                                { schema: { $ref: '#/components/schemas/OrderPatchRequest' } },
+                        },
+                }
+            responses: { '200': { $ref: '#/components/responses/Order' } }
+        delete:
+            tags: [Orders]
+            summary: Delete a department order
+            description: Requires `orders:manage` access.
+            security: [{ sessionCookie: [] }]
+            responses: { '200': { $ref: '#/components/responses/Message' } }
+    /orders/{id}/menu:
+        patch:
+            tags: [Orders]
+            summary: Update date and notes from the order menu
+            security: [{ sessionCookie: [] }]
+            parameters: [{ $ref: '#/components/parameters/PositiveId' }]
+            requestBody:
+                {
+                    required: true,
+                    content:
+                        {
+                            application/json:
+                                { schema: { $ref: '#/components/schemas/OrderMenuPatchRequest' } },
+                        },
+                }
+            responses: { '200': { $ref: '#/components/responses/Order' } }
+    /orders/{id}/permanent:
+        delete:
+            tags: [Orders]
+            summary: Permanently delete a department order
+            security: [{ sessionCookie: [] }]
+            parameters: [{ $ref: '#/components/parameters/PositiveId' }]
+            responses: { '200': { $ref: '#/components/responses/Message' } }
+    /orders/{id}/ready-for-warehouse:
+        post:
+            tags: [Orders]
+            summary: Mark order ready for warehouse
+            security: [{ sessionCookie: [] }]
+            parameters: [{ $ref: '#/components/parameters/PositiveId' }]
+            responses: { '200': { $ref: '#/components/responses/Order' } }
+    /orders/{id}/dxf/download:
+        get:
+            tags: [Orders]
+            summary: Download all order DXF files as ZIP
+            security: [{ sessionCookie: [] }]
+            parameters: [{ $ref: '#/components/parameters/PositiveId' }]
+            responses:
+                '200':
+                    {
+                        description: ZIP archive,
+                        content: { application/zip: { schema: { type: string, format: binary } } },
+                    }
+                '204': { description: The order has no DXF files. }
+    /orders/{orderId}/items:
+        parameters: [{ $ref: '#/components/parameters/OrderId' }]
+        get:
+            tags: [Orders]
+            summary: List order items
+            security: [{ sessionCookie: [] }]
+            responses: { '200': { $ref: '#/components/responses/ResourceList' } }
+    /orders/{orderId}/items/{itemId}:
+        parameters:
+            [
+                { $ref: '#/components/parameters/OrderId' },
+                { $ref: '#/components/parameters/ItemId' },
+            ]
+        patch:
+            tags: [Orders]
+            summary: Update an order item
+            security: [{ sessionCookie: [] }]
+            requestBody:
+                {
+                    required: true,
+                    content:
+                        {
+                            application/json:
+                                { schema: { $ref: '#/components/schemas/OrderItemPatchRequest' } },
+                        },
+                }
+            responses: { '200': { $ref: '#/components/responses/Resource' } }
+    /orders/{orderId}/items/{itemId}/status:
+        patch:
+            tags: [Orders]
+            summary: Change order item status
+            security: [{ sessionCookie: [] }]
+            parameters:
+                [
+                    { $ref: '#/components/parameters/OrderId' },
+                    { $ref: '#/components/parameters/ItemId' },
+                ]
+            requestBody:
+                {
+                    required: true,
+                    content:
+                        {
+                            application/json:
+                                { schema: { $ref: '#/components/schemas/StatusPatchRequest' } },
+                        },
+                }
+            responses: { '200': { $ref: '#/components/responses/Resource' } }
+    /orders/{orderId}/items/{itemId}/laser-status:
+        patch:
+            tags: [Orders]
+            summary: Change order item laser status
+            security: [{ sessionCookie: [] }]
+            parameters:
+                [
+                    { $ref: '#/components/parameters/OrderId' },
+                    { $ref: '#/components/parameters/ItemId' },
+                ]
+            requestBody:
+                {
+                    required: true,
+                    content:
+                        {
+                            application/json:
+                                {
+                                    schema:
+                                        { $ref: '#/components/schemas/LaserStatusPatchRequest' },
+                                },
+                        },
+                }
+            responses: { '200': { $ref: '#/components/responses/Resource' } }
+    /orders/{orderId}/items/{itemId}/pallet:
+        put:
+            tags: [Orders, Pallets]
+            summary: Assign or unassign an order item from a pallet
+            security: [{ sessionCookie: [] }]
+            parameters:
+                [
+                    { $ref: '#/components/parameters/OrderId' },
+                    { $ref: '#/components/parameters/ItemId' },
+                ]
+            requestBody:
+                {
+                    required: true,
+                    content:
+                        {
+                            application/json:
+                                { schema: { $ref: '#/components/schemas/ItemPalletAssignment' } },
+                        },
+                }
+            responses: { '204': { description: Assignment updated. } }
+    /orders/{orderId}/items/{itemId}/cutting-pallet:
+        put:
+            tags: [Orders, Pallets]
+            summary: Assign or unassign an item from a cutting pallet
+            security: [{ sessionCookie: [] }]
+            parameters:
+                [
+                    { $ref: '#/components/parameters/OrderId' },
+                    { $ref: '#/components/parameters/ItemId' },
+                ]
+            requestBody:
+                {
+                    required: true,
+                    content:
+                        {
+                            application/json:
+                                {
+                                    schema:
+                                        { $ref: '#/components/schemas/CuttingPalletAssignment' },
+                                },
+                        },
+                }
+            responses: { '200': { $ref: '#/components/responses/Resource' } }
+    /products:
+        get:
+            tags: [Products]
+            summary: List products
+            security: [{ sessionCookie: [] }]
+            parameters:
+                - $ref: '#/components/parameters/DepartmentIdQuery'
+                - { name: departmentSlug, in: query, schema: { type: string } }
+                - { name: search, in: query, schema: { type: string } }
+                - { name: page, in: query, schema: { type: integer, minimum: 1 } }
+                - { name: pageSize, in: query, schema: { type: integer, enum: [20, 30, 40] } }
+            responses: { '200': { $ref: '#/components/responses/ProductList' } }
+        post:
+            tags: [Products]
+            summary: Create a product, optionally with files
+            security: [{ sessionCookie: [] }]
+            requestBody:
+                {
+                    required: true,
+                    content:
+                        {
+                            multipart/form-data:
+                                { schema: { $ref: '#/components/schemas/ProductCreateForm' } },
+                        },
+                }
+            responses: { '201': { $ref: '#/components/responses/Product' } }
+    /products/assignees:
+        get:
+            tags: [Products]
+            summary: List users that can be assigned to products
+            security: [{ sessionCookie: [] }]
+            responses: { '200': { $ref: '#/components/responses/ResourceList' } }
+    /products/{id}:
+        parameters: [{ $ref: '#/components/parameters/PositiveId' }]
+        get:
+            tags: [Products]
+            summary: Get a product
+            security: [{ sessionCookie: [] }]
+            responses: { '200': { $ref: '#/components/responses/Product' } }
+        patch:
+            tags: [Products]
+            summary: Update a product
+            security: [{ sessionCookie: [] }]
+            requestBody:
+                {
+                    required: true,
+                    content:
+                        {
+                            application/json:
+                                { schema: { $ref: '#/components/schemas/ProductPatchRequest' } },
+                        },
+                }
+            responses: { '200': { $ref: '#/components/responses/Product' } }
+        delete:
+            tags: [Products]
+            summary: Delete a product
+            security: [{ sessionCookie: [] }]
+            responses: { '200': { $ref: '#/components/responses/Message' } }
+    /products/{id}/assignment:
+        parameters: [{ $ref: '#/components/parameters/PositiveId' }]
+        get:
+            tags: [Products]
+            summary: Get product assignee
+            security: [{ sessionCookie: [] }]
+            responses: { '200': { $ref: '#/components/responses/Resource' } }
+    /products/{id}/images:
+        parameters: [{ $ref: '#/components/parameters/PositiveId' }]
+        post:
+            tags: [Products]
+            summary: Upload the product image
+            security: [{ sessionCookie: [] }]
+            requestBody:
+                {
+                    required: true,
+                    content:
+                        {
+                            multipart/form-data:
+                                {
+                                    schema:
+                                        {
+                                            type: object,
+                                            required: [image],
+                                            properties: { image: { type: string, format: binary } },
+                                        },
+                                },
+                        },
+                }
+            responses: { '200': { $ref: '#/components/responses/Product' } }
+        delete:
+            tags: [Products]
+            summary: Delete the product image
+            security: [{ sessionCookie: [] }]
+            responses: { '200': { $ref: '#/components/responses/Product' } }
+    /products/{id}/dxf:
+        parameters: [{ $ref: '#/components/parameters/PositiveId' }]
+        get:
+            tags: [Products]
+            summary: List product DXF files
+            security: [{ sessionCookie: [] }]
+            responses: { '200': { $ref: '#/components/responses/ResourceList' } }
+        post:
+            tags: [Products]
+            summary: Upload a DXF file
+            security: [{ sessionCookie: [] }]
+            requestBody:
+                {
+                    required: true,
+                    content:
+                        {
+                            multipart/form-data:
+                                {
+                                    schema:
+                                        {
+                                            type: object,
+                                            required: [dxf],
+                                            properties: { dxf: { type: string, format: binary } },
+                                        },
+                                },
+                        },
+                }
+            responses: { '201': { $ref: '#/components/responses/Resource' } }
+    /products/{id}/dxf/{fileId}:
+        delete:
+            tags: [Products]
+            summary: Delete a DXF file
+            security: [{ sessionCookie: [] }]
+            parameters:
+                [
+                    { $ref: '#/components/parameters/PositiveId' },
+                    { $ref: '#/components/parameters/FileId' },
+                ]
+            responses: { '200': { $ref: '#/components/responses/Message' } }
+    /products/{id}/manufacturing-files:
+        parameters: [{ $ref: '#/components/parameters/PositiveId' }]
+        get:
+            tags: [Products]
+            summary: List manufacturing files
+            security: [{ sessionCookie: [] }]
+            responses: { '200': { $ref: '#/components/responses/ResourceList' } }
+        post:
+            tags: [Products]
+            summary: Upload a manufacturing file
+            security: [{ sessionCookie: [] }]
+            requestBody:
+                {
+                    required: true,
+                    content:
+                        {
+                            multipart/form-data:
+                                {
+                                    schema:
+                                        {
+                                            type: object,
+                                            required: [file],
+                                            properties: { file: { type: string, format: binary } },
+                                        },
+                                },
+                        },
+                }
+            responses: { '201': { $ref: '#/components/responses/Resource' } }
+    /products/{id}/manufacturing-files/{fileId}:
+        delete:
+            tags: [Products]
+            summary: Delete a manufacturing file
+            security: [{ sessionCookie: [] }]
+            parameters:
+                [
+                    { $ref: '#/components/parameters/PositiveId' },
+                    { $ref: '#/components/parameters/FileId' },
+                ]
+            responses: { '200': { $ref: '#/components/responses/Message' } }
+    /orders/{orderId}/pallets:
+        parameters: [{ $ref: '#/components/parameters/OrderId' }]
+        get:
+            tags: [Pallets]
+            summary: List pallets of a department order
+            security: [{ sessionCookie: [] }]
+            responses: { '200': { $ref: '#/components/responses/PalletList' } }
+        post:
+            tags: [Pallets]
+            summary: Create a department-order pallet
+            security: [{ sessionCookie: [] }]
+            requestBody:
+                {
+                    required: true,
+                    content:
+                        {
+                            application/json:
+                                { schema: { $ref: '#/components/schemas/PalletRequest' } },
+                        },
+                }
+            responses: { '201': { $ref: '#/components/responses/Pallet' } }
+    /orders/{orderId}/pallets/importable:
+        get:
+            tags: [Pallets]
+            summary: List pallets available for import into an order
+            security: [{ sessionCookie: [] }]
+            parameters: [{ $ref: '#/components/parameters/OrderId' }]
+            responses: { '200': { $ref: '#/components/responses/PalletList' } }
+    /orders/{orderId}/pallets/import:
+        post:
+            tags: [Pallets]
+            summary: Import a pallet into an order
+            security: [{ sessionCookie: [] }]
+            parameters: [{ $ref: '#/components/parameters/OrderId' }]
+            requestBody:
+                {
+                    required: true,
+                    content:
+                        {
+                            application/json:
+                                {
+                                    schema:
+                                        {
+                                            type: object,
+                                            required: [palletId],
+                                            properties: { palletId: { type: integer, minimum: 1 } },
+                                        },
+                                },
+                        },
+                }
+            responses: { '200': { $ref: '#/components/responses/Pallet' } }
+    /orders/{orderId}/pallets/{palletId}:
+        parameters:
+            [
+                { $ref: '#/components/parameters/OrderId' },
+                { $ref: '#/components/parameters/PalletId' },
+            ]
+        patch:
+            tags: [Pallets]
+            summary: Update an order pallet
+            security: [{ sessionCookie: [] }]
+            requestBody:
+                {
+                    required: true,
+                    content:
+                        {
+                            application/json:
+                                { schema: { $ref: '#/components/schemas/PalletPatchRequest' } },
+                        },
+                }
+            responses: { '200': { $ref: '#/components/responses/Pallet' } }
+        delete:
+            tags: [Pallets]
+            summary: Delete an order pallet
+            security: [{ sessionCookie: [] }]
+            responses: { '200': { $ref: '#/components/responses/Message' } }
+    /orders/{orderId}/pallets/{palletId}/status:
+        patch:
+            tags: [Pallets]
+            summary: Change a pallet status
+            security: [{ sessionCookie: [] }]
+            parameters:
+                [
+                    { $ref: '#/components/parameters/OrderId' },
+                    { $ref: '#/components/parameters/PalletId' },
+                ]
+            requestBody:
+                {
+                    required: true,
+                    content:
+                        {
+                            application/json:
+                                { schema: { $ref: '#/components/schemas/StatusPatchRequest' } },
+                        },
+                }
+            responses: { '200': { $ref: '#/components/responses/Pallet' } }
+    /orders/{orderId}/pallets/{palletId}/ready:
+        post:
+            tags: [Pallets]
+            summary: Mark a pallet ready
+            security: [{ sessionCookie: [] }]
+            parameters:
+                [
+                    { $ref: '#/components/parameters/OrderId' },
+                    { $ref: '#/components/parameters/PalletId' },
+                ]
+            responses: { '200': { $ref: '#/components/responses/Pallet' } }
+    /orders/{orderId}/pallets/{palletId}/items:
+        put:
+            tags: [Pallets]
+            summary: Replace pallet item assignments
+            security: [{ sessionCookie: [] }]
+            parameters:
+                [
+                    { $ref: '#/components/parameters/OrderId' },
+                    { $ref: '#/components/parameters/PalletId' },
+                ]
+            requestBody:
+                {
+                    required: true,
+                    content:
+                        {
+                            application/json:
+                                {
+                                    schema:
+                                        {
+                                            type: object,
+                                            required: [itemIds],
+                                            properties:
+                                                {
+                                                    itemIds:
+                                                        {
+                                                            type: array,
+                                                            items: { type: integer, minimum: 1 },
+                                                        },
+                                                },
+                                        },
+                                },
+                        },
+                }
+            responses: { '200': { $ref: '#/components/responses/Pallet' } }
+    /orders/{orderId}/cutting-pallets:
+        parameters: [{ $ref: '#/components/parameters/OrderId' }]
+        get:
+            tags: [Pallets]
+            summary: List cutting pallets
+            security: [{ sessionCookie: [] }]
+            responses: { '200': { $ref: '#/components/responses/ResourceList' } }
+        post:
+            tags: [Pallets]
+            summary: Create a cutting pallet
+            security: [{ sessionCookie: [] }]
+            requestBody:
+                {
+                    required: true,
+                    content:
+                        {
+                            application/json:
+                                {
+                                    schema:
+                                        {
+                                            type: object,
+                                            required: [name],
+                                            properties:
+                                                {
+                                                    name: { type: string, minLength: 1 },
+                                                    person: { type: [string, 'null'] },
+                                                },
+                                        },
+                                },
+                        },
+                }
+            responses: { '201': { $ref: '#/components/responses/Resource' } }
+    /orders/{orderId}/cutting-pallets/{cuttingPalletId}:
+        delete:
+            tags: [Pallets]
+            summary: Delete a cutting pallet
+            security: [{ sessionCookie: [] }]
+            parameters:
+                [
+                    { $ref: '#/components/parameters/OrderId' },
+                    {
+                        name: cuttingPalletId,
+                        in: path,
+                        required: true,
+                        schema: { type: integer, minimum: 1 },
+                    },
+                ]
+            responses: { '200': { $ref: '#/components/responses/Message' } }
+    /warehouse/orders:
+        get:
+            tags: [Warehouse]
+            summary: List warehouse orders
+            security: [{ sessionCookie: [] }]
+            parameters:
+                - { name: status, in: query, schema: { type: string } }
+                - { name: isArchived, in: query, schema: { type: boolean, default: false } }
+            responses: { '200': { $ref: '#/components/responses/WarehouseOrderList' } }
+        post:
+            tags: [Warehouse]
+            summary: Create a warehouse order
+            security: [{ sessionCookie: [] }]
+            requestBody:
+                {
+                    required: true,
+                    content:
+                        {
+                            application/json:
+                                { schema: { $ref: '#/components/schemas/WarehouseOrderRequest' } },
+                        },
+                }
+            responses: { '201': { $ref: '#/components/responses/WarehouseOrder' } }
+    /warehouse/public/orders/{publicToken}:
+        get:
+            tags: [Warehouse]
+            summary: Get a warehouse order through its public share token
+            description: This is a public endpoint; the token must be a UUID.
+            parameters:
+                - name: publicToken
+                  in: path
+                  required: true
+                  schema: { type: string, format: uuid }
+            responses:
+                {
+                    '200': { $ref: '#/components/responses/Resource' },
+                    '404': { $ref: '#/components/responses/NotFound' },
+                }
+    /warehouse/orders/item-statuses:
+        get:
+            tags: [Warehouse]
+            summary: List warehouse item statuses
+            security: [{ sessionCookie: [] }]
+            responses: { '200': { $ref: '#/components/responses/StatusList' } }
+    /warehouse/orders/import/validate:
+        post:
+            tags: [Warehouse]
+            summary: Validate a warehouse-order XLSX import
+            security: [{ sessionCookie: [] }]
+            requestBody:
+                {
+                    required: true,
+                    content:
+                        {
+                            multipart/form-data:
+                                { schema: { $ref: '#/components/schemas/WarehouseImportForm' } },
+                        },
+                }
+            responses: { '200': { $ref: '#/components/responses/Resource' } }
+    /warehouse/orders/import:
+        post:
+            tags: [Warehouse]
+            summary: Create a warehouse order from an XLSX import
+            security: [{ sessionCookie: [] }]
+            requestBody:
+                {
+                    required: true,
+                    content:
+                        {
+                            multipart/form-data:
+                                { schema: { $ref: '#/components/schemas/WarehouseImportForm' } },
+                        },
+                }
+            responses: { '201': { $ref: '#/components/responses/WarehouseOrder' } }
+    /warehouse/orders/{id}:
+        parameters: [{ $ref: '#/components/parameters/PositiveId' }]
+        get:
+            tags: [Warehouse]
+            summary: Get a warehouse order
+            security: [{ sessionCookie: [] }]
+            responses: { '200': { $ref: '#/components/responses/WarehouseOrder' } }
+        delete:
+            tags: [Warehouse]
+            summary: Delete a warehouse order
+            security: [{ sessionCookie: [] }]
+            responses: { '204': { description: Warehouse order deleted. } }
+    /warehouse/orders/{id}/files:
+        post:
+            tags: [Warehouse]
+            summary: Upload up to 20 files for a warehouse order
+            security: [{ sessionCookie: [] }]
+            parameters: [{ $ref: '#/components/parameters/PositiveId' }]
+            requestBody:
+                {
+                    required: true,
+                    content:
+                        {
+                            multipart/form-data:
+                                {
+                                    schema:
+                                        {
+                                            type: object,
+                                            required: [files],
+                                            properties:
+                                                {
+                                                    files:
+                                                        {
+                                                            type: array,
+                                                            maxItems: 20,
+                                                            items: { type: string, format: binary },
+                                                        },
+                                                },
+                                        },
+                                },
+                        },
+                }
+            responses: { '201': { $ref: '#/components/responses/Resource' } }
+    /warehouse/orders/{id}/files/download:
+        get:
+            tags: [Warehouse]
+            summary: Download warehouse order files as ZIP
+            security: [{ sessionCookie: [] }]
+            parameters: [{ $ref: '#/components/parameters/PositiveId' }]
+            responses:
+                {
+                    '200':
+                        {
+                            description: ZIP archive,
+                            content:
+                                { application/zip: { schema: { type: string, format: binary } } },
+                        },
+                }
+    /warehouse/orders/{id}/send-to-collection:
+        post:
+            tags: [Warehouse]
+            summary: Send a warehouse order to collection
+            security: [{ sessionCookie: [] }]
+            parameters: [{ $ref: '#/components/parameters/PositiveId' }]
+            responses: { '200': { $ref: '#/components/responses/WarehouseOrder' } }
+    /warehouse/orders/{id}/start-collection:
+        post:
+            tags: [Warehouse]
+            summary: Start collecting a warehouse order
+            security: [{ sessionCookie: [] }]
+            parameters: [{ $ref: '#/components/parameters/PositiveId' }]
+            requestBody:
+                {
+                    required: true,
+                    content:
+                        {
+                            application/json:
+                                {
+                                    schema:
+                                        {
+                                            type: object,
+                                            properties:
+                                                {
+                                                    createSession: { type: boolean, default: true },
+                                                    noPallets: { type: boolean },
+                                                    invertedPacking: { type: boolean },
+                                                },
+                                        },
+                                },
+                        },
+                }
+            responses: { '200': { $ref: '#/components/responses/WarehouseOrder' } }
+    /warehouse/orders/{id}/finish-collection:
+        post:
+            tags: [Warehouse]
+            summary: Finish collecting a warehouse order
+            security: [{ sessionCookie: [] }]
+            parameters: [{ $ref: '#/components/parameters/PositiveId' }]
+            requestBody:
+                {
+                    required: true,
+                    content:
+                        {
+                            application/json:
+                                {
+                                    schema:
+                                        {
+                                            type: object,
+                                            properties:
+                                                { force: { type: boolean, default: false } },
+                                        },
+                                },
+                        },
+                }
+            responses: { '200': { $ref: '#/components/responses/WarehouseOrder' } }
+    /warehouse/orders/{id}/finish-collection/force:
+        post:
+            tags: [Warehouse]
+            summary: Force finish collection (requires warehouse manage access)
+            security: [{ sessionCookie: [] }]
+            parameters: [{ $ref: '#/components/parameters/PositiveId' }]
+            responses: { '200': { $ref: '#/components/responses/WarehouseOrder' } }
+    /warehouse/orders/{id}/items:
+        post:
+            tags: [Warehouse]
+            summary: Add an item to a warehouse order
+            security: [{ sessionCookie: [] }]
+            parameters: [{ $ref: '#/components/parameters/PositiveId' }]
+            requestBody:
+                {
+                    required: true,
+                    content:
+                        {
+                            application/json:
+                                {
+                                    schema:
+                                        {
+                                            type: object,
+                                            required: [productId, quantity],
+                                            properties:
+                                                {
+                                                    productId: { type: integer, minimum: 1 },
+                                                    quantity: { type: integer, minimum: 1 },
+                                                },
+                                        },
+                                },
+                        },
+                }
+            responses: { '201': { $ref: '#/components/responses/WarehouseOrder' } }
+    /warehouse/orders/{id}/items/{itemId}/collect:
+        post:
+            tags: [Warehouse]
+            summary: Collect a warehouse order item
+            security: [{ sessionCookie: [] }]
+            parameters:
+                [
+                    { $ref: '#/components/parameters/PositiveId' },
+                    { $ref: '#/components/parameters/ItemId' },
+                ]
+            requestBody:
+                {
+                    required: true,
+                    content:
+                        {
+                            application/json:
+                                {
+                                    schema:
+                                        {
+                                            type: object,
+                                            properties:
+                                                {
+                                                    quantity: { type: integer, minimum: 1 },
+                                                    palletId: { type: integer, minimum: 1 },
+                                                    packageId: { type: integer, minimum: 1 },
+                                                },
+                                        },
+                                },
+                        },
+                }
+            responses: { '200': { $ref: '#/components/responses/Resource' } }
+    /warehouse/orders/{id}/items/{itemId}/uncollect:
+        post:
+            tags: [Warehouse]
+            summary: Undo collection of a warehouse order item
+            security: [{ sessionCookie: [] }]
+            parameters:
+                [
+                    { $ref: '#/components/parameters/PositiveId' },
+                    { $ref: '#/components/parameters/ItemId' },
+                ]
+            responses: { '200': { $ref: '#/components/responses/Resource' } }
+    /warehouse/orders/{id}/items/{itemId}:
+        delete:
+            tags: [Warehouse]
+            summary: Delete a warehouse order item
+            security: [{ sessionCookie: [] }]
+            parameters:
+                [
+                    { $ref: '#/components/parameters/PositiveId' },
+                    { $ref: '#/components/parameters/ItemId' },
+                ]
+            responses: { '200': { $ref: '#/components/responses/Message' } }
+    /warehouse/orders/{id}/items/{itemId}/send-to-department:
+        post:
+            tags: [Warehouse]
+            summary: Send an erroneous item back to its department
+            security: [{ sessionCookie: [] }]
+            parameters:
+                [
+                    { $ref: '#/components/parameters/PositiveId' },
+                    { $ref: '#/components/parameters/ItemId' },
+                ]
+            requestBody:
+                {
+                    required: true,
+                    content:
+                        {
+                            application/json:
+                                {
+                                    schema:
+                                        {
+                                            type: object,
+                                            properties:
+                                                {
+                                                    createIfMissing:
+                                                        { type: boolean, default: false },
+                                                },
+                                        },
+                                },
+                        },
+                }
+            responses: { '200': { $ref: '#/components/responses/Resource' } }
+    /warehouse/orders/{id}/items/{itemId}/add-to-warehouse-pallet:
+        post:
+            tags: [Warehouse, Pallets]
+            summary: Add an erroneous item to a warehouse pallet
+            security: [{ sessionCookie: [] }]
+            parameters:
+                [
+                    { $ref: '#/components/parameters/PositiveId' },
+                    { $ref: '#/components/parameters/ItemId' },
+                ]
+            requestBody:
+                {
+                    required: true,
+                    content:
+                        {
+                            application/json:
+                                {
+                                    schema:
+                                        {
+                                            type: object,
+                                            required: [palletId],
+                                            properties: { palletId: { type: integer, minimum: 1 } },
+                                        },
+                                },
+                        },
+                }
+            responses: { '200': { $ref: '#/components/responses/Resource' } }
+    /warehouse/orders/{id}/mark-ready-for-transport:
+        post:
+            tags: [Warehouse]
+            summary: Mark order ready for transport and set container weights
+            security: [{ sessionCookie: [] }]
+            parameters: [{ $ref: '#/components/parameters/PositiveId' }]
+            requestBody:
+                {
+                    required: true,
+                    content:
+                        {
+                            application/json:
+                                {
+                                    schema:
+                                        { $ref: '#/components/schemas/ReadyForTransportRequest' },
+                                },
+                        },
+                }
+            responses: { '200': { $ref: '#/components/responses/WarehouseOrder' } }
+    /warehouse/orders/{id}/ship:
+        post:
+            tags: [Warehouse]
+            summary: Mark a warehouse order as shipped
+            security: [{ sessionCookie: [] }]
+            parameters: [{ $ref: '#/components/parameters/PositiveId' }]
+            responses: { '200': { $ref: '#/components/responses/WarehouseOrder' } }
+    /warehouse/orders/{id}/pallets:
+        parameters: [{ $ref: '#/components/parameters/PositiveId' }]
+        get:
+            tags: [Warehouse, Pallets]
+            summary: List warehouse pallets
+            security: [{ sessionCookie: [] }]
+            responses: { '200': { $ref: '#/components/responses/PalletList' } }
+        post:
+            tags: [Warehouse, Pallets]
+            summary: Create a warehouse pallet
+            security: [{ sessionCookie: [] }]
+            requestBody:
+                {
+                    required: true,
+                    content:
+                        {
+                            application/json:
+                                { schema: { $ref: '#/components/schemas/PalletRequest' } },
+                        },
+                }
+            responses: { '201': { $ref: '#/components/responses/Pallet' } }
+    /warehouse/orders/{id}/pallets/{palletId}:
+        parameters:
+            [
+                { $ref: '#/components/parameters/PositiveId' },
+                { $ref: '#/components/parameters/PalletId' },
+            ]
+        get:
+            tags: [Warehouse, Pallets]
+            summary: Get a warehouse pallet
+            security: [{ sessionCookie: [] }]
+            responses: { '200': { $ref: '#/components/responses/Pallet' } }
+        patch:
+            tags: [Warehouse, Pallets]
+            summary: Update a warehouse pallet
+            security: [{ sessionCookie: [] }]
+            requestBody:
+                {
+                    required: true,
+                    content:
+                        {
+                            application/json:
+                                { schema: { $ref: '#/components/schemas/PalletPatchRequest' } },
+                        },
+                }
+            responses: { '200': { $ref: '#/components/responses/Pallet' } }
+        delete:
+            tags: [Warehouse, Pallets]
+            summary: Delete a warehouse pallet
+            security: [{ sessionCookie: [] }]
+            responses: { '200': { $ref: '#/components/responses/Message' } }
+    /warehouse/orders/{id}/pallets/{palletId}/status:
+        patch:
+            tags: [Warehouse, Pallets]
+            summary: Change a warehouse pallet status
+            security: [{ sessionCookie: [] }]
+            parameters:
+                [
+                    { $ref: '#/components/parameters/PositiveId' },
+                    { $ref: '#/components/parameters/PalletId' },
+                ]
+            requestBody:
+                {
+                    required: true,
+                    content:
+                        {
+                            application/json:
+                                { schema: { $ref: '#/components/schemas/StatusPatchRequest' } },
+                        },
+                }
+            responses: { '200': { $ref: '#/components/responses/Pallet' } }
+    /warehouse/orders/{id}/pallets/{palletId}/items:
+        post:
+            tags: [Warehouse, Pallets]
+            summary: Add an item to a warehouse pallet
+            security: [{ sessionCookie: [] }]
+            parameters:
+                [
+                    { $ref: '#/components/parameters/PositiveId' },
+                    { $ref: '#/components/parameters/PalletId' },
+                ]
+            requestBody:
+                {
+                    required: true,
+                    content:
+                        {
+                            application/json:
+                                {
+                                    schema:
+                                        {
+                                            type: object,
+                                            required: [itemId],
+                                            properties: { itemId: { type: integer, minimum: 1 } },
+                                        },
+                                },
+                        },
+                }
+            responses: { '200': { $ref: '#/components/responses/Resource' } }
+    /warehouse/orders/{id}/pallets/{palletId}/items/{itemId}:
+        delete:
+            tags: [Warehouse, Pallets]
+            summary: Remove an item from a warehouse pallet
+            security: [{ sessionCookie: [] }]
+            parameters:
+                [
+                    { $ref: '#/components/parameters/PositiveId' },
+                    { $ref: '#/components/parameters/PalletId' },
+                    { $ref: '#/components/parameters/ItemId' },
+                ]
+            responses: { '200': { $ref: '#/components/responses/Resource' } }
+    /warehouse/orders/{id}/pallets/{palletId}/assignments:
+        post:
+            tags: [Warehouse, Pallets]
+            summary: Assign a warehouse pallet to a department order
+            security: [{ sessionCookie: [] }]
+            parameters:
+                [
+                    { $ref: '#/components/parameters/PositiveId' },
+                    { $ref: '#/components/parameters/PalletId' },
+                ]
+            requestBody:
+                {
+                    required: true,
+                    content:
+                        {
+                            application/json:
+                                {
+                                    schema:
+                                        {
+                                            type: object,
+                                            required: [departmentOrderId],
+                                            properties:
+                                                {
+                                                    departmentOrderId:
+                                                        { type: integer, minimum: 1 },
+                                                },
+                                        },
+                                },
+                        },
+                }
+            responses: { '200': { $ref: '#/components/responses/Pallet' } }
+    /warehouse/orders/{id}/pallets/{palletId}/assignments/{departmentOrderId}:
+        delete:
+            tags: [Warehouse, Pallets]
+            summary: Remove a department-order assignment from a warehouse pallet
+            security: [{ sessionCookie: [] }]
+            parameters:
+                [
+                    { $ref: '#/components/parameters/PositiveId' },
+                    { $ref: '#/components/parameters/PalletId' },
+                    {
+                        name: departmentOrderId,
+                        in: path,
+                        required: true,
+                        schema: { type: integer, minimum: 1 },
+                    },
+                ]
+            responses: { '200': { $ref: '#/components/responses/Pallet' } }
+    /warehouse/orders/{id}/packages:
+        parameters: [{ $ref: '#/components/parameters/PositiveId' }]
+        get:
+            tags: [Warehouse, Packages]
+            summary: List packages in a warehouse order
+            security: [{ sessionCookie: [] }]
+            responses: { '200': { $ref: '#/components/responses/ResourceList' } }
+        post:
+            tags: [Warehouse, Packages]
+            summary: Create a package
+            security: [{ sessionCookie: [] }]
+            requestBody:
+                {
+                    required: true,
+                    content:
+                        {
+                            application/json:
+                                { schema: { $ref: '#/components/schemas/PackageRequest' } },
+                        },
+                }
+            responses: { '201': { $ref: '#/components/responses/Resource' } }
+    /warehouse/orders/{id}/packages/{packageId}:
+        parameters:
+            [
+                { $ref: '#/components/parameters/PositiveId' },
+                { $ref: '#/components/parameters/PackageId' },
+            ]
+        get:
+            tags: [Warehouse, Packages]
+            summary: Get a package
+            security: [{ sessionCookie: [] }]
+            responses: { '200': { $ref: '#/components/responses/Resource' } }
+        patch:
+            tags: [Warehouse, Packages]
+            summary: Update a package
+            security: [{ sessionCookie: [] }]
+            requestBody:
+                {
+                    required: true,
+                    content:
+                        {
+                            application/json:
+                                { schema: { $ref: '#/components/schemas/PackagePatchRequest' } },
+                        },
+                }
+            responses: { '200': { $ref: '#/components/responses/Resource' } }
+        delete:
+            tags: [Warehouse, Packages]
+            summary: Delete a package
+            security: [{ sessionCookie: [] }]
+            responses: { '200': { $ref: '#/components/responses/Message' } }
+        put:
+            tags: [Products]
+            summary: Assign or unassign a product user
+            security: [{ sessionCookie: [] }]
+            requestBody:
+                {
+                    required: true,
+                    content:
+                        {
+                            application/json:
+                                {
+                                    schema:
+                                        {
+                                            type: object,
+                                            required: [assignedToId],
+                                            properties:
+                                                { assignedToId: { type: [integer, 'null'] } },
+                                        },
+                                },
+                        },
+                }
+            responses: { '200': { $ref: '#/components/responses/Resource' } }
+    /warehouse/orders/{id}/packages/{packageId}/items:
+        post:
+            tags: [Warehouse, Packages]
+            summary: Add a warehouse order item to a package
+            security: [{ sessionCookie: [] }]
+            parameters:
+                [
+                    { $ref: '#/components/parameters/PositiveId' },
+                    { $ref: '#/components/parameters/PackageId' },
+                ]
+            requestBody:
+                {
+                    required: true,
+                    content:
+                        {
+                            application/json:
+                                {
+                                    schema:
+                                        {
+                                            type: object,
+                                            required: [itemId],
+                                            properties: { itemId: { type: integer, minimum: 1 } },
+                                        },
+                                },
+                        },
+                }
+            responses: { '200': { $ref: '#/components/responses/Resource' } }
+    /warehouse/orders/{id}/packages/{packageId}/items/{itemId}:
+        delete:
+            tags: [Warehouse, Packages]
+            summary: Remove an item from a package
+            security: [{ sessionCookie: [] }]
+            parameters:
+                [
+                    { $ref: '#/components/parameters/PositiveId' },
+                    { $ref: '#/components/parameters/PackageId' },
+                    { $ref: '#/components/parameters/ItemId' },
+                ]
+            responses: { '200': { $ref: '#/components/responses/Resource' } }
+    /warehouse/orders/{id}/packages/{packageId}/finish:
+        post:
+            tags: [Warehouse, Packages]
+            summary: Mark a package ready
+            security: [{ sessionCookie: [] }]
+            parameters:
+                [
+                    { $ref: '#/components/parameters/PositiveId' },
+                    { $ref: '#/components/parameters/PackageId' },
+                ]
+            requestBody:
+                {
+                    required: true,
+                    content:
+                        {
+                            application/json:
+                                {
+                                    schema:
+                                        {
+                                            type: object,
+                                            properties:
+                                                {
+                                                    weightKg:
+                                                        {
+                                                            type: [number, 'null'],
+                                                            exclusiveMinimum: 0,
+                                                        },
+                                                },
+                                        },
+                                },
+                        },
+                }
+            responses: { '200': { $ref: '#/components/responses/Resource' } }
+    /warehouse/orders/{id}/packages/{packageId}/label:
+        post:
+            tags: [Warehouse, Packages]
+            summary: Generate a shipping label for a package
+            security: [{ sessionCookie: [] }]
+            parameters:
+                [
+                    { $ref: '#/components/parameters/PositiveId' },
+                    { $ref: '#/components/parameters/PackageId' },
+                ]
+            requestBody:
+                {
+                    required: true,
+                    content:
+                        {
+                            application/json:
+                                { schema: { $ref: '#/components/schemas/LabelRequest' } },
+                        },
+                }
+            responses: { '200': { $ref: '#/components/responses/Resource' } }
+    /warehouse/orders/{id}/packages/{packageId}/print-label:
+        post:
+            tags: [Warehouse, Packages]
+            summary: Queue printing of an existing package label
+            security: [{ sessionCookie: [] }]
+            parameters:
+                [
+                    { $ref: '#/components/parameters/PositiveId' },
+                    { $ref: '#/components/parameters/PackageId' },
+                ]
+            responses: { '200': { $ref: '#/components/responses/Resource' } }
+    /warehouse/orders/{id}/packages/{packageId}/finish-with-label-print:
+        post:
+            tags: [Warehouse, Packages]
+            summary: Finish a package, generate its label and queue printing
+            security: [{ sessionCookie: [] }]
+            parameters:
+                [
+                    { $ref: '#/components/parameters/PositiveId' },
+                    { $ref: '#/components/parameters/PackageId' },
+                ]
+            requestBody:
+                {
+                    required: true,
+                    content:
+                        {
+                            application/json:
+                                {
+                                    schema:
+                                        {
+                                            allOf:
+                                                [
+                                                    { $ref: '#/components/schemas/LabelRequest' },
+                                                    {
+                                                        type: object,
+                                                        properties:
+                                                            {
+                                                                weightKg:
+                                                                    {
+                                                                        type: [number, 'null'],
+                                                                        exclusiveMinimum: 0,
+                                                                    },
+                                                            },
+                                                    },
+                                                ],
+                                        },
+                                },
+                        },
+                }
+            responses: { '200': { $ref: '#/components/responses/Resource' } }
+components:
+    securitySchemes:
+        sessionCookie:
+            type: apiKey
+            in: cookie
+            name: connect.sid
+            description: Session cookie returned by `POST /auth/login`.
+        apiKey:
+            type: apiKey
+            in: header
+            name: x-api-key
+            description: API key enabled only for selected integrations.
+    parameters:
+        PositiveId:
+            name: id
+            in: path
+            required: true
+            schema: { type: integer, minimum: 1 }
+        DepartmentIdQuery:
+            name: departmentId
+            in: query
+            schema: { type: integer, minimum: 1 }
+        OrderId:
+            name: orderId
+            in: path
+            required: true
+            schema: { type: integer, minimum: 1 }
+        ItemId:
+            name: itemId
+            in: path
+            required: true
+            schema: { type: integer, minimum: 1 }
+        PalletId:
+            name: palletId
+            in: path
+            required: true
+            schema: { type: integer, minimum: 1 }
+        PackageId:
+            name: packageId
+            in: path
+            required: true
+            schema: { type: integer, minimum: 1 }
+        FileId:
+            name: fileId
+            in: path
+            required: true
+            schema: { type: integer, minimum: 1 }
+    responses:
+        Unauthorized:
+            description: Missing or invalid authentication.
+            content:
+                application/json:
+                    schema: { $ref: '#/components/schemas/AppError' }
+        NotFound:
+            description: Resource does not exist.
+            content:
+                application/json:
+                    schema: { $ref: '#/components/schemas/AppError' }
+        ValidationError:
+            description: Request validation failed.
+            content:
+                application/json:
+                    schema: { $ref: '#/components/schemas/ValidationError' }
+        Resource:
+            description: Resource response. Properties are documented by the endpoint's module.
+            content: { application/json: { schema: { type: object, additionalProperties: true } } }
+        ResourceList:
+            description: Resource list response.
+            content:
+                {
+                    application/json:
+                        {
+                            schema:
+                                {
+                                    type: array,
+                                    items: { type: object, additionalProperties: true },
+                                },
+                        },
+                }
+        Message:
+            description: Completed action.
+            content:
+                {
+                    application/json:
+                        {
+                            schema:
+                                {
+                                    type: object,
+                                    required: [message],
+                                    properties: { message: { type: string } },
+                                },
+                        },
+                }
+        StatusList:
+            description: Available statuses.
+            content:
+                {
+                    application/json:
+                        { schema: { type: array, items: { $ref: '#/components/schemas/Status' } } },
+                }
+        Order:
+            description: Department order.
+            content: { application/json: { schema: { $ref: '#/components/schemas/Order' } } }
+        OrderList:
+            description: Department orders.
+            content:
+                {
+                    application/json:
+                        { schema: { type: array, items: { $ref: '#/components/schemas/Order' } } },
+                }
+        Product:
+            description: Product.
+            content: { application/json: { schema: { $ref: '#/components/schemas/Product' } } }
+        ProductList:
+            description: Products. Pagination parameters return an object with items, total, page and pageSize; without them the response is an array.
+            content:
+                {
+                    application/json:
+                        {
+                            schema:
+                                {
+                                    oneOf:
+                                        [
+                                            {
+                                                type: array,
+                                                items: { $ref: '#/components/schemas/Product' },
+                                            },
+                                            {
+                                                type: object,
+                                                required: [items, total, page, pageSize],
+                                                properties:
+                                                    {
+                                                        items:
+                                                            {
+                                                                type: array,
+                                                                items:
+                                                                    {
+                                                                        $ref: '#/components/schemas/Product',
+                                                                    },
+                                                            },
+                                                        total: { type: integer },
+                                                        page: { type: integer },
+                                                        pageSize: { type: integer },
+                                                    },
+                                            },
+                                        ],
+                                },
+                        },
+                }
+        Pallet:
+            description: Pallet.
+            content: { application/json: { schema: { $ref: '#/components/schemas/Pallet' } } }
+        PalletList:
+            description: Pallets.
+            content:
+                {
+                    application/json:
+                        { schema: { type: array, items: { $ref: '#/components/schemas/Pallet' } } },
+                }
+        WarehouseOrder:
+            description: Warehouse order.
+            content:
+                { application/json: { schema: { $ref: '#/components/schemas/WarehouseOrder' } } }
+        WarehouseOrderList:
+            description: Warehouse orders.
+            content:
+                {
+                    application/json:
+                        {
+                            schema:
+                                {
+                                    type: array,
+                                    items: { $ref: '#/components/schemas/WarehouseOrder' },
+                                },
+                        },
+                }
+    schemas:
+        OrderRequest:
+            type: object
+            required: [departmentId, status]
+            properties:
+                departmentId: { type: integer, minimum: 1 }
+                contractorId: { type: [integer, 'null'] }
+                status: { type: string, minLength: 1 }
+                type: { type: string }
+                name: { type: [string, 'null'] }
+                company: { type: [string, 'null'] }
+                dateFrom: { type: [string, 'null'], format: date-time }
+                dateTo: { type: [string, 'null'], format: date-time }
+                notes: { type: [string, 'null'] }
+        OrderPatchRequest:
+            type: object
+            description: Send at least one property.
+            properties:
+                departmentId: { type: integer, minimum: 1 }
+                contractorId: { type: [integer, 'null'] }
+                status: { type: string, minLength: 1 }
+                type: { type: string }
+                name: { type: [string, 'null'] }
+                company: { type: [string, 'null'] }
+                dateFrom: { type: [string, 'null'], format: date-time }
+                dateTo: { type: [string, 'null'], format: date-time }
+                notes: { type: [string, 'null'] }
+        OrderMenuPatchRequest:
+            type: object
+            properties:
+                dateTo: { type: [string, 'null'], format: date-time }
+                notes: { type: [string, 'null'] }
+        OrderItemPatchRequest:
+            type: object
+            properties:
+                laserId: { type: [integer, 'null'] }
+                status: { type: [string, 'null'] }
+                assignedToId: { type: [integer, 'null'] }
+                notes: { type: [string, 'null'] }
+                expectedUpdatedAt: { type: string, format: date-time }
+        StatusPatchRequest:
+            type: object
+            required: [status]
+            properties:
+                {
+                    status: { type: [string, 'null'] },
+                    expectedUpdatedAt: { type: string, format: date-time },
+                }
+        LaserStatusPatchRequest:
+            type: object
+            required: [laserStatus]
+            properties:
+                {
+                    laserStatus: { type: string, minLength: 1 },
+                    expectedUpdatedAt: { type: string, format: date-time },
+                }
+        ItemPalletAssignment:
+            type: object
+            required: [palletId]
+            properties:
+                {
+                    palletId: { type: [integer, 'null'] },
+                    expectedUpdatedAt: { type: string, format: date-time },
+                }
+        CuttingPalletAssignment:
+            type: object
+            required: [cuttingPalletId]
+            properties:
+                {
+                    cuttingPalletId: { type: [integer, 'null'] },
+                    expectedUpdatedAt: { type: string, format: date-time },
+                }
+        ProductCreateForm:
+            type: object
+            required: [departmentId, skuCode, model]
+            properties:
+                departmentId: { type: integer, minimum: 1 }
+                skuCode: { type: string, minLength: 1 }
+                model: { type: string, minLength: 1 }
+                image: { type: string, format: binary }
+                dxf: { type: array, maxItems: 10, items: { type: string, format: binary } }
+                manufacturingFiles:
+                    { type: array, maxItems: 10, items: { type: string, format: binary } }
+        ProductPatchRequest:
+            type: object
+            description: Any subset of product fields; all nullable text and numeric fields accept null.
+            properties:
+                departmentId: { type: integer, minimum: 1 }
+                skuCode: { type: string }
+                model: { type: string }
+                manualDimensions: { type: [string, 'null'] }
+                manufacturing: { type: [string, 'null'] }
+                heightCm: { type: [number, 'null'] }
+                lengthCm: { type: [number, 'null'] }
+                widthCm: { type: [number, 'null'] }
+                warehousePosition: { type: [string, 'null'] }
+                moq: { type: [integer, 'null'], minimum: 0 }
+                minStock: { type: [integer, 'null'], minimum: 0 }
+                maxStock: { type: [integer, 'null'], minimum: 0 }
+                weightKg: { type: [number, 'null'] }
+                assignedToId: { type: [integer, 'null'] }
+        PalletRequest:
+            type: object
+            required: [name, type]
+            properties:
+                name: { type: string, minLength: 1 }
+                type: { type: string, enum: [EuPaleta, Skrzynia] }
+                weight: { type: [number, 'null'] }
+                extraWeight: { type: [number, 'null'] }
+                manualWeightKg: { type: [number, 'null'] }
+                sortOrder: { type: [integer, 'null'] }
+        PalletPatchRequest:
+            type: object
+            description: Send at least one property.
+            properties:
+                name: { type: string, minLength: 1 }
+                type: { type: string, enum: [EuPaleta, Skrzynia] }
+                weight: { type: [number, 'null'] }
+                extraWeight: { type: [number, 'null'] }
+                manualWeightKg: { type: [number, 'null'] }
+                sortOrder: { type: [integer, 'null'] }
+        WarehouseOrderRequest:
+            type: object
+            required: [items]
+            properties:
+                orderNumber: { type: string }
+                company: { type: [string, 'null'] }
+                orderType: { type: string, enum: [BULK, SMALL, INTERNAL], default: BULK }
+                dateTo: { type: [string, 'null'], format: date-time }
+                noPallets: { type: boolean, default: false }
+                invertedPacking: { type: boolean, default: false }
+                items:
+                    type: array
+                    minItems: 1
+                    items:
+                        type: object
+                        required: [quantity]
+                        properties:
+                            productId: { type: integer, minimum: 1 }
+                            skuCode: { type: string, minLength: 1 }
+                            quantity: { type: integer, minimum: 1 }
+                        anyOf: [{ required: [productId] }, { required: [skuCode] }]
+        WarehouseImportForm:
+            type: object
+            required: [file, import]
+            properties:
+                file: { type: string, format: binary }
+                import:
+                    type: string
+                    description: JSON-encoded import configuration validated by warehouseOrderImportSchema.
+        ReadyForTransportRequest:
+            type: object
+            properties:
+                pallets:
+                    type: array
+                    items:
+                        {
+                            type: object,
+                            required: [manualWeightKg],
+                            properties:
+                                {
+                                    palletId: { type: integer },
+                                    palletName: { type: string },
+                                    manualWeightKg: { type: number, minimum: 0 },
+                                },
+                        }
+                packages:
+                    type: array
+                    items:
+                        {
+                            type: object,
+                            required: [packageId, manualWeightKg],
+                            properties:
+                                {
+                                    packageId: { type: integer },
+                                    manualWeightKg: { type: number, exclusiveMinimum: 0 },
+                                    provider: { type: string, enum: [gls, inpost] },
+                                    references: { type: string },
+                                },
+                        }
+        PackageRequest:
+            type: object
+            properties:
+                {
+                    name: { type: string, minLength: 1 },
+                    weightKg: { type: [number, 'null'], exclusiveMinimum: 0 },
+                }
+        PackagePatchRequest:
+            type: object
+            description: Send at least one property.
+            properties:
+                {
+                    name: { type: string, minLength: 1 },
+                    weightKg: { type: [number, 'null'], exclusiveMinimum: 0 },
+                }
+        LabelRequest:
+            type: object
+            properties:
+                provider: { type: string, enum: [gls, inpost] }
+                references: { type: string, minLength: 1 }
+                glsRequestData: { type: object, additionalProperties: true }
+                inpostShipment: { type: object, additionalProperties: true }
+        Order:
+            type: object
+            required: [id, departmentId, type, isArchived, itemsCount, createdAt, updatedAt]
+            properties:
+                id: { type: integer }
+                departmentId: { type: integer }
+                department: { type: object, additionalProperties: true }
+                contractorId: { type: [integer, 'null'] }
+                contractor: { type: [object, 'null'], additionalProperties: true }
+                sourceWarehouseOrderId: { type: [integer, 'null'] }
+                status: { oneOf: [{ $ref: '#/components/schemas/Status' }, { type: 'null' }] }
+                type: { type: string }
+                name: { type: [string, 'null'] }
+                company: { type: [string, 'null'] }
+                isArchived: { type: boolean }
+                dateFrom: { type: [string, 'null'], format: date-time }
+                dateTo: { type: [string, 'null'], format: date-time }
+                notes: { type: [string, 'null'] }
+                itemsCount: { type: integer }
+                createdAt: { type: string, format: date-time }
+                updatedAt: { type: string, format: date-time }
+        Product:
+            type: object
+            required: [id, departmentId, skuCode, model, department, dxfFiles, manufacturingFiles]
+            properties:
+                id: { type: integer }
+                departmentId: { type: integer }
+                skuCode: { type: string }
+                model: { type: string }
+                manualDimensions: { type: [string, 'null'] }
+                manufacturing: { type: [string, 'null'] }
+                imagePath: { type: [string, 'null'] }
+                thumbnailPath: { type: [string, 'null'] }
+                warehousePosition: { type: [string, 'null'] }
+                weightKg: { type: [number, 'null'] }
+                department: { type: object, additionalProperties: true }
+                assignedTo: { type: [object, 'null'], additionalProperties: true }
+                dxfFiles: { type: array, items: { type: object, additionalProperties: true } }
+                manufacturingFiles:
+                    { type: array, items: { type: object, additionalProperties: true } }
+        Pallet:
+            type: object
+            required: [id, name, ready, locked, items, availableItems, summary]
+            properties:
+                id: { type: integer }
+                warehouseOrderId: { type: [integer, 'null'] }
+                name: { type: string }
+                type: { type: [string, 'null'] }
+                ready: { type: boolean }
+                locked: { type: boolean }
+                status: { $ref: '#/components/schemas/Status' }
+                items: { type: array, items: { type: object, additionalProperties: true } }
+                availableItems: { type: array, items: { type: object, additionalProperties: true } }
+                summary: { type: object, additionalProperties: true }
+        WarehouseOrder:
+            type: object
+            required:
+                [id, orderNumber, publicShareToken, orderType, status, counts, createdAt, updatedAt]
+            properties:
+                id: { type: integer }
+                orderNumber: { type: string }
+                publicShareToken: { type: string }
+                company: { type: [string, 'null'] }
+                orderType: { type: string }
+                status: { $ref: '#/components/schemas/Status' }
+                noPallets: { type: boolean }
+                invertedPacking: { type: boolean }
+                dateTo: { type: [string, 'null'], format: date-time }
+                counts: { type: object, additionalProperties: true }
+                departmentProgress:
+                    { type: array, items: { type: object, additionalProperties: true } }
+                items: { type: array, items: { type: object, additionalProperties: true } }
+                createdAt: { type: string, format: date-time }
+                updatedAt: { type: string, format: date-time }
+        AuthCredentials:
+            type: object
+            required: [username, password]
+            properties:
+                username: { type: string, minLength: 1 }
+                password: { type: string, minLength: 4, format: password }
+        ChangePasswordRequest:
+            type: object
+            required: [currentPassword, newPassword]
+            properties:
+                currentPassword: { type: string, minLength: 1, format: password }
+                newPassword: { type: string, minLength: 4, format: password }
+        AuthUser:
+            type: object
+            required: [user]
+            properties:
+                user:
+                    type: object
+                    description: Current application user. Its detailed shape will be extracted separately.
+                    additionalProperties: true
+        SuccessResponse:
+            type: object
+            required: [success]
+            properties:
+                success: { type: boolean, const: true }
+        CreateShortageRequest:
+            type: object
+            required: [quantity, status]
+            properties:
+                departmentId: { type: integer, minimum: 1 }
+                departmentSlug: { type: string, minLength: 1 }
+                productId: { type: [integer, 'null'], minimum: 1 }
+                sourceWarehouseOrderId: { type: integer, minimum: 1 }
+                sourceWarehouseOrderItemId: { type: integer, minimum: 1 }
+                skuCode: { type: string, minLength: 1 }
+                productName: { type: string, minLength: 1 }
+                dimension: { type: [string, 'null'] }
+                quantity: { type: integer, minimum: 1 }
+                reason: { type: [string, 'null'] }
+                imagePath: { type: [string, 'null'] }
+                source: { type: [string, 'null'], enum: ['browser app', 'mobile app', null] }
+                laserId: { type: [integer, 'null'], minimum: 1 }
+                status: { type: string, minLength: 1 }
+                allowDuplicate: { type: boolean, default: false }
+            anyOf:
+                - required: [departmentId]
+                - required: [departmentSlug]
+        PatchShortageRequest:
+            allOf:
+                - $ref: '#/components/schemas/CreateShortageRequest'
+                - type: object
+                  properties:
+                      expectedUpdatedAt: { type: string, format: date-time }
+        Shortage:
+            type: object
+            required: [id, departmentId, department, quantity, status, isArchived, updatedAt]
+            properties:
+                id: { type: integer }
+                departmentId: { type: integer }
+                department:
+                    type: object
+                    required: [id, slug, name]
+                    properties:
+                        id: { type: integer }
+                        slug: { type: string }
+                        name: { type: string }
+                        shortcut: { type: [string, 'null'] }
+                productId: { type: [integer, 'null'] }
+                product: { type: [object, 'null'], additionalProperties: true }
+                laserId: { type: [integer, 'null'] }
+                laser: { type: [object, 'null'], additionalProperties: true }
+                sourceWarehouseOrderId: { type: [integer, 'null'] }
+                sourceWarehouseOrderItemId: { type: [integer, 'null'] }
+                productName: { type: [string, 'null'] }
+                skuCode: { type: [string, 'null'] }
+                dimension: { type: [string, 'null'] }
+                quantity: { type: integer }
+                reason: { type: [string, 'null'] }
+                imagePath: { type: [string, 'null'] }
+                source: { type: [string, 'null'], enum: ['browser app', 'mobile app', null] }
+                timestamp: { type: [string, 'null'], format: date-time }
+                createdBy: { type: [integer, 'null'] }
+                creatorName: { type: [string, 'null'] }
+                status: { $ref: '#/components/schemas/Status' }
+                isArchived: { type: boolean }
+                cutAt: { type: [string, 'null'], format: date-time }
+                finishedAt: { type: [string, 'null'], format: date-time }
+                archivedAt: { type: [string, 'null'], format: date-time }
+                updatedAt: { type: string, format: date-time }
+        Status:
+            type: object
+            description: Status returned by the status module.
+            additionalProperties: true
+        AppError:
+            type: object
+            required: [error]
+            properties:
+                error:
+                    type: object
+                    required: [message]
+                    properties:
+                        message: { type: string }
+                        name: { type: string }
+                        details: { type: object, additionalProperties: true }
+        ValidationError:
+            type: object
+            required: [error]
+            properties:
+                error:
+                    type: array
+                    items:
+                        type: object
+                        required: [path, message, code]
+                        properties:
+                            path: { type: string }
+                            message: { type: string }
+                            code: { type: string }
