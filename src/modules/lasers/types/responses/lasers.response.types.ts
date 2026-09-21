@@ -1,4 +1,4 @@
-import type { LaserQueueItemSource } from '../constants/lasers.const.js';
+import type { LaserQueueItemSource } from '../../constants/lasers.const.js';
 
 export type LaserResponse = {
     id: number;

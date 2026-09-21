@@ -1,3 +1,5 @@
+import type { WarehouseOrderItemResponse } from './warehouseOrders.response.types.js';
+
 export type DeleteWarehouseItemResponse = {
     message: string;
 };

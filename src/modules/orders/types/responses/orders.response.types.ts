@@ -1,6 +1,6 @@
 import type { StatusResponse } from '../../../statuses/types/responses/statuses.response.types.js';
 import type { OrderContractorCourier } from '@prisma/client';
-import type { WarehouseOrderType } from '../../warehouse/constants/warehouse.const.js';
+import type { WarehouseOrderType } from '../../../warehouse/constants/warehouse.const.js';
 
 export type OrderDepartmentResponse = {
     id: number;
