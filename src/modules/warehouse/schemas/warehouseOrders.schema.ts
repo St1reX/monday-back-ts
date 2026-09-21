@@ -29,12 +29,24 @@ export const createWarehouseOrderItemSchema = z.object({
 
 export const createWarehouseOrderSchema = z.object({
     orderNumber: nonEmptyStringSchema.optional(),
-    company: nonEmptyStringSchema,
-    orderType: z.enum([warehouseOrderTypes.bulk, warehouseOrderTypes.small]).default(warehouseOrderTypes.bulk),
+    company: nonEmptyStringSchema.nullable().optional(),
+    orderType: z.enum([warehouseOrderTypes.bulk, warehouseOrderTypes.small, warehouseOrderTypes.internal]).default(warehouseOrderTypes.bulk),
     dateTo: nullableDateSchema.optional(),
     noPallets: requestBooleanSchema.optional().default(false),
     invertedPacking: requestBooleanSchema.optional().default(false),
     items: z.array(createWarehouseOrderItemSchema).min(1),
+}).superRefine((input, context) => {
+    if (input.orderType !== warehouseOrderTypes.internal && !input.company) {
+        context.addIssue({ code: 'custom', path: ['company'], message: 'Podaj firmę.' });
+    }
+
+    if (input.orderType === warehouseOrderTypes.internal && (input.noPallets || input.invertedPacking)) {
+        context.addIssue({
+            code: 'custom',
+            path: ['noPallets'],
+            message: 'Zamówienie wewnętrzne nie korzysta z palet ani trybu bez palet.',
+        });
+    }
 });
 
 export const addWarehouseOrderItemSchema = z.object({

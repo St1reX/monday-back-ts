@@ -27,6 +27,7 @@ export const warehousePackageStatusCodes = {
 export const warehouseOrderTypes = {
     bulk: 'BULK',
     small: 'SMALL',
+    internal: 'INTERNAL',
 } as const;
 
 export const publicWarehouseItemReadiness = {
@@ -36,3 +37,11 @@ export const publicWarehouseItemReadiness = {
 
 export type WarehouseOrderType = typeof warehouseOrderTypes[keyof typeof warehouseOrderTypes];
 export type PublicWarehouseItemReadiness = typeof publicWarehouseItemReadiness[keyof typeof publicWarehouseItemReadiness];
+
+export function warehouseOrderUsesPackages(orderType: WarehouseOrderType): boolean {
+    return orderType === warehouseOrderTypes.small;
+}
+
+export function warehouseOrderUsesPallets(orderType: WarehouseOrderType): boolean {
+    return orderType === warehouseOrderTypes.bulk;
+}

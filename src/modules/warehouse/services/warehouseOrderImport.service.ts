@@ -230,6 +230,14 @@ export class WarehouseOrderImportService {
         return `${companySlug}-${date}-${suffix}`;
     }
 
+    async createInternalOrderNumber(): Promise<string> {
+        const count = await this.repository.countInternalOrders();
+        const suffix = String(count + 1).padStart(3, '0');
+        const date = moment.utc().format('YYYYMMDD');
+
+        return `INTERNAL-${date}-${suffix}`;
+    }
+
     private async storeDocument(filePath: string, orderId: number): Promise<string> {
         const documentsDirectory = getUploadDirectory('warehouse', 'orders', String(orderId), 'documents');
         const destination = path.join(documentsDirectory, path.basename(filePath));

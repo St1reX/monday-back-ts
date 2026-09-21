@@ -185,7 +185,9 @@ export class WarehouseOrdersService {
         const products = await this.resolveProducts(input);
         const orderNumber =
             input.orderNumber ||
-            (await warehouseOrderImportService.createOrderNumber(input.company));
+            (input.orderType === warehouseOrderTypes.internal
+                ? await warehouseOrderImportService.createInternalOrderNumber()
+                : await warehouseOrderImportService.createOrderNumber(input.company!));
 
         if (await warehouseOrdersRepository.orderNumberExists(orderNumber)) {
             throw new AppError(
@@ -241,6 +243,9 @@ export class WarehouseOrdersService {
     async sendToCollection(id: number, user: AppUser | undefined): Promise<WarehouseOrderResponse> {
         const order = await this.ensureOrderExists(id);
         this.ensureStatus(order.workflowStatus.code, warehouseOrderStatusCodes.new);
+        if (order.orderType === warehouseOrderTypes.internal) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Zamówienie wewnętrzne nie przechodzi przez etap zbierania.');
+        }
         const status = await this.ensureOrderStatusExists(warehouseOrderStatusCodes.readyForCollection);
 
         const updatedOrder = await warehouseOrdersRepository.setReadyForCollection({
@@ -281,6 +286,9 @@ export class WarehouseOrdersService {
     ): Promise<WarehouseOrderResponse> {
         const order = await this.ensureOrderExists(id);
         if (order.archivedAt) throw new AppError(ErrorNames.CONFLICT, 409, 'Nie można rozpocząć zarchiwizowanego zamówienia.');
+        if (order.orderType === warehouseOrderTypes.internal) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Zamówienie wewnętrzne nie przechodzi przez etap zbierania.');
+        }
         if (![warehouseOrderStatusCodes.readyForCollection, warehouseOrderStatusCodes.collecting].includes(order.workflowStatus.code as never)) {
             throw new AppError(ErrorNames.CONFLICT, 409, 'Zbieranie można rozpocząć wyłącznie dla zamówienia gotowego do zbierania.');
         }

@@ -5,7 +5,7 @@ import { toSocketActor } from '../../../sockets/socketActor.js';
 import {
     warehouseItemStatusCodes,
     warehouseOrderStatusCodes,
-    warehouseOrderTypes,
+    warehouseOrderUsesPallets,
 } from '../../warehouse/constants/warehouse.const.js';
 import { toWarehouseOrderResponse } from '../../warehouse/mappers/warehouseOrder.mapper.js';
 import { WarehouseOrdersRepository } from '../../warehouse/repository/warehouseOrders.repository.js';
@@ -450,8 +450,8 @@ export class WarehousePalletsService {
             throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Nie znaleziono zamówienia magazynowego.');
         }
 
-        if (order.orderType === warehouseOrderTypes.small) {
-            throw new AppError(ErrorNames.CONFLICT, 409, 'Małe zamówienia magazynowe używają paczek, nie palet.');
+        if (!warehouseOrderUsesPallets(order.orderType)) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Palety są dostępne tylko dla standardowych zamówień magazynowych.');
         }
 
         return order;

@@ -80,11 +80,9 @@ export function toWarehouseOrderResponse(
         orderNumber: order.orderNumber,
         publicShareToken: order.publicShareToken,
         company: order.company,
-        orderType:
-            order.orderType === warehouseOrderTypes.small
-                ? warehouseOrderTypes.small
-                : warehouseOrderTypes.bulk,
+        orderType: order.orderType,
         isSmallOrder: order.orderType === warehouseOrderTypes.small,
+        isInternalOrder: order.orderType === warehouseOrderTypes.internal,
         status: toStatusResponse(order.workflowStatus),
         distributedAt: order.distributedAt
             ? moment(order.distributedAt).toISOString()

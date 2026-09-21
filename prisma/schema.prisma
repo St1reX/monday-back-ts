@@ -50,6 +50,7 @@ enum PrintSize {
 enum WarehouseOrderType {
   BULK
   SMALL
+  INTERNAL
 }
 
 model SheetRoll {

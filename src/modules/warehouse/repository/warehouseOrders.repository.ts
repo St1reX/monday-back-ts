@@ -4,6 +4,7 @@ import { AppError, ErrorNames } from '../../../errors/errors.js';
 import {
     warehouseItemStatusScope,
     warehouseOrderTypes,
+    warehouseOrderUsesPallets,
     warehouseOrderStatusCodes,
     warehouseOrderStatusScope,
 } from '../constants/warehouse.const.js';
@@ -232,6 +233,12 @@ export class WarehouseOrdersRepository {
         });
     }
 
+    async countInternalOrders(): Promise<number> {
+        return prisma.warehouseOrder.count({
+            where: { orderType: warehouseOrderTypes.internal },
+        });
+    }
+
     async findProductById(id: number): Promise<WarehouseOrderProduct | null> {
         return prisma.product.findUnique({
             where: { id },
@@ -329,7 +336,7 @@ export class WarehouseOrdersRepository {
                     orderNumber: input.orderNumber,
                     company: input.company,
                     orderType: input.orderType,
-                    dateTo: input.orderType === warehouseOrderTypes.small ? null : input.dateTo,
+                    dateTo: warehouseOrderUsesPallets(input.orderType) ? input.dateTo : null,
                     noPallets: input.noPallets,
                     invertedPacking: input.invertedPacking,
                     createdBy: input.createdBy,
@@ -465,7 +472,7 @@ export class WarehouseOrdersRepository {
                 orderNumber: input.orderNumber,
                 company: input.data.company,
                 orderType: input.data.orderType,
-                dateTo: input.data.orderType === warehouseOrderTypes.small ? null : input.data.dateTo ?? null,
+                dateTo: warehouseOrderUsesPallets(input.data.orderType) ? input.data.dateTo ?? null : null,
                 noPallets: input.data.noPallets,
                 invertedPacking: input.data.invertedPacking,
                 createdBy: input.createdBy,

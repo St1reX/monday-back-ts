@@ -18,7 +18,7 @@ import {
     warehouseItemStatusCodes,
     warehousePackageStatusCodes,
     warehouseOrderStatusCodes,
-    warehouseOrderTypes,
+    warehouseOrderUsesPackages,
 } from '../../warehouse/constants/warehouse.const.js';
 import { GlsClient } from '../integrations/gls/gls.client.js';
 import { InpostClient } from '../integrations/inpost/inpost.client.js';
@@ -441,7 +441,7 @@ export class PackageService {
             );
         }
 
-        if (order.orderType === warehouseOrderTypes.small) return order;
+        if (warehouseOrderUsesPackages(order.orderType)) return order;
 
         throw new AppError(ErrorNames.CONFLICT, 409, 'Paczki są dostępne tylko dla małych zamówień magazynowych.');
     }

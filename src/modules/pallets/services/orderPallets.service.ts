@@ -3,7 +3,10 @@ import { AppError, ErrorNames } from '../../../errors/errors.js';
 import { toSocketActor } from '../../../sockets/socketActor.js';
 import type { AppUser } from '../../../types/appUser.types.js';
 import { orderStatusCodes } from '../../orders/constants/orders.const.js';
-import { warehouseOrderStatusCodes } from '../../warehouse/constants/warehouse.const.js';
+import {
+    warehouseOrderStatusCodes,
+    warehouseOrderUsesPallets,
+} from '../../warehouse/constants/warehouse.const.js';
 import { toPalletResponse } from '../mappers/pallet.mapper.js';
 import {
     PalletsRepository,
@@ -34,6 +37,7 @@ const palletsRepository = new PalletsRepository();
 export class OrderPalletsService {
     async getPallets(orderId: number): Promise<PalletResponse[]> {
         const order = await this.ensureOrderExists(orderId);
+        this.ensureOrderPalletsAvailable(order);
         const pallets = await palletsRepository.findPalletsForOrder(order);
 
         return pallets.map(toPalletResponse);
@@ -426,6 +430,7 @@ export class OrderPalletsService {
 
     private ensureOrderPalletManagementAllowed(order: OrderPalletContext): void {
         this.ensureOrderMutable(order);
+        this.ensureOrderPalletsAvailable(order);
 
         if (!order.sourceWarehouseOrder || [
             warehouseOrderStatusCodes.collecting,
@@ -439,6 +444,16 @@ export class OrderPalletsService {
             409,
             'Palety zamówienia działowego można edytować wyłącznie podczas zbierania lub produkcji braków powiązanego zamówienia magazynowego.',
         );
+    }
+
+    private ensureOrderPalletsAvailable(order: OrderPalletContext): void {
+        if (order.sourceWarehouseOrder && !warehouseOrderUsesPallets(order.sourceWarehouseOrder.orderType)) {
+            throw new AppError(
+                ErrorNames.CONFLICT,
+                409,
+                'Palety nie są dostępne dla tego typu zamówienia magazynowego.',
+            );
+        }
     }
 
     private ensureOrderMutable(order: OrderPalletContext): void {

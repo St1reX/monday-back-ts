@@ -67,6 +67,7 @@ export type WarehouseOrderResponse = {
     company: string | null;
     orderType: WarehouseOrderType;
     isSmallOrder: boolean;
+    isInternalOrder: boolean;
     status: StatusResponse;
     distributedAt: string | null;
     packingStartedAt: string | null;

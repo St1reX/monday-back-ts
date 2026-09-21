@@ -24,6 +24,7 @@ export function toPublicWarehouseOrderResponse(
         company: order.company,
         orderType: order.orderType,
         isSmallOrder: order.orderType === warehouseOrderTypes.small,
+        isInternalOrder: order.orderType === warehouseOrderTypes.internal,
         noPallets: order.noPallets,
         status: order.workflowStatus.code,
         statusLabel: order.workflowStatus.label,

@@ -5,6 +5,7 @@ export type PublicWarehouseOrderResponse = {
     company: string | null;
     orderType: string;
     isSmallOrder: boolean;
+    isInternalOrder: boolean;
     noPallets: boolean;
     status: string;
     statusLabel: string;
