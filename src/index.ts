@@ -4,6 +4,7 @@ import { apiPort, apiUrl } from './config/env.js';
 import { appLogger } from './config/logger/appLogger.js';
 import { closeRedisClient } from './config/redisClient.js';
 import { prisma } from './config/prisma.js';
+import { startExternalProductsSyncCron, stopExternalProductsSyncCron } from './cron/externalProductsSync.cron.js';
 import { setupGracefulShutdown } from './shared/utils/gracefulShutdown.js';
 import { SocketClient } from './sockets/SocketClient.js';
 import { setSocketClient } from './sockets/socketClientInstance.js';
@@ -12,6 +13,7 @@ const { app, sessionMiddleware } = await createApp();
 const server = http.createServer(app);
 const socketClient = new SocketClient(server, sessionMiddleware);
 setSocketClient(socketClient);
+startExternalProductsSyncCron();
 
 server.listen(apiPort, () => {
     appLogger.info(`Server is running on ${apiUrl}:${apiPort}`);
@@ -35,6 +37,10 @@ setupGracefulShutdown({
             close: () => new Promise<void>((resolve) => {
                 socketClient.getServer().close(() => resolve());
             }),
+        },
+        {
+            name: 'external-products-sync-cron',
+            close: async () => stopExternalProductsSyncCron(),
         },
         {
             name: 'prisma',

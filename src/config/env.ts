@@ -33,6 +33,18 @@ const envSchema = z.object({
     INPOST_SERVICE: z.string().min(1).default('inpost_courier_standard'),
     INPOST_LABEL_RETRY_ATTEMPTS: z.coerce.number().int().positive().default(5),
     INPOST_LABEL_RETRY_DELAY_MS: z.coerce.number().int().positive().default(1000),
+    EXTERNAL_PRODUCTS_SYNC_ENABLED: z.string().optional(),
+    EXTERNAL_PRODUCTS_SYNC_HOUR: z.string().optional(),
+    EXTERNAL_PRODUCTS_SYNC_ON_STARTUP: z.string().optional(),
+    EXTERNAL_PRODUCTS_MYSQL_URL: z.string().url().optional(),
+    EXTERNAL_PRODUCTS_MYSQL_HOST: z.string().min(1).optional(),
+    EXTERNAL_PRODUCTS_MYSQL_PORT: z.string().optional(),
+    EXTERNAL_PRODUCTS_MYSQL_DATABASE: z.string().min(1).optional(),
+    EXTERNAL_PRODUCTS_MYSQL_USER: z.string().min(1).optional(),
+    EXTERNAL_PRODUCTS_MYSQL_PASSWORD: z.string().optional(),
+    EXTERNAL_PRODUCTS_MYSQL_CHARSET: z.string().min(1).optional(),
+    EXTERNAL_PRODUCTS_MYSQL_CONNECT_TIMEOUT_MS: z.string().optional(),
+    EXTERNAL_PRODUCTS_MYSQL_SSL: z.string().optional(),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);
