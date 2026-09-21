@@ -21,6 +21,11 @@ const orderInclude = {
     },
     contractor: true,
     workflowStatus: true,
+    sourceWarehouseOrder: {
+        select: {
+            orderType: true,
+        },
+    },
     _count: {
         select: {
             items: true,

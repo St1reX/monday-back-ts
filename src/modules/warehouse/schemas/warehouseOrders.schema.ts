@@ -94,12 +94,16 @@ export const warehouseOrderImportMappingSchema = z.object({
 });
 
 export const warehouseOrderImportSchema = z.object({
-    contractorId: positiveIntSchema,
-    orderType: z.enum([warehouseOrderTypes.bulk, warehouseOrderTypes.small]),
+    contractorId: positiveIntSchema.optional(),
+    orderType: z.enum([warehouseOrderTypes.bulk, warehouseOrderTypes.small, warehouseOrderTypes.internal]),
     dateTo: z.string().date().nullable(),
     noPallets: requestBooleanSchema.optional().default(false),
     invertedPacking: requestBooleanSchema.optional().default(false),
     mapping: warehouseOrderImportMappingSchema,
+}).superRefine((input, context) => {
+    if (input.orderType !== warehouseOrderTypes.internal && !input.contractorId) {
+        context.addIssue({ code: 'custom', path: ['contractorId'], message: 'Wybierz kontrahenta.' });
+    }
 });
 
 export const warehouseOrderImportFormDataSchema = z.preprocess((value) => {

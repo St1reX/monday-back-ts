@@ -208,18 +208,40 @@ export class WarehouseOrdersService {
         filePath: string,
         user: AppUser | undefined,
     ): Promise<WarehouseOrderResponse> {
-        const orderStatus = await this.ensureOrderStatusExists(
-            warehouseOrderStatusCodes.new,
-        );
-        const itemStatus = await this.ensureItemStatusExists(
-            warehouseItemStatusCodes.notCollected,
-        );
+        const isInternalOrder = input.orderType === warehouseOrderTypes.internal;
+        const [orderStatus, itemStatus, departmentOrderStatus, laserStatus] = await Promise.all([
+            this.ensureOrderStatusExists(
+                isInternalOrder
+                    ? warehouseOrderStatusCodes.inProductionShortages
+                    : warehouseOrderStatusCodes.new,
+            ),
+            this.ensureItemStatusExists(
+                isInternalOrder
+                    ? warehouseItemStatusCodes.inProduction
+                    : warehouseItemStatusCodes.notCollected,
+            ),
+            isInternalOrder
+                ? warehouseOrdersRepository.findDepartmentOrderStatusByCode('ACTIVE')
+                : Promise.resolve(null),
+            isInternalOrder
+                ? warehouseOrdersRepository.findLaserStatusByCode('LASER_WAITING')
+                : Promise.resolve(null),
+        ]);
+        if (isInternalOrder && (!departmentOrderStatus || !laserStatus)) {
+            throw new AppError(
+                ErrorNames.BAD_REQUEST,
+                400,
+                'Brakuje statusów wymaganych do utworzenia zamówienia wewnętrznego.',
+            );
+        }
         const order = await warehouseOrderImportService.create({
             request: input,
             filePath,
             createdBy: user?.id ?? null,
             orderStatusId: orderStatus.id,
             itemStatusId: itemStatus.id,
+            departmentOrderStatusId: departmentOrderStatus?.id,
+            laserStatusId: laserStatus?.id,
         });
 
 

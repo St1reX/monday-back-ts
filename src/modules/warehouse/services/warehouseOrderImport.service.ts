@@ -56,6 +56,8 @@ export class WarehouseOrderImportService {
         createdBy: number | null;
         orderStatusId: number;
         itemStatusId: number;
+        departmentOrderStatusId?: number;
+        laserStatusId?: number;
     }): Promise<WarehouseOrderWithDetails> {
         const validation = await this.buildValidation(input.request, input.filePath);
         if (!validation.valid) {
@@ -68,12 +70,16 @@ export class WarehouseOrderImportService {
             );
         }
 
-        const contractor = await this.repository.findContractorById(input.request.contractorId);
-        if (!contractor) {
+        const contractor = input.request.orderType === warehouseOrderTypes.internal
+            ? null
+            : await this.repository.findContractorById(input.request.contractorId!);
+        if (input.request.orderType !== warehouseOrderTypes.internal && !contractor) {
             throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Nie znaleziono aktywnego kontrahenta.');
         }
 
-        const orderNumber = await this.createOrderNumber(contractor.name);
+        const orderNumber = input.request.orderType === warehouseOrderTypes.internal
+            ? await this.createInternalOrderNumber()
+            : await this.createOrderNumber(contractor!.name);
         if (await this.repository.orderNumberExists(orderNumber)) {
             throw new AppError(ErrorNames.CONFLICT, 409, 'Numer zamówienia magazynowego już istnieje.');
         }
@@ -82,7 +88,7 @@ export class WarehouseOrderImportService {
 
         try {
             createdOrder = await this.repository.createImportedOrder({
-                company: contractor.name,
+                company: contractor?.name ?? null,
                 orderNumber,
                 orderType: input.request.orderType,
                 dateTo: input.request.dateTo ? new Date(input.request.dateTo) : null,
@@ -91,6 +97,8 @@ export class WarehouseOrderImportService {
                 createdBy: input.createdBy,
                 orderStatusId: input.orderStatusId,
                 itemStatusId: input.itemStatusId,
+                departmentOrderStatusId: input.departmentOrderStatusId ?? null,
+                laserStatusId: input.laserStatusId ?? null,
                 items: validation.items.map((item) => ({
                     skuCode: item.skuCode,
                     quantity: item.quantity,
@@ -134,8 +142,10 @@ export class WarehouseOrderImportService {
         input: WarehouseOrderImportRequest,
         filePath: string,
     ): Promise<WarehouseOrderImportValidation> {
-        const contractor = await this.repository.findContractorById(input.contractorId);
-        if (!contractor) {
+        const contractor = input.orderType === warehouseOrderTypes.internal
+            ? null
+            : await this.repository.findContractorById(input.contractorId!);
+        if (input.orderType !== warehouseOrderTypes.internal && !contractor) {
             throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Nie znaleziono aktywnego kontrahenta.');
         }
 

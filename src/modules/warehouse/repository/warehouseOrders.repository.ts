@@ -301,7 +301,7 @@ export class WarehouseOrdersRepository {
     }
 
     async createImportedOrder(input: {
-        company: string;
+        company: string | null;
         orderNumber: string;
         orderType: CreateWarehouseOrderRequest['orderType'];
         dateTo: Date | null;
@@ -310,6 +310,8 @@ export class WarehouseOrdersRepository {
         createdBy: number | null;
         orderStatusId: number;
         itemStatusId: number;
+        departmentOrderStatusId: number | null;
+        laserStatusId: number | null;
         items: Array<{
             skuCode: string;
             quantity: number;
@@ -343,6 +345,7 @@ export class WarehouseOrdersRepository {
                     dateTo: warehouseOrderUsesPallets(input.orderType) ? input.dateTo : null,
                     noPallets: input.noPallets,
                     invertedPacking: input.invertedPacking,
+                    distributedAt: input.orderType === warehouseOrderTypes.internal ? new Date() : null,
                     createdBy: input.createdBy,
                     statusId: input.orderStatusId,
                     items: {
@@ -356,6 +359,56 @@ export class WarehouseOrdersRepository {
                 },
                 select: { id: true },
             });
+
+            if (input.orderType === warehouseOrderTypes.internal) {
+                if (!input.departmentOrderStatusId || !input.laserStatusId) {
+                    throw new AppError(
+                        ErrorNames.BAD_REQUEST,
+                        400,
+                        'Brakuje statusów wymaganych do utworzenia zamówienia wewnętrznego.',
+                    );
+                }
+
+                const warehouseItems = await transaction.warehouseOrderItem.findMany({
+                    where: { warehouseOrderId: order.id },
+                    select: {
+                        id: true,
+                        productId: true,
+                        quantity: true,
+                        sortOrder: true,
+                        product: { select: { departmentId: true, department: { select: { slug: true } } } },
+                    },
+                });
+                const itemsByDepartment = new Map<number, typeof warehouseItems>();
+
+                for (const item of warehouseItems) {
+                    const items = itemsByDepartment.get(item.product.departmentId) ?? [];
+                    items.push(item);
+                    itemsByDepartment.set(item.product.departmentId, items);
+                }
+
+                for (const [departmentId, items] of itemsByDepartment) {
+                    await transaction.order.create({
+                        data: {
+                            departmentId,
+                            sourceWarehouseOrderId: order.id,
+                            statusId: input.departmentOrderStatusId,
+                            type: 'standard',
+                            name: `${input.orderNumber}-${items[0]!.product.department.slug}`,
+                            company: input.company,
+                            items: {
+                                create: items.map((item) => ({
+                                    productId: item.productId,
+                                    sourceWarehouseOrderItemId: item.id,
+                                    quantity: item.quantity,
+                                    laserStatusId: input.laserStatusId!,
+                                    sortOrder: item.sortOrder,
+                                })),
+                            },
+                        },
+                    });
+                }
+            }
 
             return transaction.warehouseOrder.findUniqueOrThrow({
                 where: { id: order.id },
