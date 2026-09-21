@@ -353,6 +353,105 @@ export class WarehouseOrdersRepository {
         });
     }
 
+    async addItem(input: {
+        orderId: number;
+        productId: number;
+        quantity: number;
+        warehouseItemStatusId: number;
+        departmentOrderStatusId: number | null;
+        laserStatusId: number | null;
+        mergeDepartmentOrderItem: boolean;
+    }): Promise<WarehouseOrderWithDetails> {
+        return prisma.$transaction(async (transaction) => {
+            const order = await transaction.warehouseOrder.findUniqueOrThrow({
+                where: { id: input.orderId },
+                select: { orderNumber: true, company: true, dateTo: true },
+            });
+            const product = await transaction.product.findUniqueOrThrow({
+                where: { id: input.productId },
+                select: { departmentId: true, department: { select: { slug: true } } },
+            });
+            const lastItem = await transaction.warehouseOrderItem.findFirst({
+                where: { warehouseOrderId: input.orderId },
+                orderBy: [{ sortOrder: 'desc' }, { id: 'desc' }],
+                select: { sortOrder: true },
+            });
+            const mergeTarget = await transaction.warehouseOrderItem.findFirst({
+                where: {
+                    warehouseOrderId: input.orderId,
+                    productId: input.productId,
+                    statusId: input.warehouseItemStatusId,
+                    ...(input.mergeDepartmentOrderItem
+                        ? { departmentOrderItems: { some: { workflowStatus: null } } }
+                        : {}),
+                },
+                include: {
+                    departmentOrderItems: {
+                        where: input.mergeDepartmentOrderItem ? { workflowStatus: null } : undefined,
+                        select: { id: true },
+                    },
+                },
+                orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+            });
+            if (mergeTarget) {
+                await transaction.warehouseOrderItem.update({
+                    where: { id: mergeTarget.id },
+                    data: { quantity: { increment: input.quantity } },
+                });
+                const departmentOrderItem = mergeTarget.departmentOrderItems[0];
+                if (departmentOrderItem) {
+                    await transaction.orderItem.update({
+                        where: { id: departmentOrderItem.id },
+                        data: { quantity: { increment: input.quantity } },
+                    });
+                }
+                return transaction.warehouseOrder.findUniqueOrThrow({ where: { id: input.orderId }, include: warehouseOrderInclude });
+            }
+            const item = await transaction.warehouseOrderItem.create({
+                data: {
+                    warehouseOrderId: input.orderId,
+                    productId: input.productId,
+                    quantity: input.quantity,
+                    statusId: input.warehouseItemStatusId,
+                    sortOrder: (lastItem?.sortOrder ?? -1) + 1,
+                },
+            });
+
+            if (input.departmentOrderStatusId && input.laserStatusId) {
+                let departmentOrder = await transaction.order.findFirst({
+                    where: { sourceWarehouseOrderId: input.orderId, departmentId: product.departmentId, isArchived: false },
+                    select: { id: true },
+                });
+                if (!departmentOrder) {
+                    departmentOrder = await transaction.order.create({
+                        data: {
+                            departmentId: product.departmentId,
+                            sourceWarehouseOrderId: input.orderId,
+                            statusId: input.departmentOrderStatusId,
+                            type: 'standard',
+                            name: `${order.orderNumber}-${product.department.slug}`,
+                            company: order.company,
+                            dateTo: order.dateTo,
+                        },
+                        select: { id: true },
+                    });
+                }
+                await transaction.orderItem.create({
+                    data: {
+                        orderId: departmentOrder.id,
+                        productId: input.productId,
+                        sourceWarehouseOrderItemId: item.id,
+                        quantity: input.quantity,
+                        laserStatusId: input.laserStatusId,
+                        sortOrder: item.sortOrder,
+                    },
+                });
+            }
+
+            return transaction.warehouseOrder.findUniqueOrThrow({ where: { id: input.orderId }, include: warehouseOrderInclude });
+        });
+    }
+
     async createOrder(input: {
         data: CreateWarehouseOrderRequest;
         orderNumber: string;

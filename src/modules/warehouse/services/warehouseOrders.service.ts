@@ -21,6 +21,7 @@ import {
 import { WarehouseOrderImportService } from './warehouseOrderImport.service.js';
 import type {
     CreateWarehouseOrderRequest,
+    AddWarehouseOrderItemRequest,
     FinishWarehouseCollectionRequest,
     GetWarehouseOrdersQuery,
     MarkWarehouseOrderReadyForTransportRequest,
@@ -57,6 +58,47 @@ export class WarehouseOrdersService {
         const order = await this.ensureOrderExists(id);
 
         return toWarehouseOrderResponse(order, true);
+    }
+
+    async addItem(id: number, input: AddWarehouseOrderItemRequest): Promise<WarehouseOrderResponse> {
+        const order = await this.ensureOrderExists(id);
+        if (!await warehouseOrdersRepository.findProductById(input.productId)) {
+            throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Nie znaleziono wybranego produktu.');
+        }
+        const allowedStatuses = [
+            warehouseOrderStatusCodes.new,
+            warehouseOrderStatusCodes.readyForCollection,
+            warehouseOrderStatusCodes.collecting,
+            warehouseOrderStatusCodes.inProductionShortages,
+        ];
+        if (!allowedStatuses.includes(order.workflowStatus.code as never)) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Pozycje można dodawać tylko do zamówienia przed przygotowaniem transportu.');
+        }
+        if (order.workflowStatus.code === warehouseOrderStatusCodes.inProductionShortages && order.orderType === warehouseOrderTypes.small) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Ręczne dodawanie braków do małych zamówień nie jest jeszcze dostępne.');
+        }
+        const inProduction = order.workflowStatus.code === warehouseOrderStatusCodes.inProductionShortages;
+        const itemStatus = await this.ensureItemStatusExists(inProduction ? warehouseItemStatusCodes.inProduction : warehouseItemStatusCodes.notCollected);
+        const departmentStatus = inProduction
+            ? await warehouseOrdersRepository.findDepartmentOrderStatusByCode('ACTIVE')
+            : null;
+        const laserStatus = inProduction
+            ? await warehouseOrdersRepository.findLaserStatusByCode('LASER_WAITING')
+            : null;
+        if (inProduction && (!departmentStatus || !laserStatus)) {
+            throw new AppError(ErrorNames.INTERNAL_SERVER_ERROR, 500, 'Brakuje statusów wymaganych do przekazania pozycji do działu.');
+        }
+        const updatedOrder = await warehouseOrdersRepository.addItem({
+            orderId: id,
+            productId: input.productId,
+            quantity: input.quantity,
+            warehouseItemStatusId: itemStatus.id,
+            departmentOrderStatusId: departmentStatus?.id ?? null,
+            laserStatusId: laserStatus?.id ?? null,
+            mergeDepartmentOrderItem: inProduction,
+        });
+
+        return toWarehouseOrderResponse(updatedOrder, true);
     }
 
     async uploadOrderFiles(

@@ -1,6 +1,7 @@
 import type { z } from 'zod';
 import type {
     createWarehouseOrderSchema,
+    addWarehouseOrderItemSchema,
     finishWarehouseCollectionSchema,
     getWarehouseOrdersQuerySchema,
     markWarehouseOrderReadyForTransportSchema,
@@ -11,6 +12,7 @@ import type {
 export type GetWarehouseOrdersQuery = z.infer<typeof getWarehouseOrdersQuerySchema>;
 
 export type CreateWarehouseOrderRequest = z.infer<typeof createWarehouseOrderSchema>;
+export type AddWarehouseOrderItemRequest = z.infer<typeof addWarehouseOrderItemSchema>;
 
 export type StartWarehouseCollectionRequest = z.infer<typeof startWarehouseCollectionSchema>;
 export type FinishWarehouseCollectionRequest = z.infer<typeof finishWarehouseCollectionSchema>;

@@ -36,6 +36,7 @@ warehouseOrdersRouter.get('/:id', canReadWarehouse, warehouseOrdersController.ge
 warehouseOrdersRouter.post('/', canWriteWarehouse, warehouseOrdersController.createOrder);
 warehouseOrdersRouter.post('/:id/send-to-collection', canWriteWarehouse, warehouseOrdersController.sendToCollection);
 warehouseOrdersRouter.post('/:id/start-collection', canWriteWarehouse, warehouseOrdersController.startCollection);
+warehouseOrdersRouter.post('/:id/items', canWriteWarehouse, warehouseOrdersController.addItem);
 warehouseOrdersRouter.post('/:id/finish-collection', canWriteWarehouse, warehouseOrdersController.finishCollection);
 warehouseOrdersRouter.post('/:id/finish-collection/force', canManageWarehouse, warehouseOrdersController.finishCollection);
 warehouseOrdersRouter.post('/:id/mark-ready-for-transport', canWriteWarehouse, warehouseOrdersController.markReadyForTransport);

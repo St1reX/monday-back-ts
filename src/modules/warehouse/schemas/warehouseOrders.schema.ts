@@ -37,6 +37,11 @@ export const createWarehouseOrderSchema = z.object({
     items: z.array(createWarehouseOrderItemSchema).min(1),
 });
 
+export const addWarehouseOrderItemSchema = z.object({
+    productId: positiveIntSchema,
+    quantity: positiveIntSchema,
+});
+
 export const startWarehouseCollectionSchema = z.object({
     createSession: requestBooleanSchema.optional().default(true),
     noPallets: requestBooleanSchema.optional(),
