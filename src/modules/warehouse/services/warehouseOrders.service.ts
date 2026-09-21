@@ -74,9 +74,6 @@ export class WarehouseOrdersService {
         if (!allowedStatuses.includes(order.workflowStatus.code as never)) {
             throw new AppError(ErrorNames.CONFLICT, 409, 'Pozycje można dodawać tylko do zamówienia przed przygotowaniem transportu.');
         }
-        if (order.workflowStatus.code === warehouseOrderStatusCodes.inProductionShortages && order.orderType === warehouseOrderTypes.small) {
-            throw new AppError(ErrorNames.CONFLICT, 409, 'Ręczne dodawanie braków do małych zamówień nie jest jeszcze dostępne.');
-        }
         const inProduction = order.workflowStatus.code === warehouseOrderStatusCodes.inProductionShortages;
         const itemStatus = await this.ensureItemStatusExists(inProduction ? warehouseItemStatusCodes.inProduction : warehouseItemStatusCodes.notCollected);
         const departmentStatus = inProduction
@@ -176,12 +173,6 @@ export class WarehouseOrdersService {
         input: CreateWarehouseOrderRequest,
         user: AppUser | undefined,
     ): Promise<WarehouseOrderResponse> {
-        const orderStatus = await this.ensureOrderStatusExists(
-            warehouseOrderStatusCodes.new,
-        );
-        const itemStatus = await this.ensureItemStatusExists(
-            warehouseItemStatusCodes.notCollected,
-        );
         const products = await this.resolveProducts(input);
         const orderNumber =
             input.orderNumber ||
@@ -197,14 +188,9 @@ export class WarehouseOrdersService {
             );
         }
 
-        const order = await warehouseOrdersRepository.createOrder({
-            data: input,
-            orderNumber,
-            orderStatusId: orderStatus.id,
-            itemStatusId: itemStatus.id,
-            createdBy: user?.id ?? null,
-            products,
-        });
+        const order = input.orderType === warehouseOrderTypes.internal
+            ? await this.createInternalOrder(input, orderNumber, products, user)
+            : await this.createStandardOrder(input, orderNumber, products, user);
 
 
         return toWarehouseOrderResponse(order, true);
@@ -331,7 +317,7 @@ export class WarehouseOrdersService {
     }
 
     /**
-     * Kończy sesję zbierania, a po zamknięciu wszystkich sesji przekazuje niezebrane pozycje do produkcji jako braki.
+     * Kończy sesję zbierania, a po zamknięciu wszystkich sesji przekazuje niezebrane pozycje do produkcji.
      *
      * Preconditions:
      *
@@ -343,15 +329,15 @@ export class WarehouseOrdersService {
      *
      * - Zamyka sesję zbierania i zmienia status zamówienia.
      *
-     * - Tworzy braki lub zamówienia działowe dla niezebranych pozycji oraz oznacza je jako produkowane.
+     * - Tworzy zamówienia działowe dla niezebranych pozycji oraz oznacza je jako produkowane.
      *
      * Touches:
      *
-     * - Warehouse / Shortages / Orders / Lasers / Collection sessions.
+     * - Warehouse / Orders / Lasers / Collection sessions.
      *
      * Important:
      *
-     * - Dystrybucja braków uruchamia się dopiero po zakończeniu ostatniej aktywnej sesji, aby równoległe zbieranie nie tworzyło duplikatów.
+     * - Dystrybucja do produkcji uruchamia się dopiero po zakończeniu ostatniej aktywnej sesji, aby równoległe zbieranie nie tworzyło duplikatów.
      */
     async finishCollection(
         id: number,
@@ -371,23 +357,17 @@ export class WarehouseOrdersService {
             return toWarehouseOrderResponse(updatedOrder, true);
         }
         const itemStatus = await this.ensureItemStatusExists(warehouseItemStatusCodes.inProduction);
-        const shortageStatus = await warehouseOrdersRepository.findShortageStatusByCode('TODO');
-        const departmentStatus = latestOrder.orderType === warehouseOrderTypes.small
-            ? null
-            : await warehouseOrdersRepository.findDepartmentOrderStatusByCode('ACTIVE');
-        const laserStatus = latestOrder.orderType === warehouseOrderTypes.small
-            ? null
-            : await warehouseOrdersRepository.findLaserStatusByCode('LASER_WAITING');
-        if (!shortageStatus || (latestOrder.orderType !== warehouseOrderTypes.small && (!departmentStatus || !laserStatus))) {
-            throw new AppError(ErrorNames.INTERNAL_SERVER_ERROR, 500, 'Brakuje statusów wymaganych do przekazania braków do produkcji.');
+        const departmentStatus = await warehouseOrdersRepository.findDepartmentOrderStatusByCode('ACTIVE');
+        const laserStatus = await warehouseOrdersRepository.findLaserStatusByCode('LASER_WAITING');
+        if (!departmentStatus || !laserStatus) {
+            throw new AppError(ErrorNames.INTERNAL_SERVER_ERROR, 500, 'Brakuje statusów wymaganych do przekazania pozycji do produkcji.');
         }
         const updatedOrder = await warehouseOrdersRepository.distributeUncollectedItems({
             orderId: id,
             orderStatusId: orderStatus.id,
             warehouseItemStatusId: itemStatus.id,
-            departmentOrderStatusId: departmentStatus?.id ?? null,
-            laserStatusId: laserStatus?.id ?? null,
-            shortageStatusId: shortageStatus.id,
+            departmentOrderStatusId: departmentStatus.id,
+            laserStatusId: laserStatus.id,
         });
         return toWarehouseOrderResponse(updatedOrder, true);
     }
@@ -471,6 +451,53 @@ export class WarehouseOrdersService {
             throw new AppError(ErrorNames.CONFLICT, 409, 'Wysłanego zamówienia nie można usunąć.');
         }
         await warehouseOrdersRepository.deleteOrderWithDependencies(id);
+    }
+
+    private async createStandardOrder(
+        input: CreateWarehouseOrderRequest,
+        orderNumber: string,
+        products: WarehouseOrderProduct[],
+        user: AppUser | undefined,
+    ): Promise<WarehouseOrderWithDetails> {
+        const orderStatus = await this.ensureOrderStatusExists(warehouseOrderStatusCodes.new);
+        const itemStatus = await this.ensureItemStatusExists(warehouseItemStatusCodes.notCollected);
+
+        return warehouseOrdersRepository.createOrder({
+            data: input,
+            orderNumber,
+            orderStatusId: orderStatus.id,
+            itemStatusId: itemStatus.id,
+            createdBy: user?.id ?? null,
+            products,
+        });
+    }
+
+    private async createInternalOrder(
+        input: CreateWarehouseOrderRequest,
+        orderNumber: string,
+        products: WarehouseOrderProduct[],
+        user: AppUser | undefined,
+    ): Promise<WarehouseOrderWithDetails> {
+        const [orderStatus, itemStatus, departmentOrderStatus, laserStatus] = await Promise.all([
+            this.ensureOrderStatusExists(warehouseOrderStatusCodes.inProductionShortages),
+            this.ensureItemStatusExists(warehouseItemStatusCodes.inProduction),
+            warehouseOrdersRepository.findDepartmentOrderStatusByCode('ACTIVE'),
+            warehouseOrdersRepository.findLaserStatusByCode('LASER_WAITING'),
+        ]);
+        if (!departmentOrderStatus || !laserStatus) {
+            throw new AppError(ErrorNames.INTERNAL_SERVER_ERROR, 500, 'Brakuje statusów wymaganych do utworzenia zamówienia wewnętrznego.');
+        }
+
+        return warehouseOrdersRepository.createInternalOrder({
+            data: input,
+            orderNumber,
+            orderStatusId: orderStatus.id,
+            itemStatusId: itemStatus.id,
+            departmentOrderStatusId: departmentOrderStatus.id,
+            laserStatusId: laserStatus.id,
+            createdBy: user?.id ?? null,
+            products,
+        });
     }
 
     private async ensureOrderExists(

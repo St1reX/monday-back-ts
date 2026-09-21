@@ -16,7 +16,10 @@ import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
 import {
     orderStatusCodes,
 } from '../constants/orders.const.js';
-import { warehouseItemStatusCodes } from '../../warehouse/constants/warehouse.const.js';
+import {
+    warehouseItemStatusCodes,
+    warehouseOrderUsesPallets,
+} from '../../warehouse/constants/warehouse.const.js';
 import {
     toOrderContractorResponse,
     toOrderResponse,
@@ -345,8 +348,13 @@ export class OrdersService {
         const notReadyItems = order.items.filter((item) =>
             !item.workflowStatus?.isTerminal,
         );
-        const unassignedItems = order.items.filter((item) => !item.palletId);
-        const visiblePallets = await ordersRepository.findVisiblePallets(order);
+        const usesPallets = !order.sourceWarehouseOrder || warehouseOrderUsesPallets(order.sourceWarehouseOrder.orderType);
+        const unassignedItems = usesPallets
+            ? order.items.filter((item) => !item.palletId)
+            : [];
+        const visiblePallets = usesPallets
+            ? await ordersRepository.findVisiblePallets(order)
+            : [];
         const notReadyPallets = visiblePallets.filter((pallet) =>
             pallet.workflowStatus.code === palletStatusCodes.inProgress,
         );

@@ -135,7 +135,9 @@ export type WarehouseOrderWithDetails = Prisma.WarehouseOrderGetPayload<{
     include: typeof warehouseOrderInclude;
 }>;
 
-export type WarehouseOrderProduct = Pick<Product, 'id' | 'skuCode' | 'model'>;
+export type WarehouseOrderProduct = Pick<Product, 'id' | 'skuCode' | 'model'> & {
+    department: Pick<Department, 'id' | 'slug'>;
+};
 
 export type WarehouseImportProduct = WarehouseOrderProduct & {
     department: Pick<Department, 'id' | 'slug' | 'name' | 'shortcut'>;
@@ -206,10 +208,6 @@ export class WarehouseOrdersRepository {
         return prisma.workflowStatus.findFirst({ where: { scope: 'laser', code, active: true, departmentId: null } });
     }
 
-    async findShortageStatusByCode(code: string): Promise<WorkflowStatus | null> {
-        return prisma.workflowStatus.findFirst({ where: { scope: 'shortage', code, active: true, departmentId: null } });
-    }
-
     async findPalletStatusByCode(code: string): Promise<WorkflowStatus | null> {
         return prisma.workflowStatus.findFirst({
             where: { scope: palletStatusScope, code, active: true, departmentId: null },
@@ -246,6 +244,9 @@ export class WarehouseOrdersRepository {
                 id: true,
                 skuCode: true,
                 model: true,
+                department: {
+                    select: { id: true, slug: true },
+                },
             },
         });
     }
@@ -262,6 +263,9 @@ export class WarehouseOrdersRepository {
                 id: true,
                 skuCode: true,
                 model: true,
+                department: {
+                    select: { id: true, slug: true },
+                },
             },
         });
     }
@@ -495,6 +499,85 @@ export class WarehouseOrdersRepository {
         });
     }
 
+    async createInternalOrder(input: {
+        data: CreateWarehouseOrderRequest;
+        orderNumber: string;
+        orderStatusId: number;
+        itemStatusId: number;
+        departmentOrderStatusId: number;
+        laserStatusId: number;
+        createdBy: number | null;
+        products: WarehouseOrderProduct[];
+    }): Promise<WarehouseOrderWithDetails> {
+        return prisma.$transaction(async (transaction) => {
+            const order = await transaction.warehouseOrder.create({
+                data: {
+                    orderNumber: input.orderNumber,
+                    company: input.data.company ?? null,
+                    orderType: warehouseOrderTypes.internal,
+                    statusId: input.orderStatusId,
+                    distributedAt: new Date(),
+                    createdBy: input.createdBy,
+                },
+                select: { id: true },
+            });
+            const warehouseItems = await Promise.all(input.products.map((product, index) =>
+                transaction.warehouseOrderItem.create({
+                    data: {
+                        warehouseOrderId: order.id,
+                        productId: product.id,
+                        quantity: input.data.items[index]!.quantity,
+                        statusId: input.itemStatusId,
+                        sortOrder: index,
+                    },
+                    select: {
+                        id: true,
+                        productId: true,
+                        quantity: true,
+                        sortOrder: true,
+                    },
+                }),
+            ));
+            const productById = new Map(input.products.map((product) => [product.id, product]));
+            const itemsByDepartment = new Map<number, typeof warehouseItems>();
+
+            for (const item of warehouseItems) {
+                const product = productById.get(item.productId)!;
+                const items = itemsByDepartment.get(product.department.id) ?? [];
+                items.push(item);
+                itemsByDepartment.set(product.department.id, items);
+            }
+
+            for (const [departmentId, items] of itemsByDepartment) {
+                const product = productById.get(items[0]!.productId)!;
+                await transaction.order.create({
+                    data: {
+                        departmentId,
+                        sourceWarehouseOrderId: order.id,
+                        statusId: input.departmentOrderStatusId,
+                        type: 'standard',
+                        name: `${input.orderNumber}-${product.department.slug}`,
+                        company: input.data.company ?? null,
+                        items: {
+                            create: items.map((item) => ({
+                                productId: item.productId,
+                                sourceWarehouseOrderItemId: item.id,
+                                quantity: item.quantity,
+                                laserStatusId: input.laserStatusId,
+                                sortOrder: item.sortOrder,
+                            })),
+                        },
+                    },
+                });
+            }
+
+            return transaction.warehouseOrder.findUniqueOrThrow({
+                where: { id: order.id },
+                include: warehouseOrderInclude,
+            });
+        });
+    }
+
     async deleteOrderWithDependencies(orderId: number): Promise<void> {
         await prisma.$transaction(async (transaction) => {
             await transaction.brakiShortage.deleteMany({
@@ -609,9 +692,8 @@ export class WarehouseOrdersRepository {
         orderId: number;
         orderStatusId: number;
         warehouseItemStatusId: number;
-        departmentOrderStatusId: number | null;
-        laserStatusId: number | null;
-        shortageStatusId: number;
+        departmentOrderStatusId: number;
+        laserStatusId: number;
     }): Promise<WarehouseOrderWithDetails> {
         return prisma.$transaction(async (transaction) => {
             const order = await transaction.warehouseOrder.findUniqueOrThrow({
@@ -621,51 +703,24 @@ export class WarehouseOrdersRepository {
                 },
             });
             const missingItems = order.items.filter((item) => item.workflowStatus.code === 'NOT_COLLECTED');
-            if (order.orderType === warehouseOrderTypes.small) {
-                for (const item of missingItems) {
-                    await transaction.brakiShortage.upsert({
-                        where: { sourceWarehouseOrderItemId: item.id },
-                        create: {
-                            departmentId: item.product.departmentId,
-                            productId: item.productId,
-                            sourceWarehouseOrderId: order.id,
-                            sourceWarehouseOrderItemId: item.id,
-                            productName: item.product.model,
-                            skuCode: item.product.skuCode,
-                            quantity: item.quantity,
-                            reason: `${order.company ?? 'Brak firmy'} - małe zamówienie magazynowe`,
-                            source: 'BrowserApp',
-                            timestamp: new Date().toISOString(),
-                            createdBy: order.createdBy,
-                            statusId: input.shortageStatusId,
-                        },
-                        update: { quantity: item.quantity, isArchived: false, archivedAt: null, statusId: input.shortageStatusId },
-                    });
-                }
-            } else {
-                if (!input.departmentOrderStatusId || !input.laserStatusId) {
-                    throw new AppError(ErrorNames.INTERNAL_SERVER_ERROR, 500, 'Brakuje statusów wymaganych do przekazania braków do produkcji.');
-                }
-                const itemsByDepartment = new Map<number, typeof missingItems>();
-                for (const item of missingItems) {
-                    const group = itemsByDepartment.get(item.product.departmentId) ?? [];
-                    group.push(item);
-                    itemsByDepartment.set(item.product.departmentId, group);
-                }
-                for (const [departmentId, items] of itemsByDepartment) {
-                    const department = items[0]!.product.department;
-                    const name = `${order.orderNumber}-${department.slug}`;
-                    const departmentOrder = await transaction.order.upsert({
-                        where: { id: (await transaction.order.findFirst({ where: { sourceWarehouseOrderId: order.id, departmentId, isArchived: false }, select: { id: true } }))?.id ?? -1 },
-                        create: {
-                            departmentId, sourceWarehouseOrderId: order.id, statusId: input.departmentOrderStatusId,
-                            type: 'standard', name, company: order.company, dateTo: order.dateTo,
-                            items: { create: items.map((item) => ({ productId: item.productId, sourceWarehouseOrderItemId: item.id, quantity: item.quantity, laserStatusId: input.laserStatusId!, sortOrder: item.sortOrder })) },
-                        },
-                        update: {},
-                    });
-                    void departmentOrder;
-                }
+            const itemsByDepartment = new Map<number, typeof missingItems>();
+            for (const item of missingItems) {
+                const group = itemsByDepartment.get(item.product.departmentId) ?? [];
+                group.push(item);
+                itemsByDepartment.set(item.product.departmentId, group);
+            }
+            for (const [departmentId, items] of itemsByDepartment) {
+                const department = items[0]!.product.department;
+                const name = `${order.orderNumber}-${department.slug}`;
+                await transaction.order.upsert({
+                    where: { id: (await transaction.order.findFirst({ where: { sourceWarehouseOrderId: order.id, departmentId, isArchived: false }, select: { id: true } }))?.id ?? -1 },
+                    create: {
+                        departmentId, sourceWarehouseOrderId: order.id, statusId: input.departmentOrderStatusId,
+                        type: 'standard', name, company: order.company, dateTo: order.dateTo,
+                        items: { create: items.map((item) => ({ productId: item.productId, sourceWarehouseOrderItemId: item.id, quantity: item.quantity, laserStatusId: input.laserStatusId, sortOrder: item.sortOrder })) },
+                    },
+                    update: {},
+                });
             }
             await transaction.warehouseOrderItem.updateMany({ where: { warehouseOrderId: order.id, workflowStatus: { code: 'NOT_COLLECTED' } }, data: { statusId: input.warehouseItemStatusId } });
             await transaction.warehouseOrder.update({ where: { id: order.id }, data: { statusId: input.orderStatusId, distributedAt: new Date() } });
@@ -696,11 +751,15 @@ export class WarehouseOrdersRepository {
             if (order.items.some((item) => item.workflowStatus.code === 'COLLECTED' && !item.packageId)) {
                 throw new AppError(ErrorNames.CONFLICT, 409, 'Wszystkie zebrane pozycje muszą być przypisane do paczek.');
             }
-            const pendingShortages = await transaction.brakiShortage.count({
-                where: { sourceWarehouseOrderId: input.orderId, isArchived: false, workflowStatus: { isTerminal: false } },
+            const pendingDepartmentOrders = await transaction.order.count({
+                where: {
+                    sourceWarehouseOrderId: input.orderId,
+                    isArchived: false,
+                    workflowStatus: { isTerminal: false },
+                },
             });
-            if (pendingShortages) {
-                throw new AppError(ErrorNames.CONFLICT, 409, 'Wszystkie braki muszą osiągnąć status terminalny.');
+            if (pendingDepartmentOrders) {
+                throw new AppError(ErrorNames.CONFLICT, 409, 'Wszystkie zamówienia działowe muszą osiągnąć status terminalny.');
             }
             if (order.packages.some((warehousePackage) => !warehousePackage.items.length || !warehousePackage.labelPath)) {
                 throw new AppError(ErrorNames.CONFLICT, 409, 'Każda paczka musi zawierać pozycje i mieć wygenerowaną etykietę.');

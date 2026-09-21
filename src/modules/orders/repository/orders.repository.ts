@@ -37,6 +37,11 @@ const orderReadyInclude = {
         },
     },
     workflowStatus: true,
+    sourceWarehouseOrder: {
+        select: {
+            orderType: true,
+        },
+    },
     items: {
         include: {
             product: {
