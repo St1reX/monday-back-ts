@@ -246,36 +246,37 @@ export class PackageService {
         let shipmentId: string | null = null;
         let trackingNumber: string | null = null;
         if (provider === warehouseCouriers.gls) {
-            if (!input.glsRequestData) {
-                throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Podaj dane przesyłki GLS.');
-            }
-
-            const sessionId = await glsClient.loginUser();
-            try {
-                const parcelId = await glsClient.insertPreparingBox(input.glsRequestData);
-                labelBase64 = await glsClient.getConsignLabel(sessionId, parcelId);
-                shipmentId = String(parcelId);
-                trackingNumber = String(parcelId);
-            } finally {
-                await glsClient.logoutUser(sessionId);
-            }
-        } else if (provider === warehouseCouriers.inpost) {
-            const shipment = await inpostClient.createShipment(
-                input.inpostShipment || inpostClient.createInpostShipment({
-                    orderNumber: order.orderNumber,
-                    package: labelPackage,
-                    contractor,
-                    references: input.references,
-                }),
+            const productsWeightKg = labelPackage.items.reduce(
+                (sum, item) => sum + (item.product.weightKg || 0) * item.quantity,
+                0,
             );
-
-            if (!shipment.id) {
-                throw new AppError(ErrorNames.INTERNAL_SERVER_ERROR, 502, 'InPost nie zwrócił ID przesyłki.');
-            }
-
-            labelBase64 = await inpostClient.getLabel(shipment.id, { format: 'pdf' });
-            shipmentId = String(shipment.id);
-            trackingNumber = shipment.tracking_number ? String(shipment.tracking_number) : null;
+            const shipment = await glsClient.createShipment({
+                receiver: {
+                    name: contractor.name,
+                    country: contractor.country,
+                    postalCode: contractor.postalCode,
+                    city: contractor.city,
+                    street: contractor.street,
+                    buildingNumber: contractor.buildingNumber,
+                    phone: contractor.phone,
+                    email: contractor.email,
+                },
+                reference: input.references || order.orderNumber,
+                weightKg: labelPackage.weightKg ?? productsWeightKg,
+            });
+            labelBase64 = shipment.labelBase64;
+            shipmentId = shipment.shipmentId;
+            trackingNumber = shipment.trackingNumber;
+        } else if (provider === warehouseCouriers.inpost) {
+            const shipment = await inpostClient.createShipment({
+                orderNumber: order.orderNumber,
+                package: labelPackage,
+                contractor,
+                references: input.references,
+            });
+            labelBase64 = shipment.labelBase64;
+            shipmentId = shipment.shipmentId;
+            trackingNumber = shipment.trackingNumber;
         } else {
             throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Nieprawidłowy kurier paczki.');
         }
@@ -389,8 +390,6 @@ export class PackageService {
             manualWeightKg: number;
             provider?: WarehouseCourier;
             references?: string;
-            glsRequestData?: Record<string, unknown>;
-            inpostShipment?: Record<string, unknown>;
         }>,
         user: AppUser | undefined,
     ): Promise<void> {

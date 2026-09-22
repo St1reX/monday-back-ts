@@ -49,6 +49,4 @@ export const generateWarehousePackageLabelSchema = z.object({
         warehouseCouriers.inpost,
     ]).optional(),
     references: nonEmptyStringSchema.optional(),
-    glsRequestData: z.record(z.string(), z.unknown()).optional(),
-    inpostShipment: z.record(z.string(), z.unknown()).optional(),
 });

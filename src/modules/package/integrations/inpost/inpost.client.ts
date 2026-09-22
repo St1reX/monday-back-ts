@@ -5,6 +5,7 @@ import { inpostLabelFormats } from './inpost.const.js';
 import type {
     InpostLabelOptions,
     InpostShipmentInput,
+    InpostShipmentResult,
     InpostShipmentRequest,
     InpostShipmentResponse,
 } from './types/inpost.types.js';
@@ -17,7 +18,22 @@ export class InpostClient {
     readonly labelRetryAttempts = env.INPOST_LABEL_RETRY_ATTEMPTS;
     readonly labelRetryDelayMs = env.INPOST_LABEL_RETRY_DELAY_MS;
 
-    createInpostShipment(input: InpostShipmentInput): InpostShipmentRequest {
+    async createShipment(input: InpostShipmentInput): Promise<InpostShipmentResult> {
+        const shipment = await this.createShipmentRequest(input);
+        const shipmentResponse = await this.createShipmentInApi(shipment);
+
+        if (!shipmentResponse.id) {
+            throw new AppError(ErrorNames.INTERNAL_SERVER_ERROR, 502, 'InPost nie zwrócił ID przesyłki.');
+        }
+
+        return {
+            shipmentId: String(shipmentResponse.id),
+            trackingNumber: shipmentResponse.tracking_number ? String(shipmentResponse.tracking_number) : null,
+            labelBase64: await this.getLabel(shipmentResponse.id, { format: 'pdf' }),
+        };
+    }
+
+    private createShipmentRequest(input: InpostShipmentInput): InpostShipmentRequest {
         const { contractor, package: shipmentPackage } = input;
         const countryCode = contractor.country?.trim();
         const missingAddressFields = [
@@ -83,7 +99,7 @@ export class InpostClient {
         };
     }
 
-    async createShipment(shipment: InpostShipmentRequest): Promise<InpostShipmentResponse> {
+    private async createShipmentInApi(shipment: InpostShipmentRequest): Promise<InpostShipmentResponse> {
         this.ensureConfig();
 
         const response = await fetch(`${this.apiUrl}/organizations/${encodeURIComponent(this.organizationId!)}/shipments`, {
@@ -103,7 +119,7 @@ export class InpostClient {
         return payload;
     }
 
-    async getLabel(shipmentId: string | number, options: InpostLabelOptions = {}): Promise<string> {
+    private async getLabel(shipmentId: string | number, options: InpostLabelOptions = {}): Promise<string> {
         this.ensureConfig();
 
         const params = new URLSearchParams({ format: options.format || inpostLabelFormats.pdf });

@@ -74,8 +74,6 @@ const transportPackageSchema = z.object({
     manualWeightKg: z.number().positive(),
     provider: z.enum([warehouseCouriers.gls, warehouseCouriers.inpost]).optional(),
     references: nonEmptyStringSchema.optional(),
-    glsRequestData: z.record(z.string(), z.unknown()).optional(),
-    inpostShipment: z.record(z.string(), z.unknown()).optional(),
 });
 
 export const markWarehouseOrderReadyForTransportSchema = z.object({

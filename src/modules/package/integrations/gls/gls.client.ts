@@ -3,6 +3,8 @@ import { env } from '../../../../config/env.js';
 import { AppError, ErrorNames } from '../../../../errors/errors.js';
 import type {
     GlsLoginResponse,
+    GlsShipmentInput,
+    GlsShipmentResult,
     GlsSoapClient,
 } from './types/gls.types.js';
 
@@ -12,6 +14,26 @@ export class GlsClient {
     readonly password = env.GLS_PASSWORD;
 
     private soapClient: GlsSoapClient | null = null;
+
+    async createShipment(input: GlsShipmentInput): Promise<GlsShipmentResult> {
+        const sessionId = await this.loginUser();
+
+        try {
+            const parcelId = await this.insertPreparingBox({
+                ...this.createPreparingBoxRequest(input),
+                session: sessionId,
+            });
+            const labelBase64 = await this.getConsignLabel(sessionId, parcelId);
+
+            return {
+                shipmentId: String(parcelId),
+                trackingNumber: String(parcelId),
+                labelBase64,
+            };
+        } finally {
+            await this.logoutUser(sessionId);
+        }
+    }
 
     async loginUser(): Promise<string> {
         const client = await this.getClient();
@@ -28,7 +50,7 @@ export class GlsClient {
         return session;
     }
 
-    async insertPreparingBox(requestData: Record<string, unknown>): Promise<string | number> {
+    private async insertPreparingBox(requestData: Record<string, unknown>): Promise<string | number> {
         const client = await this.getClient();
         const [response] = await client.adePreparingBox_InsertAsync(requestData);
         const parcelId = response.return?.id;
@@ -93,5 +115,43 @@ export class GlsClient {
         if (!this.password) {
             throw new AppError(ErrorNames.INTERNAL_SERVER_ERROR, 503, 'Brakuje GLS_PASSWORD.');
         }
+    }
+
+    private createPreparingBoxRequest(input: GlsShipmentInput): Record<string, unknown> {
+        const { receiver, reference, weightKg } = input;
+        const requiredAddressFields = [
+            receiver.name,
+            receiver.street,
+            receiver.buildingNumber,
+            receiver.city,
+            receiver.postalCode,
+            receiver.country,
+        ];
+
+        if (requiredAddressFields.some((value) => !value?.trim())) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Kontrahent nie ma kompletnych danych adresowych dla GLS.');
+        }
+
+        if (!Number.isFinite(weightKg) || weightKg <= 0) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Paczka musi mieć dodatnią wagę przed wygenerowaniem etykiety GLS.');
+        }
+
+        const phone = receiver.phone?.trim();
+        const email = receiver.email?.trim();
+
+        return {
+            consign_prep_data: {
+                rname1: receiver.name.trim(),
+                rcountry: receiver.country!.trim().toUpperCase(),
+                rzipcode: receiver.postalCode!.trim(),
+                rcity: receiver.city!.trim(),
+                rstreet: `${receiver.street!.trim()} ${receiver.buildingNumber!.trim()}`,
+                ...(phone ? { rphone: phone.slice(0, 20) } : {}),
+                ...(email ? { rcontact: email.slice(0, 80) } : {}),
+                references: reference,
+                quantity: 1,
+                weight: Math.min(weightKg, 30),
+            },
+        };
     }
 }

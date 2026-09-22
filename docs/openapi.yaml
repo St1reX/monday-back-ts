@@ -1865,8 +1865,6 @@ components:
             properties:
                 provider: { type: string, enum: [gls, inpost] }
                 references: { type: string, minLength: 1 }
-                glsRequestData: { type: object, additionalProperties: true }
-                inpostShipment: { type: object, additionalProperties: true }
         PrintPackageLabelRequest:
             type: object
             required: [printClientId]

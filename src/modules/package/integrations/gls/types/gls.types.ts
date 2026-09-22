@@ -4,6 +4,27 @@ export type GlsLoginResponse = {
     };
 };
 
+export type GlsShipmentInput = {
+    receiver: {
+        name: string;
+        country: string | null;
+        postalCode: string | null;
+        city: string | null;
+        street: string | null;
+        buildingNumber: string | null;
+        phone: string | null;
+        email: string | null;
+    };
+    reference: string;
+    weightKg: number;
+};
+
+export type GlsShipmentResult = {
+    shipmentId: string;
+    trackingNumber: string;
+    labelBase64: string;
+};
+
 export type GlsPreparingBoxResponse = {
     return?: {
         id?: string | number;

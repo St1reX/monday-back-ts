@@ -37,6 +37,12 @@ export type InpostShipmentResponse = {
     [key: string]: unknown;
 };
 
+export type InpostShipmentResult = {
+    shipmentId: string;
+    trackingNumber: string | null;
+    labelBase64: string;
+};
+
 export type InpostLabelOptions = {
     format?: InpostLabelFormat;
 };
