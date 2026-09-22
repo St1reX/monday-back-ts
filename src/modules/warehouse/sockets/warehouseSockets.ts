@@ -1,5 +1,6 @@
 import { socketClient } from '../../../sockets/socketClientInstance.js';
 import type { SocketActor } from '../../../types/socket.types.js';
+import { orderDetailsSocketPage, ordersMenuSocketPage } from '../../orders/sockets/orderSocketPages.js';
 import type { WarehouseSocketEvent } from '../types/sockets/warehouse.socket.types.js';
 
 const warehouseOrdersPage = 'warehouse-orders';
@@ -16,6 +17,14 @@ type WarehouseChangeInput = {
     palletId?: number;
     packageId?: number;
     departmentOrderIds?: number[];
+};
+
+type WarehouseDepartmentOrdersChangeInput = {
+    eventName: 'warehouse_department_orders_created' | 'warehouse_department_orders_archived';
+    warehouseOrderId: number;
+    departmentOrders: Array<{ id: number; departmentSlug: string }>;
+    actor: SocketActor | null;
+    sourceClientId?: string;
 };
 
 export function broadcastWarehouseChange(input: WarehouseChangeInput): void {
@@ -53,4 +62,42 @@ export function broadcastWarehouseContainersChange(input: WarehouseChangeInput):
         event,
         { excludeClientId: input.sourceClientId },
     );
+}
+
+export function broadcastWarehouseDepartmentOrdersChange(input: WarehouseDepartmentOrdersChangeInput): void {
+    const options = { excludeClientId: input.sourceClientId };
+    const warehouseEvent: WarehouseSocketEvent = {
+        warehouseOrderId: input.warehouseOrderId,
+        actor: input.actor,
+    };
+
+    socketClient?.broadcastToPage(warehouseOrdersPage, input.eventName, warehouseEvent, options);
+    socketClient?.broadcastToView(
+        warehouseOrderDetailsPage,
+        String(input.warehouseOrderId),
+        input.eventName,
+        warehouseEvent,
+        options,
+    );
+
+    input.departmentOrders.forEach(({ id, departmentSlug }) => {
+        const departmentEvent: WarehouseSocketEvent = {
+            ...warehouseEvent,
+            departmentOrderId: id,
+        };
+
+        socketClient?.broadcastToPage(
+            ordersMenuSocketPage(departmentSlug),
+            input.eventName,
+            departmentEvent,
+            options,
+        );
+        socketClient?.broadcastToView(
+            orderDetailsSocketPage,
+            String(id),
+            input.eventName,
+            departmentEvent,
+            options,
+        );
+    });
 }

@@ -1,6 +1,6 @@
 import { socketClient } from '../../../sockets/socketClientInstance.js';
 import { userRoom } from '../../../sockets/socketRooms.js';
-import { orderChatRefreshPages, orderChatSocketPage } from './chatSocketPages.js';
+import { orderChatSocketPage } from './chatSocketPages.js';
 import type {
     ChatGroupMessageResponse,
     ChatGroupResponse,
@@ -46,7 +46,6 @@ export function broadcastGroupMessage(message: ChatGroupMessageResponse, memberI
 }
 
 export function broadcastOrderMessage(message: ChatOrderMessageResponse, departmentSlug?: string): void {
-    socketClient?.broadcastToPages(orderChatRefreshPages, 'chat_order_message_created', message);
     if (departmentSlug) {
         socketClient?.broadcastToPage(
             orderChatSocketPage(departmentSlug),
@@ -60,7 +59,6 @@ export function broadcastOrderMessageDeleted(
     message: ChatOrderMessageResponse,
     departmentSlug?: string,
 ): void {
-    socketClient?.broadcastToPages(orderChatRefreshPages, 'chat_order_message_deleted', message);
     if (departmentSlug) {
         socketClient?.broadcastToPage(
             orderChatSocketPage(departmentSlug),
@@ -71,7 +69,6 @@ export function broadcastOrderMessageDeleted(
 }
 
 export function broadcastOrderTyping(typing: ChatOrderTypingResponse, departmentSlug?: string): void {
-    socketClient?.broadcastToPages(orderChatRefreshPages, 'chat_order_typing_started', typing);
     if (departmentSlug) {
         socketClient?.broadcastToPage(
             orderChatSocketPage(departmentSlug),

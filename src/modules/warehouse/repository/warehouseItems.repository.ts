@@ -247,7 +247,7 @@ export class WarehouseItemsRepository {
         });
     }
 
-    async deleteItem(item: WarehouseItemWithDetails): Promise<{ departmentOrderIds: number[] }> {
+    async deleteItem(item: WarehouseItemWithDetails): Promise<void> {
         return prisma.$transaction(async (transaction) => {
             const departmentOrderItems = await transaction.orderItem.findMany({
                 where: { sourceWarehouseOrderItemId: item.id },
@@ -265,8 +265,6 @@ export class WarehouseItemsRepository {
                     },
                 },
             });
-            const departmentOrderIds = departmentOrderItems.map((departmentOrderItem) => departmentOrderItem.orderId);
-
             for (const departmentOrderItem of departmentOrderItems) {
                 if (departmentOrderItem.order._count.items === 1) {
                     await transaction.order.delete({ where: { id: departmentOrderItem.orderId } });
@@ -279,7 +277,6 @@ export class WarehouseItemsRepository {
                 where: { id: item.id },
             });
 
-            return { departmentOrderIds };
         });
     }
 

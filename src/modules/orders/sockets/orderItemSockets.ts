@@ -40,6 +40,13 @@ export function broadcastOrderItemCompleted(
         createOrderItemSocketEvent(orderId, itemId, actor),
         { excludeClientId: sourceClientId },
     );
+    socketClient?.broadcastToView(
+        orderDetailsSocketPage,
+        String(orderId),
+        'orders_item_completed',
+        createOrderItemSocketEvent(orderId, itemId, actor),
+        { excludeClientId: sourceClientId },
+    );
 }
 
 function createOrderItemSocketEvent(orderId: number, itemId: number, actor: SocketActor): OrderItemSocketEvent {

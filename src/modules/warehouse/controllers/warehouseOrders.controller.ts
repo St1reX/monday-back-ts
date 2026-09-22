@@ -229,7 +229,12 @@ export class WarehouseOrdersController {
                 ...req.body,
                 force: req.path.endsWith('/force'),
             });
-            const order = await warehouseOrdersService.finishCollection(params.id, input, req.session.user);
+            const order = await warehouseOrdersService.finishCollection(
+                params.id,
+                input,
+                req.session.user,
+                req.header('x-client-id') || undefined,
+            );
 
             res.json(order);
         } catch (error) {
@@ -260,7 +265,11 @@ export class WarehouseOrdersController {
     ): Promise<void> {
         try {
             const params = warehouseOrderIdSchema.parse(req.params);
-            const order = await warehouseOrdersService.ship(params.id, req.session.user);
+            const order = await warehouseOrdersService.ship(
+                params.id,
+                req.session.user,
+                req.header('x-client-id') || undefined,
+            );
 
             res.json(order);
         } catch (error) {

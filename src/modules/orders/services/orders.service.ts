@@ -26,8 +26,7 @@ import {
 } from '../mappers/order.mapper.js';
 import { OrdersRepository } from '../repository/orders.repository.js';
 import {
-    broadcastOrderArchived,
-    broadcastOrderMetadataUpdated,
+    broadcastOrderUpdated,
     broadcastOrderReadyForWarehouse,
 } from '../sockets/orderSockets.js';
 import type { GetOrdersQuery, PatchOrderMenuRequest } from '../types/requests/orders.request.types.js';
@@ -129,7 +128,7 @@ export class OrdersService {
 
         const order = await ordersRepository.updateOrderMetadata(id, input);
 
-        broadcastOrderMetadataUpdated(order.department.slug, order.id, toSocketActor(user), sourceClientId);
+        broadcastOrderUpdated(order.department.slug, order.id, toSocketActor(user), sourceClientId);
 
         return toOrderResponse(order);
     }
@@ -148,7 +147,6 @@ export class OrdersService {
         });
 
         await ordersRepository.deleteOrderPermanently(id);
-        broadcastOrderArchived(id, toSocketActor(user));
     }
 
     /**

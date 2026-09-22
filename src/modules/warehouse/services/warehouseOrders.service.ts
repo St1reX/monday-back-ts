@@ -35,6 +35,8 @@ import type { WarehouseOrderFilesUploadResponse } from '../types/responses/wareh
 import { WarehousePalletsService } from '../../pallets/services/warehousePallets.service.js';
 import { palletStatusCodes } from '../../pallets/constants/pallets.const.js';
 import { PackageService } from '../../package/services/package.service.js';
+import { toSocketActor } from '../../../sockets/socketActor.js';
+import { broadcastWarehouseDepartmentOrdersChange } from '../sockets/warehouseSockets.js';
 
 const warehouseOrdersRepository = new WarehouseOrdersRepository();
 const warehouseOrderImportService = new WarehouseOrderImportService(
@@ -365,6 +367,7 @@ export class WarehouseOrdersService {
         id: number,
         input: FinishWarehouseCollectionRequest,
         user: AppUser | undefined,
+        sourceClientId?: string,
     ): Promise<WarehouseOrderResponse> {
         const order = await this.ensureOrderExists(id);
         this.ensureStatus(order.workflowStatus.code, warehouseOrderStatusCodes.collecting);
@@ -390,6 +393,16 @@ export class WarehouseOrdersService {
             warehouseItemStatusId: itemStatus.id,
             departmentOrderStatusId: departmentStatus.id,
             laserStatusId: laserStatus.id,
+        });
+        broadcastWarehouseDepartmentOrdersChange({
+            eventName: 'warehouse_department_orders_created',
+            warehouseOrderId: updatedOrder.id,
+            departmentOrders: updatedOrder.departmentOrders.map((departmentOrder) => ({
+                id: departmentOrder.id,
+                departmentSlug: departmentOrder.department.slug,
+            })),
+            actor: toSocketActor(user),
+            sourceClientId,
         });
         return toWarehouseOrderResponse(updatedOrder, true);
     }
@@ -449,6 +462,7 @@ export class WarehouseOrdersService {
     async ship(
         id: number,
         user: AppUser | undefined,
+        sourceClientId?: string,
     ): Promise<WarehouseOrderResponse> {
         const order = await this.ensureOrderExists(id);
         this.ensureStatus(order.workflowStatus.code, warehouseOrderStatusCodes.waitingForTransport);
@@ -462,6 +476,16 @@ export class WarehouseOrdersService {
             orderId: id,
             shippedStatusId: shippedStatus.id,
             terminalShortageStatusIds,
+        });
+        broadcastWarehouseDepartmentOrdersChange({
+            eventName: 'warehouse_department_orders_archived',
+            warehouseOrderId: order.id,
+            departmentOrders: order.departmentOrders.map((departmentOrder) => ({
+                id: departmentOrder.id,
+                departmentSlug: departmentOrder.department.slug,
+            })),
+            actor: toSocketActor(user),
+            sourceClientId,
         });
 
         return toWarehouseOrderResponse(shippedOrder, true);
