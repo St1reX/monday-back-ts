@@ -118,6 +118,19 @@ export class ShortagesRepository {
         });
     }
 
+    async findDefaultStatuses(): Promise<WorkflowStatus[]> {
+        return prisma.workflowStatus.findMany({
+            where: {
+                scope: shortageStatusScope,
+                active: true,
+                departmentId: null,
+                isDefault: true,
+                code: { not: shortageStatusCodes.archived },
+            },
+            take: 2,
+        });
+    }
+
     async findDepartment(
         input: Pick<
             CreateShortageRequest,

@@ -79,7 +79,22 @@ export class ShortagesService {
             departmentId: product?.departmentId ?? input.departmentId,
             departmentSlug: input.departmentSlug,
         });
-        const status = await this.ensureStatusExists(input.status);
+        let status: WorkflowStatus;
+        if (input.status) {
+            status = await this.ensureStatusExists(input.status);
+        } else {
+            const defaultStatuses = await shortagesRepository.findDefaultStatuses();
+            const defaultStatus = defaultStatuses[0];
+            if (!defaultStatus || defaultStatuses.length !== 1) {
+                throw new AppError(
+                    ErrorNames.INTERNAL_SERVER_ERROR,
+                    500,
+                    'Konfiguracja braków musi zawierać dokładnie jeden aktywny status domyślny.',
+                );
+            }
+
+            status = defaultStatus;
+        }
 
         this.ensureStatusCanBeSetManually(status);
         await this.ensureLaserExists(input.laserId);

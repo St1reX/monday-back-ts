@@ -32,7 +32,7 @@ export const createShortageSchema = z.object({
     imagePath: nullableTextSchema,
     source: z.enum([shortageSourceCodes.browserApp, shortageSourceCodes.mobileApp]).nullable(),
     laserId: positiveIntSchema.nullable().optional(),
-    status: nonEmptyStringSchema,
+    status: nonEmptyStringSchema.optional(),
     allowDuplicate: requestBooleanSchema.optional().default(false),
 });
 
