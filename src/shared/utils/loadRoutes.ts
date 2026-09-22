@@ -104,6 +104,8 @@ export async function loadRoutes(app: Express) {
             appLogger.error(`Could not load routes from ${file}`, {
                 message: error instanceof Error ? error.message : String(error),
             });
+
+            throw error;
         }
     }
 }
