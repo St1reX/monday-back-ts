@@ -7,7 +7,6 @@ import {
     hasDepartmentAccess,
     hasModuleAccess,
 } from '../../shared/access/access.service.js';
-import { getApiKeyFromRequest } from '../../shared/utils/getApiKeyFromRequest.js';
 import { getCurrentSessionUser } from './sessionUser.js';
 
 type MiddlewareModuleAccessRequirement = {
@@ -49,56 +48,6 @@ export function requireModule(requirements: MiddlewareModuleAccessRequirement[])
 
             if (!hasAccess) {
                 throw new AppError(ErrorNames.FORBIDDEN, 403, 'Brak uprawnień do tego modułu.');
-            }
-
-            next();
-        } catch (error) {
-            next(error);
-        }
-    };
-}
-
-export function requireModuleOrEnvApiKey(requirements: MiddlewareModuleAccessRequirement[], apiKeys: string[]) {
-    return async (req: Request, _res: Response, next: NextFunction) => {
-        try {
-            const apiKey = getApiKeyFromRequest(req);
-            if (apiKey && apiKeys.includes(apiKey)) {
-                next();
-                return;
-            }
-
-            const user = await getCurrentSessionUser(req);
-            if (requirements.some((requirement) => hasModuleAccess(user, requirement))) {
-                next();
-                return;
-            }
-
-            throw new AppError(ErrorNames.FORBIDDEN, 403, 'Brak uprawnień do tego modułu.');
-        } catch (error) {
-            next(error);
-        }
-    };
-}
-
-export function requireModuleAndApiKey(requirements: MiddlewareModuleAccessRequirement[], apiKeys: string[]) {
-    return async (req: Request, _res: Response, next: NextFunction) => {
-        try {
-            const user = await getCurrentSessionUser(req);
-            const hasAccess = requirements.some((requirement) =>
-                hasModuleAccess(user, requirement),
-            );
-
-            if (!hasAccess) {
-                throw new AppError(ErrorNames.FORBIDDEN, 403, 'Brak uprawnień do tego modułu.');
-            }
-
-            const apiKey = getApiKeyFromRequest(req);
-            if (!apiKey || !apiKeys.includes(apiKey)) {
-                throw new AppError(
-                    ErrorNames.UNAUTHORIZED,
-                    401,
-                    'Nieprawidłowy klucz API.',
-                );
             }
 
             next();

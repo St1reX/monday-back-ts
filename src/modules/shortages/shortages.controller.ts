@@ -24,7 +24,7 @@ export class ShortagesController {
     ): Promise<void> {
         try {
             const query = getShortagesQuerySchema.parse(req.query);
-            const shortages = await shortagesService.getShortages(query, req.session.user);
+            const shortages = await shortagesService.getShortages(query, req.session.user!);
 
             res.json(shortages);
         } catch (error) {
@@ -55,7 +55,7 @@ export class ShortagesController {
             const input = createShortageSchema.parse(req.body);
             const shortage = await shortagesService.createShortage(
                 input,
-                req.session.user,
+                req.session.user!,
                 req.header('x-client-id'),
             );
 
@@ -76,7 +76,7 @@ export class ShortagesController {
             const shortage = await shortagesService.patchShortage(
                 params.id,
                 input,
-                req.session.user,
+                req.session.user!,
                 req.header('x-client-id'),
             );
 
@@ -97,7 +97,7 @@ export class ShortagesController {
             const shortage = await shortagesService.patchShortageStatus(
                 params.id,
                 input,
-                req.session.user,
+                req.session.user!,
                 req.header('x-client-id'),
             );
 
@@ -116,7 +116,7 @@ export class ShortagesController {
             const params = shortageIdSchema.parse(req.params);
             const shortage = await shortagesService.archiveShortage(
                 params.id,
-                req.session.user,
+                req.session.user!,
                 req.header('x-client-id'),
             );
 
@@ -137,7 +137,7 @@ export class ShortagesController {
             const shortage = await shortagesService.setShortageImage(
                 params.id,
                 imagePath,
-                req.session.user,
+                req.session.user!,
                 req.header('x-client-id'),
             );
 

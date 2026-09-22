@@ -33,10 +33,10 @@ import type { ShortageResponse } from './types/responses/shortages.response.type
 const shortagesRepository = new ShortagesRepository();
 
 export class ShortagesService {
-    async getShortages(query: GetShortagesQuery, user?: AppUser): Promise<ShortageResponse[]> {
+    async getShortages(query: GetShortagesQuery, user: AppUser): Promise<ShortageResponse[]> {
         const shortages = await shortagesRepository.findShortages(
             query,
-            user ? getAccessibleDepartmentSlugs(user) : undefined,
+            getAccessibleDepartmentSlugs(user),
         );
 
         return shortages.map(toShortageResponse);
@@ -73,7 +73,7 @@ export class ShortagesService {
      */
     async createShortage(
         input: CreateShortageRequest,
-        user: AppUser | undefined,
+        user: AppUser,
         sourceClientId?: string,
     ): Promise<ShortageResponse> {
         const product = await this.ensureProductExists({
@@ -84,7 +84,10 @@ export class ShortagesService {
             departmentId: product?.departmentId ?? input.departmentId,
             departmentSlug: input.departmentSlug,
         });
-        this.assertDepartmentAccess(user, department.slug, accessLevels.write);
+        assertDepartmentAccess(user, {
+            department: department.slug,
+            level: accessLevels.write,
+        });
         let status: WorkflowStatus;
         if (input.status) {
             status = await this.ensureStatusExists(input.status);
@@ -151,11 +154,14 @@ export class ShortagesService {
     async patchShortage(
         id: number,
         input: PatchShortageRequest,
-        user: AppUser | undefined,
+        user: AppUser,
         sourceClientId?: string,
     ): Promise<ShortageResponse> {
         const shortage = await this.ensureShortageExists(id);
-        this.assertDepartmentAccess(user, shortage.department.slug, accessLevels.write);
+        assertDepartmentAccess(user, {
+            department: shortage.department.slug,
+            level: accessLevels.write,
+        });
         this.ensureShortageVersion(shortage.updatedAt, input.expectedUpdatedAt);
         const removesCatalogProduct = input.productId === null;
         const requestedProduct = removesCatalogProduct
@@ -177,7 +183,10 @@ export class ShortagesService {
             ? await this.ensureDepartmentExists(input)
             : null;
         if (department) {
-            this.assertDepartmentAccess(user, department.slug, accessLevels.write);
+            assertDepartmentAccess(user, {
+                department: department.slug,
+                level: accessLevels.write,
+            });
         }
         const status = input.status
             ? await this.ensureStatusExists(input.status)
@@ -237,7 +246,7 @@ export class ShortagesService {
     async patchShortageStatus(
         id: number,
         input: PatchShortageStatusRequest,
-        user: AppUser | undefined,
+        user: AppUser,
         sourceClientId?: string,
     ): Promise<ShortageResponse> {
         return this.patchShortage(id, input, user, sourceClientId);
@@ -262,11 +271,14 @@ export class ShortagesService {
      */
     async archiveShortage(
         id: number,
-        user: AppUser | undefined,
+        user: AppUser,
         sourceClientId?: string,
     ): Promise<ShortageResponse> {
         const shortage = await this.ensureShortageExists(id);
-        this.assertDepartmentAccess(user, shortage.department.slug, accessLevels.write);
+        assertDepartmentAccess(user, {
+            department: shortage.department.slug,
+            level: accessLevels.write,
+        });
         if (shortage.isArchived) return toShortageResponse(shortage);
 
         const archivedStatus = await this.ensureStatusExists(shortageStatusCodes.archived);
@@ -291,11 +303,14 @@ export class ShortagesService {
     async setShortageImage(
         id: number,
         imagePath: string | null,
-        user: AppUser | undefined,
+        user: AppUser,
         sourceClientId?: string,
     ): Promise<ShortageResponse> {
         const shortage = await this.ensureShortageExists(id);
-        this.assertDepartmentAccess(user, shortage.department.slug, accessLevels.write);
+        assertDepartmentAccess(user, {
+            department: shortage.department.slug,
+            level: accessLevels.write,
+        });
 
         if (shortage.isArchived) {
             throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Nie można edytować zarchiwizowanego braku.');
@@ -326,16 +341,6 @@ export class ShortagesService {
         if (shortage) return shortage;
 
         throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Nie znaleziono braku.');
-    }
-
-    private assertDepartmentAccess(
-        user: AppUser | undefined,
-        departmentSlug: string,
-        level: typeof accessLevels[keyof typeof accessLevels],
-    ): void {
-        if (!user) return;
-
-        assertDepartmentAccess(user, { department: departmentSlug, level });
     }
 
     private ensureShortageVersion(updatedAt: Date, expectedUpdatedAt?: string): void {

@@ -1,18 +1,16 @@
 import { Router } from 'express';
-import { env } from '../../config/env.js';
-import { requireModuleOrEnvApiKey } from '../../middleware/auth/access.middleware.js';
+import { requireModule } from '../../middleware/auth/access.middleware.js';
 import { accessLevels } from '../../shared/constants/accessLevels.js';
 import { modules } from '../../shared/constants/modules.js';
 import { ShortagesController } from './shortages.controller.js';
 import { shortageImageUpload } from './uploads/shortages.upload.js';
 
-const brakiApiKeys = [env.BRAKI_API_KEY].filter((key): key is string => Boolean(key));
-const canReadShortages = requireModuleOrEnvApiKey([
+const canReadShortages = requireModule([
     { module: modules.shortages, level: accessLevels.read },
-], brakiApiKeys);
-const canWriteShortages = requireModuleOrEnvApiKey([
+]);
+const canWriteShortages = requireModule([
     { module: modules.shortages, level: accessLevels.write },
-], brakiApiKeys);
+]);
 
 const shortagesRouter = Router();
 const shortagesController = new ShortagesController();
