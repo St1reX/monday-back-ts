@@ -34,6 +34,8 @@ export type InpostShipmentResponse = {
     id?: string | number;
     status?: string;
     tracking_number?: string;
+    message?: string;
+    details?: unknown;
     [key: string]: unknown;
 };
 

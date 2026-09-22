@@ -354,6 +354,21 @@ export class PackageRepository {
         });
     }
 
+    async updateProductShippingData(
+        productId: number,
+        data: {
+            weightKg?: number;
+            heightCm?: number;
+            lengthCm?: number;
+            widthCm?: number;
+        },
+    ): Promise<void> {
+        await prisma.product.update({
+            where: { id: productId },
+            data,
+        });
+    }
+
     async findActiveWarehousePrintClient(id: number) {
         return prisma.printClient.findFirst({
             where: {

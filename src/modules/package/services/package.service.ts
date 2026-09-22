@@ -20,9 +20,11 @@ import {
 } from '../../warehouse/constants/warehouse.const.js';
 import { GlsClient } from '../integrations/gls/gls.client.js';
 import { InpostClient } from '../integrations/inpost/inpost.client.js';
+import { BaseLinkerClient } from '../../warehouse/integrations/baselinker/baselinker.client.js';
 import { toWarehousePackageItemResponse, toWarehousePackageResponse } from '../mappers/package.mapper.js';
 import {
     PackageRepository,
+    type WarehousePackageWithDetails,
 } from '../repository/package.repository.js';
 import type {
     AddWarehousePackageItemRequest,
@@ -41,6 +43,7 @@ import type {
 const packageRepository = new PackageRepository();
 const glsClient = new GlsClient();
 const inpostClient = new InpostClient();
+const baseLinkerClient = new BaseLinkerClient();
 
 export class PackageService {
     async getWarehousePrintClients(orderId: number): Promise<Array<{ id: number; name: string }>> {
@@ -236,12 +239,21 @@ export class PackageService {
     ): Promise<WarehousePackageResponse> {
         const order = await this.ensureSmallOrderExists(orderId);
         this.ensurePackageManagementAllowed(order.workflowStatus.code);
-        const warehousePackage = await this.ensurePackageExists(orderId, packageId);
+        let warehousePackage = await this.ensurePackageExists(orderId, packageId);
         const contractor = await this.ensureContractorExists(order.company);
+        const provider = input.provider || contractor.preferredCourier;
+
+        if (provider === warehouseCouriers.inpost) {
+            await this.ensureInpostPackageProductsShippingData(
+                warehousePackage,
+                input.packageWeightKg !== undefined || Number(warehousePackage.weightKg) > 0,
+            );
+            warehousePackage = await this.ensurePackageExists(orderId, packageId);
+        }
+
         const labelPackage = input.packageWeightKg === undefined
             ? warehousePackage
             : { ...warehousePackage, weightKg: input.packageWeightKg };
-        const provider = input.provider || contractor.preferredCourier;
         let labelBase64: string;
         let shipmentId: string | null = null;
         let trackingNumber: string | null = null;
@@ -505,6 +517,61 @@ export class PackageService {
         if (contractor) return contractor;
 
         throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Nie znaleziono kontrahenta dla zamówienia.');
+    }
+
+    private async ensureInpostPackageProductsShippingData(
+        warehousePackage: WarehousePackageWithDetails,
+        hasManualPackageWeight: boolean,
+    ): Promise<void> {
+        const productsById = new Map(
+            warehousePackage.items.map((item) => [item.product.id, item.product]),
+        );
+
+        for (const product of productsById.values()) {
+            const hasDimensions = Number(product.lengthCm) > 0
+                && Number(product.widthCm) > 0
+                && Number(product.heightCm) > 0;
+            const hasWeight = Number(product.weightKg) > 0;
+
+            if (hasDimensions && (hasManualPackageWeight || hasWeight)) continue;
+
+            const baseLinkerProduct = await baseLinkerClient.getProductDetailsBySku(product.skuCode);
+            if (!baseLinkerProduct) {
+                throw new AppError(
+                    ErrorNames.CONFLICT,
+                    409,
+                    `BaseLinker nie zwrócił produktu dla SKU ${product.skuCode}.`,
+                );
+            }
+
+            const lengthCm = Number(product.lengthCm) > 0 ? product.lengthCm! : baseLinkerProduct.lengthCm;
+            const widthCm = Number(product.widthCm) > 0 ? product.widthCm! : baseLinkerProduct.widthCm;
+            const heightCm = Number(product.heightCm) > 0 ? product.heightCm! : baseLinkerProduct.heightCm;
+            const weightKg = hasWeight ? product.weightKg! : baseLinkerProduct.weightKg;
+
+            if (Number(lengthCm) <= 0 || Number(widthCm) <= 0 || Number(heightCm) <= 0) {
+                throw new AppError(
+                    ErrorNames.CONFLICT,
+                    409,
+                    `Produkt ${product.skuCode} nie ma kompletnych wymiarów w BaseLinkerze.`,
+                );
+            }
+
+            if (!hasManualPackageWeight && Number(weightKg) <= 0) {
+                throw new AppError(
+                    ErrorNames.CONFLICT,
+                    409,
+                    `Produkt ${product.skuCode} nie ma wagi w BaseLinkerze.`,
+                );
+            }
+
+            await packageRepository.updateProductShippingData(product.id, {
+                lengthCm,
+                widthCm,
+                heightCm,
+                ...(!hasManualPackageWeight ? { weightKg } : {}),
+            });
+        }
     }
 
     private async savePackageLabel(orderId: number, packageName: string, labelBase64: string): Promise<string> {

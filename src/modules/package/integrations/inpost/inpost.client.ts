@@ -23,12 +23,18 @@ export class InpostClient {
         const shipmentResponse = await this.createShipmentInApi(shipment);
 
         if (!shipmentResponse.id) {
-            throw new AppError(ErrorNames.INTERNAL_SERVER_ERROR, 502, 'InPost nie zwrócił ID przesyłki.');
+            throw new AppError(
+                ErrorNames.INTERNAL_SERVER_ERROR,
+                502,
+                'InPost nie zwrócił ID przesyłki.',
+            );
         }
 
         return {
             shipmentId: String(shipmentResponse.id),
-            trackingNumber: shipmentResponse.tracking_number ? String(shipmentResponse.tracking_number) : null,
+            trackingNumber: shipmentResponse.tracking_number
+                ? String(shipmentResponse.tracking_number)
+                : null,
             labelBase64: await this.getLabel(shipmentResponse.id, { format: 'pdf' }),
         };
     }
@@ -46,7 +52,11 @@ export class InpostClient {
         ].filter(([, value]) => !String(value || '').trim());
 
         if (!countryCode || missingAddressFields.length > 0) {
-            throw new AppError(ErrorNames.CONFLICT, 409, 'Kontrahent nie ma kompletnych danych dla InPost.');
+            throw new AppError(
+                ErrorNames.CONFLICT,
+                409,
+                'Kontrahent nie ma kompletnych danych dla InPost.',
+            );
         }
 
         const dimensions = shipmentPackage.items.reduce(
@@ -64,7 +74,11 @@ export class InpostClient {
         const weightKg = shipmentPackage.weightKg ?? productsWeightKg;
 
         if (!weightKg || !dimensions.lengthCm || !dimensions.widthCm || !dimensions.heightCm) {
-            throw new AppError(ErrorNames.CONFLICT, 409, 'Paczka nie ma kompletnej wagi i wymiarów dla InPost.');
+            throw new AppError(
+                ErrorNames.CONFLICT,
+                409,
+                'Paczka nie ma kompletnej wagi i wymiarów dla InPost.',
+            );
         }
 
         return {
@@ -80,46 +94,74 @@ export class InpostClient {
                     country_code: countryCode.toUpperCase(),
                 },
             },
-            parcels: [{
-                id: shipmentPackage.name,
-                dimensions: {
-                    length: String(Math.ceil(dimensions.lengthCm * 10)),
-                    width: String(Math.ceil(dimensions.widthCm * 10)),
-                    height: String(Math.ceil(dimensions.heightCm * 10)),
-                    unit: 'mm',
+            parcels: [
+                {
+                    id: shipmentPackage.name,
+                    dimensions: {
+                        length: String(Math.ceil(dimensions.lengthCm * 10)),
+                        width: String(Math.ceil(dimensions.widthCm * 10)),
+                        height: String(Math.ceil(dimensions.heightCm * 10)),
+                        unit: 'mm',
+                    },
+                    weight: {
+                        amount: String(Math.min(weightKg, 25)),
+                        unit: 'kg',
+                    },
+                    is_non_standard: false,
                 },
-                weight: {
-                    amount: String(Math.min(weightKg, 25)),
-                    unit: 'kg',
-                },
-                is_non_standard: false,
-            }],
+            ],
             service: this.service,
             reference: input.references || input.orderNumber,
         };
     }
 
-    private async createShipmentInApi(shipment: InpostShipmentRequest): Promise<InpostShipmentResponse> {
+    private async createShipmentInApi(
+        shipment: InpostShipmentRequest,
+    ): Promise<InpostShipmentResponse> {
         this.ensureConfig();
 
-        const response = await fetch(`${this.apiUrl}/organizations/${encodeURIComponent(this.organizationId!)}/shipments`, {
-            method: 'POST',
-            headers: {
-                Authorization: `Bearer ${this.token}`,
-                'Content-Type': 'application/json',
+        const response = await fetch(
+            `${this.apiUrl}/organizations/${encodeURIComponent(this.organizationId!)}/shipments`,
+            {
+                method: 'POST',
+                headers: {
+                    Authorization: `Bearer ${this.token}`,
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(shipment),
             },
-            body: JSON.stringify(shipment),
-        });
-        const payload = await response.json() as InpostShipmentResponse;
+        );
+        const payload = (await response.json()) as InpostShipmentResponse;
 
         if (!response.ok) {
-            throw new AppError(ErrorNames.INTERNAL_SERVER_ERROR, 502, 'InPost nie utworzył przesyłki.');
+            const validationIssues = collectInpostValidationIssues(payload.details).slice(0, 10);
+            const providerMessage = validationIssues.length
+                ? `InPost odrzucił dane przesyłki: ${validationIssues.join('; ')}`
+                : typeof payload.message === 'string'
+                    ? `InPost odrzucił dane przesyłki: ${payload.message}`
+                    : 'InPost nie utworzył przesyłki.';
+            throw new AppError(
+                response.status >= 400 && response.status < 500
+                    ? ErrorNames.VALIDATION_ERROR
+                    : ErrorNames.INTERNAL_SERVER_ERROR,
+                response.status >= 400 && response.status < 500 ? 422 : 502,
+                providerMessage,
+                true,
+                {
+                    provider: 'inpost',
+                    providerStatus: response.status,
+                    validationIssues,
+                },
+            );
         }
 
         return payload;
     }
 
-    private async getLabel(shipmentId: string | number, options: InpostLabelOptions = {}): Promise<string> {
+    private async getLabel(
+        shipmentId: string | number,
+        options: InpostLabelOptions = {},
+    ): Promise<string> {
         this.ensureConfig();
 
         const params = new URLSearchParams({ format: options.format || inpostLabelFormats.pdf });
@@ -139,7 +181,10 @@ export class InpostClient {
             }
 
             lastPayload = await response.json();
-            if (!this.isLabelTemporarilyUnavailable(lastPayload) || attempt === this.labelRetryAttempts) {
+            if (
+                !this.isLabelTemporarilyUnavailable(lastPayload) ||
+                attempt === this.labelRetryAttempts
+            ) {
                 break;
             }
 
@@ -159,7 +204,11 @@ export class InpostClient {
         }
 
         if (!this.organizationId) {
-            throw new AppError(ErrorNames.INTERNAL_SERVER_ERROR, 503, 'Brakuje INPOST_ORGANIZATION_ID.');
+            throw new AppError(
+                ErrorNames.INTERNAL_SERVER_ERROR,
+                503,
+                'Brakuje INPOST_ORGANIZATION_ID.',
+            );
         }
     }
 
@@ -178,4 +227,22 @@ export class InpostClient {
             payload.details.action === 'get_label'
         );
     }
+}
+
+function collectInpostValidationIssues(value: unknown, path = ''): string[] {
+    if (typeof value === 'string') {
+        return [`${path || 'dane przesyłki'}: ${value}`];
+    }
+
+    if (Array.isArray(value)) {
+        return value.flatMap((item, index) => collectInpostValidationIssues(item, `${path}[${index}]`));
+    }
+
+    if (typeof value === 'object' && value !== null) {
+        return Object.entries(value).flatMap(([key, item]) =>
+            collectInpostValidationIssues(item, path ? `${path}.${key}` : key),
+        );
+    }
+
+    return [];
 }

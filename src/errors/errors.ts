@@ -102,6 +102,7 @@ export const errorHandler: ErrorRequestHandler = (error, req, res, next) => {
         cause: typeof error === 'object' && error !== null && 'cause' in error
             ? serializeErrorCause(error.cause)
             : undefined,
+        details: isAppError(error) ? error.details : undefined,
     });
 
     if (isPrismaError(error)) {
