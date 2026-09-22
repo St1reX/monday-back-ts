@@ -43,6 +43,12 @@ const glsClient = new GlsClient();
 const inpostClient = new InpostClient();
 
 export class PackageService {
+    async getWarehousePrintClients(orderId: number): Promise<Array<{ id: number; name: string }>> {
+        await this.ensureSmallOrderExists(orderId);
+
+        return packageRepository.findActiveWarehousePrintClients();
+    }
+
     async getPackages(orderId: number): Promise<WarehousePackageResponse[]> {
         await this.ensureSmallOrderExists(orderId);
         const packages = await packageRepository.findPackages(orderId);
@@ -295,6 +301,7 @@ export class PackageService {
     async printPackageLabel(
         orderId: number,
         packageId: number,
+        printClientId: number,
         user: AppUser | undefined,
     ): Promise<PrintWarehousePackageLabelResponse> {
         const order = await this.ensureSmallOrderExists(orderId);
@@ -306,22 +313,15 @@ export class PackageService {
 
         await this.ensureUploadFileExists(warehousePackage.labelPath);
         const pendingStatus = await this.ensurePrintStatusExists(printJobStatusCodes.pending);
-        const printDepartment = await packageRepository.findWarehousePrintDepartment();
-
-        if (!printDepartment) {
-            throw new AppError(ErrorNames.CONFLICT, 409, 'Dział Magazyn Laskowa nie jest skonfigurowany.');
-        }
-
-        const printClient = await packageRepository.findFirstActivePrintClient(printDepartment.id);
+        const printClient = await packageRepository.findActiveWarehousePrintClient(printClientId);
 
         if (!printClient) {
-            throw new AppError(ErrorNames.CONFLICT, 409, 'Brak aktywnego klienta druku dla magazynu.');
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Wybrany klient druku nie jest aktywnym klientem magazynu.');
         }
 
         const printJob = await packageRepository.createLabelPrintJob({
             order,
             warehousePackage,
-            departmentId: printDepartment.id,
             printClientId: printClient.id,
             pendingStatusId: pendingStatus.id,
         });
@@ -352,7 +352,7 @@ export class PackageService {
     async finishPackageWithLabelPrint(
         orderId: number,
         packageId: number,
-        input: FinishWarehousePackageRequest & GenerateWarehousePackageLabelRequest,
+        input: FinishWarehousePackageRequest & GenerateWarehousePackageLabelRequest & { printClientId: number },
         user: AppUser | undefined,
     ): Promise<PrintWarehousePackageLabelResponse> {
         await this.finishPackage(orderId, packageId, input, user);
@@ -362,7 +362,7 @@ export class PackageService {
             await this.generatePackageLabel(orderId, packageId, input, user);
         }
 
-        return this.printPackageLabel(orderId, packageId, user);
+        return this.printPackageLabel(orderId, packageId, input.printClientId, user);
     }
 
     /**

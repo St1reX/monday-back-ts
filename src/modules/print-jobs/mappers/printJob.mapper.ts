@@ -92,14 +92,10 @@ export function toPrintClientResponse(
 export function toPrintJobResponse(job: PrintJobWithDetails): PrintJobResponse {
     return {
         id: job.id,
-        departmentId: job.departmentId,
-        departmentSlug: job.department?.slug || null,
-        departmentName: job.department?.name || null,
-        warehouseId: job.warehouseId,
-        warehouseSlug: job.warehouse?.slug || null,
-        warehouseName: job.warehouse?.name || null,
         printClientId: job.printClientId,
-        printClientName: job.printClient?.name || null,
+        printClientName: job.printClient.name,
+        printClientDepartmentName: job.printClient.department?.name || null,
+        printClientWarehouseName: job.printClient.warehouse?.name || null,
         claimedByClientId: job.claimedByClientId,
         claimedByClientName: job.claimedByClient?.name || null,
         skuCode: job.skuCode,

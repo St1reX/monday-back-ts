@@ -1464,6 +1464,15 @@ paths:
                     { $ref: '#/components/parameters/PositiveId' },
                     { $ref: '#/components/parameters/PackageId' },
                 ]
+            requestBody:
+                {
+                    required: true,
+                    content:
+                        {
+                            application/json:
+                                { schema: { $ref: '#/components/schemas/PrintPackageLabelRequest' } },
+                        },
+                }
             responses: { '200': { $ref: '#/components/responses/Resource' } }
     /warehouse/orders/{id}/packages/{packageId}/finish-with-label-print:
         post:
@@ -1487,6 +1496,7 @@ paths:
                                             allOf:
                                                 [
                                                     { $ref: '#/components/schemas/LabelRequest' },
+                                                    { $ref: '#/components/schemas/PrintPackageLabelRequest' },
                                                     {
                                                         type: object,
                                                         properties:
@@ -1807,6 +1817,7 @@ components:
         ReadyForTransportRequest:
             type: object
             properties:
+                printClientId: { type: integer, minimum: 1 }
                 pallets:
                     type: array
                     items:
@@ -1856,6 +1867,11 @@ components:
                 references: { type: string, minLength: 1 }
                 glsRequestData: { type: object, additionalProperties: true }
                 inpostShipment: { type: object, additionalProperties: true }
+        PrintPackageLabelRequest:
+            type: object
+            required: [printClientId]
+            properties:
+                printClientId: { type: integer, minimum: 1 }
         Order:
             type: object
             required: [id, departmentId, type, isArchived, itemsCount, createdAt, updatedAt]

@@ -5,6 +5,7 @@ import {
     finishWarehousePackageSchema,
     generateWarehousePackageLabelSchema,
     patchWarehousePackageSchema,
+    printWarehousePackageLabelSchema,
     warehouseOrderPackagesParamsSchema,
     warehousePackageItemParamsSchema,
     warehousePackageParamsSchema,
@@ -20,6 +21,21 @@ import type {
 const packageService = new PackageService();
 
 export class PackageController {
+    async getWarehousePrintClients(
+        req: Request,
+        res: Response<Array<{ id: number; name: string }>>,
+        next: NextFunction,
+    ): Promise<void> {
+        try {
+            const params = warehouseOrderPackagesParamsSchema.parse(req.params);
+            const clients = await packageService.getWarehousePrintClients(params.id);
+
+            res.json(clients);
+        } catch (error) {
+            next(error);
+        }
+    }
+
     async getPackages(
         req: Request,
         res: Response<WarehousePackageResponse[]>,
@@ -167,7 +183,8 @@ export class PackageController {
     ): Promise<void> {
         try {
             const params = warehousePackageParamsSchema.parse(req.params);
-            const result = await packageService.printPackageLabel(params.id, params.packageId, req.session.user);
+            const input = printWarehousePackageLabelSchema.parse(req.body);
+            const result = await packageService.printPackageLabel(params.id, params.packageId, input.printClientId, req.session.user);
 
             res.json(result);
         } catch (error) {
@@ -182,7 +199,7 @@ export class PackageController {
     ): Promise<void> {
         try {
             const params = warehousePackageParamsSchema.parse(req.params);
-            const input = generateWarehousePackageLabelSchema.and(finishWarehousePackageSchema).parse(req.body);
+            const input = generateWarehousePackageLabelSchema.and(finishWarehousePackageSchema).and(printWarehousePackageLabelSchema).parse(req.body);
             const result = await packageService.finishPackageWithLabelPrint(params.id, params.packageId, input, req.session.user);
 
             res.json(result);

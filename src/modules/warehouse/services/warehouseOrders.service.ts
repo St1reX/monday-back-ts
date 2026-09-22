@@ -438,10 +438,14 @@ export class WarehouseOrdersService {
             throw new AppError(ErrorNames.CONFLICT, 409, 'Wszystkie zamówienia działowe muszą osiągnąć status terminalny.');
         }
         if (order.orderType === warehouseOrderTypes.small) {
+            if (!input.printClientId) {
+                throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Wybierz klienta druku dla etykiet paczek.');
+            }
             await packageService.prepareMissingLabelsForTransport(id, input.packages, user);
             const updatedOrder = await warehouseOrdersRepository.markSmallOrderReadyForTransport({
                 orderId: id,
                 packages: input.packages,
+                printClientId: input.printClientId,
             });
             return toWarehouseOrderResponse(updatedOrder, true);
         }

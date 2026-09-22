@@ -8,9 +8,13 @@ import type {
 } from '../types/requests/printJobs.request.types.js';
 
 const printJobInclude = {
-    department: true,
-    warehouse: true,
-    printClient: { select: { name: true } },
+    printClient: {
+        select: {
+            name: true,
+            department: { select: { slug: true, name: true } },
+            warehouse: { select: { slug: true, name: true } },
+        },
+    },
     claimedByClient: { select: { name: true } },
     workflowStatus: true,
 } satisfies Prisma.PrintJobInclude;
@@ -261,13 +265,11 @@ export class PrintJobsRepository {
         data: CreatePrintJobRequest;
         productName: string;
         filePath: string | null;
-        printClientId: number | null;
+        printClientId: number;
         statusId: number;
     }): Promise<PrintJobWithDetails> {
         const job = await prisma.printJob.create({
             data: {
-                departmentId: input.data.departmentId,
-                warehouseId: input.data.warehouseId,
                 printClientId: input.printClientId,
                 skuCode: input.data.skuCode || null,
                 productName: input.productName,
@@ -291,18 +293,9 @@ export class PrintJobsRepository {
         pendingStatusId: number;
         claimedStatusId: number;
     }): Promise<PrintJobWithDetails[]> {
-        const sourceFilter = input.client.departmentId
-            ? { departmentId: input.client.departmentId }
-            : input.client.warehouseId
-                ? { warehouseId: input.client.warehouseId }
-                : null;
-
-        if (!sourceFilter) return [];
-
         return prisma.$transaction(async (transaction) => {
             const pendingJobs = await transaction.printJob.findMany({
                 where: {
-                    ...sourceFilter,
                     printClientId: input.client.id,
                     statusId: input.pendingStatusId,
                 },
@@ -352,12 +345,6 @@ export class PrintJobsRepository {
 
     private buildJobsWhere(query: ListPrintJobsQuery): Prisma.PrintJobWhereInput {
         return {
-            departmentId: query.source === 'department'
-                ? query.departmentId ?? { not: null }
-                : null,
-            warehouseId: query.source === 'warehouse'
-                ? query.warehouseId ?? { not: null }
-                : null,
             printClientId: query.clientId,
         };
     }

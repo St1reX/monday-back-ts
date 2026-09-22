@@ -354,24 +354,22 @@ export class PackageRepository {
         });
     }
 
-    async findWarehousePrintDepartment() {
-        return prisma.department.findFirst({
+    async findActiveWarehousePrintClient(id: number) {
+        return prisma.printClient.findFirst({
             where: {
-                name: 'Magazyn Laskowa',
+                id,
+                warehouseId: { not: null },
                 active: 1,
             },
             select: { id: true },
         });
     }
 
-    async findFirstActivePrintClient(departmentId: number) {
-        return prisma.printClient.findFirst({
-            where: {
-                departmentId,
-                active: 1,
-            },
-            orderBy: { id: 'asc' },
-            select: { id: true },
+    async findActiveWarehousePrintClients(): Promise<Array<{ id: number; name: string }>> {
+        return prisma.printClient.findMany({
+            where: { warehouseId: { not: null }, active: 1 },
+            select: { id: true, name: true },
+            orderBy: { name: 'asc' },
         });
     }
 
@@ -389,13 +387,11 @@ export class PackageRepository {
     async createLabelPrintJob(input: {
         order: WarehouseSmallOrder;
         warehousePackage: WarehousePackageWithDetails;
-        departmentId: number;
         printClientId: number;
         pendingStatusId: number;
     }): Promise<{ id: number }> {
         return prisma.printJob.create({
             data: {
-                departmentId: input.departmentId,
                 printClientId: input.printClientId,
                 skuCode: null,
                 productName: `Etykieta ${input.order.orderNumber} ${input.warehousePackage.name}`,

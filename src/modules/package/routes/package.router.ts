@@ -6,6 +6,7 @@ const packageRouter = Router({ mergeParams: true });
 const packageController = new PackageController();
 
 packageRouter.get('/', canReadPackages, packageController.getPackages);
+packageRouter.get('/print-clients', canReadPackages, packageController.getWarehousePrintClients);
 packageRouter.post('/', canWritePackages, packageController.addPackage);
 packageRouter.get('/:packageId', canReadPackages, packageController.getPackage);
 packageRouter.patch('/:packageId', canWritePackages, packageController.patchPackage);

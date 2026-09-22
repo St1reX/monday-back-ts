@@ -39,6 +39,10 @@ export const finishWarehousePackageSchema = z.object({
     weightKg: nullablePositiveNumberSchema.optional(),
 });
 
+export const printWarehousePackageLabelSchema = z.object({
+    printClientId: positiveIntSchema,
+});
+
 export const generateWarehousePackageLabelSchema = z.object({
     provider: z.enum([
         warehouseCouriers.gls,

@@ -8,6 +8,7 @@ import {
     warehouseOrderStatusScope,
 } from '../constants/warehouse.const.js';
 import { palletStatusScope } from '../../pallets/constants/pallets.const.js';
+import { printJobStatusCodes, printJobStatusScope, printSizes } from '../../print-jobs/constants/printJobs.const.js';
 import type {
     CreateWarehouseOrderRequest,
     GetWarehouseOrdersQuery,
@@ -783,6 +784,7 @@ export class WarehouseOrdersRepository {
     async markSmallOrderReadyForTransport(input: {
         orderId: number;
         packages: Array<{ packageId: number; manualWeightKg: number }>;
+        printClientId: number;
     }): Promise<WarehouseOrderWithDetails> {
         const waitingStatus = await this.findOrderStatusByCode(warehouseOrderStatusCodes.waitingForTransport);
         if (!waitingStatus) throw new Error('WAITING_FOR_TRANSPORT_STATUS_NOT_FOUND');
@@ -790,6 +792,10 @@ export class WarehouseOrdersRepository {
             where: { scope: 'warehouse_package', code: 'READY', active: true, departmentId: null },
         });
         if (!packageReadyStatus) throw new Error('WAREHOUSE_PACKAGE_READY_STATUS_NOT_FOUND');
+        const pendingPrintStatus = await prisma.workflowStatus.findFirst({
+            where: { scope: printJobStatusScope, code: printJobStatusCodes.pending, active: true, departmentId: null },
+        });
+        if (!pendingPrintStatus) throw new Error('PRINT_JOB_PENDING_STATUS_NOT_FOUND');
 
         return prisma.$transaction(async (transaction) => {
             const order = await transaction.warehouseOrder.findUniqueOrThrow({
@@ -816,11 +822,38 @@ export class WarehouseOrdersRepository {
             if (order.packages.some((warehousePackage) => !warehousePackage.items.length || !warehousePackage.labelPath)) {
                 throw new AppError(ErrorNames.CONFLICT, 409, 'Każda paczka musi zawierać pozycje i mieć wygenerowaną etykietę.');
             }
+            const printClient = await transaction.printClient.findFirst({
+                where: { id: input.printClientId, warehouseId: { not: null }, active: 1 },
+                select: { id: true },
+            });
+            if (!printClient) {
+                throw new AppError(ErrorNames.CONFLICT, 409, 'Wybrany klient druku nie jest aktywnym klientem magazynu.');
+            }
+            if (order.packages.some((warehousePackage) => warehousePackage.printJobId)) {
+                throw new AppError(ErrorNames.CONFLICT, 409, 'Co najmniej jedna paczka ma już przypisane zadanie druku.');
+            }
             await Promise.all(order.packages.map((warehousePackage) => transaction.warehouseOrderPackage.update({
                 where: { id: warehousePackage.id },
                 data: { weightKg: submittedWeights.get(warehousePackage.id)!, statusId: packageReadyStatus.id },
             })));
-            // TO IMPLEMENT: create print job after warehouse and print-client assignment is available.
+            for (const warehousePackage of order.packages) {
+                const printJob = await transaction.printJob.create({
+                    data: {
+                        printClientId: printClient.id,
+                        productName: `Etykieta ${order.orderNumber} ${warehousePackage.name}`,
+                        filePath: warehousePackage.labelPath!,
+                        quantity: 1,
+                        isColor: 0,
+                        printSize: printSizes.medium,
+                        statusId: pendingPrintStatus.id,
+                    },
+                    select: { id: true },
+                });
+                await transaction.warehouseOrderPackage.update({
+                    where: { id: warehousePackage.id },
+                    data: { printJobId: printJob.id },
+                });
+            }
             await transaction.warehouseOrder.update({ where: { id: input.orderId }, data: { statusId: waitingStatus.id, readyAt: new Date() } });
             return transaction.warehouseOrder.findUniqueOrThrow({ where: { id: input.orderId }, include: warehouseOrderInclude });
         });

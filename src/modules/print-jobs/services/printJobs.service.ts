@@ -70,13 +70,6 @@ export class PrintJobsService {
     }
 
     async createJob(input: CreatePrintJobRequest, uploadedFilePath?: string | null): Promise<PrintJobResponse> {
-        const department = input.departmentId
-            ? await this.ensureActiveDepartmentExists(input.departmentId)
-            : null;
-        const warehouse = input.warehouseId
-            ? await this.ensureActiveWarehouseExists(input.warehouseId)
-            : null;
-
         if (!input.skuCode && !input.filePath && !uploadedFilePath) {
             throw new AppError(
                 ErrorNames.BAD_REQUEST,
@@ -85,14 +78,7 @@ export class PrintJobsService {
             );
         }
 
-        const printClient = await this.ensureClientExists(input.printClientId);
-        if (printClient.departmentId !== department?.id || printClient.warehouseId !== warehouse?.id) {
-            throw new AppError(
-                ErrorNames.BAD_REQUEST,
-                400,
-                'Klient druku nie jest przypisany do wybranego źródła.',
-            );
-        }
+        const printClient = await this.ensureActiveClientExists(input.printClientId);
 
         const pendingStatus = await this.ensureStatusExists(printJobStatusCodes.pending);
         const productName = await this.resolveProductName(input);
@@ -181,28 +167,6 @@ export class PrintJobsService {
         return product?.model || input.skuCode;
     }
 
-    private async ensureActiveDepartmentExists(id: number) {
-        const department = await printJobsRepository.findActiveDepartmentById(id);
-        if (department) return department;
-
-        throw new AppError(
-            ErrorNames.RESOURCE_NOT_FOUND,
-            404,
-            'Nie znaleziono działu.',
-        );
-    }
-
-    private async ensureActiveWarehouseExists(id: number) {
-        const warehouse = await printJobsRepository.findActiveWarehouseById(id);
-        if (warehouse) return warehouse;
-
-        throw new AppError(
-            ErrorNames.RESOURCE_NOT_FOUND,
-            404,
-            'Nie znaleziono magazynu.',
-        );
-    }
-
     private async ensureClientExists(id: number): Promise<PrintClientWithContext> {
         const client = await printJobsRepository.findClientById(id);
         if (client) return client;
@@ -212,6 +176,13 @@ export class PrintJobsService {
             404,
             'Nie znaleziono klienta druku.',
         );
+    }
+
+    private async ensureActiveClientExists(id: number): Promise<PrintClientWithContext> {
+        const client = await this.ensureClientExists(id);
+        if (client.active) return client;
+
+        throw new AppError(ErrorNames.CONFLICT, 409, 'Klient druku jest nieaktywny.');
     }
 
     private async ensureJobExists(id: number): Promise<PrintJobWithDetails> {

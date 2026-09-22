@@ -3,6 +3,7 @@ import { requireModule } from '../../middleware/auth/access.middleware.js';
 import { accessLevels } from '../../shared/constants/accessLevels.js';
 import { modules } from '../../shared/constants/modules.js';
 import { DepartmentsController } from './departments.controller.js';
+import { requireAuth } from '../../middleware/auth/auth.middleware.ts';
 
 const departmentsRouter = Router();
 const departmentsController = new DepartmentsController();
@@ -13,7 +14,7 @@ const canManageDepartments = requireModule([
     { module: modules.departments, level: accessLevels.manage },
 ]);
 
-departmentsRouter.get('/', canReadDepartments, departmentsController.getDepartments);
+departmentsRouter.get('/', requireAuth, departmentsController.getDepartments);
 departmentsRouter.get('/:id', canReadDepartments, departmentsController.getDepartment);
 departmentsRouter.post('/', canManageDepartments, departmentsController.addDepartment);
 departmentsRouter.patch('/:id', canManageDepartments, departmentsController.patchDepartment);

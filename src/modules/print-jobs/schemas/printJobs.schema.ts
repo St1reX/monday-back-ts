@@ -11,9 +11,6 @@ export const printJobIdSchema = z.object({
 });
 
 export const listPrintJobsQuerySchema = z.object({
-    source: z.enum(['department', 'warehouse']).default('department'),
-    departmentId: positiveIntSchema.optional(),
-    warehouseId: positiveIntSchema.optional(),
     clientId: positiveIntSchema.optional(),
     page: positiveIntSchema.default(1),
     pageSize: z.coerce.number().int().refine((value) => [25, 50, 100].includes(value)).default(25),
@@ -29,8 +26,6 @@ export const createPrintClientSchema = z.object({
 );
 
 export const createPrintJobSchema = z.object({
-    departmentId: positiveIntSchema.optional(),
-    warehouseId: positiveIntSchema.optional(),
     printClientId: positiveIntSchema,
     skuCode: nonEmptyStringSchema.nullable().optional(),
     quantity: positiveIntSchema.optional(),
@@ -48,10 +43,7 @@ export const createPrintJobSchema = z.object({
         printSizes.medium,
         printSizes.large,
     ]).optional().default(printSizes.medium),
-}).refine(
-    (input) => Boolean(input.departmentId) !== Boolean(input.warehouseId),
-    'Zadanie druku musi być przypisane do działu albo magazynu.',
-);
+});
 
 export const patchPrintJobStatusSchema = z.object({
     status: z.enum([

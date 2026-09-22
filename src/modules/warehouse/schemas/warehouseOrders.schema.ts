@@ -81,6 +81,7 @@ const transportPackageSchema = z.object({
 export const markWarehouseOrderReadyForTransportSchema = z.object({
     pallets: z.array(transportPalletSchema).default([]),
     packages: z.array(transportPackageSchema).default([]),
+    printClientId: positiveIntSchema.optional(),
 });
 
 export const warehouseOrderImportMappingSchema = z.object({
