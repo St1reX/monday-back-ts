@@ -465,7 +465,21 @@ export class WarehouseOrdersService {
         sourceClientId?: string,
     ): Promise<WarehouseOrderResponse> {
         const order = await this.ensureOrderExists(id);
-        this.ensureStatus(order.workflowStatus.code, warehouseOrderStatusCodes.waitingForTransport);
+        const canArchiveInternalOrder =
+            order.orderType === warehouseOrderTypes.internal &&
+            order.workflowStatus.code === warehouseOrderStatusCodes.inProductionShortages;
+        if (!canArchiveInternalOrder) {
+            this.ensureStatus(order.workflowStatus.code, warehouseOrderStatusCodes.waitingForTransport);
+        }
+        if (canArchiveInternalOrder && order.departmentOrders.some(
+            (departmentOrder) => !departmentOrder.workflowStatus?.isTerminal,
+        )) {
+            throw new AppError(
+                ErrorNames.CONFLICT,
+                409,
+                'Wszystkie zamówienia działowe muszą osiągnąć status terminalny przed archiwizacją.',
+            );
+        }
 
         const shippedStatus = await this.ensureOrderStatusExists(
             warehouseOrderStatusCodes.shipped,
