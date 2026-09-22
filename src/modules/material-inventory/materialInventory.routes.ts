@@ -1,14 +1,25 @@
 import { Router } from 'express';
-import { requireAuth } from '../../middleware/auth/auth.middleware.js';
+import { requireModule } from '../../middleware/auth/access.middleware.js';
+import { accessLevels } from '../../shared/constants/accessLevels.js';
+import { modules } from '../../shared/constants/modules.js';
 import { MaterialInventoryController } from './materialInventory.controller.js';
 
 const materialInventoryRouter = Router();
 const materialInventoryController = new MaterialInventoryController();
+const canReadMaterialInventory = requireModule([
+    { module: modules.materialInventory, level: accessLevels.read },
+]);
+const canWriteMaterialInventory = requireModule([
+    { module: modules.materialInventory, level: accessLevels.write },
+]);
+const canManageMaterialInventory = requireModule([
+    { module: modules.materialInventory, level: accessLevels.manage },
+]);
 
-materialInventoryRouter.get('/rolls', requireAuth, materialInventoryController.getRolls);
-materialInventoryRouter.post('/rolls', requireAuth, materialInventoryController.addRoll);
-materialInventoryRouter.patch('/rolls/:id', requireAuth, materialInventoryController.patchRoll);
-materialInventoryRouter.delete('/rolls/:id', requireAuth, materialInventoryController.deleteRoll);
-materialInventoryRouter.post('/rolls/:id/install', requireAuth, materialInventoryController.installRoll);
+materialInventoryRouter.get('/rolls', canReadMaterialInventory, materialInventoryController.getRolls);
+materialInventoryRouter.post('/rolls', canWriteMaterialInventory, materialInventoryController.addRoll);
+materialInventoryRouter.patch('/rolls/:id', canWriteMaterialInventory, materialInventoryController.patchRoll);
+materialInventoryRouter.delete('/rolls/:id', canManageMaterialInventory, materialInventoryController.deleteRoll);
+materialInventoryRouter.post('/rolls/:id/install', canWriteMaterialInventory, materialInventoryController.installRoll);
 
 export default materialInventoryRouter;

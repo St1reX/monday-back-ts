@@ -1,5 +1,4 @@
 import { Router } from 'express';
-import { requireAuth } from '../../middleware/auth/auth.middleware.js';
 import { requireModule } from '../../middleware/auth/access.middleware.js';
 import { accessLevels } from '../../shared/constants/accessLevels.js';
 import { modules } from '../../shared/constants/modules.js';
@@ -48,7 +47,7 @@ ordersRouter.patch('/:orderId/pallets/:palletId', canWriteOrders, orderPalletsCo
 ordersRouter.delete('/:orderId/pallets/:palletId', canManageOrders, orderPalletsController.deletePallet);
 ordersRouter.get('/', canReadOrders, ordersController.getOrders);
 ordersRouter.get('/:id', canReadOrders, ordersController.getOrder);
-ordersRouter.patch('/:id/menu', requireAuth, ordersController.patchOrderFromMenu);
-ordersRouter.delete('/:id/permanent', requireAuth, ordersController.deleteOrderPermanently);
+ordersRouter.patch('/:id/menu', canWriteOrders, ordersController.patchOrderFromMenu);
+ordersRouter.delete('/:id/permanent', canManageOrders, ordersController.deleteOrderPermanently);
 
 export default ordersRouter;

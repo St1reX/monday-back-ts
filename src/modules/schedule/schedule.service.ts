@@ -5,6 +5,7 @@ import {
     assertDepartmentAccess,
     getAccessibleDepartmentSlugs,
 } from '../../shared/access/access.service.js';
+import { accessLevels } from '../../shared/constants/accessLevels.js';
 import {
     toScheduleDepartmentResponse,
     toScheduleEntryResponse,
@@ -63,7 +64,10 @@ export class ScheduleService {
         input: AddScheduleEntryRequest,
         user: AppUser,
     ): Promise<ScheduleEntryResponse> {
-        assertDepartmentAccess(user, { department: input.departmentSlug });
+        assertDepartmentAccess(user, {
+            department: input.departmentSlug,
+            level: accessLevels.write,
+        });
         const department = await this.ensureDepartmentExists(
             input.departmentSlug,
         );
@@ -87,6 +91,7 @@ export class ScheduleService {
         const currentEntry = await this.ensureEntryExists(id);
         assertDepartmentAccess(user, {
             department: currentEntry.department.slug,
+            level: accessLevels.write,
         });
 
         let departmentId: number | undefined;
@@ -94,7 +99,10 @@ export class ScheduleService {
             input.departmentSlug &&
             input.departmentSlug !== currentEntry.department.slug
         ) {
-            assertDepartmentAccess(user, { department: input.departmentSlug });
+            assertDepartmentAccess(user, {
+                department: input.departmentSlug,
+                level: accessLevels.write,
+            });
             const department = await this.ensureDepartmentExists(
                 input.departmentSlug,
             );
@@ -116,7 +124,10 @@ export class ScheduleService {
 
     async deleteEntry(id: number, user: AppUser): Promise<void> {
         const entry = await this.ensureEntryExists(id);
-        assertDepartmentAccess(user, { department: entry.department.slug });
+        assertDepartmentAccess(user, {
+            department: entry.department.slug,
+            level: accessLevels.write,
+        });
 
         await scheduleRepository.deleteEntry(id);
     }

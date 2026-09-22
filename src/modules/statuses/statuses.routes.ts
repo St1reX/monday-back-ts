@@ -1,14 +1,22 @@
 import { Router } from 'express';
-import { requireAuth } from '../../middleware/auth/auth.middleware.js';
+import { requireModule } from '../../middleware/auth/access.middleware.js';
+import { accessLevels } from '../../shared/constants/accessLevels.js';
+import { modules } from '../../shared/constants/modules.js';
 import { StatusesController } from './statuses.controller.js';
 
 const statusesRouter = Router();
 const statusesController = new StatusesController();
+const canReadStatuses = requireModule([
+    { module: modules.statuses, level: accessLevels.read },
+]);
+const canManageStatuses = requireModule([
+    { module: modules.statuses, level: accessLevels.manage },
+]);
 
-statusesRouter.get('/', requireAuth, statusesController.getStatuses);
-statusesRouter.get('/:id', requireAuth, statusesController.getStatus);
-statusesRouter.post('/', requireAuth, statusesController.addStatus);
-statusesRouter.patch('/:id', requireAuth, statusesController.patchStatus);
-statusesRouter.delete('/:id', requireAuth, statusesController.deleteStatus);
+statusesRouter.get('/', canReadStatuses, statusesController.getStatuses);
+statusesRouter.get('/:id', canReadStatuses, statusesController.getStatus);
+statusesRouter.post('/', canManageStatuses, statusesController.addStatus);
+statusesRouter.patch('/:id', canManageStatuses, statusesController.patchStatus);
+statusesRouter.delete('/:id', canManageStatuses, statusesController.deleteStatus);
 
 export default statusesRouter;
