@@ -105,19 +105,24 @@ export type OrderDxfArchive = Prisma.OrderGetPayload<{
 }>;
 
 export class OrdersRepository {
-    async findOrders(query: GetOrdersQuery): Promise<OrderWithDetails[]> {
+    async findOrders(query: GetOrdersQuery, departmentSlugs: string[]): Promise<OrderWithDetails[]> {
         return prisma.order.findMany({
             where: {
-                departmentId: query.departmentId,
-                contractorId: query.contractorId,
-                type: query.type,
-                isArchived: query.isArchived,
-                workflowStatus: query.status
-                    ? {
-                        scope: orderStatusScope,
-                        code: query.status,
-                    }
-                    : undefined,
+                AND: [
+                    {
+                        departmentId: query.departmentId,
+                        contractorId: query.contractorId,
+                        type: query.type,
+                        isArchived: query.isArchived,
+                        workflowStatus: query.status
+                            ? {
+                                scope: orderStatusScope,
+                                code: query.status,
+                            }
+                            : undefined,
+                    },
+                    { department: { slug: { in: departmentSlugs } } },
+                ],
             },
             include: orderInclude,
             orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],

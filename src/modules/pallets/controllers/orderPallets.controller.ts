@@ -18,7 +18,7 @@ export class OrderPalletsController {
     async getPallets(req: Request, res: Response<PalletResponse[]>, next: NextFunction): Promise<void> {
         try {
             const params = orderPalletsOrderIdSchema.parse(req.params);
-            const pallets = await orderPalletsService.getPallets(params.orderId);
+            const pallets = await orderPalletsService.getPallets(params.orderId, req.session.user!);
 
             res.json(pallets);
         } catch (error) {
@@ -29,7 +29,7 @@ export class OrderPalletsController {
     async getImportablePallets(req: Request, res: Response<PalletResponse[]>, next: NextFunction): Promise<void> {
         try {
             const params = orderPalletsOrderIdSchema.parse(req.params);
-            const pallets = await orderPalletsService.getImportablePallets(params.orderId);
+            const pallets = await orderPalletsService.getImportablePallets(params.orderId, req.session.user!);
 
             res.json(pallets);
         } catch (error) {

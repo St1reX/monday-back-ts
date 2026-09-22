@@ -1,5 +1,8 @@
 import { deleteUploadFileByPublicPath } from '../../../config/multer.js';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
+import { assertDepartmentAccess } from '../../../shared/access/access.service.js';
+import { accessLevels } from '../../../shared/constants/accessLevels.js';
+import type { AppUser } from '../../../types/appUser.types.js';
 import {
     toProductFileResponse,
     toProductResponse,
@@ -11,7 +14,7 @@ import type { ProductFileResponse, ProductResponse } from '../types/responses/pr
 const productsRepository = new ProductsRepository();
 
 export class ProductFilesService {
-    async setProductImage(productId: number, imagePath: string | null): Promise<ProductResponse> {
+    async setProductImage(productId: number, imagePath: string | null, user: AppUser): Promise<ProductResponse> {
         if (!imagePath) {
             throw new AppError(
                 ErrorNames.VALIDATION_ERROR,
@@ -21,6 +24,10 @@ export class ProductFilesService {
         }
 
         const currentProduct = await this.ensureProductExists(productId);
+        assertDepartmentAccess(user, {
+            department: currentProduct.department.slug,
+            level: accessLevels.write,
+        });
         await deleteUploadFileByPublicPath(currentProduct.imagePath);
 
         const product = await productsRepository.setProductImage(productId, imagePath);
@@ -28,8 +35,12 @@ export class ProductFilesService {
         return toProductResponse(product);
     }
 
-    async deleteProductImage(productId: number): Promise<ProductResponse> {
+    async deleteProductImage(productId: number, user: AppUser): Promise<ProductResponse> {
         const currentProduct = await this.ensureProductExists(productId);
+        assertDepartmentAccess(user, {
+            department: currentProduct.department.slug,
+            level: accessLevels.write,
+        });
 
         await deleteUploadFileByPublicPath(currentProduct.imagePath);
 
@@ -38,7 +49,7 @@ export class ProductFilesService {
         return toProductResponse(product);
     }
 
-    async addDxfFile(productId: number, file: UploadedFile | null): Promise<ProductFileResponse> {
+    async addDxfFile(productId: number, file: UploadedFile | null, user: AppUser): Promise<ProductFileResponse> {
         if (!file) {
             throw new AppError(
                 ErrorNames.VALIDATION_ERROR,
@@ -47,7 +58,11 @@ export class ProductFilesService {
             );
         }
 
-        await this.ensureProductExists(productId);
+        const product = await this.ensureProductExists(productId);
+        assertDepartmentAccess(user, {
+            department: product.department.slug,
+            level: accessLevels.write,
+        });
 
         const dxfFile = await productsRepository.createDxfFile({
             productId,
@@ -58,16 +73,24 @@ export class ProductFilesService {
         return toProductFileResponse(dxfFile);
     }
 
-    async getDxfFiles(productId: number): Promise<ProductFileResponse[]> {
-        await this.ensureProductExists(productId);
+    async getDxfFiles(productId: number, user: AppUser): Promise<ProductFileResponse[]> {
+        const product = await this.ensureProductExists(productId);
+        assertDepartmentAccess(user, {
+            department: product.department.slug,
+            level: accessLevels.read,
+        });
 
         const files = await productsRepository.findDxfFiles(productId);
 
         return files.map(toProductFileResponse);
     }
 
-    async deleteDxfFile(productId: number, fileId: number): Promise<void> {
-        await this.ensureProductExists(productId);
+    async deleteDxfFile(productId: number, fileId: number, user: AppUser): Promise<void> {
+        const product = await this.ensureProductExists(productId);
+        assertDepartmentAccess(user, {
+            department: product.department.slug,
+            level: accessLevels.write,
+        });
 
         const dxfFile = await productsRepository.findDxfFileById(fileId);
         if (!dxfFile || dxfFile.productId !== productId) {
@@ -85,6 +108,7 @@ export class ProductFilesService {
     async addManufacturingFile(
         productId: number,
         file: UploadedFile | null,
+        user: AppUser,
     ): Promise<ProductFileResponse> {
         if (!file) {
             throw new AppError(
@@ -94,7 +118,11 @@ export class ProductFilesService {
             );
         }
 
-        await this.ensureProductExists(productId);
+        const product = await this.ensureProductExists(productId);
+        assertDepartmentAccess(user, {
+            department: product.department.slug,
+            level: accessLevels.write,
+        });
 
         const manufacturingFile = await productsRepository.createManufacturingFile({
             productId,
@@ -106,16 +134,24 @@ export class ProductFilesService {
         return toProductFileResponse(manufacturingFile);
     }
 
-    async getManufacturingFiles(productId: number): Promise<ProductFileResponse[]> {
-        await this.ensureProductExists(productId);
+    async getManufacturingFiles(productId: number, user: AppUser): Promise<ProductFileResponse[]> {
+        const product = await this.ensureProductExists(productId);
+        assertDepartmentAccess(user, {
+            department: product.department.slug,
+            level: accessLevels.read,
+        });
 
         const files = await productsRepository.findManufacturingFiles(productId);
 
         return files.map(toProductFileResponse);
     }
 
-    async deleteManufacturingFile(productId: number, fileId: number): Promise<void> {
-        await this.ensureProductExists(productId);
+    async deleteManufacturingFile(productId: number, fileId: number, user: AppUser): Promise<void> {
+        const product = await this.ensureProductExists(productId);
+        assertDepartmentAccess(user, {
+            department: product.department.slug,
+            level: accessLevels.write,
+        });
 
         const manufacturingFile = await productsRepository.findManufacturingFileById(fileId);
         if (!manufacturingFile || manufacturingFile.productId !== productId) {

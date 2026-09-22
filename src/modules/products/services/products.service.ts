@@ -1,6 +1,8 @@
 import { deleteUploadFileByPublicPath } from '../../../config/multer.js';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import { toSocketActor } from '../../../sockets/socketActor.js';
+import { assertDepartmentAccess, getAccessibleDepartmentSlugs } from '../../../shared/access/access.service.js';
+import { accessLevels } from '../../../shared/constants/accessLevels.js';
 import { toProductResponse } from '../mappers/product.mapper.js';
 import { ProductsRepository } from '../repository/products.repository.js';
 import { broadcastProductModified } from '../sockets/productSockets.ts';
@@ -16,12 +18,13 @@ import type { ProductResponse, ProductsPageResponse } from '../types/responses/p
 const productsRepository = new ProductsRepository();
 
 export class ProductsService {
-    async getProducts(query: GetProductsQuery): Promise<ProductResponse[] | ProductsPageResponse> {
+    async getProducts(query: GetProductsQuery, user: AppUser): Promise<ProductResponse[] | ProductsPageResponse> {
+        const departmentSlugs = getAccessibleDepartmentSlugs(user);
         if (query.page && query.pageSize) {
             const [products, total, summary] = await Promise.all([
-                productsRepository.findProducts(query),
-                productsRepository.countProducts(query),
-                productsRepository.getProductsSummary(query),
+                productsRepository.findProducts(query, departmentSlugs),
+                productsRepository.countProducts(query, departmentSlugs),
+                productsRepository.getProductsSummary(query, departmentSlugs),
             ]);
 
             return {
@@ -33,22 +36,31 @@ export class ProductsService {
             };
         }
 
-        const products = await productsRepository.findProducts(query);
+        const products = await productsRepository.findProducts(query, departmentSlugs);
 
         return products.map(toProductResponse);
     }
 
-    async getProduct(id: number): Promise<ProductResponse> {
+    async getProduct(id: number, user: AppUser): Promise<ProductResponse> {
         const product = await this.ensureProductExists(id);
+        assertDepartmentAccess(user, {
+            department: product.department.slug,
+            level: accessLevels.read,
+        });
 
         return toProductResponse(product);
     }
 
     async addProduct(
         input: AddProductRequest,
+        user: AppUser,
         files?: AddProductFilesRequest,
     ): Promise<ProductResponse> {
-        await this.ensureDepartmentExists(input.departmentId);
+        const department = await this.ensureDepartmentExists(input.departmentId);
+        assertDepartmentAccess(user, {
+            department: department.slug,
+            level: accessLevels.write,
+        });
         await this.ensureUserExists(input.assignedToId);
         await this.ensureSkuCodeIsAvailable(input.skuCode);
 
@@ -73,6 +85,10 @@ export class ProductsService {
         sourceClientId?: string,
     ): Promise<ProductResponse> {
         const currentProduct = await this.ensureProductExists(id);
+        assertDepartmentAccess(user, {
+            department: currentProduct.department.slug,
+            level: accessLevels.write,
+        });
 
         if (Object.keys(input).length === 0) {
             throw new AppError(
@@ -83,7 +99,11 @@ export class ProductsService {
         }
 
         if (input.departmentId) {
-            await this.ensureDepartmentExists(input.departmentId);
+            const department = await this.ensureDepartmentExists(input.departmentId);
+            assertDepartmentAccess(user, {
+                department: department.slug,
+                level: accessLevels.write,
+            });
         }
 
         await this.ensureUserExists(input.assignedToId);
@@ -111,8 +131,12 @@ export class ProductsService {
         return toProductResponse(product);
     }
 
-    async deleteProduct(id: number): Promise<void> {
+    async deleteProduct(id: number, user: AppUser): Promise<void> {
         const product = await this.ensureProductExists(id);
+        assertDepartmentAccess(user, {
+            department: product.department.slug,
+            level: accessLevels.manage,
+        });
 
         const usageCount = await productsRepository.countProductUsage(id);
         if (usageCount > 0) {
@@ -147,9 +171,9 @@ export class ProductsService {
         throw new AppError(ErrorNames.CONFLICT, 409, 'Produkt o takim SKU już istnieje.');
     }
 
-    private async ensureDepartmentExists(departmentId: number): Promise<void> {
-        const exists = await productsRepository.departmentExists(departmentId);
-        if (exists) return;
+    private async ensureDepartmentExists(departmentId: number) {
+        const department = await productsRepository.findDepartmentById(departmentId);
+        if (department) return department;
 
         throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Dział nie istnieje.');
     }

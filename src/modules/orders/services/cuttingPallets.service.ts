@@ -1,5 +1,7 @@
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import { toSocketActor } from '../../../sockets/socketActor.js';
+import { assertDepartmentAccess } from '../../../shared/access/access.service.js';
+import { accessLevels } from '../../../shared/constants/accessLevels.js';
 import type { AppUser } from '../../../types/appUser.types.js';
 import {
     cuttingPalletStatusByDepartment,
@@ -26,8 +28,9 @@ import type {
 const cuttingPalletsRepository = new CuttingPalletsRepository();
 
 export class CuttingPalletsService {
-    async getPallets(orderId: number): Promise<CuttingPalletResponse[]> {
-        await this.ensureOrderExists(orderId);
+    async getPallets(orderId: number, user: AppUser): Promise<CuttingPalletResponse[]> {
+        const order = await this.ensureOrderExists(orderId);
+        assertDepartmentAccess(user, { department: order.department.slug, level: accessLevels.read });
         const pallets = await cuttingPalletsRepository.findPallets(orderId);
 
         return pallets.map(toCuttingPalletResponse);
@@ -40,6 +43,7 @@ export class CuttingPalletsService {
         sourceClientId?: string,
     ): Promise<CuttingPalletResponse> {
         const order = await this.ensureOrderExists(orderId);
+        assertDepartmentAccess(user, { department: order.department.slug, level: accessLevels.write });
         this.ensureOrderMutable(order);
 
         if (await cuttingPalletsRepository.findPalletByName(orderId, input.name)) {
@@ -59,6 +63,7 @@ export class CuttingPalletsService {
         sourceClientId?: string,
     ): Promise<void> {
         const order = await this.ensureOrderExists(orderId);
+        assertDepartmentAccess(user, { department: order.department.slug, level: accessLevels.manage });
         this.ensureOrderMutable(order);
         const pallet = await this.ensurePalletExists(orderId, cuttingPalletId);
 
@@ -78,6 +83,7 @@ export class CuttingPalletsService {
         sourceClientId?: string,
     ): Promise<CuttingPalletItemUpdateResponse> {
         const order = await this.ensureOrderExists(orderId);
+        assertDepartmentAccess(user, { department: order.department.slug, level: accessLevels.write });
         this.ensureOrderMutable(order);
         const item = await cuttingPalletsRepository.findOrderItem(orderId, itemId);
 

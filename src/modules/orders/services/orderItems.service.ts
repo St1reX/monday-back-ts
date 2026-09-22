@@ -1,6 +1,8 @@
 import type { WorkflowStatus } from '@prisma/client';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import { toSocketActor } from '../../../sockets/socketActor.js';
+import { assertDepartmentAccess } from '../../../shared/access/access.service.js';
+import { accessLevels } from '../../../shared/constants/accessLevels.js';
 import type { AppUser } from '../../../types/appUser.types.js';
 import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
 import type { StatusResponse } from '../../statuses/types/responses/statuses.response.types.js';
@@ -35,15 +37,20 @@ const orderItemsRepository = new OrderItemsRepository();
 const productsRepository = new ProductsRepository();
 
 export class OrderItemsService {
-    async getItems(orderId: number): Promise<OrderItemResponse[]> {
-        await this.ensureOrderExists(orderId);
+    async getItems(orderId: number, user: AppUser): Promise<OrderItemResponse[]> {
+        const order = await this.ensureOrderExists(orderId);
+        assertDepartmentAccess(user, { department: order.department.slug, level: accessLevels.read });
 
         const items = await orderItemsRepository.findItems(orderId);
 
         return items.map(toOrderItemResponse);
     }
 
-    async getItemsByOrderIds(orderIds: number[]): Promise<OrderItemsByOrderResponse> {
+    async getItemsByOrderIds(orderIds: number[], user: AppUser): Promise<OrderItemsByOrderResponse> {
+        await Promise.all(orderIds.map(async (orderId) => {
+            const order = await this.ensureOrderExists(orderId);
+            assertDepartmentAccess(user, { department: order.department.slug, level: accessLevels.read });
+        }));
         const uniqueOrderIds = [...new Set(orderIds)];
         const items = await orderItemsRepository.findItemsByOrderIds(uniqueOrderIds);
         const groupedItems: OrderItemsByOrderResponse = Object.fromEntries(
@@ -103,6 +110,7 @@ export class OrderItemsService {
         sourceClientId?: string,
     ): Promise<OrderItemResponse> {
         const order = await this.ensureOrderExists(orderId);
+        assertDepartmentAccess(user, { department: order.department.slug, level: accessLevels.write });
         this.ensureOrderMutable(order);
         const currentItem = await this.ensureItemExists(orderId, itemId);
         this.ensureItemVersion(currentItem.updatedAt, input.expectedUpdatedAt);
@@ -184,6 +192,7 @@ export class OrderItemsService {
         sourceClientId?: string,
     ): Promise<OrderItemResponse> {
         const order = await this.ensureOrderExists(orderId);
+        assertDepartmentAccess(user, { department: order.department.slug, level: accessLevels.write });
         this.ensureOrderMutable(order);
         const currentItem = await this.ensureItemExists(orderId, itemId);
         this.ensureItemVersion(currentItem.updatedAt, input.expectedUpdatedAt);
@@ -229,6 +238,7 @@ export class OrderItemsService {
         sourceClientId?: string,
     ): Promise<OrderItemResponse> {
         const order = await this.ensureOrderExists(orderId);
+        assertDepartmentAccess(user, { department: order.department.slug, level: accessLevels.write });
         this.ensureOrderMutable(order);
         const currentItem = await this.ensureItemExists(orderId, itemId);
         this.ensureItemVersion(currentItem.updatedAt, input.expectedUpdatedAt);

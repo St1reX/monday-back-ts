@@ -1,5 +1,7 @@
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import { toSocketActor } from '../../../sockets/socketActor.js';
+import { assertDepartmentAccess } from '../../../shared/access/access.service.js';
+import { accessLevels } from '../../../shared/constants/accessLevels.js';
 import { toProductAssignmentResponse } from '../mappers/product.mapper.js';
 import { ProductsRepository } from '../repository/products.repository.js';
 import { broadcastProductModified } from '../sockets/productSockets.ts';
@@ -24,6 +26,10 @@ export class ProductAssignmentsService {
         sourceClientId?: string,
     ): Promise<ProductAssignmentResponse> {
         const currentProduct = await this.ensureProductExists(productId);
+        assertDepartmentAccess(user, {
+            department: currentProduct.department.slug,
+            level: accessLevels.write,
+        });
         await this.ensureUserExists(input.assignedToId);
 
         if (currentProduct.assignedToId === input.assignedToId) {

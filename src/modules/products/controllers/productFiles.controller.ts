@@ -23,7 +23,7 @@ export class ProductFilesController {
         try {
             const params = productIdSchema.parse(req.params);
             const imagePath = req.file ? toUploadPublicPath(req.file.path) : null;
-            const product = await productFilesService.setProductImage(params.id, imagePath);
+            const product = await productFilesService.setProductImage(params.id, imagePath, req.session.user!);
 
             res.json(product);
         } catch (error) {
@@ -39,7 +39,7 @@ export class ProductFilesController {
     ): Promise<void> {
         try {
             const params = productIdSchema.parse(req.params);
-            const product = await productFilesService.deleteProductImage(params.id);
+            const product = await productFilesService.deleteProductImage(params.id, req.session.user!);
 
             res.json(product);
         } catch (error) {
@@ -55,7 +55,7 @@ export class ProductFilesController {
         try {
             const params = productIdSchema.parse(req.params);
             const uploadedFile = req.file ? toUploadedFile(req.file) : null;
-            const file = await productFilesService.addDxfFile(params.id, uploadedFile);
+            const file = await productFilesService.addDxfFile(params.id, uploadedFile, req.session.user!);
 
             res.status(201).json(file);
         } catch (error) {
@@ -71,7 +71,7 @@ export class ProductFilesController {
     ): Promise<void> {
         try {
             const params = productIdSchema.parse(req.params);
-            const files = await productFilesService.getDxfFiles(params.id);
+            const files = await productFilesService.getDxfFiles(params.id, req.session.user!);
 
             res.json(files);
         } catch (error) {
@@ -87,7 +87,7 @@ export class ProductFilesController {
         try {
             const params = productIdSchema.merge(productFileIdSchema).parse(req.params);
 
-            await productFilesService.deleteDxfFile(params.id, params.fileId);
+            await productFilesService.deleteDxfFile(params.id, params.fileId, req.session.user!);
 
             res.json({ message: 'Product DXF file successfully deleted.' });
         } catch (error) {
@@ -103,7 +103,7 @@ export class ProductFilesController {
         try {
             const params = productIdSchema.parse(req.params);
             const uploadedFile = req.file ? toUploadedFile(req.file) : null;
-            const file = await productFilesService.addManufacturingFile(params.id, uploadedFile);
+            const file = await productFilesService.addManufacturingFile(params.id, uploadedFile, req.session.user!);
 
             res.status(201).json(file);
         } catch (error) {
@@ -119,7 +119,7 @@ export class ProductFilesController {
     ): Promise<void> {
         try {
             const params = productIdSchema.parse(req.params);
-            const files = await productFilesService.getManufacturingFiles(params.id);
+            const files = await productFilesService.getManufacturingFiles(params.id, req.session.user!);
 
             res.json(files);
         } catch (error) {
@@ -135,7 +135,7 @@ export class ProductFilesController {
         try {
             const params = productIdSchema.merge(productFileIdSchema).parse(req.params);
 
-            await productFilesService.deleteManufacturingFile(params.id, params.fileId);
+            await productFilesService.deleteManufacturingFile(params.id, params.fileId, req.session.user!);
 
             res.json({ message: 'Product manufacturing file successfully deleted.' });
         } catch (error) {

@@ -15,7 +15,7 @@ export class OrdersController {
     async getOrders(req: Request, res: Response<OrderResponse[]>, next: NextFunction): Promise<void> {
         try {
             const query = getOrdersQuerySchema.parse(req.query);
-            const orders = await ordersService.getOrders(query);
+            const orders = await ordersService.getOrders(query, req.session.user!);
 
             res.json(orders);
         } catch (error) {
@@ -26,7 +26,7 @@ export class OrdersController {
     async getOrder(req: Request, res: Response<OrderResponse>, next: NextFunction): Promise<void> {
         try {
             const params = orderIdSchema.parse(req.params);
-            const order = await ordersService.getOrder(params.id);
+            const order = await ordersService.getOrder(params.id, req.session.user!);
 
             res.json(order);
         } catch (error) {
@@ -37,7 +37,7 @@ export class OrdersController {
     async downloadOrderDxfArchive(req: Request, res: Response, next: NextFunction): Promise<void> {
         try {
             const params = orderIdSchema.parse(req.params);
-            const archiveInfo = await ordersService.getOrderDxfArchive(params.id);
+            const archiveInfo = await ordersService.getOrderDxfArchive(params.id, req.session.user!);
             if (!archiveInfo) {
                 res.sendStatus(204);
                 return;

@@ -24,7 +24,7 @@ export class ShortagesController {
     ): Promise<void> {
         try {
             const query = getShortagesQuerySchema.parse(req.query);
-            const shortages = await shortagesService.getShortages(query);
+            const shortages = await shortagesService.getShortages(query, req.session.user);
 
             res.json(shortages);
         } catch (error) {

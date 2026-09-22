@@ -18,7 +18,7 @@ export class OrderItemsController {
     async getItems(req: Request, res: Response<OrderItemResponse[]>, next: NextFunction): Promise<void> {
         try {
             const params = orderItemsOrderIdSchema.parse(req.params);
-            const items = await orderItemsService.getItems(params.orderId);
+            const items = await orderItemsService.getItems(params.orderId, req.session.user!);
 
             res.json(items);
         } catch (error) {
@@ -29,7 +29,7 @@ export class OrderItemsController {
     async getItemsBatch(req: Request, res: Response<OrderItemsByOrderResponse>, next: NextFunction): Promise<void> {
         try {
             const query = orderItemsBatchQuerySchema.parse(req.query);
-            const items = await orderItemsService.getItemsByOrderIds(query.orderIds);
+            const items = await orderItemsService.getItemsByOrderIds(query.orderIds, req.session.user!);
 
             res.json(items);
         } catch (error) {

@@ -50,9 +50,9 @@ export type ProductWithDetails = Prisma.ProductGetPayload<{
 }>;
 
 export class ProductsRepository {
-    async findProducts(query: GetProductsQuery): Promise<ProductWithDetails[]> {
+    async findProducts(query: GetProductsQuery, departmentSlugs: string[]): Promise<ProductWithDetails[]> {
         const findManyArgs: Prisma.ProductFindManyArgs = {
-            where: this.buildProductsWhere(query),
+            where: this.buildProductsWhere(query, departmentSlugs),
             include: productInclude,
             orderBy: [{ model: 'asc' }, { id: 'asc' }],
         };
@@ -65,18 +65,18 @@ export class ProductsRepository {
         return prisma.product.findMany(findManyArgs) as Promise<ProductWithDetails[]>;
     }
 
-    async countProducts(query: GetProductsQuery): Promise<number> {
+    async countProducts(query: GetProductsQuery, departmentSlugs: string[]): Promise<number> {
         return prisma.product.count({
-            where: this.buildProductsWhere(query),
+            where: this.buildProductsWhere(query, departmentSlugs),
         });
     }
 
-    async getProductsSummary(query: GetProductsQuery): Promise<{
+    async getProductsSummary(query: GetProductsQuery, departmentSlugs: string[]): Promise<{
         withDxf: number;
         withAssignee: number;
         withoutPhoto: number;
     }> {
-        const where = this.buildProductsWhere(query);
+        const where = this.buildProductsWhere(query, departmentSlugs);
         const [withDxf, withAssignee, withoutPhoto] = await Promise.all([
             prisma.product.count({
                 where: {
@@ -126,13 +126,11 @@ export class ProductsRepository {
         });
     }
 
-    async departmentExists(id: number): Promise<boolean> {
-        const department = await prisma.department.findUnique({
+    async findDepartmentById(id: number) {
+        return prisma.department.findUnique({
             where: { id },
-            select: { id: true },
+            select: { id: true, slug: true },
         });
-
-        return Boolean(department);
     }
 
     async userExists(id: number): Promise<boolean> {
@@ -373,16 +371,21 @@ export class ProductsRepository {
         });
     }
 
-    private buildProductsWhere(query: GetProductsQuery): Prisma.ProductWhereInput {
+    private buildProductsWhere(query: GetProductsQuery, departmentSlugs: string[]): Prisma.ProductWhereInput {
         return {
-            departmentId: query.departmentId,
-            department: query.departmentSlug ? { slug: query.departmentSlug } : undefined,
-            OR: query.search
-                ? [
-                    { skuCode: { contains: query.search, mode: 'insensitive' } },
-                    { model: { contains: query.search, mode: 'insensitive' } },
-                ]
-                : undefined,
+            AND: [
+                {
+                    departmentId: query.departmentId,
+                    department: query.departmentSlug ? { slug: query.departmentSlug } : undefined,
+                    OR: query.search
+                        ? [
+                            { skuCode: { contains: query.search, mode: 'insensitive' } },
+                            { model: { contains: query.search, mode: 'insensitive' } },
+                        ]
+                        : undefined,
+                },
+                { department: { slug: { in: departmentSlugs } } },
+            ],
         };
     }
 }

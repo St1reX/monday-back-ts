@@ -9,6 +9,7 @@ import { palletStatusCodes } from '../../pallets/constants/pallets.const.js';
 import {
     assertDepartmentAccess,
     assertModuleAccess,
+    getAccessibleDepartmentSlugs,
 } from '../../../shared/access/access.service.js';
 import { accessLevels } from '../../../shared/constants/accessLevels.js';
 import { modules } from '../../../shared/constants/modules.js';
@@ -39,19 +40,20 @@ import type { StatusResponse } from '../../statuses/types/responses/statuses.res
 const ordersRepository = new OrdersRepository();
 
 export class OrdersService {
-    async getOrders(query: GetOrdersQuery): Promise<OrderResponse[]> {
-        const orders = await ordersRepository.findOrders(query);
+    async getOrders(query: GetOrdersQuery, user: AppUser): Promise<OrderResponse[]> {
+        const orders = await ordersRepository.findOrders(query, getAccessibleDepartmentSlugs(user));
 
         return orders.map(toOrderResponse);
     }
 
-    async getOrder(id: number): Promise<OrderResponse> {
+    async getOrder(id: number, user: AppUser): Promise<OrderResponse> {
         const order = await this.ensureOrderExists(id);
+        assertDepartmentAccess(user, { department: order.department.slug, level: accessLevels.read });
 
         return toOrderResponse(order);
     }
 
-    async getOrderDxfArchive(id: number): Promise<{
+    async getOrderDxfArchive(id: number, user: AppUser): Promise<{
         archiveName: string;
         files: Array<{ filePath: string; archiveName: string }>;
     } | null> {
@@ -59,6 +61,9 @@ export class OrdersService {
         if (!order) {
             throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Zamówienie nie istnieje.');
         }
+
+        const orderAccess = await this.ensureOrderExists(id);
+        assertDepartmentAccess(user, { department: orderAccess.department.slug, level: accessLevels.read });
 
         const archiveNames = new Map<string, number>();
         const addedFilePaths = new Set<string>();
@@ -174,6 +179,7 @@ export class OrdersService {
      */
     async markReadyForWarehouse(id: number, user: AppUser, sourceClientId?: string): Promise<OrderResponse> {
         const order = await this.ensureOrderReadyForWarehouse(id);
+        assertDepartmentAccess(user, { department: order.department.slug, level: accessLevels.write });
         const readyOrderStatus = await this.ensureStatusExists(orderStatusCodes.sentToWarehouse);
         const warehouseReadyStatus = await ordersRepository.findWarehouseItemStatusByCode(
             warehouseItemStatusCodes.productionReady,

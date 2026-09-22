@@ -1,6 +1,8 @@
 import type { WorkflowStatus } from '@prisma/client';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import { toSocketActor } from '../../../sockets/socketActor.js';
+import { assertDepartmentAccess } from '../../../shared/access/access.service.js';
+import { accessLevels } from '../../../shared/constants/accessLevels.js';
 import type { AppUser } from '../../../types/appUser.types.js';
 import { orderStatusCodes } from '../../orders/constants/orders.const.js';
 import {
@@ -34,16 +36,24 @@ import type { PalletReadyErrorDetails, PalletResponse } from '../types/responses
 const palletsRepository = new PalletsRepository();
 
 export class OrderPalletsService {
-    async getPallets(orderId: number): Promise<PalletResponse[]> {
+    async getPallets(orderId: number, user: AppUser): Promise<PalletResponse[]> {
         const order = await this.ensureOrderExists(orderId);
+        assertDepartmentAccess(user, {
+            department: order.department.slug,
+            level: accessLevels.read,
+        });
         this.ensureOrderPalletsAvailable(order);
         const pallets = await palletsRepository.findPalletsForOrder(order);
 
         return pallets.map(toPalletResponse);
     }
 
-    async getImportablePallets(orderId: number): Promise<PalletResponse[]> {
+    async getImportablePallets(orderId: number, user: AppUser): Promise<PalletResponse[]> {
         const order = await this.ensureOrderExists(orderId);
+        assertDepartmentAccess(user, {
+            department: order.department.slug,
+            level: accessLevels.read,
+        });
         this.ensureOrderMutable(order);
         const pallets = await palletsRepository.findImportablePalletsForOrder(order);
 
@@ -57,6 +67,10 @@ export class OrderPalletsService {
         sourceClientId?: string,
     ): Promise<PalletResponse> {
         const order = await this.ensureOrderExists(orderId);
+        assertDepartmentAccess(user, {
+            department: order.department.slug,
+            level: accessLevels.write,
+        });
         this.ensureOrderPalletManagementAllowed(order);
         await this.ensurePalletNameAvailable(order, input.name);
         const status = await this.ensureStatusExists(palletStatusCodes.inProgress);
@@ -81,6 +95,10 @@ export class OrderPalletsService {
         sourceClientId?: string,
     ): Promise<PalletResponse> {
         const order = await this.ensureOrderExists(orderId);
+        assertDepartmentAccess(user, {
+            department: order.department.slug,
+            level: accessLevels.write,
+        });
         this.ensureOrderPalletManagementAllowed(order);
         const pallet = await this.ensurePalletExists(order, palletId);
         this.ensurePalletUnlocked(pallet.workflowStatus);
@@ -128,6 +146,10 @@ export class OrderPalletsService {
         sourceClientId?: string,
     ): Promise<PalletResponse> {
         const order = await this.ensureOrderExists(orderId);
+        assertDepartmentAccess(user, {
+            department: order.department.slug,
+            level: accessLevels.write,
+        });
         this.ensureOrderPalletManagementAllowed(order);
         const pallet = await this.ensurePalletExists(order, palletId);
         this.ensurePalletUnlocked(pallet.workflowStatus);
@@ -176,6 +198,10 @@ export class OrderPalletsService {
         sourceClientId?: string,
     ): Promise<PalletResponse> {
         const order = await this.ensureOrderExists(orderId);
+        assertDepartmentAccess(user, {
+            department: order.department.slug,
+            level: accessLevels.write,
+        });
         this.ensureOrderPalletManagementAllowed(order);
         const pallet = await this.ensurePalletExists(order, palletId);
         this.ensurePalletUnlocked(pallet.workflowStatus);
@@ -237,6 +263,10 @@ export class OrderPalletsService {
         sourceClientId?: string,
     ): Promise<PalletResponse> {
         const order = await this.ensureOrderExists(orderId);
+        assertDepartmentAccess(user, {
+            department: order.department.slug,
+            level: accessLevels.write,
+        });
         this.ensureOrderPalletManagementAllowed(order);
 
         if (!order.sourceWarehouseOrderId) {
@@ -290,6 +320,10 @@ export class OrderPalletsService {
         sourceClientId?: string,
     ): Promise<void> {
         const order = await this.ensureOrderExists(orderId);
+        assertDepartmentAccess(user, {
+            department: order.department.slug,
+            level: accessLevels.manage,
+        });
         this.ensureOrderPalletManagementAllowed(order);
         const pallet = await this.ensurePalletExists(order, palletId);
         this.ensurePalletUnlocked(pallet.workflowStatus);
@@ -338,6 +372,10 @@ export class OrderPalletsService {
         sourceClientId?: string,
     ): Promise<void> {
         const order = await this.ensureOrderExists(orderId);
+        assertDepartmentAccess(user, {
+            department: order.department.slug,
+            level: accessLevels.write,
+        });
         this.ensureOrderPalletManagementAllowed(order);
         const item = (await palletsRepository.findOrderItemsByIds(orderId, [itemId]))[0] ?? null;
 

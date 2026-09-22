@@ -110,6 +110,9 @@ export type PalletWarehouseItem = Prisma.WarehouseOrderItemGetPayload<{
 export type OrderPalletContext = {
     id: number;
     departmentId: number;
+    department: {
+        slug: string;
+    };
     sourceWarehouseOrderId: number | null;
     isArchived: boolean;
     workflowStatus: {
@@ -150,6 +153,7 @@ export class PalletsRepository {
             select: {
                 id: true,
                 departmentId: true,
+                department: { select: { slug: true } },
                 sourceWarehouseOrderId: true,
                 isArchived: true,
                 workflowStatus: {

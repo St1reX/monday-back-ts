@@ -18,7 +18,7 @@ export class CuttingPalletsController {
     async getPallets(req: Request, res: Response<CuttingPalletResponse[]>, next: NextFunction): Promise<void> {
         try {
             const params = cuttingPalletOrderParamsSchema.parse(req.params);
-            res.json(await cuttingPalletsService.getPallets(params.orderId));
+            res.json(await cuttingPalletsService.getPallets(params.orderId, req.session.user!));
         } catch (error) {
             next(error);
         }

@@ -26,7 +26,7 @@ export class ProductsController {
     ): Promise<void> {
         try {
             const query = getProductsQuerySchema.parse(req.query);
-            const products = await productsService.getProducts(query);
+            const products = await productsService.getProducts(query, req.session.user!);
 
             res.json(products);
         } catch (error) {
@@ -37,7 +37,7 @@ export class ProductsController {
     async getProduct(req: Request, res: Response<ProductResponse>, next: NextFunction): Promise<void> {
         try {
             const params = productIdSchema.parse(req.params);
-            const product = await productsService.getProduct(params.id);
+            const product = await productsService.getProduct(params.id, req.session.user!);
 
             res.json(product);
         } catch (error) {
@@ -49,7 +49,7 @@ export class ProductsController {
         try {
             const input = addProductSchema.parse(req.body);
             const uploadedFiles = parseProductCreateUploads(req);
-            const product = await productsService.addProduct(input, uploadedFiles);
+            const product = await productsService.addProduct(input, req.session.user!, uploadedFiles);
 
             res.status(201).json(product);
         } catch (error) {
@@ -79,7 +79,7 @@ export class ProductsController {
         try {
             const params = productIdSchema.parse(req.params);
 
-            await productsService.deleteProduct(params.id);
+            await productsService.deleteProduct(params.id, req.session.user!);
 
             res.json({ message: 'Product successfully deleted.' });
         } catch (error) {

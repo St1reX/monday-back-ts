@@ -65,23 +65,29 @@ export type ShortageProduct = Pick<
 export class ShortagesRepository {
     async findShortages(
         query: GetShortagesQuery,
+        departmentSlugs?: string[],
     ): Promise<ShortageWithDetails[]> {
         return prisma.brakiShortage.findMany({
             where: {
-                departmentId: query.departmentId,
-                isArchived: query.isArchived,
-                department: query.departmentSlug
-                    ? {
-                          slug: query.departmentSlug,
-                          active: 1,
-                      }
-                    : undefined,
-                workflowStatus: query.status
-                    ? {
-                          scope: shortageStatusScope,
-                          code: query.status,
-                      }
-                    : undefined,
+                AND: [
+                    {
+                        departmentId: query.departmentId,
+                        isArchived: query.isArchived,
+                        department: query.departmentSlug
+                            ? {
+                                  slug: query.departmentSlug,
+                                  active: 1,
+                              }
+                            : undefined,
+                        workflowStatus: query.status
+                            ? {
+                                  scope: shortageStatusScope,
+                                  code: query.status,
+                              }
+                            : undefined,
+                    },
+                    ...(departmentSlugs ? [{ department: { slug: { in: departmentSlugs } } }] : []),
+                ],
             },
             include: shortageInclude,
             orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],

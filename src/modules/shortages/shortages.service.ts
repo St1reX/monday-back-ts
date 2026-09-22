@@ -1,6 +1,8 @@
 import type { WorkflowStatus } from '@prisma/client';
 import { AppError, ErrorNames } from '../../errors/errors.js';
 import { toSocketActor } from '../../sockets/socketActor.js';
+import { assertDepartmentAccess, getAccessibleDepartmentSlugs } from '../../shared/access/access.service.js';
+import { accessLevels } from '../../shared/constants/accessLevels.js';
 import type { AppUser } from '../../types/appUser.types.js';
 import { warehouseItemStatusCodes } from '../warehouse/constants/warehouse.const.js';
 import { toStatusResponse } from '../statuses/mappers/status.mapper.js';
@@ -31,8 +33,11 @@ import type { ShortageResponse } from './types/responses/shortages.response.type
 const shortagesRepository = new ShortagesRepository();
 
 export class ShortagesService {
-    async getShortages(query: GetShortagesQuery): Promise<ShortageResponse[]> {
-        const shortages = await shortagesRepository.findShortages(query);
+    async getShortages(query: GetShortagesQuery, user?: AppUser): Promise<ShortageResponse[]> {
+        const shortages = await shortagesRepository.findShortages(
+            query,
+            user ? getAccessibleDepartmentSlugs(user) : undefined,
+        );
 
         return shortages.map(toShortageResponse);
     }
@@ -79,6 +84,7 @@ export class ShortagesService {
             departmentId: product?.departmentId ?? input.departmentId,
             departmentSlug: input.departmentSlug,
         });
+        this.assertDepartmentAccess(user, department.slug, accessLevels.write);
         let status: WorkflowStatus;
         if (input.status) {
             status = await this.ensureStatusExists(input.status);
@@ -149,6 +155,7 @@ export class ShortagesService {
         sourceClientId?: string,
     ): Promise<ShortageResponse> {
         const shortage = await this.ensureShortageExists(id);
+        this.assertDepartmentAccess(user, shortage.department.slug, accessLevels.write);
         this.ensureShortageVersion(shortage.updatedAt, input.expectedUpdatedAt);
         const removesCatalogProduct = input.productId === null;
         const requestedProduct = removesCatalogProduct
@@ -169,6 +176,9 @@ export class ShortagesService {
             : input.departmentId || input.departmentSlug
             ? await this.ensureDepartmentExists(input)
             : null;
+        if (department) {
+            this.assertDepartmentAccess(user, department.slug, accessLevels.write);
+        }
         const status = input.status
             ? await this.ensureStatusExists(input.status)
             : null;
@@ -256,6 +266,7 @@ export class ShortagesService {
         sourceClientId?: string,
     ): Promise<ShortageResponse> {
         const shortage = await this.ensureShortageExists(id);
+        this.assertDepartmentAccess(user, shortage.department.slug, accessLevels.write);
         if (shortage.isArchived) return toShortageResponse(shortage);
 
         const archivedStatus = await this.ensureStatusExists(shortageStatusCodes.archived);
@@ -284,6 +295,7 @@ export class ShortagesService {
         sourceClientId?: string,
     ): Promise<ShortageResponse> {
         const shortage = await this.ensureShortageExists(id);
+        this.assertDepartmentAccess(user, shortage.department.slug, accessLevels.write);
 
         if (shortage.isArchived) {
             throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Nie można edytować zarchiwizowanego braku.');
@@ -314,6 +326,16 @@ export class ShortagesService {
         if (shortage) return shortage;
 
         throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Nie znaleziono braku.');
+    }
+
+    private assertDepartmentAccess(
+        user: AppUser | undefined,
+        departmentSlug: string,
+        level: typeof accessLevels[keyof typeof accessLevels],
+    ): void {
+        if (!user) return;
+
+        assertDepartmentAccess(user, { department: departmentSlug, level });
     }
 
     private ensureShortageVersion(updatedAt: Date, expectedUpdatedAt?: string): void {
