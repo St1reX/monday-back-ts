@@ -395,7 +395,7 @@ export class WarehouseOrdersService {
             laserStatusId: laserStatus.id,
         });
         broadcastWarehouseDepartmentOrdersChange({
-            eventName: 'warehouse_department_orders_created',
+            eventName: 'department_orders_changed',
             warehouseOrderId: updatedOrder.id,
             departmentOrders: updatedOrder.departmentOrders.map((departmentOrder) => ({
                 id: departmentOrder.id,
@@ -478,7 +478,7 @@ export class WarehouseOrdersService {
             terminalShortageStatusIds,
         });
         broadcastWarehouseDepartmentOrdersChange({
-            eventName: 'warehouse_department_orders_archived',
+            eventName: 'department_orders_changed',
             warehouseOrderId: order.id,
             departmentOrders: order.departmentOrders.map((departmentOrder) => ({
                 id: departmentOrder.id,

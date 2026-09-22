@@ -63,7 +63,7 @@ export class OrderPalletsService {
         const pallet = await palletsRepository.createOrderPallet(order, input, status.id, user.id);
 
         broadcastOrderPalletCreated(orderId, pallet.id, toSocketActor(user), sourceClientId);
-        broadcastOrderPalletWarehouseChange(order.sourceWarehouseOrderId, 'department_order_pallet_created', orderId, pallet.id, toSocketActor(user), sourceClientId);
+        broadcastOrderPalletWarehouseChange(order.sourceWarehouseOrderId, 'pallets_changed', orderId, pallet.id, toSocketActor(user), sourceClientId);
 
         return toPalletResponse(pallet);
     }
@@ -88,7 +88,7 @@ export class OrderPalletsService {
         const updatedPallet = await palletsRepository.updatePallet(palletId, input);
 
         broadcastOrderPalletUpdated(orderId, updatedPallet.id, toSocketActor(user), sourceClientId);
-        broadcastOrderPalletWarehouseChange(order.sourceWarehouseOrderId, 'department_order_pallet_updated', orderId, updatedPallet.id, toSocketActor(user), sourceClientId);
+        broadcastOrderPalletWarehouseChange(order.sourceWarehouseOrderId, 'pallets_changed', orderId, updatedPallet.id, toSocketActor(user), sourceClientId);
 
         return toPalletResponse(updatedPallet);
     }
@@ -139,7 +139,7 @@ export class OrderPalletsService {
         });
 
         broadcastOrderPalletReady(orderId, updatedPallet.id, toSocketActor(user), sourceClientId);
-        broadcastOrderPalletWarehouseChange(order.sourceWarehouseOrderId, 'department_order_pallet_updated', orderId, updatedPallet.id, toSocketActor(user), sourceClientId);
+        broadcastOrderPalletWarehouseChange(order.sourceWarehouseOrderId, 'pallets_changed', orderId, updatedPallet.id, toSocketActor(user), sourceClientId);
 
         return toPalletResponse(updatedPallet);
     }
@@ -205,7 +205,7 @@ export class OrderPalletsService {
             toSocketActor(user),
             sourceClientId,
         );
-        broadcastOrderPalletWarehouseChange(order.sourceWarehouseOrderId, 'department_order_pallet_updated', orderId, palletId, toSocketActor(user), sourceClientId);
+        broadcastOrderPalletWarehouseChange(order.sourceWarehouseOrderId, 'pallets_changed', orderId, palletId, toSocketActor(user), sourceClientId);
 
         return toPalletResponse(updatedPallet);
     }
@@ -301,7 +301,7 @@ export class OrderPalletsService {
         await palletsRepository.deletePallet(palletId);
 
         broadcastOrderPalletDeleted(orderId, palletId, toSocketActor(user), sourceClientId);
-        broadcastOrderPalletWarehouseChange(order.sourceWarehouseOrderId, 'department_order_pallet_deleted', orderId, palletId, toSocketActor(user), sourceClientId);
+        broadcastOrderPalletWarehouseChange(order.sourceWarehouseOrderId, 'pallets_changed', orderId, palletId, toSocketActor(user), sourceClientId);
     }
 
     /**

@@ -144,7 +144,7 @@ export class OrderItemsService {
             broadcastOrderItemCompleted(order.department.slug, orderId, item.id, toSocketActor(user), sourceClientId);
             if (item.sourceWarehouseOrderItem?.warehouseOrderId) {
                 broadcastWarehouseChange({
-                    eventName: 'orders_item_completed',
+                    eventName: 'orders_items_changed',
                     warehouseOrderId: item.sourceWarehouseOrderItem.warehouseOrderId,
                     actor: toSocketActor(user),
                     sourceClientId,
@@ -199,7 +199,7 @@ export class OrderItemsService {
             broadcastOrderItemCompleted(order.department.slug, orderId, item.id, toSocketActor(user), sourceClientId);
             if (item.sourceWarehouseOrderItem?.warehouseOrderId) {
                 broadcastWarehouseChange({
-                    eventName: 'orders_item_completed',
+                    eventName: 'orders_items_changed',
                     warehouseOrderId: item.sourceWarehouseOrderItem.warehouseOrderId,
                     actor: toSocketActor(user),
                     sourceClientId,

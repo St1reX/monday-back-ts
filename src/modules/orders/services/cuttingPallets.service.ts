@@ -47,7 +47,7 @@ export class CuttingPalletsService {
         }
 
         const pallet = await cuttingPalletsRepository.createPallet(order, input);
-        broadcastCuttingPalletChanged('orders_cutting_pallet_created', orderId, pallet.id, toSocketActor(user), sourceClientId);
+        broadcastCuttingPalletChanged('cutting_pallets_changed', orderId, pallet.id, toSocketActor(user), sourceClientId);
 
         return toCuttingPalletResponse(pallet);
     }
@@ -67,7 +67,7 @@ export class CuttingPalletsService {
         }
 
         await cuttingPalletsRepository.deletePallet(cuttingPalletId);
-        broadcastCuttingPalletChanged('orders_cutting_pallet_deleted', orderId, cuttingPalletId, toSocketActor(user), sourceClientId);
+        broadcastCuttingPalletChanged('cutting_pallets_changed', orderId, cuttingPalletId, toSocketActor(user), sourceClientId);
     }
 
     async assignItem(
@@ -108,7 +108,7 @@ export class CuttingPalletsService {
             broadcastOrderItemUpdated(orderId, itemId, toSocketActor(user), { sourceClientId });
         }
         result.affectedPalletIds.forEach((palletId) => {
-            broadcastCuttingPalletChanged('orders_cutting_pallet_items_updated', orderId, palletId, toSocketActor(user), sourceClientId);
+            broadcastCuttingPalletChanged('cutting_pallets_changed', orderId, palletId, toSocketActor(user), sourceClientId);
         });
 
         const updatedItem = await cuttingPalletsRepository.findOrderItemState(orderId, itemId);

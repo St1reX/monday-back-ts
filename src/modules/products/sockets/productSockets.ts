@@ -1,8 +1,9 @@
 import { socketClient } from '../../../sockets/socketClientInstance.ts';
 import type { SocketActor } from '../../../types/socket.types.ts';
 import { orderDetailsSocketPage } from '../../orders/sockets/orderSocketPages.ts';
-import type { ProductOrderItemsModifiedSocketEvent, ProductShortagesModifiedSocketEvent } from '../types/sockets/products.socket.types.ts';
 import { shortageSocketPage } from '../../shortages/sockets/shortageSocketPages.ts';
+import type { OrderItemsSocketEvent } from '../../orders/types/sockets/orders.socket.types.ts';
+import type { ShortageSocketEvent } from '../../shortages/types/sockets/shortages.socket.types.ts';
 
 type ProductModifiedSocketOptions = {
     sourceClientId?: string;
@@ -26,8 +27,8 @@ export function broadcastProductModified(input: {
     options?: ProductModifiedSocketOptions;
 }): void {
     groupOrderItemIds(input.orderItems).forEach((itemIds, orderId) => {
-        const event: ProductOrderItemsModifiedSocketEvent = {
-            productId: input.productId,
+        const event: OrderItemsSocketEvent = {
+            orderId,
             itemIds,
             actor: input.actor,
         };
@@ -35,25 +36,22 @@ export function broadcastProductModified(input: {
         socketClient?.broadcastToView(
             orderDetailsSocketPage,
             String(orderId),
-            'products_product_modified',
+            'orders_items_changed',
             event,
             { excludeClientId: input.options?.sourceClientId },
         );
     });
 
     groupShortageIds(input.shortages || []).forEach((shortageIds, departmentSlug) => {
-        const event: ProductShortagesModifiedSocketEvent = {
-            productId: input.productId,
-            shortageIds,
-            actor: input.actor,
-        };
-
-        socketClient?.broadcastToPage(
-            shortageSocketPage(departmentSlug),
-            'products_product_modified',
-            event,
-            { excludeClientId: input.options?.sourceClientId },
-        );
+        shortageIds.forEach((shortageId) => {
+            const event: ShortageSocketEvent = { shortageId, actor: input.actor };
+            socketClient?.broadcastToPage(
+                shortageSocketPage(departmentSlug),
+                'shortages_changed',
+                event,
+                { excludeClientId: input.options?.sourceClientId },
+            );
+        });
     });
 }
 

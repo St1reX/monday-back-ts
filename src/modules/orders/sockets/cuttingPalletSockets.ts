@@ -4,7 +4,7 @@ import type { CuttingPalletSocketEvent } from '../types/sockets/cuttingPallets.s
 import { orderDetailsSocketPage } from './orderSocketPages.js';
 
 export function broadcastCuttingPalletChanged(
-    eventName: 'orders_cutting_pallet_created' | 'orders_cutting_pallet_deleted' | 'orders_cutting_pallet_items_updated',
+    eventName: 'cutting_pallets_changed',
     orderId: number,
     cuttingPalletId: number,
     actor: SocketActor,

@@ -4,6 +4,6 @@ export type OrderSocketEvent = SocketChangeEvent & {
     orderId: number;
 };
 
-export type OrderItemSocketEvent = OrderSocketEvent & {
-    itemId: number;
+export type OrderItemsSocketEvent = OrderSocketEvent & {
+    itemIds: number[];
 };

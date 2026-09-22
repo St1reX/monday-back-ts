@@ -8,19 +8,19 @@ import { broadcastWarehouseChange } from '../../warehouse/sockets/warehouseSocke
 import { orderPalletSocketPages } from './orderPalletSocketPages.js';
 
 export function broadcastOrderPalletCreated(orderId: number, palletId: number, actor: SocketActor, sourceClientId?: string): void {
-    broadcastOrderPalletChange('pallets_pallet_created', orderId, palletId, actor, sourceClientId);
+    broadcastOrderPalletChange('pallets_changed', orderId, palletId, actor, sourceClientId);
 }
 
 export function broadcastOrderPalletUpdated(orderId: number, palletId: number, actor: SocketActor, sourceClientId?: string): void {
-    broadcastOrderPalletChange('pallets_pallet_updated', orderId, palletId, actor, sourceClientId);
+    broadcastOrderPalletChange('pallets_changed', orderId, palletId, actor, sourceClientId);
 }
 
 export function broadcastOrderPalletDeleted(orderId: number, palletId: number, actor: SocketActor, sourceClientId?: string): void {
-    broadcastOrderPalletChange('pallets_pallet_deleted', orderId, palletId, actor, sourceClientId);
+    broadcastOrderPalletChange('pallets_changed', orderId, palletId, actor, sourceClientId);
 }
 
 export function broadcastOrderPalletReady(orderId: number, palletId: number, actor: SocketActor, sourceClientId?: string): void {
-    broadcastOrderPalletChange('pallets_pallet_ready', orderId, palletId, actor, sourceClientId);
+    broadcastOrderPalletChange('pallets_changed', orderId, palletId, actor, sourceClientId);
 }
 
 export function broadcastOrderPalletContentsUpdated(
@@ -39,7 +39,7 @@ export function broadcastOrderPalletContentsUpdated(
 
     socketClient?.broadcastToPages(
         orderPalletSocketPages,
-        'pallets_pallet_contents_updated',
+        'pallets_changed',
         event,
         { excludeClientId: sourceClientId },
     );

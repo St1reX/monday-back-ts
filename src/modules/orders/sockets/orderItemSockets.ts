@@ -1,6 +1,6 @@
 import { socketClient } from '../../../sockets/socketClientInstance.js';
 import type { SocketActor } from '../../../types/socket.types.js';
-import type { OrderItemSocketEvent } from '../types/sockets/orders.socket.types.js';
+import type { OrderItemsSocketEvent } from '../types/sockets/orders.socket.types.js';
 import { orderDetailsSocketPage, ordersMenuSocketPage } from './orderSocketPages.js';
 
 type OrderItemSocketOptions = {
@@ -8,7 +8,6 @@ type OrderItemSocketOptions = {
 };
 
 function broadcastOrderItemChange(
-    eventName: string,
     orderId: number,
     itemId: number,
     actor: SocketActor,
@@ -17,14 +16,14 @@ function broadcastOrderItemChange(
     socketClient?.broadcastToView(
         orderDetailsSocketPage,
         String(orderId),
-        eventName,
+        'orders_items_changed',
         createOrderItemSocketEvent(orderId, itemId, actor),
         { excludeClientId: options.sourceClientId },
     );
 }
 
 export function broadcastOrderItemUpdated(orderId: number, itemId: number, actor: SocketActor, options?: OrderItemSocketOptions): void {
-    broadcastOrderItemChange('orders_item_updated', orderId, itemId, actor, options);
+    broadcastOrderItemChange(orderId, itemId, actor, options);
 }
 
 export function broadcastOrderItemCompleted(
@@ -36,19 +35,26 @@ export function broadcastOrderItemCompleted(
 ): void {
     socketClient?.broadcastToPage(
         ordersMenuSocketPage(departmentSlug),
-        'orders_item_completed',
+        'orders_items_changed',
         createOrderItemSocketEvent(orderId, itemId, actor),
         { excludeClientId: sourceClientId },
     );
     socketClient?.broadcastToView(
         orderDetailsSocketPage,
         String(orderId),
-        'orders_item_completed',
+        'orders_items_changed',
+        createOrderItemSocketEvent(orderId, itemId, actor),
+        { excludeClientId: sourceClientId },
+    );
+    socketClient?.broadcastToView(
+        'orders-pallets',
+        String(orderId),
+        'orders_items_changed',
         createOrderItemSocketEvent(orderId, itemId, actor),
         { excludeClientId: sourceClientId },
     );
 }
 
-function createOrderItemSocketEvent(orderId: number, itemId: number, actor: SocketActor): OrderItemSocketEvent {
-    return { orderId, itemId, actor };
+function createOrderItemSocketEvent(orderId: number, itemId: number, actor: SocketActor): OrderItemsSocketEvent {
+    return { orderId, itemIds: [itemId], actor };
 }

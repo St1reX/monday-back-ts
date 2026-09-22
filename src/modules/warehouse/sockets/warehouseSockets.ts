@@ -20,7 +20,7 @@ type WarehouseChangeInput = {
 };
 
 type WarehouseDepartmentOrdersChangeInput = {
-    eventName: 'warehouse_department_orders_created' | 'warehouse_department_orders_archived';
+    eventName: 'department_orders_changed';
     warehouseOrderId: number;
     departmentOrders: Array<{ id: number; departmentSlug: string }>;
     actor: SocketActor | null;

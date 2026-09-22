@@ -13,7 +13,7 @@ export function broadcastShortageCreated(
     actor: SocketActor | null,
     options: ShortageSocketOptions = {},
 ): void {
-    broadcastShortageChange('shortages_shortage_created', departmentSlug, shortageId, actor, options);
+    broadcastShortageChange('shortages_changed', departmentSlug, shortageId, actor, options);
 }
 
 export function broadcastShortageUpdated(
@@ -22,7 +22,7 @@ export function broadcastShortageUpdated(
     actor: SocketActor | null,
     options: ShortageSocketOptions = {},
 ): void {
-    broadcastShortageChange('shortages_shortage_updated', departmentSlug, shortageId, actor, options);
+    broadcastShortageChange('shortages_changed', departmentSlug, shortageId, actor, options);
 }
 
 export function broadcastShortageArchived(
@@ -31,7 +31,7 @@ export function broadcastShortageArchived(
     actor: SocketActor | null,
     options: ShortageSocketOptions = {},
 ): void {
-    broadcastShortageChange('shortages_shortage_archived', departmentSlug, shortageId, actor, options);
+    broadcastShortageChange('shortages_changed', departmentSlug, shortageId, actor, options);
 }
 
 function broadcastShortageChange(

@@ -16,14 +16,14 @@ export function broadcastOrderUpdated(
 
     socketClient?.broadcastToPage(
         ordersMenuSocketPage(departmentSlug),
-        'orders_order_updated',
+        'department_orders_changed',
         event,
         { excludeClientId: sourceClientId },
     );
     socketClient?.broadcastToView(
         orderDetailsSocketPage,
         String(orderId),
-        'orders_order_updated',
+        'department_orders_changed',
         event,
         { excludeClientId: sourceClientId },
     );
@@ -33,14 +33,14 @@ export function broadcastOrderReadyForWarehouse(orderId: number, actor: SocketAc
     socketClient?.broadcastToView(
         orderDetailsSocketPage,
         String(orderId),
-        'orders_order_ready_for_warehouse',
+        'department_orders_changed',
         createOrderSocketEvent(orderId, actor),
         { excludeClientId: sourceClientId },
     );
     socketClient?.broadcastToView(
         'orders-pallets',
         String(orderId),
-        'orders_order_ready_for_warehouse',
+        'department_orders_changed',
         createOrderSocketEvent(orderId, actor),
         { excludeClientId: sourceClientId },
     );
