@@ -2,7 +2,6 @@ import { z } from 'zod';
 import {
     nonEmptyStringSchema,
     nonNegativeIntSchema,
-    nullableDateSchema,
     positiveIntSchema,
     requestBooleanSchema,
 } from '../../../shared/schemas/common.schema.js';
@@ -31,7 +30,7 @@ export const createWarehouseOrderSchema = z.object({
     orderNumber: nonEmptyStringSchema.optional(),
     company: nonEmptyStringSchema.nullable().optional(),
     orderType: z.enum([warehouseOrderTypes.bulk, warehouseOrderTypes.small, warehouseOrderTypes.internal]).default(warehouseOrderTypes.bulk),
-    dateTo: nullableDateSchema.optional(),
+    dateTo: z.coerce.date(),
     noPallets: requestBooleanSchema.optional().default(false),
     invertedPacking: requestBooleanSchema.optional().default(false),
     items: z.array(createWarehouseOrderItemSchema).min(1),
@@ -96,7 +95,7 @@ export const warehouseOrderImportMappingSchema = z.object({
 export const warehouseOrderImportSchema = z.object({
     contractorId: positiveIntSchema.optional(),
     orderType: z.enum([warehouseOrderTypes.bulk, warehouseOrderTypes.small, warehouseOrderTypes.internal]),
-    dateTo: z.string().date().nullable(),
+    dateTo: z.string().date(),
     noPallets: requestBooleanSchema.optional().default(false),
     invertedPacking: requestBooleanSchema.optional().default(false),
     mapping: warehouseOrderImportMappingSchema,

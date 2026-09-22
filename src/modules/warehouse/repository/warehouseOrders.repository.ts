@@ -4,7 +4,6 @@ import { AppError, ErrorNames } from '../../../errors/errors.js';
 import {
     warehouseItemStatusScope,
     warehouseOrderTypes,
-    warehouseOrderUsesPallets,
     warehouseOrderStatusCodes,
     warehouseOrderStatusScope,
 } from '../constants/warehouse.const.js';
@@ -304,7 +303,7 @@ export class WarehouseOrdersRepository {
         company: string | null;
         orderNumber: string;
         orderType: CreateWarehouseOrderRequest['orderType'];
-        dateTo: Date | null;
+        dateTo: Date;
         noPallets: boolean;
         invertedPacking: boolean;
         createdBy: number | null;
@@ -342,7 +341,7 @@ export class WarehouseOrdersRepository {
                     orderNumber: input.orderNumber,
                     company: input.company,
                     orderType: input.orderType,
-                    dateTo: warehouseOrderUsesPallets(input.orderType) ? input.dateTo : null,
+                    dateTo: input.dateTo,
                     noPallets: input.noPallets,
                     invertedPacking: input.invertedPacking,
                     distributedAt: input.orderType === warehouseOrderTypes.internal ? new Date() : null,
@@ -529,7 +528,7 @@ export class WarehouseOrdersRepository {
                 orderNumber: input.orderNumber,
                 company: input.data.company,
                 orderType: input.data.orderType,
-                dateTo: warehouseOrderUsesPallets(input.data.orderType) ? input.data.dateTo ?? null : null,
+                dateTo: input.data.dateTo,
                 noPallets: input.data.noPallets,
                 invertedPacking: input.data.invertedPacking,
                 createdBy: input.createdBy,

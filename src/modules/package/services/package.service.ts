@@ -51,6 +51,7 @@ export class PackageService {
     }
 
     async getPackage(orderId: number, packageId: number): Promise<WarehousePackageResponse> {
+        await this.ensureSmallOrderExists(orderId);
         const warehousePackage = await this.ensurePackageExists(orderId, packageId);
 
         return toWarehousePackageResponse(warehousePackage);

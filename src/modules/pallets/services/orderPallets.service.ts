@@ -60,7 +60,12 @@ export class OrderPalletsService {
         this.ensureOrderPalletManagementAllowed(order);
         await this.ensurePalletNameAvailable(order, input.name);
         const status = await this.ensureStatusExists(palletStatusCodes.inProgress);
-        const pallet = await palletsRepository.createOrderPallet(order, input, status.id, user.id);
+        const createdPallet = await palletsRepository.createOrderPallet(order, input, status.id, user.id);
+        const pallet = await palletsRepository.findPalletForOrder(order, createdPallet.id);
+
+        if (!pallet) {
+            throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Nie znaleziono utworzonej palety.');
+        }
 
         broadcastOrderPalletCreated(orderId, pallet.id, toSocketActor(user), sourceClientId);
         broadcastOrderPalletWarehouseChange(order.sourceWarehouseOrderId, 'pallets_changed', orderId, pallet.id, toSocketActor(user), sourceClientId);

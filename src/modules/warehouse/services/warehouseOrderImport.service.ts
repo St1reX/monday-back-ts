@@ -91,7 +91,7 @@ export class WarehouseOrderImportService {
                 company: contractor?.name ?? null,
                 orderNumber,
                 orderType: input.request.orderType,
-                dateTo: input.request.dateTo ? new Date(input.request.dateTo) : null,
+                dateTo: new Date(input.request.dateTo),
                 noPallets: input.request.noPallets,
                 invertedPacking: input.request.invertedPacking,
                 createdBy: input.createdBy,
@@ -128,7 +128,7 @@ export class WarehouseOrderImportService {
      *
      * Preconditions:
      *
-     * - Kontrahent istnieje, a zamówienie zbiorcze ma termin realizacji.
+     * - Kontrahent istnieje, a zamówienie ma termin realizacji.
      *
      * Side effects:
      *
@@ -149,7 +149,7 @@ export class WarehouseOrderImportService {
             throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Nie znaleziono aktywnego kontrahenta.');
         }
 
-        if (input.orderType === warehouseOrderTypes.bulk && !input.dateTo) {
+        if (!input.dateTo) {
             throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Podaj termin realizacji zamówienia.');
         }
 
