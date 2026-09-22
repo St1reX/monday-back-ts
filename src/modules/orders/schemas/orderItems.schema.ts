@@ -34,6 +34,7 @@ export const patchOrderItemSchema = nonEmptyPatchSchema(z.object({
     laserId: positiveIntSchema.nullable().optional(),
     status: nonEmptyStringSchema.nullable(),
     assignedToId: positiveIntSchema.nullable().optional(),
+    manualDimensions: nullableTextSchema,
     notes: nullableTextSchema,
     expectedUpdatedAt: z.string().datetime({ offset: true }).optional(),
 }));

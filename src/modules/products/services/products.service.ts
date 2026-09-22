@@ -94,7 +94,7 @@ export class ProductsService {
 
         const product = await productsRepository.updateProduct(id, input);
 
-        if (productChangesAffectLinkedViews(input)) {
+        if (productChangesAffectLinkedViews(input, currentProduct)) {
             const [orderItems, shortages] = await Promise.all([
                 productsRepository.findOrderItemReferences(product.id),
                 productsRepository.findShortageReferences(product.id),
@@ -164,11 +164,14 @@ export class ProductsService {
     }
 }
 
-function productChangesAffectLinkedViews(input: PatchProductRequest): boolean {
+function productChangesAffectLinkedViews(
+    input: PatchProductRequest,
+    currentProduct: { assignedToId: number | null; manualDimensions: string | null; model: string; skuCode: string },
+): boolean {
     return (
-        input.assignedToId !== undefined ||
-        input.manualDimensions !== undefined ||
-        input.model !== undefined ||
-        input.skuCode !== undefined
+        (input.assignedToId !== undefined && input.assignedToId !== currentProduct.assignedToId) ||
+        (input.manualDimensions !== undefined && input.manualDimensions !== currentProduct.manualDimensions) ||
+        (input.model !== undefined && input.model !== currentProduct.model) ||
+        (input.skuCode !== undefined && input.skuCode !== currentProduct.skuCode)
     );
 }

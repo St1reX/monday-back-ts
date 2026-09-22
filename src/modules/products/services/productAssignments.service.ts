@@ -23,8 +23,12 @@ export class ProductAssignmentsService {
         user: AppUser,
         sourceClientId?: string,
     ): Promise<ProductAssignmentResponse> {
-        await this.ensureProductExists(productId);
+        const currentProduct = await this.ensureProductExists(productId);
         await this.ensureUserExists(input.assignedToId);
+
+        if (currentProduct.assignedToId === input.assignedToId) {
+            return toProductAssignmentResponse(currentProduct);
+        }
 
         const product = await productsRepository.setProductAssignment(
             productId,

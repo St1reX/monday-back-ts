@@ -236,10 +236,13 @@ export class OrderItemsRepository {
                 },
             });
 
-            if (input.assignedToId !== undefined) {
+            if (input.assignedToId !== undefined || input.manualDimensions !== undefined) {
                 await transaction.product.update({
                     where: { id: item.productId },
-                    data: { assignedToId: input.assignedToId },
+                    data: {
+                        assignedToId: input.assignedToId,
+                        manualDimensions: input.manualDimensions,
+                    },
                 });
             }
 

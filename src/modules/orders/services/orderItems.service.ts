@@ -83,9 +83,9 @@ export class OrderItemsService {
      *
      * Side effects:
      *
-     * - Aktualizuje dane produkcyjne pozycji, daty cięcia i ukończenia oraz status źródłowej pozycji magazynowej.
+     * - Transakcyjnie aktualizuje dane pozycji i wspólne dane produktu, a także daty cięcia i ukończenia oraz status źródłowej pozycji magazynowej.
      *
-     * - Wysyła sockety dla zamówienia, magazynu i — przy zmianie przypisania — produktu.
+     * - Wysyła sockety dla zamówienia, magazynu i — przy zmianie wspólnych danych — produktu.
      *
      * Touches:
      *
@@ -120,8 +120,14 @@ export class OrderItemsService {
             : input.status === null
               ? { finishedAt: null, finishedById: null }
               : null;
+        const productAssigneeChanged =
+            input.assignedToId !== undefined && input.assignedToId !== currentItem.product.assignedToId;
+        const productManualDimensionsChanged =
+            input.manualDimensions !== undefined && input.manualDimensions !== currentItem.product.manualDimensions;
         const item = await orderItemsRepository.updateItem(orderId, itemId, {
             ...input,
+            assignedToId: productAssigneeChanged ? input.assignedToId : undefined,
+            manualDimensions: productManualDimensionsChanged ? input.manualDimensions : undefined,
             statusId: input.status === undefined ? undefined : (status?.id ?? null),
             laserStatusId: workflowData?.laserStatusId,
             cutAt: workflowData?.cutAt,
@@ -153,11 +159,15 @@ export class OrderItemsService {
             }
         }
 
-        if (input.assignedToId !== undefined) {
-            const orderItems = await productsRepository.findOrderItemReferences(item.productId);
+        if (productAssigneeChanged || productManualDimensionsChanged) {
+            const [orderItems, shortages] = await Promise.all([
+                productsRepository.findOrderItemReferences(item.productId),
+                productsRepository.findShortageReferences(item.productId),
+            ]);
             broadcastProductModified({
                 productId: item.productId,
                 orderItems,
+                shortages,
                 actor: toSocketActor(user),
                 options: { sourceClientId },
             });
