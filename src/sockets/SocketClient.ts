@@ -9,6 +9,7 @@ import type {
     SocketPresence,
 } from './types/socket.types.js';
 import { appLogger } from '../config/logger/appLogger.js';
+import { allowedOrigins } from '../config/cors.js';
 import { AppError, ErrorNames } from '../errors/errors.js';
 import { normalizeRooms } from './helpers/normalizeRooms.js';
 import { runSocketMiddleware } from './helpers/runSocketMiddleware.js';
@@ -25,7 +26,7 @@ export class SocketClient {
         this.io = new Server(httpServer, {
             path: '/socket.io/',
             cors: {
-                origin: true,
+                origin: allowedOrigins,
                 methods: ['GET', 'POST'],
                 credentials: true,
             },

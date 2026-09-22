@@ -24,6 +24,7 @@ export async function createSessionMiddleware() {
             httpOnly: true,
             secure: isProduction,
             sameSite: 'lax',
+            domain: isProduction ? env.COOKIE_DOMAIN : undefined,
             maxAge: oneDayMs,
         },
     });

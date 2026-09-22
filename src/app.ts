@@ -10,6 +10,7 @@ import { trafficLog } from './middleware/trafficLog.js';
 import { errorHandler, notFound } from './errors/errors.js';
 import { loadRoutes } from './shared/utils/loadRoutes.js';
 import { uploadsPublicPath, uploadsStaticMiddleware } from './config/multer.js';
+import { allowedOrigins } from './config/cors.js';
 
 export async function createApp() {
     const app = express();
@@ -22,7 +23,7 @@ export async function createApp() {
     app.use(securityMiddleware);
     app.use(
         cors({
-            origin: ['http://localhost:5173', 'https://monday-new.reperaturki.pl'],
+            origin: allowedOrigins,
             credentials: true,
         }),
     );
