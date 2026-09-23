@@ -21,6 +21,10 @@ export type WarehouseOrderItemResponse = {
         id: number;
         name: string;
     } | null;
+    departmentPallets: Array<{
+        id: number;
+        name: string;
+    }>;
     packageId: number | null;
     package: {
         id: number;

@@ -45,6 +45,12 @@ const warehouseOrderItemInclude = {
     },
     departmentOrderItems: {
         select: {
+            pallet: {
+                select: {
+                    id: true,
+                    name: true,
+                },
+            },
             order: {
                 select: {
                     id: true,

@@ -138,6 +138,9 @@ export function toWarehouseOrderItemResponse(
     item: WarehouseOrderWithDetails['items'][number],
 ): WarehouseOrderItemResponse {
     const departmentOrder = item.departmentOrderItems[0]?.order;
+    const departmentPallets = item.departmentOrderItems
+        .map((departmentOrderItem) => departmentOrderItem.pallet)
+        .filter((pallet): pallet is NonNullable<typeof pallet> => Boolean(pallet));
 
     return {
         id: item.id,
@@ -146,6 +149,7 @@ export function toWarehouseOrderItemResponse(
         product: item.product,
         palletId: item.palletId,
         pallet: item.pallet,
+        departmentPallets,
         packageId: item.packageId,
         package: item.package,
         status: toStatusResponse(item.workflowStatus),
