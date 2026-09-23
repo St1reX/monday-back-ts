@@ -579,7 +579,9 @@ export class WarehouseOrdersService {
                 ? `Nowe zamówienie w dziale ${firstDepartmentOrder.department.name}`
                 : 'Nowe zamówienia w działach',
             message: `Zamówienie ${order.orderNumber} zostało przekazane z magazynu do działów: ${departmentNames}.`,
-            link: `/magazyn/zamowienia/${order.id}`,
+            link: departmentOrders.length === 1
+                ? `/dzialy/${firstDepartmentOrder.department.slug}/zamowienia/${firstDepartmentOrder.id}`
+                : `/magazyn/zamowienia/${order.id}`,
         });
     }
 
