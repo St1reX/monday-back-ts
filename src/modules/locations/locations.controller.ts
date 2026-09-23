@@ -1,7 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
 import {
     addLocationSchema,
-    getLocationsQuerySchema,
     locationIdSchema,
     patchLocationSchema,
 } from './schemas/locations.schema.js';
@@ -14,10 +13,9 @@ import type {
 const locationsService = new LocationsService();
 
 export class LocationsController {
-    async getWarehouses(req: Request, res: Response<LocationResponse[]>, next: NextFunction): Promise<void> {
+    async getWarehouses(_req: Request, res: Response<LocationResponse[]>, next: NextFunction): Promise<void> {
         try {
-            const query = getLocationsQuerySchema.parse(req.query);
-            const warehouses = await locationsService.getWarehouses(query);
+            const warehouses = await locationsService.getWarehouses();
 
             res.json(warehouses);
         } catch (error) {
@@ -71,10 +69,9 @@ export class LocationsController {
         }
     }
 
-    async getProductionSites(req: Request, res: Response<LocationResponse[]>, next: NextFunction): Promise<void> {
+    async getProductionSites(_req: Request, res: Response<LocationResponse[]>, next: NextFunction): Promise<void> {
         try {
-            const query = getLocationsQuerySchema.parse(req.query);
-            const productionSites = await locationsService.getProductionSites(query);
+            const productionSites = await locationsService.getProductionSites();
 
             res.json(productionSites);
         } catch (error) {

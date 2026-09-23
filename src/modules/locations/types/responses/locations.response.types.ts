@@ -10,7 +10,6 @@ export type LocationResponse = {
     countryCode: string;
     latitude: number | null;
     longitude: number | null;
-    active: boolean;
     createdAt: string;
     updatedAt: string;
 };

@@ -2,14 +2,12 @@ import type { ProductionSite, Warehouse } from '@prisma/client';
 import { prisma } from '../../../config/prisma.js';
 import type {
     AddLocationRequest,
-    GetLocationsQuery,
     PatchLocationRequest,
 } from '../types/requests/locations.request.types.js';
 
 export class LocationsRepository {
-    async findWarehouses(query: GetLocationsQuery): Promise<Warehouse[]> {
+    async findWarehouses(): Promise<Warehouse[]> {
         return prisma.warehouse.findMany({
-            where: { active: query.active ? 1 : 0 },
             orderBy: [{ name: 'asc' }, { id: 'asc' }],
         });
     }
@@ -35,7 +33,6 @@ export class LocationsRepository {
                 countryCode: data.countryCode || 'PL',
                 latitude: data.latitude ?? null,
                 longitude: data.longitude ?? null,
-                active: data.active === false ? 0 : 1,
             },
         });
     }
@@ -54,21 +51,22 @@ export class LocationsRepository {
                 countryCode: data.countryCode,
                 latitude: data.latitude,
                 longitude: data.longitude,
-                active: data.active === undefined ? undefined : data.active ? 1 : 0,
             },
         });
     }
 
-    async deactivateWarehouse(id: number): Promise<void> {
-        await prisma.warehouse.update({
-            where: { id },
-            data: { active: 0 },
+    async countWarehousePrintClients(id: number): Promise<number> {
+        return prisma.printClient.count({
+            where: { warehouseId: id },
         });
     }
 
-    async findProductionSites(query: GetLocationsQuery): Promise<ProductionSite[]> {
+    async deleteWarehouse(id: number): Promise<void> {
+        await prisma.warehouse.delete({ where: { id } });
+    }
+
+    async findProductionSites(): Promise<ProductionSite[]> {
         return prisma.productionSite.findMany({
-            where: { active: query.active ? 1 : 0 },
             orderBy: [{ name: 'asc' }, { id: 'asc' }],
         });
     }
@@ -94,7 +92,6 @@ export class LocationsRepository {
                 countryCode: data.countryCode || 'PL',
                 latitude: data.latitude ?? null,
                 longitude: data.longitude ?? null,
-                active: data.active === false ? 0 : 1,
             },
         });
     }
@@ -113,15 +110,11 @@ export class LocationsRepository {
                 countryCode: data.countryCode,
                 latitude: data.latitude,
                 longitude: data.longitude,
-                active: data.active === undefined ? undefined : data.active ? 1 : 0,
             },
         });
     }
 
-    async deactivateProductionSite(id: number): Promise<void> {
-        await prisma.productionSite.update({
-            where: { id },
-            data: { active: 0 },
-        });
+    async deleteProductionSite(id: number): Promise<void> {
+        await prisma.productionSite.delete({ where: { id } });
     }
 }

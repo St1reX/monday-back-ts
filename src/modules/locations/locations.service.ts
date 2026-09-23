@@ -4,7 +4,6 @@ import { toLocationResponse } from './mappers/location.mapper.js';
 import { LocationsRepository } from './repository/locations.repository.js';
 import type {
     AddLocationRequest,
-    GetLocationsQuery,
     PatchLocationRequest,
 } from './types/requests/locations.request.types.js';
 import type { LocationResponse } from './types/responses/locations.response.types.js';
@@ -12,8 +11,8 @@ import type { LocationResponse } from './types/responses/locations.response.type
 const locationsRepository = new LocationsRepository();
 
 export class LocationsService {
-    async getWarehouses(query: GetLocationsQuery): Promise<LocationResponse[]> {
-        const warehouses = await locationsRepository.findWarehouses(query);
+    async getWarehouses(): Promise<LocationResponse[]> {
+        const warehouses = await locationsRepository.findWarehouses();
 
         return warehouses.map(toLocationResponse);
     }
@@ -47,11 +46,21 @@ export class LocationsService {
 
     async deleteWarehouse(id: number): Promise<void> {
         await this.ensureWarehouseExists(id);
-        await locationsRepository.deactivateWarehouse(id);
+        const printClientsCount = await locationsRepository.countWarehousePrintClients(id);
+
+        if (printClientsCount > 0) {
+            throw new AppError(
+                ErrorNames.CONFLICT,
+                409,
+                'Nie można usunąć magazynu przypisanego do klienta druku.',
+            );
+        }
+
+        await locationsRepository.deleteWarehouse(id);
     }
 
-    async getProductionSites(query: GetLocationsQuery): Promise<LocationResponse[]> {
-        const productionSites = await locationsRepository.findProductionSites(query);
+    async getProductionSites(): Promise<LocationResponse[]> {
+        const productionSites = await locationsRepository.findProductionSites();
 
         return productionSites.map(toLocationResponse);
     }
@@ -85,7 +94,7 @@ export class LocationsService {
 
     async deleteProductionSite(id: number): Promise<void> {
         await this.ensureProductionSiteExists(id);
-        await locationsRepository.deactivateProductionSite(id);
+        await locationsRepository.deleteProductionSite(id);
     }
 
     private ensurePatchInput(input: PatchLocationRequest, locationName: string): void {

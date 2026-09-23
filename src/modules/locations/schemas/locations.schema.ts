@@ -4,7 +4,6 @@ import {
     nullableNumberSchema,
     nullableTextSchema,
     positiveIntSchema,
-    queryBooleanSchema,
 } from '../../../shared/schemas/common.schema.js';
 
 const slugSchema = z.string().trim().toLowerCase().regex(/^[a-z0-9-]+$/);
@@ -22,10 +21,6 @@ export const locationIdSchema = z.object({
     id: positiveIntSchema,
 });
 
-export const getLocationsQuerySchema = z.object({
-    active: queryBooleanSchema.transform((value) => value ?? true),
-});
-
 export const addLocationSchema = z.object({
     slug: slugSchema,
     name: nonEmptyStringSchema,
@@ -37,7 +32,6 @@ export const addLocationSchema = z.object({
     countryCode: countryCodeSchema.optional(),
     latitude: nullableLatitudeSchema.optional(),
     longitude: nullableLongitudeSchema.optional(),
-    active: z.boolean().optional(),
 });
 
 export const patchLocationSchema = addLocationSchema.partial();

@@ -17,7 +17,6 @@ export function toLocationResponse(location: Location): LocationResponse {
         countryCode: location.countryCode,
         latitude: location.latitude,
         longitude: location.longitude,
-        active: location.active === 1,
         createdAt: moment(location.createdAt).toISOString(),
         updatedAt: moment(location.updatedAt).toISOString(),
     };

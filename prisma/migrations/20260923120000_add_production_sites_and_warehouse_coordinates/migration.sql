@@ -14,7 +14,6 @@ CREATE TABLE "production_sites" (
     "country_code" TEXT NOT NULL DEFAULT 'PL',
     "latitude" DOUBLE PRECISION,
     "longitude" DOUBLE PRECISION,
-    "active" INTEGER NOT NULL DEFAULT 1,
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
