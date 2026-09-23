@@ -3,6 +3,7 @@ import { AppError, ErrorNames } from '../../../errors/errors.js';
 import { accessLevels, hasRequiredAccessLevel } from '../../../shared/constants/accessLevels.js';
 import { modules } from '../../../shared/constants/modules.js';
 import { defaultAnnouncementReactionCounts } from '../constants/announcements.const.js';
+import { broadcastAnnouncementCreated } from '../sockets/announcementSockets.js';
 import {
     toAnnouncementCommentResponse,
     toAnnouncementResponse,
@@ -103,10 +104,18 @@ export class AnnouncementsService {
     ): Promise<AnnouncementResponse> {
         await this.ensureTargetUsersExist(input.targetUserIds);
 
+        const targetUserIds = [...new Set(input.targetUserIds)].filter((userId) => userId !== user.id);
+
         const announcement = await announcementsRepository.createAnnouncement({
             userId: user.id,
-            data: input,
+            data: { ...input, targetUserIds },
         });
+        const recipientUserIds = await announcementsRepository.findAnnouncementRecipientIds({
+            targetUserIds,
+            excludeUserId: user.id,
+        });
+        broadcastAnnouncementCreated(announcement.id, recipientUserIds);
+
         const response = {
             ...toAnnouncementResponse(announcement),
             isRead: true,
@@ -116,12 +125,16 @@ export class AnnouncementsService {
     }
 
     async updateAnnouncement(id: number, input: AnnouncementRequest): Promise<AnnouncementResponse> {
-        await this.ensureAnnouncementExists(id);
+        const existingAnnouncement = await this.ensureAnnouncementExists(id);
         await this.ensureTargetUsersExist(input.targetUserIds);
+
+        const targetUserIds = [...new Set(input.targetUserIds)].filter(
+            (userId) => userId !== existingAnnouncement.createdBy,
+        );
 
         const announcement = await announcementsRepository.updateAnnouncement({
             id,
-            data: input,
+            data: { ...input, targetUserIds },
         });
 
         return toAnnouncementResponse(announcement);

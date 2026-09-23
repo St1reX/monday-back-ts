@@ -166,6 +166,22 @@ export class AnnouncementsRepository {
         });
     }
 
+    async findAnnouncementRecipientIds(input: {
+        targetUserIds: number[];
+        excludeUserId: number;
+    }): Promise<number[]> {
+        if (input.targetUserIds.length > 0) {
+            return input.targetUserIds.filter((userId) => userId !== input.excludeUserId);
+        }
+
+        const users = await prisma.appUser.findMany({
+            where: { id: { not: input.excludeUserId } },
+            select: { id: true },
+        });
+
+        return users.map((user) => user.id);
+    }
+
     async updateAnnouncement(input: {
         id: number;
         data: AnnouncementRequest;
