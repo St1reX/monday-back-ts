@@ -32,6 +32,28 @@ export const addLocationSchema = z.object({
     countryCode: countryCodeSchema.optional(),
     latitude: nullableLatitudeSchema.optional(),
     longitude: nullableLongitudeSchema.optional(),
+}).superRefine((input, context) => {
+    const hasLatitude = input.latitude !== null && input.latitude !== undefined;
+    const hasLongitude = input.longitude !== null && input.longitude !== undefined;
+    const hasCompleteAddress = Boolean(
+        input.street && input.buildingNumber && input.city && input.postalCode,
+    );
+
+    if (hasLatitude !== hasLongitude) {
+        context.addIssue({
+            code: 'custom',
+            path: [hasLatitude ? 'longitude' : 'latitude'],
+            message: 'Szerokość i długość geograficzna muszą być podane razem.',
+        });
+    }
+
+    if ((hasLatitude && hasLongitude) || hasCompleteAddress) return;
+
+    context.addIssue({
+        code: 'custom',
+        path: ['street'],
+        message: 'Podaj kompletne dane adresowe albo obie współrzędne geograficzne.',
+    });
 });
 
 export const patchLocationSchema = addLocationSchema.partial();

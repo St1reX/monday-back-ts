@@ -10,6 +10,15 @@ import type { LocationResponse } from './types/responses/locations.response.type
 
 const locationsRepository = new LocationsRepository();
 
+type LocationPositionData = {
+    street: string | null | undefined;
+    buildingNumber: string | null | undefined;
+    city: string | null | undefined;
+    postalCode: string | null | undefined;
+    latitude: number | null | undefined;
+    longitude: number | null | undefined;
+};
+
 export class LocationsService {
     async getWarehouses(): Promise<LocationResponse[]> {
         const warehouses = await locationsRepository.findWarehouses();
@@ -34,6 +43,7 @@ export class LocationsService {
     async patchWarehouse(id: number, input: PatchLocationRequest): Promise<LocationResponse> {
         const currentWarehouse = await this.ensureWarehouseExists(id);
         this.ensurePatchInput(input, 'magazynu');
+        this.ensureLocationPositionIsProvided({ ...currentWarehouse, ...input });
 
         if (input.slug && input.slug !== currentWarehouse.slug) {
             await this.ensureWarehouseSlugIsAvailable(input.slug);
@@ -82,6 +92,7 @@ export class LocationsService {
     async patchProductionSite(id: number, input: PatchLocationRequest): Promise<LocationResponse> {
         const currentProductionSite = await this.ensureProductionSiteExists(id);
         this.ensurePatchInput(input, 'zakładu produkcyjnego');
+        this.ensureLocationPositionIsProvided({ ...currentProductionSite, ...input });
 
         if (input.slug && input.slug !== currentProductionSite.slug) {
             await this.ensureProductionSiteSlugIsAvailable(input.slug);
@@ -104,6 +115,30 @@ export class LocationsService {
             ErrorNames.VALIDATION_ERROR,
             422,
             `Nie podano danych do aktualizacji ${locationName}.`,
+        );
+    }
+
+    private ensureLocationPositionIsProvided(location: LocationPositionData): void {
+        const hasLatitude = location.latitude !== null && location.latitude !== undefined;
+        const hasLongitude = location.longitude !== null && location.longitude !== undefined;
+        const hasCompleteAddress = Boolean(
+            location.street && location.buildingNumber && location.city && location.postalCode,
+        );
+
+        if (hasLatitude !== hasLongitude) {
+            throw new AppError(
+                ErrorNames.VALIDATION_ERROR,
+                422,
+                'Szerokość i długość geograficzna muszą być podane razem.',
+            );
+        }
+
+        if ((hasLatitude && hasLongitude) || hasCompleteAddress) return;
+
+        throw new AppError(
+            ErrorNames.VALIDATION_ERROR,
+            422,
+            'Podaj kompletne dane adresowe albo obie współrzędne geograficzne.',
         );
     }
 
