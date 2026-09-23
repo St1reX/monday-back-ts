@@ -41,6 +41,7 @@ export type WarehousePackageResponse = {
     trackingNumber: string | null;
     labelPath: string | null;
     labelCreatedAt: string | null;
+    errors: string[];
     printJobId: number | null;
     printedAt: string | null;
     sortOrder: number | null;

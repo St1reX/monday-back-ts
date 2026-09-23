@@ -416,17 +416,35 @@ export class PackageService {
             throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Podaj ręczną wagę każdej paczki zamówienia.');
         }
 
+        const failedPackageNames: string[] = [];
+
         for (const input of packages) {
             const warehousePackage = await this.ensurePackageExists(orderId, input.packageId);
-            if (!warehousePackage.items.length) {
-                throw new AppError(ErrorNames.CONFLICT, 409, `Paczka ${warehousePackage.name} nie ma przypisanych pozycji.`);
+            try {
+                if (!warehousePackage.items.length) {
+                    throw new AppError(ErrorNames.CONFLICT, 409, `Paczka ${warehousePackage.name} nie ma przypisanych pozycji.`);
+                }
+                if (!warehousePackage.labelPath) {
+                    await this.generatePackageLabel(orderId, input.packageId, {
+                        ...input,
+                        packageWeightKg: input.manualWeightKg,
+                    }, user);
+                }
+            } catch (error) {
+                failedPackageNames.push(warehousePackage.name);
+                await packageRepository.replacePackageErrors(
+                    warehousePackage.id,
+                    [error instanceof Error ? error.message : 'Nie udało się wygenerować etykiety.'],
+                );
             }
-            if (!warehousePackage.labelPath) {
-                await this.generatePackageLabel(orderId, input.packageId, {
-                    ...input,
-                    packageWeightKg: input.manualWeightKg,
-                }, user);
-            }
+        }
+
+        if (failedPackageNames.length) {
+            throw new AppError(
+                ErrorNames.CONFLICT,
+                409,
+                `Nie udało się wygenerować etykiet dla paczek: ${failedPackageNames.join(', ')}.`,
+            );
         }
     }
 

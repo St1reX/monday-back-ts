@@ -837,6 +837,7 @@ model WarehouseOrderPackage {
   trackingNumber   String?              @map("tracking_number")
   labelPath        String?              @map("label_path")
   labelCreatedAt   DateTime?            @map("label_created_at")
+  errors           Json                 @default("[]")
   printJobId       Int?                 @map("print_job_id")
   printedAt        DateTime?            @map("printed_at")
   sortOrder        Int?                 @map("sort_order")

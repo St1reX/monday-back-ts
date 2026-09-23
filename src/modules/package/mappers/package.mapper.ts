@@ -57,6 +57,7 @@ export function toWarehousePackageResponse(
         labelCreatedAt: warehousePackage.labelCreatedAt
             ? moment(warehousePackage.labelCreatedAt).toISOString()
             : null,
+        errors: warehousePackage.errors as string[],
         printJobId: warehousePackage.printJobId,
         printedAt: warehousePackage.printedAt
             ? moment(warehousePackage.printedAt).toISOString()

@@ -343,8 +343,16 @@ export class PackageRepository {
                 trackingNumber: input.trackingNumber,
                 labelPath: input.labelPath,
                 labelCreatedAt: new Date(),
+                errors: [],
             },
             include: warehousePackageInclude,
+        });
+    }
+
+    async replacePackageErrors(packageId: number, errors: string[]): Promise<void> {
+        await prisma.warehouseOrderPackage.update({
+            where: { id: packageId },
+            data: { errors },
         });
     }
 
