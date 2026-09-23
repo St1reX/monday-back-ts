@@ -1,200 +1,71 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../../../config/prisma.js';
-import type { AppUser } from '../../../types/appUser.types.js';
-import type { NotificationRequest } from '../types/requests/notifications.request.types.js';
+import type { NotificationTypeValue } from '../constants/notifications.const.js';
 
-const notificationInclude = {
-    department: {
-        select: {
-            id: true,
-            slug: true,
-            name: true,
-        },
-    },
-    module: {
-        select: {
-            id: true,
-            slug: true,
-            name: true,
-        },
-    },
-} satisfies Prisma.NotificationInclude;
+const notificationInclude = { notification: true } satisfies Prisma.NotificationAssignmentInclude;
 
-const notificationWithReadInclude = (userId: number) => ({
-    ...notificationInclude,
-    reads: {
-        where: { userId },
-        select: {
-            readAt: true,
-        },
-    },
-}) satisfies Prisma.NotificationInclude;
-
-export type NotificationWithScope = Prisma.NotificationGetPayload<{
+export type NotificationAssignmentWithNotification = Prisma.NotificationAssignmentGetPayload<{
     include: typeof notificationInclude;
 }>;
 
-export type NotificationWithRead = NotificationWithScope & {
-    reads: { readAt: Date | null }[];
-};
-
-function activeNotificationsWhere(): Prisma.NotificationWhereInput {
-    return {
-        OR: [
-            { expiresAt: null },
-            { expiresAt: { gt: new Date() } },
-        ],
-    };
-}
-
-function visibleNotificationsWhere(user: AppUser): Prisma.NotificationWhereInput {
-    const departmentIds = [...new Set(user.access.departments.map((access) => access.departmentId))];
-    const moduleIds = [...new Set(user.access.modules.map((access) => access.moduleId))];
-
-    return {
-        OR: [
-            { departmentId: null, moduleId: null },
-            { departmentId: { in: departmentIds }, moduleId: null },
-            { departmentId: null, moduleId: { in: moduleIds } },
-        ],
-    };
-}
-
-function toNotificationData(data: NotificationRequest): Prisma.NotificationUncheckedCreateInput {
-    return {
-        departmentId: data.departmentId,
-        moduleId: data.moduleId,
-        title: data.title,
-        message: data.message,
-        link: data.link,
-        type: data.type,
-        expiresAt: data.expiresAt,
-    };
-}
-
 export class NotificationsRepository {
-    async findNotifications(user: AppUser): Promise<NotificationWithRead[]> {
-        return prisma.notification.findMany({
+    async findUnreadForUser(userId: number): Promise<NotificationAssignmentWithNotification[]> {
+        return prisma.notificationAssignment.findMany({
             where: {
-                AND: [
-                    activeNotificationsWhere(),
-                    visibleNotificationsWhere(user),
-                ],
-            },
-            include: notificationWithReadInclude(user.id),
-            orderBy: { createdAt: 'desc' },
-        });
-    }
-
-    async findUnreadNotifications(user: AppUser): Promise<NotificationWithScope[]> {
-        return prisma.notification.findMany({
-            where: {
-                AND: [
-                    activeNotificationsWhere(),
-                    visibleNotificationsWhere(user),
-                    {
-                        OR: [
-                            { reads: { none: { userId: user.id } } },
-                            { reads: { some: { userId: user.id, readAt: null } } },
-                        ],
-                    },
-                ],
-            },
-            include: notificationInclude,
-            orderBy: { createdAt: 'desc' },
-        });
-    }
-
-    async findNotificationById(id: number): Promise<NotificationWithScope | null> {
-        return prisma.notification.findUnique({
-            where: { id },
-            include: notificationInclude,
-        });
-    }
-
-    async findVisibleNotificationById(input: {
-        id: number;
-        user: AppUser;
-    }): Promise<NotificationWithScope | null> {
-        return prisma.notification.findFirst({
-            where: {
-                AND: [
-                    { id: input.id },
-                    activeNotificationsWhere(),
-                    visibleNotificationsWhere(input.user),
-                ],
-            },
-            include: notificationInclude,
-        });
-    }
-
-    async createNotification(data: NotificationRequest): Promise<NotificationWithScope> {
-        return prisma.notification.create({
-            data: toNotificationData(data),
-            include: notificationInclude,
-        });
-    }
-
-    async updateNotification(
-        id: number,
-        data: Partial<NotificationRequest>,
-    ): Promise<NotificationWithScope> {
-        return prisma.notification.update({
-            where: { id },
-            data,
-            include: notificationInclude,
-        });
-    }
-
-    async deleteNotification(id: number): Promise<void> {
-        await prisma.notification.delete({ where: { id } });
-    }
-
-    async markAsRead(notificationId: number, userId: number): Promise<void> {
-        await prisma.notificationRead.upsert({
-            where: {
-                notificationId_userId: { notificationId, userId },
-            },
-            create: {
-                notificationId,
                 userId,
-                readAt: new Date(),
+                readAt: null,
+                notification: { OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] },
             },
-            update: {
-                readAt: new Date(),
+            include: notificationInclude,
+            orderBy: { notification: { createdAt: 'desc' } },
+        });
+    }
+
+    async create(input: { userIds: number[]; title: string; message: string; link?: string | null; type?: NotificationTypeValue; expiresAt?: Date | null }): Promise<void> {
+        if (!input.userIds.length) return;
+
+        await prisma.notification.create({
+            data: {
+                title: input.title,
+                message: input.message,
+                link: input.link ?? null,
+                type: input.type ?? 'info',
+                expiresAt: input.expiresAt ?? null,
+                assignments: { create: input.userIds.map((userId) => ({ userId })) },
             },
         });
     }
 
-    async markManyAsRead(notificationIds: number[], userId: number): Promise<void> {
-        await prisma.$transaction(
-            notificationIds.map((notificationId) =>
-                prisma.notificationRead.upsert({
-                    where: {
-                        notificationId_userId: { notificationId, userId },
-                    },
-                    create: {
-                        notificationId,
-                        userId,
-                        readAt: new Date(),
-                    },
-                    update: {
-                        readAt: new Date(),
-                    },
-                }),
-            ),
-        );
+    async findUserIdsWithDepartmentAccess(departmentId: number): Promise<number[]> {
+        const accesses = await prisma.userDepartmentAccess.findMany({ where: { departmentId }, select: { userId: true } });
+        return accesses.map((access) => access.userId);
     }
 
-    async countDepartmentsByIds(ids: number[]): Promise<number> {
-        if (ids.length === 0) return 0;
+    async findUserIdsWithDepartmentAccesses(departmentIds: number[]): Promise<number[]> {
+        if (!departmentIds.length) return [];
 
-        return prisma.department.count({ where: { id: { in: ids } } });
+        const accesses = await prisma.userDepartmentAccess.findMany({
+            where: { departmentId: { in: departmentIds } },
+            select: { userId: true },
+        });
+        return accesses.map((access) => access.userId);
     }
 
-    async countModulesByIds(ids: number[]): Promise<number> {
-        if (ids.length === 0) return 0;
+    async findUserIdsWithModuleAccess(moduleSlug: string): Promise<number[]> {
+        const accesses = await prisma.userModuleAccess.findMany({ where: { module: { slug: moduleSlug } }, select: { userId: true } });
+        return accesses.map((access) => access.userId);
+    }
 
-        return prisma.appModule.count({ where: { id: { in: ids } } });
+    async markAsRead(notificationId: number, userId: number): Promise<boolean> {
+        const result = await prisma.notificationAssignment.updateMany({
+            where: { notificationId, userId, readAt: null },
+            data: { readAt: new Date() },
+        });
+        return result.count > 0;
+    }
+
+    async markAllAsRead(userId: number): Promise<number> {
+        const result = await prisma.notificationAssignment.updateMany({ where: { userId, readAt: null }, data: { readAt: new Date() } });
+        return result.count;
     }
 }

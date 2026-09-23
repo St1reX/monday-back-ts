@@ -36,10 +36,12 @@ import { WarehousePalletsService } from '../../pallets/services/warehousePallets
 import { palletStatusCodes } from '../../pallets/constants/pallets.const.js';
 import { PackageService } from '../../package/services/package.service.js';
 import { toSocketActor } from '../../../sockets/socketActor.js';
+import { NotificationsService } from '../../notifications/services/notifications.service.js';
 import { broadcastWarehouseDepartmentOrdersChange } from '../sockets/warehouseSockets.js';
 import { broadcastOrderItemsChanged } from '../../orders/sockets/orderItemSockets.js';
 
 const warehouseOrdersRepository = new WarehouseOrdersRepository();
+const notificationsService = new NotificationsService();
 const warehouseOrderImportService = new WarehouseOrderImportService(
     warehouseOrdersRepository,
 );
@@ -208,6 +210,7 @@ export class WarehouseOrdersService {
             ? await this.createInternalOrder(input, orderNumber, products, user)
             : await this.createStandardOrder(input, orderNumber, products, user);
 
+        await this.notifyAboutCreatedWarehouseOrder(order, user?.id);
 
         return toWarehouseOrderResponse(order, true);
     }
@@ -260,6 +263,7 @@ export class WarehouseOrdersService {
             laserStatusId: laserStatus?.id,
         });
 
+        await this.notifyAboutCreatedWarehouseOrder(order, user?.id);
 
         return toWarehouseOrderResponse(order, true);
     }
@@ -418,6 +422,7 @@ export class WarehouseOrdersService {
             actor: toSocketActor(user),
             sourceClientId,
         });
+        await this.notifyDepartmentsAboutWarehouseTransfer(updatedOrder, user?.id);
         return toWarehouseOrderResponse(updatedOrder, true);
     }
 
@@ -547,6 +552,34 @@ export class WarehouseOrdersService {
             itemStatusId: itemStatus.id,
             createdBy: user?.id ?? null,
             products,
+        });
+    }
+
+    private async notifyAboutCreatedWarehouseOrder(order: WarehouseOrderWithDetails, creatorId?: number): Promise<void> {
+        await notificationsService.createForWarehouse({
+            excludeUserId: creatorId,
+            title: 'Nowe zamówienie magazynowe',
+            message: `Utworzono zamówienie ${order.orderNumber}.`,
+            link: `/magazyn/zamowienia/${order.id}`,
+        });
+
+        await this.notifyDepartmentsAboutWarehouseTransfer(order, creatorId);
+    }
+
+    private async notifyDepartmentsAboutWarehouseTransfer(order: WarehouseOrderWithDetails, creatorId?: number): Promise<void> {
+        const departmentOrders = order.departmentOrders;
+        if (!departmentOrders.length) return;
+
+        const firstDepartmentOrder = departmentOrders[0]!;
+        const departmentNames = departmentOrders.map((departmentOrder) => departmentOrder.department.name).join(', ');
+        await notificationsService.createForDepartments({
+            departmentIds: departmentOrders.map((departmentOrder) => departmentOrder.department.id),
+            excludeUserId: creatorId,
+            title: departmentOrders.length === 1
+                ? `Nowe zamówienie w dziale ${firstDepartmentOrder.department.name}`
+                : 'Nowe zamówienia w działach',
+            message: `Zamówienie ${order.orderNumber} zostało przekazane z magazynu do działów: ${departmentNames}.`,
+            link: `/magazyn/zamowienia/${order.id}`,
         });
     }
 

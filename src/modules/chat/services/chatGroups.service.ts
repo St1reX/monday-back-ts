@@ -12,6 +12,7 @@ import {
     broadcastGroupMessage,
     broadcastGroupUpdated,
 } from '../sockets/chatSockets.js';
+import { NotificationsService } from '../../notifications/services/notifications.service.js';
 import type {
     ChatHistoryQuery,
     CreateChatGroupRequest,
@@ -26,6 +27,7 @@ import type {
 } from '../types/responses/chat.response.types.js';
 
 const chatRepository = new ChatRepository();
+const notificationsService = new NotificationsService();
 
 export class ChatGroupsService {
     async getGroups(user: AppUser): Promise<ChatGroupResponse[]> {
@@ -112,6 +114,12 @@ export class ChatGroupsService {
         const response = toChatGroupMessageResponse(message, user.id);
 
         broadcastGroupMessage(response, group.members.map((member) => member.userId));
+        await notificationsService.createNotification({
+            userIds: group.members.map((member) => member.userId),
+            excludeUserId: user.id,
+            title: `Nowa wiadomość w grupie „${group.name}”`,
+            message: response.text,
+        });
 
         return response;
     }

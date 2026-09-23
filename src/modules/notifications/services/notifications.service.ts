@@ -1,118 +1,46 @@
 import { AppError, ErrorNames } from '../../../errors/errors.js';
+import { modules } from '../../../shared/constants/modules.js';
 import type { AppUser } from '../../../types/appUser.types.js';
-import { toNotificationResponse, toNotificationWithReadResponse } from '../mappers/notification.mapper.js';
+import type { NotificationTypeValue } from '../constants/notifications.const.js';
+import { toNotificationResponse } from '../mappers/notification.mapper.js';
 import { NotificationsRepository } from '../repository/notifications.repository.js';
-import type { NotificationRequest } from '../types/requests/notifications.request.types.js';
-import type {
-    NotificationMarkAllReadResponse,
-    NotificationResponse,
-    NotificationUnreadCountResponse,
-} from '../types/responses/notifications.response.types.js';
+import { broadcastNotificationCreated } from '../sockets/notificationSockets.js';
+import type { NotificationMarkAllReadResponse, NotificationResponse } from '../types/responses/notifications.response.types.js';
 
 const notificationsRepository = new NotificationsRepository();
 
+type CreateNotificationInput = { userIds: number[]; title: string; message: string; link?: string | null; type?: NotificationTypeValue; expiresAt?: Date | null; excludeUserId?: number | null };
+
 export class NotificationsService {
-    async getNotifications(user: AppUser): Promise<NotificationResponse[]> {
-        const notifications = await notificationsRepository.findNotifications(user);
-
-        return notifications.map(toNotificationWithReadResponse);
+    async getUnreadNotifications(user: AppUser): Promise<NotificationResponse[]> {
+        return (await notificationsRepository.findUnreadForUser(user.id)).map(toNotificationResponse);
     }
 
-    async getUnreadCount(user: AppUser): Promise<NotificationUnreadCountResponse> {
-        const notifications = await notificationsRepository.findUnreadNotifications(user);
-
-        return { count: notifications.length };
+    async createNotification(input: CreateNotificationInput): Promise<void> {
+        const userIds = [...new Set(input.userIds)].filter((userId) => userId !== input.excludeUserId);
+        if (!userIds.length) return;
+        await notificationsRepository.create({ ...input, userIds });
+        broadcastNotificationCreated(userIds);
     }
 
-    async createNotification(input: NotificationRequest): Promise<NotificationResponse> {
-        await this.ensureScopeExists(input);
-
-        const notification = await notificationsRepository.createNotification(input);
-
-        return toNotificationResponse(notification);
+    async createForDepartment(input: Omit<CreateNotificationInput, 'userIds'> & { departmentId: number }): Promise<void> {
+        await this.createNotification({ ...input, userIds: await notificationsRepository.findUserIdsWithDepartmentAccess(input.departmentId) });
     }
 
-    async updateNotification(
-        id: number,
-        input: Partial<NotificationRequest>,
-    ): Promise<NotificationResponse> {
-        await this.ensureNotificationExists(id);
-        await this.ensureScopeExists(input);
-
-        const notification = await notificationsRepository.updateNotification(id, input);
-
-        return toNotificationResponse(notification);
+    async createForDepartments(input: Omit<CreateNotificationInput, 'userIds'> & { departmentIds: number[] }): Promise<void> {
+        await this.createNotification({ ...input, userIds: await notificationsRepository.findUserIdsWithDepartmentAccesses(input.departmentIds) });
     }
 
-    async deleteNotification(id: number): Promise<void> {
-        await this.ensureNotificationExists(id);
-        await notificationsRepository.deleteNotification(id);
+    async createForWarehouse(input: Omit<CreateNotificationInput, 'userIds'>): Promise<void> {
+        await this.createNotification({ ...input, userIds: await notificationsRepository.findUserIdsWithModuleAccess(modules.warehouse) });
     }
 
     async markAsRead(id: number, user: AppUser): Promise<void> {
-        await this.ensureUserCanSeeNotification(id, user);
-        await notificationsRepository.markAsRead(id, user.id);
+        if (await notificationsRepository.markAsRead(id, user.id)) return;
+        throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Nieodczytane powiadomienie nie istnieje.');
     }
 
     async markAllAsRead(user: AppUser): Promise<NotificationMarkAllReadResponse> {
-        const notifications = await notificationsRepository.findUnreadNotifications(user);
-        if (notifications.length === 0) return { marked: 0 };
-
-        await notificationsRepository.markManyAsRead(
-            notifications.map((notification) => notification.id),
-            user.id,
-        );
-
-        return { marked: notifications.length };
-    }
-
-    private async ensureUserCanSeeNotification(id: number, user: AppUser): Promise<void> {
-        const notification = await notificationsRepository.findVisibleNotificationById({ id, user });
-        if (notification) return;
-
-        await this.ensureNotificationExists(id);
-
-        throw new AppError(
-            ErrorNames.FORBIDDEN,
-            403,
-            'Brak dostępu do tego powiadomienia.',
-        );
-    }
-
-    private async ensureNotificationExists(id: number): Promise<void> {
-        const notification = await notificationsRepository.findNotificationById(id);
-        if (notification) return;
-
-        throw new AppError(
-            ErrorNames.RESOURCE_NOT_FOUND,
-            404,
-            'Powiadomienie nie istnieje.',
-        );
-    }
-
-    private async ensureScopeExists(input: Partial<NotificationRequest>): Promise<void> {
-        const departmentIds = input.departmentId ? [input.departmentId] : [];
-        const moduleIds = input.moduleId ? [input.moduleId] : [];
-
-        const [departmentsCount, modulesCount] = await Promise.all([
-            notificationsRepository.countDepartmentsByIds(departmentIds),
-            notificationsRepository.countModulesByIds(moduleIds),
-        ]);
-
-        if (departmentsCount !== departmentIds.length) {
-            throw new AppError(
-                ErrorNames.BAD_REQUEST,
-                400,
-                'Wybrany dział powiadomienia nie istnieje.',
-            );
-        }
-
-        if (modulesCount !== moduleIds.length) {
-            throw new AppError(
-                ErrorNames.BAD_REQUEST,
-                400,
-                'Wybrany moduł powiadomienia nie istnieje.',
-            );
-        }
+        return { marked: await notificationsRepository.markAllAsRead(user.id) };
     }
 }

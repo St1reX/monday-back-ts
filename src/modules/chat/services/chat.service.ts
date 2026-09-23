@@ -5,6 +5,7 @@ import {
 } from '../mappers/chat.mapper.js';
 import { ChatRepository } from '../repository/chat.repository.js';
 import { broadcastPrivateMessage } from '../sockets/chatSockets.js';
+import { NotificationsService } from '../../notifications/services/notifications.service.js';
 import type {
     ChatHistoryQuery,
     CreatePrivateMessageRequest,
@@ -16,6 +17,7 @@ import type {
 } from '../types/responses/chat.response.types.js';
 
 const chatRepository = new ChatRepository();
+const notificationsService = new NotificationsService();
 
 export class ChatService {
     async getUsers(): Promise<ChatUserResponse[]> {
@@ -53,6 +55,12 @@ export class ChatService {
         const response = toPrivateChatMessageResponse(message, user.id);
 
         broadcastPrivateMessage(response);
+        await notificationsService.createNotification({
+            userIds: [partnerId],
+            excludeUserId: user.id,
+            title: `Nowa wiadomość od ${response.senderName ?? user.username}`,
+            message: response.text,
+        });
 
         return response;
     }

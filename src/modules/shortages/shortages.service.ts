@@ -1,6 +1,7 @@
 import type { WorkflowStatus } from '@prisma/client';
 import { AppError, ErrorNames } from '../../errors/errors.js';
 import { toSocketActor } from '../../sockets/socketActor.js';
+import { NotificationsService } from '../notifications/services/notifications.service.js';
 import { assertDepartmentAccess, getAccessibleDepartmentSlugs } from '../../shared/access/access.service.js';
 import { accessLevels } from '../../shared/constants/accessLevels.js';
 import type { AppUser } from '../../types/appUser.types.js';
@@ -31,6 +32,7 @@ import type {
 import type { ShortageResponse } from './types/responses/shortages.response.types.js';
 
 const shortagesRepository = new ShortagesRepository();
+const notificationsService = new NotificationsService();
 
 export class ShortagesService {
     async getShortages(query: GetShortagesQuery, user: AppUser): Promise<ShortageResponse[]> {
@@ -124,6 +126,14 @@ export class ShortagesService {
         });
 
         broadcastShortageCreated(shortage.department.slug, shortage.id, toSocketActor(user), { sourceClientId });
+        await notificationsService.createForDepartment({
+            departmentId: shortage.departmentId,
+            excludeUserId: user.id,
+            title: `Nowy brak w dziale ${shortage.department.name}`,
+            message: shortage.productName ?? shortage.product?.model ?? `Brak #${shortage.id}`,
+            link: `/dzialy/${shortage.department.slug}/braki`,
+            type: 'warning',
+        });
 
         return toShortageResponse(shortage);
     }
