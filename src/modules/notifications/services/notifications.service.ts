@@ -1,5 +1,4 @@
 import { AppError, ErrorNames } from '../../../errors/errors.js';
-import { modules } from '../../../shared/constants/modules.js';
 import type { AppUser } from '../../../types/appUser.types.js';
 import type { NotificationTypeValue } from '../constants/notifications.const.js';
 import { toNotificationResponse } from '../mappers/notification.mapper.js';
@@ -29,10 +28,6 @@ export class NotificationsService {
 
     async createForDepartments(input: Omit<CreateNotificationInput, 'userIds'> & { departmentIds: number[] }): Promise<void> {
         await this.createNotification({ ...input, userIds: await notificationsRepository.findUserIdsWithDepartmentAccesses(input.departmentIds) });
-    }
-
-    async createForWarehouse(input: Omit<CreateNotificationInput, 'userIds'>): Promise<void> {
-        await this.createNotification({ ...input, userIds: await notificationsRepository.findUserIdsWithModuleAccess(modules.warehouse) });
     }
 
     async markAsRead(id: number, user: AppUser): Promise<void> {

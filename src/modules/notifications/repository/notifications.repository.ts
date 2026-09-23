@@ -51,11 +51,6 @@ export class NotificationsRepository {
         return accesses.map((access) => access.userId);
     }
 
-    async findUserIdsWithModuleAccess(moduleSlug: string): Promise<number[]> {
-        const accesses = await prisma.userModuleAccess.findMany({ where: { module: { slug: moduleSlug } }, select: { userId: true } });
-        return accesses.map((access) => access.userId);
-    }
-
     async markAsRead(notificationId: number, userId: number): Promise<boolean> {
         const result = await prisma.notificationAssignment.updateMany({
             where: { notificationId, userId, readAt: null },

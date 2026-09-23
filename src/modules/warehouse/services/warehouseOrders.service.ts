@@ -210,7 +210,7 @@ export class WarehouseOrdersService {
             ? await this.createInternalOrder(input, orderNumber, products, user)
             : await this.createStandardOrder(input, orderNumber, products, user);
 
-        await this.notifyAboutCreatedWarehouseOrder(order, user?.id);
+        await this.notifyDepartmentsAboutWarehouseTransfer(order, user?.id);
 
         return toWarehouseOrderResponse(order, true);
     }
@@ -263,7 +263,7 @@ export class WarehouseOrdersService {
             laserStatusId: laserStatus?.id,
         });
 
-        await this.notifyAboutCreatedWarehouseOrder(order, user?.id);
+        await this.notifyDepartmentsAboutWarehouseTransfer(order, user?.id);
 
         return toWarehouseOrderResponse(order, true);
     }
@@ -553,17 +553,6 @@ export class WarehouseOrdersService {
             createdBy: user?.id ?? null,
             products,
         });
-    }
-
-    private async notifyAboutCreatedWarehouseOrder(order: WarehouseOrderWithDetails, creatorId?: number): Promise<void> {
-        await notificationsService.createForWarehouse({
-            excludeUserId: creatorId,
-            title: 'Nowe zamówienie magazynowe',
-            message: `Utworzono zamówienie ${order.orderNumber}.`,
-            link: `/magazyn/zamowienia/${order.id}`,
-        });
-
-        await this.notifyDepartmentsAboutWarehouseTransfer(order, creatorId);
     }
 
     private async notifyDepartmentsAboutWarehouseTransfer(order: WarehouseOrderWithDetails, creatorId?: number): Promise<void> {
