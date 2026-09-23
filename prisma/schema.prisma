@@ -360,12 +360,33 @@ model Warehouse {
   city           String?
   postalCode     String?       @map("postal_code")
   countryCode    String        @default("PL") @map("country_code")
+  latitude       Float?
+  longitude      Float?
   active         Int           @default(1)
   createdAt      DateTime      @default(now()) @map("created_at")
   updatedAt      DateTime      @default(now()) @updatedAt @map("updated_at")
   printClients   PrintClient[]
 
   @@map("warehouses")
+}
+
+model ProductionSite {
+  id             Int           @id @default(autoincrement())
+  slug           String        @unique
+  name           String
+  shortcut       String?
+  street         String?
+  buildingNumber String?       @map("building_number")
+  city           String?
+  postalCode     String?       @map("postal_code")
+  countryCode    String        @default("PL") @map("country_code")
+  latitude       Float?
+  longitude      Float?
+  active         Int           @default(1)
+  createdAt      DateTime      @default(now()) @map("created_at")
+  updatedAt      DateTime      @default(now()) @updatedAt @map("updated_at")
+
+  @@map("production_sites")
 }
 
 model WorkflowStatus {
