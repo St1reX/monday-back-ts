@@ -17,12 +17,12 @@ export const listPrintJobsQuerySchema = z.object({
 });
 
 export const createPrintClientSchema = z.object({
-    departmentId: positiveIntSchema.optional(),
+    productionSiteId: positiveIntSchema.optional(),
     warehouseId: positiveIntSchema.optional(),
     name: nonEmptyStringSchema.optional(),
 }).refine(
-    (input) => Boolean(input.departmentId) !== Boolean(input.warehouseId),
-    'Klient druku musi być przypisany do działu albo magazynu.',
+    (input) => Boolean(input.productionSiteId) !== Boolean(input.warehouseId),
+    'Klient druku musi być przypisany do zakładu produkcyjnego albo magazynu.',
 );
 
 export const createPrintJobSchema = z.object({

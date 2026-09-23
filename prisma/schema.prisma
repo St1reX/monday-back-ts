@@ -309,7 +309,6 @@ model Department {
   active                    Int                       @default(1)
   createdAt                 DateTime                  @default(now()) @map("created_at")
   updatedAt                 DateTime                  @default(now()) @updatedAt @map("updated_at")
-  printClients              PrintClient[]
   products                  Product[]
   orders                    Order[]
   brakiShortages            BrakiShortage[]
@@ -384,6 +383,7 @@ model ProductionSite {
   longitude      Float?
   createdAt      DateTime      @default(now()) @map("created_at")
   updatedAt      DateTime      @default(now()) @updatedAt @map("updated_at")
+  printClients   PrintClient[]
 
   @@map("production_sites")
 }
@@ -449,45 +449,42 @@ enum OrderContractorCourier {
 }
 
 model PrintClient {
-  id           Int         @id @default(autoincrement())
-  departmentId Int?        @map("department_id")
-  warehouseId  Int?        @map("warehouse_id")
-  name         String
-  apiKey       String      @unique @map("api_key")
-  active       Int         @default(1)
-  createdAt    DateTime    @default(now()) @map("created_at")
-  updatedAt    DateTime    @default(now()) @updatedAt @map("updated_at")
-  department   Department? @relation(fields: [departmentId], references: [id], onDelete: Restrict)
-  warehouse    Warehouse?  @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
-  createdJobs  PrintJob[]  @relation("PrintJobCreatorClient")
-  claimedJobs  PrintJob[]  @relation("PrintJobClaimedClient")
+  id               Int             @id @default(autoincrement())
+  productionSiteId Int?            @map("production_site_id")
+  warehouseId      Int?            @map("warehouse_id")
+  name             String
+  apiKey           String          @unique @map("api_key")
+  active           Int             @default(1)
+  createdAt        DateTime        @default(now()) @map("created_at")
+  updatedAt        DateTime        @default(now()) @updatedAt @map("updated_at")
+  productionSite   ProductionSite? @relation(fields: [productionSiteId], references: [id], onDelete: Restrict)
+  warehouse        Warehouse?      @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  printJobs        PrintJob[]
 
-  @@index([departmentId])
+  @@index([productionSiteId])
   @@index([warehouseId])
   @@map("print_clients")
 }
 
 model PrintJob {
-  id                Int       @id @default(autoincrement())
-  printClientId     Int       @map("print_client_id")
-  claimedByClientId Int?      @map("claimed_by_client_id")
-  skuCode           String?   @map("sku_code")
-  productName       String?   @map("product_name")
-  filePath          String?   @map("file_path")
-  quantity          Int?
-  isColor           Int       @default(0) @map("is_color")
-  printSize         PrintSize @default(medium) @map("print_size")
-  statusId          Int       @map("status_id")
-  claimedAt         DateTime? @map("claimed_at")
-  completedAt       DateTime? @map("completed_at")
-  createdAt         DateTime  @default(now()) @map("created_at")
-  updatedAt         DateTime  @default(now()) @updatedAt @map("updated_at")
+  id            Int       @id @default(autoincrement())
+  printClientId Int       @map("print_client_id")
+  skuCode       String?   @map("sku_code")
+  productName   String?   @map("product_name")
+  filePath      String?   @map("file_path")
+  quantity      Int?
+  isColor       Int       @default(0) @map("is_color")
+  printSize     PrintSize @default(medium) @map("print_size")
+  statusId      Int       @map("status_id")
+  claimedAt     DateTime? @map("claimed_at")
+  completedAt   DateTime? @map("completed_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at")
 
-  printClient     PrintClient    @relation("PrintJobCreatorClient", fields: [printClientId], references: [id], onDelete: Cascade)
-  claimedByClient PrintClient?   @relation("PrintJobClaimedClient", fields: [claimedByClientId], references: [id], onDelete: Cascade)
-  workflowStatus  WorkflowStatus @relation("PrintJobWorkflowStatus", fields: [statusId], references: [id])
+  printClient    PrintClient    @relation(fields: [printClientId], references: [id], onDelete: Cascade)
+  workflowStatus WorkflowStatus @relation("PrintJobWorkflowStatus", fields: [statusId], references: [id])
 
-  @@index([claimedByClientId, statusId, createdAt], map: "idx_print_jobs_client_status")
+  @@index([printClientId, statusId, createdAt], map: "idx_print_jobs_client_status")
   @@map("print_jobs")
 }
 

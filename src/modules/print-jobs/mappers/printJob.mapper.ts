@@ -3,13 +3,13 @@ import moment from '../../../shared/utils/formatDate.js';
 import { printJobStatusCodes } from '../constants/printJobs.const.js';
 import type {
     PrintClientWithContext,
-    PrintDepartmentWithClientCount,
+    PrintProductionSiteWithClientCount,
     PrintJobWithDetails,
     PrintWarehouseWithClientCount,
 } from '../repository/printJobs.repository.js';
 import type {
     PrintClientResponse,
-    PrintDepartmentResponse,
+    PrintProductionSiteResponse,
     PrintJobResponse,
     PrintWarehouseResponse,
 } from '../types/responses/printJobs.response.types.js';
@@ -22,15 +22,14 @@ type PrintClientCounts = {
     failedCount: number;
 };
 
-export function toPrintDepartmentResponse(
-    department: PrintDepartmentWithClientCount,
-): PrintDepartmentResponse {
+export function toPrintProductionSiteResponse(
+    productionSite: PrintProductionSiteWithClientCount,
+): PrintProductionSiteResponse {
     return {
-        id: department.id,
-        slug: department.slug,
-        name: department.name,
-        active: Boolean(department.active),
-        clientsCount: department._count.printClients,
+        id: productionSite.id,
+        slug: productionSite.slug,
+        name: productionSite.name,
+        clientsCount: productionSite._count.printClients,
     };
 }
 
@@ -61,12 +60,11 @@ export function toPrintClientResponse(
         name: client.name,
         apiKey: client.apiKey,
         active: Boolean(client.active),
-        department: client.department
+        productionSite: client.productionSite
             ? {
-                  id: client.department.id,
-                  slug: client.department.slug,
-                  name: client.department.name,
-                  active: Boolean(client.department.active),
+                  id: client.productionSite.id,
+                  slug: client.productionSite.slug,
+                  name: client.productionSite.name,
               }
             : null,
         warehouse: client.warehouse
@@ -94,10 +92,8 @@ export function toPrintJobResponse(job: PrintJobWithDetails): PrintJobResponse {
         id: job.id,
         printClientId: job.printClientId,
         printClientName: job.printClient.name,
-        printClientDepartmentName: job.printClient.department?.name || null,
+        printClientProductionSiteName: job.printClient.productionSite?.name || null,
         printClientWarehouseName: job.printClient.warehouse?.name || null,
-        claimedByClientId: job.claimedByClientId,
-        claimedByClientName: job.claimedByClient?.name || null,
         skuCode: job.skuCode,
         productName: job.productName,
         quantity: job.quantity,

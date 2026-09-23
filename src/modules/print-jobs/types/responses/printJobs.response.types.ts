@@ -1,11 +1,10 @@
 import type { PrintSize } from '@prisma/client';
 import type { StatusResponse } from '../../../statuses/types/responses/statuses.response.types.js';
 
-export type PrintDepartmentResponse = {
+export type PrintProductionSiteResponse = {
     id: number;
     slug: string;
     name: string;
-    active: boolean;
     clientsCount: number;
 };
 
@@ -28,11 +27,10 @@ export type PrintClientResponse = {
     name: string;
     apiKey: string;
     active: boolean;
-    department: {
+    productionSite: {
         id: number;
         slug: string;
         name: string;
-        active: boolean;
     } | null;
     warehouse: {
         id: number;
@@ -59,10 +57,8 @@ export type PrintJobResponse = {
     id: number;
     printClientId: number;
     printClientName: string;
-    printClientDepartmentName: string | null;
+    printClientProductionSiteName: string | null;
     printClientWarehouseName: string | null;
-    claimedByClientId: number | null;
-    claimedByClientName: string | null;
     skuCode: string | null;
     productName: string | null;
     quantity: number | null;
@@ -92,8 +88,8 @@ export type ClaimPrintJobsResponse = {
     client: {
         id: number;
         name: string;
-        department: string | null;
-        departmentSlug: string | null;
+        productionSite: string | null;
+        productionSiteSlug: string | null;
         warehouse: string | null;
         warehouseSlug: string | null;
     };

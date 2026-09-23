@@ -9,7 +9,7 @@ import {
 import { PrintJobsService } from '../services/printJobs.service.js';
 import type {
     ClaimPrintJobsResponse,
-    PrintDepartmentResponse,
+    PrintProductionSiteResponse,
     PrintJobResponse,
     PrintJobsPageResponse,
     PrintWarehouseResponse,
@@ -20,15 +20,15 @@ import { parsePrintJobUpload } from '../uploads/printJobs.upload.js';
 const printJobsService = new PrintJobsService();
 
 export class PrintJobsController {
-    async listDepartments(
+    async listProductionSites(
         _req: Request,
-        res: Response<PrintDepartmentResponse[]>,
+        res: Response<PrintProductionSiteResponse[]>,
         next: NextFunction,
     ): Promise<void> {
         try {
-            const departments = await printJobsService.listDepartments();
+            const productionSites = await printJobsService.listProductionSites();
 
-            res.json(departments);
+            res.json(productionSites);
         } catch (error) {
             next(error);
         }

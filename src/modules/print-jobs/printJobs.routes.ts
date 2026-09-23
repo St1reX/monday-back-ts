@@ -21,7 +21,7 @@ const printJobsRouter = Router();
 const printJobsController = new PrintJobsController();
 const printClientsController = new PrintClientsController();
 
-printJobsRouter.get('/departments', canReadPrintJobs, printJobsController.listDepartments);
+printJobsRouter.get('/production-sites', canReadPrintJobs, printJobsController.listProductionSites);
 printJobsRouter.get('/warehouses', canReadPrintJobs, printJobsController.listWarehouses);
 printJobsRouter.get('/statuses', canReadPrintJobs, printJobsController.listStatuses);
 

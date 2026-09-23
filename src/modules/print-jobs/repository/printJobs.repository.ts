@@ -11,16 +11,15 @@ const printJobInclude = {
     printClient: {
         select: {
             name: true,
-            department: { select: { slug: true, name: true } },
+            productionSite: { select: { slug: true, name: true } },
             warehouse: { select: { slug: true, name: true } },
         },
     },
-    claimedByClient: { select: { name: true } },
     workflowStatus: true,
 } satisfies Prisma.PrintJobInclude;
 
 const printClientInclude = {
-    department: true,
+    productionSite: true,
     warehouse: true,
 } satisfies Prisma.PrintClientInclude;
 
@@ -32,7 +31,7 @@ export type PrintClientWithContext = Prisma.PrintClientGetPayload<{
     include: typeof printClientInclude;
 }>;
 
-export type PrintDepartmentWithClientCount = Prisma.DepartmentGetPayload<{
+export type PrintProductionSiteWithClientCount = Prisma.ProductionSiteGetPayload<{
     include: {
         _count: {
             select: {
@@ -53,8 +52,8 @@ export type PrintWarehouseWithClientCount = Prisma.WarehouseGetPayload<{
 }>;
 
 export class PrintJobsRepository {
-    async findDepartments(): Promise<PrintDepartmentWithClientCount[]> {
-        return prisma.department.findMany({
+    async findProductionSites(): Promise<PrintProductionSiteWithClientCount[]> {
+        return prisma.productionSite.findMany({
             include: {
                 _count: {
                     select: {
@@ -79,9 +78,9 @@ export class PrintJobsRepository {
         });
     }
 
-    async findActiveDepartmentById(id: number) {
-        return prisma.department.findFirst({
-            where: { id, active: 1 },
+    async findProductionSiteById(id: number) {
+        return prisma.productionSite.findUnique({
+            where: { id },
             select: { id: true, slug: true, name: true },
         });
     }
@@ -148,8 +147,7 @@ export class PrintJobsRepository {
                 active: 1,
                 OR: [
                     {
-                        departmentId: { not: null },
-                        department: { active: 1 },
+                        productionSiteId: { not: null },
                     },
                     {
                         warehouseId: { not: null },
@@ -164,7 +162,7 @@ export class PrintJobsRepository {
     async createClient(data: CreatePrintClientRequest & { apiKey: string }): Promise<PrintClientWithContext> {
         const client = await prisma.printClient.create({
             data: {
-                departmentId: data.departmentId || null,
+                productionSiteId: data.productionSiteId || null,
                 warehouseId: data.warehouseId || null,
                 name: data.name || 'Print client',
                 apiKey: data.apiKey,
@@ -312,7 +310,6 @@ export class PrintJobsRepository {
                     },
                     data: {
                         statusId: input.claimedStatusId,
-                        claimedByClientId: input.client.id,
                         claimedAt: new Date(),
                     },
                 });

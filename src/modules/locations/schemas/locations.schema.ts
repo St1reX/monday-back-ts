@@ -21,7 +21,7 @@ export const locationIdSchema = z.object({
     id: positiveIntSchema,
 });
 
-export const addLocationSchema = z.object({
+const locationFieldsSchema = z.object({
     slug: slugSchema,
     name: nonEmptyStringSchema,
     shortcut: nullableTextSchema.optional(),
@@ -32,7 +32,9 @@ export const addLocationSchema = z.object({
     countryCode: countryCodeSchema.optional(),
     latitude: nullableLatitudeSchema.optional(),
     longitude: nullableLongitudeSchema.optional(),
-}).superRefine((input, context) => {
+});
+
+export const addLocationSchema = locationFieldsSchema.superRefine((input, context) => {
     const hasLatitude = input.latitude !== null && input.latitude !== undefined;
     const hasLongitude = input.longitude !== null && input.longitude !== undefined;
     const hasCompleteAddress = Boolean(
@@ -56,4 +58,7 @@ export const addLocationSchema = z.object({
     });
 });
 
-export const patchLocationSchema = addLocationSchema.partial();
+// Walidacja kompletności jest wykonywana w serwisie na połączeniu bieżącej
+// lokalizacji z payloadem PATCH. Zod v4 nie pozwala użyć partial() na schemacie
+// zawierającym superRefine().
+export const patchLocationSchema = locationFieldsSchema.partial();

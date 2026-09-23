@@ -33,16 +33,16 @@ export class PrintClientsService {
     }
 
     async createClient(input: CreatePrintClientRequest): Promise<PrintClientResponse> {
-        const department = input.departmentId
-            ? await this.ensureActiveDepartmentExists(input.departmentId)
+        const productionSite = input.productionSiteId
+            ? await this.ensureProductionSiteExists(input.productionSiteId)
             : null;
         const warehouse = input.warehouseId
             ? await this.ensureActiveWarehouseExists(input.warehouseId)
             : null;
         const client = await printJobsRepository.createClient({
-            departmentId: department?.id,
+            productionSiteId: productionSite?.id,
             warehouseId: warehouse?.id,
-            name: input.name || `${department?.name || warehouse?.name} print`,
+            name: input.name || `${productionSite?.name || warehouse?.name} print`,
             apiKey: this.generateApiKey(),
         });
 
@@ -78,14 +78,14 @@ export class PrintClientsService {
         return toPrintClientCounts(statusCounts);
     }
 
-    private async ensureActiveDepartmentExists(id: number) {
-        const department = await printJobsRepository.findActiveDepartmentById(id);
-        if (department) return department;
+    private async ensureProductionSiteExists(id: number) {
+        const productionSite = await printJobsRepository.findProductionSiteById(id);
+        if (productionSite) return productionSite;
 
         throw new AppError(
             ErrorNames.RESOURCE_NOT_FOUND,
             404,
-            'Nie znaleziono działu.',
+            'Nie znaleziono zakładu produkcyjnego.',
         );
     }
 

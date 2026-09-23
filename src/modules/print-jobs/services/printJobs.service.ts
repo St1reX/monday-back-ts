@@ -2,7 +2,7 @@ import { AppError, ErrorNames } from '../../../errors/errors.js';
 import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
 import { printJobStatusCodes } from '../constants/printJobs.const.js';
 import {
-    toPrintDepartmentResponse,
+    toPrintProductionSiteResponse,
     toPrintJobResponse,
     toPrintWarehouseResponse,
 } from '../mappers/printJob.mapper.js';
@@ -18,7 +18,7 @@ import type {
 } from '../types/requests/printJobs.request.types.js';
 import type {
     ClaimPrintJobsResponse,
-    PrintDepartmentResponse,
+    PrintProductionSiteResponse,
     PrintJobResponse,
     PrintJobsPageResponse,
     PrintWarehouseResponse,
@@ -28,10 +28,10 @@ import type { StatusResponse } from '../../statuses/types/responses/statuses.res
 const printJobsRepository = new PrintJobsRepository();
 
 export class PrintJobsService {
-    async listDepartments(): Promise<PrintDepartmentResponse[]> {
-        const departments = await printJobsRepository.findDepartments();
+    async listProductionSites(): Promise<PrintProductionSiteResponse[]> {
+        const productionSites = await printJobsRepository.findProductionSites();
 
-        return departments.map(toPrintDepartmentResponse);
+        return productionSites.map(toPrintProductionSiteResponse);
     }
 
     async listWarehouses(): Promise<PrintWarehouseResponse[]> {
@@ -123,8 +123,8 @@ export class PrintJobsService {
             client: {
                 id: client.id,
                 name: client.name,
-                department: client.department?.name || null,
-                departmentSlug: client.department?.slug || null,
+                productionSite: client.productionSite?.name || null,
+                productionSiteSlug: client.productionSite?.slug || null,
                 warehouse: client.warehouse?.name || null,
                 warehouseSlug: client.warehouse?.slug || null,
             },
@@ -147,7 +147,7 @@ export class PrintJobsService {
         client: PrintClientWithContext,
     ): Promise<PrintJobResponse> {
         const job = await this.ensureJobExists(jobId);
-        if (job.claimedByClientId !== client.id) {
+        if (job.printClientId !== client.id) {
             throw new AppError(
                 ErrorNames.FORBIDDEN,
                 403,
