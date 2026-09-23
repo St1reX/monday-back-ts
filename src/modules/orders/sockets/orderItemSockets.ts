@@ -48,21 +48,21 @@ export function broadcastOrderItemCompleted(
     socketClient?.broadcastToPage(
         ordersMenuSocketPage(departmentSlug),
         'orders_items_changed',
-        createOrderItemSocketEvent(orderId, itemId, actor),
+        createOrderItemSocketEvent(orderId, [itemId], actor),
         { excludeClientId: sourceClientId },
     );
     socketClient?.broadcastToView(
         orderDetailsSocketPage,
         String(orderId),
         'orders_items_changed',
-        createOrderItemSocketEvent(orderId, itemId, actor),
+        createOrderItemSocketEvent(orderId, [itemId], actor),
         { excludeClientId: sourceClientId },
     );
     socketClient?.broadcastToView(
         'orders-pallets',
         String(orderId),
         'orders_items_changed',
-        createOrderItemSocketEvent(orderId, itemId, actor),
+        createOrderItemSocketEvent(orderId, [itemId], actor),
         { excludeClientId: sourceClientId },
     );
 }
