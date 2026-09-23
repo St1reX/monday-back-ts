@@ -43,7 +43,7 @@ both its Zod request schema and controller response type.
 | Module | Base path |
 | --- | --- |
 | Announcements | `/announcements` |
-| Chat | `/chat` |
+| Czat zamówień | `/chat/orders` |
 | Contractors | `/contractors` |
 | Departments | `/departments` |
 | Lasers | `/lasers` |

@@ -158,16 +158,9 @@ model AppUser {
   createdTickets              Ticket[]                       @relation("TicketCreator")
   ticketMessages              TicketMessage[]
   createdShortages            BrakiShortage[]                @relation("ShortageCreator")
-  sentPrivateChatMessages     ChatPrivateMessage[]           @relation("PrivateChatMessageSender")
-  receivedPrivateChatMessages ChatPrivateMessage[]           @relation("PrivateChatMessageRecipient")
-  privateChatMessageReads     ChatPrivateMessageRead[]
   orderChatMessages           ChatOrderMessage[]             @relation("OrderChatMessageAuthor")
   deletedOrderChatMessages    ChatOrderMessage[]             @relation("OrderChatMessageDeletedBy")
   orderChatMessageReads       ChatOrderMessageRead[]
-  createdChatGroups           ChatGroup[]                    @relation("ChatGroupCreator")
-  chatGroupMemberships        ChatGroupMember[]
-  chatGroupMessages           ChatGroupMessage[]             @relation("ChatGroupMessageAuthor")
-  chatGroupMessageReads       ChatGroupMessageRead[]
   notificationAssignments     NotificationAssignment[]
   departmentAccesses          UserDepartmentAccess[]
   moduleAccesses              UserModuleAccess[]
@@ -566,33 +559,6 @@ model TicketMessage {
   @@map("ticket_messages")
 }
 
-model ChatPrivateMessage {
-  id          Int                      @id @default(autoincrement())
-  senderId    Int                      @map("sender_user_id")
-  recipientId Int                      @map("recipient_user_id")
-  text        String                   @default("")
-  createdAt   DateTime                 @default(now()) @map("created_at")
-  sender      AppUser                  @relation("PrivateChatMessageSender", fields: [senderId], references: [id], onDelete: Cascade)
-  recipient   AppUser                  @relation("PrivateChatMessageRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
-  reads       ChatPrivateMessageRead[]
-
-  @@index([senderId, recipientId, createdAt])
-  @@index([recipientId, senderId, createdAt])
-  @@map("chat_private_messages")
-}
-
-model ChatPrivateMessageRead {
-  messageId Int                @map("message_id")
-  userId    Int                @map("user_id")
-  readAt    DateTime           @default(now()) @map("read_at")
-  message   ChatPrivateMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
-  user      AppUser            @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@id([messageId, userId])
-  @@index([userId, readAt])
-  @@map("chat_private_message_reads")
-}
-
 model ChatOrderMessage {
   id          Int                    @id @default(autoincrement())
   orderId     Int                    @map("order_id")
@@ -622,59 +588,6 @@ model ChatOrderMessageRead {
   @@id([messageId, userId])
   @@index([userId, readAt])
   @@map("chat_order_message_reads")
-}
-
-model ChatGroup {
-  id          String             @id
-  name        String
-  createdById Int?               @map("created_by_id")
-  createdAt   DateTime           @default(now()) @map("created_at")
-  updatedAt   DateTime           @default(now()) @updatedAt @map("updated_at")
-  createdBy   AppUser?           @relation("ChatGroupCreator", fields: [createdById], references: [id], onDelete: SetNull)
-  members     ChatGroupMember[]
-  messages    ChatGroupMessage[]
-
-  @@index([createdById])
-  @@map("chat_groups")
-}
-
-model ChatGroupMember {
-  groupId String    @map("group_id")
-  userId  Int       @map("user_id")
-  addedAt DateTime  @default(now()) @map("added_at")
-  group   ChatGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  user    AppUser   @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@id([groupId, userId])
-  @@index([userId])
-  @@map("chat_group_members")
-}
-
-model ChatGroupMessage {
-  id        Int                    @id @default(autoincrement())
-  groupId   String                 @map("group_id")
-  userId    Int                    @map("user_id")
-  text      String                 @default("")
-  createdAt DateTime               @default(now()) @map("created_at")
-  group     ChatGroup              @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  user      AppUser                @relation("ChatGroupMessageAuthor", fields: [userId], references: [id], onDelete: Cascade)
-  reads     ChatGroupMessageRead[]
-
-  @@index([groupId, createdAt])
-  @@index([userId, createdAt])
-  @@map("chat_group_messages")
-}
-
-model ChatGroupMessageRead {
-  messageId Int              @map("message_id")
-  userId    Int              @map("user_id")
-  readAt    DateTime         @default(now()) @map("read_at")
-  message   ChatGroupMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
-  user      AppUser          @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@id([messageId, userId])
-  @@index([userId, readAt])
-  @@map("chat_group_message_reads")
 }
 
 model Product {
