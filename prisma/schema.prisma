@@ -168,7 +168,7 @@ model AppUser {
   chatGroupMemberships        ChatGroupMember[]
   chatGroupMessages           ChatGroupMessage[]             @relation("ChatGroupMessageAuthor")
   chatGroupMessageReads       ChatGroupMessageRead[]
-  notificationReads           NotificationRead[]
+  notificationAssignments     NotificationAssignment[]
   departmentAccesses          UserDepartmentAccess[]
   moduleAccesses              UserModuleAccess[]
   warehousePackingSessions    WarehouseOrderPackingSession[] @relation("WarehousePackingSessionUser")
@@ -191,7 +191,6 @@ model AppModule {
   createdAt     DateTime           @default(now()) @map("created_at")
   updatedAt     DateTime           @default(now()) @updatedAt @map("updated_at")
   userAccesses  UserModuleAccess[]
-  notifications Notification[]
 
   @@map("app_modules")
 }
@@ -327,33 +326,25 @@ model Department {
   userAccesses              UserDepartmentAccess[]
   workflowStatuses          WorkflowStatus[]
   tickets                   Ticket[]
-  notifications             Notification[]
 
   @@map("departments")
 }
 
 model Notification {
-  id           Int                @id @default(autoincrement())
-  departmentId Int?               @map("department_id")
-  moduleId     Int?               @map("module_id")
-  title        String
-  message      String
-  link         String?
-  type         NotificationType   @default(info)
-  createdAt    DateTime           @default(now()) @map("created_at")
-  expiresAt    DateTime?          @map("expires_at")
-  department   Department?        @relation(fields: [departmentId], references: [id], onDelete: Cascade)
-  module       AppModule?         @relation(fields: [moduleId], references: [id], onDelete: Cascade)
-  reads        NotificationRead[]
+  id          Int                      @id @default(autoincrement())
+  title       String
+  message     String
+  link        String?
+  type        NotificationType         @default(info)
+  createdAt   DateTime                 @default(now()) @map("created_at")
+  expiresAt   DateTime?                @map("expires_at")
+  assignments NotificationAssignment[]
 
-  @@index([departmentId])
-  @@index([moduleId])
   @@index([createdAt])
-  @@index([departmentId, moduleId, createdAt])
   @@map("notifications")
 }
 
-model NotificationRead {
+model NotificationAssignment {
   notificationId Int          @map("notification_id")
   userId         Int          @map("user_id")
   readAt         DateTime?    @map("read_at")
@@ -363,7 +354,7 @@ model NotificationRead {
 
   @@id([notificationId, userId])
   @@index([userId, readAt])
-  @@map("notification_reads")
+  @@map("notification_assignments")
 }
 
 model Warehouse {
