@@ -135,6 +135,11 @@ export type WarehouseOrderWithDetails = Prisma.WarehouseOrderGetPayload<{
     include: typeof warehouseOrderInclude;
 }>;
 
+export type AddWarehouseOrderItemResult = {
+    order: WarehouseOrderWithDetails;
+    changedDepartmentOrderItems: Array<{ orderId: number; itemId: number }>;
+};
+
 export type WarehouseOrderProduct = Pick<Product, 'id' | 'skuCode' | 'model'> & {
     department: Pick<Department, 'id' | 'slug'>;
 };
@@ -425,7 +430,7 @@ export class WarehouseOrdersRepository {
         departmentOrderStatusId: number | null;
         laserStatusId: number | null;
         mergeDepartmentOrderItem: boolean;
-    }): Promise<WarehouseOrderWithDetails> {
+    }): Promise<AddWarehouseOrderItemResult> {
         return prisma.$transaction(async (transaction) => {
             const order = await transaction.warehouseOrder.findUniqueOrThrow({
                 where: { id: input.orderId },
@@ -452,7 +457,7 @@ export class WarehouseOrdersRepository {
                 include: {
                     departmentOrderItems: {
                         where: input.mergeDepartmentOrderItem ? { workflowStatus: null } : undefined,
-                        select: { id: true },
+                        select: { id: true, orderId: true },
                     },
                 },
                 orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
@@ -469,7 +474,17 @@ export class WarehouseOrdersRepository {
                         data: { quantity: { increment: input.quantity } },
                     });
                 }
-                return transaction.warehouseOrder.findUniqueOrThrow({ where: { id: input.orderId }, include: warehouseOrderInclude });
+                const updatedOrder = await transaction.warehouseOrder.findUniqueOrThrow({
+                    where: { id: input.orderId },
+                    include: warehouseOrderInclude,
+                });
+
+                return {
+                    order: updatedOrder,
+                    changedDepartmentOrderItems: departmentOrderItem
+                        ? [{ orderId: departmentOrderItem.orderId, itemId: departmentOrderItem.id }]
+                        : [],
+                };
             }
             const item = await transaction.warehouseOrderItem.create({
                 data: {
@@ -500,7 +515,7 @@ export class WarehouseOrdersRepository {
                         select: { id: true },
                     });
                 }
-                await transaction.orderItem.create({
+                const departmentOrderItem = await transaction.orderItem.create({
                     data: {
                         orderId: departmentOrder.id,
                         productId: input.productId,
@@ -510,9 +525,24 @@ export class WarehouseOrdersRepository {
                         sortOrder: item.sortOrder,
                     },
                 });
+                const updatedOrder = await transaction.warehouseOrder.findUniqueOrThrow({
+                    where: { id: input.orderId },
+                    include: warehouseOrderInclude,
+                });
+
+                return {
+                    order: updatedOrder,
+                    changedDepartmentOrderItems: [{ orderId: departmentOrder.id, itemId: departmentOrderItem.id }],
+                };
             }
 
-            return transaction.warehouseOrder.findUniqueOrThrow({ where: { id: input.orderId }, include: warehouseOrderInclude });
+            return {
+                order: await transaction.warehouseOrder.findUniqueOrThrow({
+                    where: { id: input.orderId },
+                    include: warehouseOrderInclude,
+                }),
+                changedDepartmentOrderItems: [],
+            };
         });
     }
 

@@ -137,7 +137,12 @@ export class WarehouseOrdersController {
         try {
             const params = warehouseOrderIdSchema.parse(req.params);
             const input = addWarehouseOrderItemSchema.parse(req.body);
-            const order = await warehouseOrdersService.addItem(params.id, input);
+            const order = await warehouseOrdersService.addItem(
+                params.id,
+                input,
+                req.session.user,
+                req.header('x-client-id') || undefined,
+            );
 
             res.status(201).json(order);
         } catch (error) {

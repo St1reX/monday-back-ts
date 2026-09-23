@@ -20,6 +20,9 @@ import type {
     SendWarehouseErrorItemToDepartmentResponse,
 } from '../types/responses/warehouseItems.response.types.js';
 import type { WarehouseOrderItemResponse } from '../types/responses/warehouseOrders.response.types.js';
+import type { AppUser } from '../../../types/appUser.types.js';
+import { toSocketActor } from '../../../sockets/socketActor.js';
+import { broadcastOrderItemsChanged } from '../../orders/sockets/orderItemSockets.js';
 
 const warehouseItemsRepository = new WarehouseItemsRepository();
 
@@ -115,9 +118,24 @@ export class WarehouseItemsService {
         return toWarehouseOrderItemResponse(updatedItem);
     }
 
-    async deleteItem(orderId: number, itemId: number): Promise<DeleteWarehouseItemResponse> {
+    async deleteItem(
+        orderId: number,
+        itemId: number,
+        user: AppUser | undefined,
+        sourceClientId?: string,
+    ): Promise<DeleteWarehouseItemResponse> {
         const item = await this.ensureItemExists(orderId, itemId);
-        await warehouseItemsRepository.deleteItem(item);
+        const deletedDepartmentOrderItems = await warehouseItemsRepository.deleteItem(item);
+        const itemIdsByOrder = new Map<number, number[]>();
+        deletedDepartmentOrderItems.forEach(({ orderId: departmentOrderId, itemId: departmentItemId }) => {
+            itemIdsByOrder.set(departmentOrderId, [
+                ...(itemIdsByOrder.get(departmentOrderId) ?? []),
+                departmentItemId,
+            ]);
+        });
+        itemIdsByOrder.forEach((itemIds, departmentOrderId) => {
+            broadcastOrderItemsChanged(departmentOrderId, itemIds, toSocketActor(user), { sourceClientId });
+        });
 
         return { message: 'Pozycja została usunięta.' };
     }

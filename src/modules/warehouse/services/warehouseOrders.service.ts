@@ -37,6 +37,7 @@ import { palletStatusCodes } from '../../pallets/constants/pallets.const.js';
 import { PackageService } from '../../package/services/package.service.js';
 import { toSocketActor } from '../../../sockets/socketActor.js';
 import { broadcastWarehouseDepartmentOrdersChange } from '../sockets/warehouseSockets.js';
+import { broadcastOrderItemsChanged } from '../../orders/sockets/orderItemSockets.js';
 
 const warehouseOrdersRepository = new WarehouseOrdersRepository();
 const warehouseOrderImportService = new WarehouseOrderImportService(
@@ -62,7 +63,12 @@ export class WarehouseOrdersService {
         return toWarehouseOrderResponse(order, true);
     }
 
-    async addItem(id: number, input: AddWarehouseOrderItemRequest): Promise<WarehouseOrderResponse> {
+    async addItem(
+        id: number,
+        input: AddWarehouseOrderItemRequest,
+        user: AppUser | undefined,
+        sourceClientId?: string,
+    ): Promise<WarehouseOrderResponse> {
         const order = await this.ensureOrderExists(id);
         if (!await warehouseOrdersRepository.findProductById(input.productId)) {
             throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Nie znaleziono wybranego produktu.');
@@ -87,7 +93,7 @@ export class WarehouseOrdersService {
         if (inProduction && (!departmentStatus || !laserStatus)) {
             throw new AppError(ErrorNames.INTERNAL_SERVER_ERROR, 500, 'Brakuje statusów wymaganych do przekazania pozycji do działu.');
         }
-        const updatedOrder = await warehouseOrdersRepository.addItem({
+        const result = await warehouseOrdersRepository.addItem({
             orderId: id,
             productId: input.productId,
             quantity: input.quantity,
@@ -97,7 +103,15 @@ export class WarehouseOrdersService {
             mergeDepartmentOrderItem: inProduction,
         });
 
-        return toWarehouseOrderResponse(updatedOrder, true);
+        const itemIdsByOrder = new Map<number, number[]>();
+        result.changedDepartmentOrderItems.forEach(({ orderId, itemId }) => {
+            itemIdsByOrder.set(orderId, [...(itemIdsByOrder.get(orderId) ?? []), itemId]);
+        });
+        itemIdsByOrder.forEach((itemIds, orderId) => {
+            broadcastOrderItemsChanged(orderId, itemIds, toSocketActor(user), { sourceClientId });
+        });
+
+        return toWarehouseOrderResponse(result.order, true);
     }
 
     async uploadOrderFiles(

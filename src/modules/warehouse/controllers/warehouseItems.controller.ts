@@ -49,6 +49,8 @@ export class WarehouseItemsController {
             const result = await warehouseItemsService.deleteItem(
                 params.id,
                 params.itemId,
+                req.session.user,
+                req.header('x-client-id') || undefined,
             );
 
             res.json(result);

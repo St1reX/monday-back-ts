@@ -9,21 +9,33 @@ type OrderItemSocketOptions = {
 
 function broadcastOrderItemChange(
     orderId: number,
-    itemId: number,
-    actor: SocketActor,
+    itemIds: number[],
+    actor: SocketActor | null,
     options: OrderItemSocketOptions = {},
 ): void {
     socketClient?.broadcastToView(
         orderDetailsSocketPage,
         String(orderId),
         'orders_items_changed',
-        createOrderItemSocketEvent(orderId, itemId, actor),
+        createOrderItemSocketEvent(orderId, itemIds, actor),
         { excludeClientId: options.sourceClientId },
     );
 }
 
 export function broadcastOrderItemUpdated(orderId: number, itemId: number, actor: SocketActor, options?: OrderItemSocketOptions): void {
-    broadcastOrderItemChange(orderId, itemId, actor, options);
+    broadcastOrderItemChange(orderId, [itemId], actor, options);
+}
+
+/** Wysyła zmianę pozycji wyłącznie do otwartego widoku danego zamówienia działowego. */
+export function broadcastOrderItemsChanged(
+    orderId: number,
+    itemIds: number[],
+    actor: SocketActor | null,
+    options?: OrderItemSocketOptions,
+): void {
+    if (!itemIds.length) return;
+
+    broadcastOrderItemChange(orderId, [...new Set(itemIds)], actor, options);
 }
 
 export function broadcastOrderItemCompleted(
@@ -55,6 +67,6 @@ export function broadcastOrderItemCompleted(
     );
 }
 
-function createOrderItemSocketEvent(orderId: number, itemId: number, actor: SocketActor): OrderItemsSocketEvent {
-    return { orderId, itemIds: [itemId], actor };
+function createOrderItemSocketEvent(orderId: number, itemIds: number[], actor: SocketActor | null): OrderItemsSocketEvent {
+    return { orderId, itemIds, actor };
 }
