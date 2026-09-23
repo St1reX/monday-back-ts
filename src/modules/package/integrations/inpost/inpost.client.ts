@@ -1,5 +1,10 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { env } from '../../../../config/env.js';
+import {
+    createIntegrationResponseError,
+    integrationProviders,
+    readIntegrationJsonResponse,
+} from '../../../../errors/integrations.error.js';
 import { AppError, ErrorNames } from '../../../../errors/errors.js';
 import { inpostLabelFormats } from './inpost.const.js';
 import type {
@@ -131,28 +136,15 @@ export class InpostClient {
                 body: JSON.stringify(shipment),
             },
         );
-        const payload = (await response.json()) as InpostShipmentResponse;
+        const payload = await readIntegrationJsonResponse(response) as InpostShipmentResponse;
 
         if (!response.ok) {
-            const validationIssues = collectInpostValidationIssues(payload.details).slice(0, 10);
-            const providerMessage = validationIssues.length
-                ? `InPost odrzucił dane przesyłki: ${validationIssues.join('; ')}`
-                : typeof payload.message === 'string'
-                    ? `InPost odrzucił dane przesyłki: ${payload.message}`
-                    : 'InPost nie utworzył przesyłki.';
-            throw new AppError(
-                response.status >= 400 && response.status < 500
-                    ? ErrorNames.VALIDATION_ERROR
-                    : ErrorNames.INTERNAL_SERVER_ERROR,
-                response.status >= 400 && response.status < 500 ? 422 : 502,
-                providerMessage,
-                true,
-                {
-                    provider: 'inpost',
-                    providerStatus: response.status,
-                    validationIssues,
-                },
-            );
+            throw createIntegrationResponseError({
+                provider: integrationProviders.inpost,
+                providerStatus: response.status,
+                payload,
+                fallbackMessage: 'InPost nie utworzył przesyłki.',
+            });
         }
 
         return payload;
@@ -167,6 +159,7 @@ export class InpostClient {
         const params = new URLSearchParams({ format: options.format || inpostLabelFormats.pdf });
         const url = `${this.apiUrl}/shipments/${encodeURIComponent(shipmentId)}/label?${params.toString()}`;
         let lastPayload: unknown = null;
+        let lastResponseStatus: number | undefined;
 
         for (let attempt = 1; attempt <= this.labelRetryAttempts; attempt += 1) {
             const response = await fetch(url, {
@@ -180,7 +173,8 @@ export class InpostClient {
                 return Buffer.from(await response.arrayBuffer()).toString('base64');
             }
 
-            lastPayload = await response.json();
+            lastResponseStatus = response.status;
+            lastPayload = await readIntegrationJsonResponse(response);
             if (
                 !this.isLabelTemporarilyUnavailable(lastPayload) ||
                 attempt === this.labelRetryAttempts
@@ -191,7 +185,12 @@ export class InpostClient {
             await sleep(this.labelRetryDelayMs);
         }
 
-        throw new AppError(ErrorNames.INTERNAL_SERVER_ERROR, 502, 'InPost nie zwrócił etykiety.');
+        throw createIntegrationResponseError({
+            provider: integrationProviders.inpost,
+            providerStatus: lastResponseStatus,
+            payload: lastPayload,
+            fallbackMessage: 'InPost nie zwrócił etykiety.',
+        });
     }
 
     private ensureConfig(): void {
@@ -227,22 +226,4 @@ export class InpostClient {
             payload.details.action === 'get_label'
         );
     }
-}
-
-function collectInpostValidationIssues(value: unknown, path = ''): string[] {
-    if (typeof value === 'string') {
-        return [`${path || 'dane przesyłki'}: ${value}`];
-    }
-
-    if (Array.isArray(value)) {
-        return value.flatMap((item, index) => collectInpostValidationIssues(item, `${path}[${index}]`));
-    }
-
-    if (typeof value === 'object' && value !== null) {
-        return Object.entries(value).flatMap(([key, item]) =>
-            collectInpostValidationIssues(item, path ? `${path}.${key}` : key),
-        );
-    }
-
-    return [];
 }

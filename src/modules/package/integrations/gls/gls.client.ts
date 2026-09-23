@@ -1,5 +1,9 @@
 import soap from 'soap';
 import { env } from '../../../../config/env.js';
+import {
+    createIntegrationExceptionError,
+    integrationProviders,
+} from '../../../../errors/integrations.error.js';
 import { AppError, ErrorNames } from '../../../../errors/errors.js';
 import type {
     GlsLoginResponse,
@@ -16,6 +20,18 @@ export class GlsClient {
     private soapClient: GlsSoapClient | null = null;
 
     async createShipment(input: GlsShipmentInput): Promise<GlsShipmentResult> {
+        try {
+            return await this.createShipmentInGls(input);
+        } catch (error) {
+            throw createIntegrationExceptionError({
+                provider: integrationProviders.gls,
+                error,
+                fallbackMessage: 'GLS nie utworzył przesyłki.',
+            });
+        }
+    }
+
+    private async createShipmentInGls(input: GlsShipmentInput): Promise<GlsShipmentResult> {
         const sessionId = await this.loginUser();
 
         try {

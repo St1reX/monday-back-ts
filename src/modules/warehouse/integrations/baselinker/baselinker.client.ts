@@ -1,4 +1,9 @@
 import { env } from '../../../../config/env.js';
+import {
+    createIntegrationResponseError,
+    integrationProviders,
+    readIntegrationJsonResponse,
+} from '../../../../errors/integrations.error.js';
 import { AppError, ErrorNames } from '../../../../errors/errors.js';
 import type {
     BaseLinkerProductDetails,
@@ -66,17 +71,18 @@ export class BaseLinkerClient {
                 parameters: JSON.stringify(parameters),
             }),
         });
-        const payload = await response.json() as BaseLinkerResponse<TPayload>;
+        const payload = await readIntegrationJsonResponse(response) as BaseLinkerResponse<TPayload> | null;
 
-        if (!response.ok || payload.status !== 'SUCCESS') {
-            throw new AppError(
-                ErrorNames.INTERNAL_SERVER_ERROR,
-                502,
-                payload.error_message || 'BaseLinker zwrócił błąd.',
-            );
+        if (!response.ok || payload?.status !== 'SUCCESS') {
+            throw createIntegrationResponseError({
+                provider: integrationProviders.baseLinker,
+                providerStatus: response.status,
+                payload,
+                fallbackMessage: 'BaseLinker zwrócił błąd.',
+            });
         }
 
-        return payload;
+        return payload as TPayload;
     }
 
     private ensureConfig(): void {
