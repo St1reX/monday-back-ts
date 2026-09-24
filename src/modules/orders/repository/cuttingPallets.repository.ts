@@ -33,6 +33,7 @@ export type CuttingPalletOrderContext = {
     id: number;
     departmentId: number;
     isArchived: boolean;
+    name: string | null;
     department: {
         slug: string;
     };
@@ -61,6 +62,7 @@ export class CuttingPalletsRepository {
                 id: true,
                 departmentId: true,
                 isArchived: true,
+                name: true,
                 department: { select: { slug: true } },
                 workflowStatus: { select: { code: true } },
             },
@@ -82,32 +84,30 @@ export class CuttingPalletsRepository {
         });
     }
 
-    async findPalletByName(orderId: number, name: string): Promise<{ id: number } | null> {
-        return prisma.cuttingPallet.findFirst({
-            where: { orderId, name },
-            select: { id: true },
-        });
-    }
-
     async createPallet(
         order: CuttingPalletOrderContext,
         input: CreateCuttingPalletRequest,
     ): Promise<CuttingPalletWithDetails> {
-        const lastPallet = await prisma.cuttingPallet.findFirst({
-            where: { orderId: order.id },
-            orderBy: [{ sortOrder: 'desc' }, { id: 'desc' }],
-            select: { sortOrder: true },
-        });
+        return prisma.$transaction(async (transaction) => {
+            const pallets = await transaction.cuttingPallet.findMany({
+                where: { orderId: order.id },
+                select: { name: true, sortOrder: true },
+            });
+            const palletNumber = pallets.reduce((largest, pallet) => {
+                const match = /^Paleta (\d+) - /.exec(pallet.name);
+                return match?.[1] ? Math.max(largest, Number.parseInt(match[1], 10)) : largest;
+            }, 0) + 1;
 
-        return prisma.cuttingPallet.create({
-            data: {
-                orderId: order.id,
-                departmentId: order.departmentId,
-                name: input.name,
-                person: input.person ?? null,
-                sortOrder: (lastPallet?.sortOrder ?? -1) + 1,
-            },
-            include: cuttingPalletInclude,
+            return transaction.cuttingPallet.create({
+                data: {
+                    orderId: order.id,
+                    departmentId: order.departmentId,
+                    name: `Paleta ${palletNumber} - ${order.name || `Zamówienie #${order.id}`}`,
+                    person: input.person ?? null,
+                    sortOrder: Math.max(-1, ...pallets.map((pallet) => pallet.sortOrder ?? -1)) + 1,
+                },
+                include: cuttingPalletInclude,
+            });
         });
     }
 

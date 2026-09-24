@@ -46,10 +46,6 @@ export class CuttingPalletsService {
         assertDepartmentAccess(user, { department: order.department.slug, level: accessLevels.write });
         this.ensureOrderMutable(order);
 
-        if (await cuttingPalletsRepository.findPalletByName(orderId, input.name)) {
-            throw new AppError(ErrorNames.CONFLICT, 409, 'Paleta cięcia o takiej nazwie już istnieje.');
-        }
-
         const pallet = await cuttingPalletsRepository.createPallet(order, input);
         broadcastCuttingPalletChanged('cutting_pallets_changed', orderId, pallet.id, toSocketActor(user), sourceClientId);
 

@@ -72,7 +72,6 @@ export class OrderPalletsService {
             level: accessLevels.write,
         });
         this.ensureOrderPalletManagementAllowed(order);
-        await this.ensurePalletNameAvailable(order, input.name);
         const status = await this.ensureStatusExists(palletStatusCodes.inProgress);
         const createdPallet = await palletsRepository.createOrderPallet(order, input, status.id, user.id);
         const pallet = await palletsRepository.findPalletForOrder(order, createdPallet.id);
@@ -103,10 +102,6 @@ export class OrderPalletsService {
         const pallet = await this.ensurePalletExists(order, palletId);
         this.ensurePalletUnlocked(pallet.workflowStatus);
         this.ensureOrderOwnsPallet(order, pallet);
-
-        if (input.name && input.name !== pallet.name) {
-            await this.ensurePalletNameAvailable(order, input.name);
-        }
 
         const updatedPallet = await palletsRepository.updatePallet(palletId, input);
 
@@ -420,13 +415,6 @@ export class OrderPalletsService {
         if (pallet) return pallet;
 
         throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Paleta nie istnieje.');
-    }
-
-    private async ensurePalletNameAvailable(order: OrderPalletContext, name: string): Promise<void> {
-        const existingPallet = await palletsRepository.findPalletByNameForOrder(order, name);
-        if (!existingPallet) return;
-
-        throw new AppError(ErrorNames.CONFLICT, 409, 'Paleta o takiej nazwie już istnieje.');
     }
 
     private ensurePalletUnlocked(status: WorkflowStatus): void {

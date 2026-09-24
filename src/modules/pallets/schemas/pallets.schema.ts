@@ -44,16 +44,17 @@ export const assignWarehousePalletSchema = z.object({
     departmentOrderId: positiveIntSchema,
 });
 
-export const createPalletSchema = z.object({
-    name: nonEmptyStringSchema,
+const palletDataSchema = z.object({
     type: z.enum([PalletType.EuPaleta, PalletType.Skrzynia]),
     weight: nullableNumberSchema.optional(),
     extraWeight: nullableNumberSchema.optional(),
     manualWeightKg: nullableNumberSchema.optional(),
     sortOrder: nullableIntSchema.optional(),
-});
+}).strict();
 
-export const patchPalletSchema = nonEmptyPatchSchema(createPalletSchema);
+export const createPalletSchema = palletDataSchema;
+
+export const patchPalletSchema = nonEmptyPatchSchema(palletDataSchema);
 
 export const patchPalletStatusSchema = z.object({
     status: nonEmptyStringSchema,
@@ -77,13 +78,9 @@ export const addWarehousePalletItemSchema = z.object({
 });
 
 export const warehousePalletWeightSchema = z.object({
-    palletId: positiveIntSchema.optional(),
-    palletName: nonEmptyStringSchema.optional(),
+    palletId: positiveIntSchema,
     manualWeightKg: nonNegativeNumberSchema,
-}).refine(
-    (input) => Boolean(input.palletId || input.palletName),
-    { message: 'Podaj palletId albo palletName.' },
-);
+}).strict();
 
 export const finalizeWarehousePalletsTransportSchema = z.object({
     pallets: z.array(warehousePalletWeightSchema).min(1),

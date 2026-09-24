@@ -112,6 +112,7 @@ export type OrderPalletContext = {
     departmentId: number;
     department: {
         slug: string;
+        shortcut: string | null;
     };
     sourceWarehouseOrderId: number | null;
     isArchived: boolean;
@@ -153,7 +154,7 @@ export class PalletsRepository {
             select: {
                 id: true,
                 departmentId: true,
-                department: { select: { slug: true } },
+                department: { select: { slug: true, shortcut: true } },
                 sourceWarehouseOrderId: true,
                 isArchived: true,
                 workflowStatus: {
@@ -296,26 +297,6 @@ export class PalletsRepository {
         return Boolean(departmentOrder);
     }
 
-    async findPalletByNameForOrder(order: OrderPalletContext, name: string): Promise<{ id: number } | null> {
-        return prisma.pallet.findFirst({
-            where: {
-                name,
-                ...this.orderVisiblePalletWhere(order),
-            },
-            select: { id: true },
-        });
-    }
-
-    async findPalletByNameForWarehouseOrder(orderId: number, name: string): Promise<{ id: number } | null> {
-        return prisma.pallet.findFirst({
-            where: {
-                warehouseOrderId: orderId,
-                name,
-            },
-            select: { id: true },
-        });
-    }
-
     async findStatusByCode(code: string): Promise<WorkflowStatus | null> {
         return prisma.workflowStatus.findFirst({
             where: {
@@ -356,13 +337,23 @@ export class PalletsRepository {
         assignedById: number,
     ): Promise<PalletWithDetails> {
         return prisma.$transaction(async (transaction) => {
+            const existingPallets = await transaction.pallet.findMany({
+                where: {
+                    warehouseOrderId: order.sourceWarehouseOrderId,
+                    ownerDepartmentId: order.departmentId,
+                },
+                select: { name: true },
+            });
             const pallet = await transaction.pallet.create({
                 data: {
                     warehouseOrderId: order.sourceWarehouseOrderId,
                     ownerDepartmentId: order.departmentId,
                     ownerUserId: assignedById,
                     statusId,
-                    name: data.name,
+                    name: getNextPalletName(
+                        order.department.shortcut || order.department.slug.toUpperCase(),
+                        existingPallets.map((pallet) => pallet.name),
+                    ),
                     type: data.type ?? null,
                     weight: data.weight ?? null,
                     extraWeight: data.extraWeight ?? null,
@@ -394,21 +385,28 @@ export class PalletsRepository {
         statusId: number,
         ownerUserId: number | null,
     ): Promise<PalletWithDetails> {
-        const pallet = await prisma.pallet.create({
-            data: {
-                warehouseOrderId: orderId,
-                ownerUserId,
-                statusId,
-                name: data.name,
-                type: data.type ?? null,
-                weight: data.weight ?? null,
-                extraWeight: data.extraWeight ?? null,
-                manualWeightKg: data.manualWeightKg ?? null,
-                ready: false,
-                finishedAt: null,
-                sortOrder: data.sortOrder ?? null,
-            },
-            select: { id: true },
+        const pallet = await prisma.$transaction(async (transaction) => {
+            const existingPallets = await transaction.pallet.findMany({
+                where: { warehouseOrderId: orderId },
+                select: { name: true },
+            });
+
+            return transaction.pallet.create({
+                data: {
+                    warehouseOrderId: orderId,
+                    ownerUserId,
+                    statusId,
+                    name: getNextPalletName('M', existingPallets.map((pallet) => pallet.name)),
+                    type: data.type ?? null,
+                    weight: data.weight ?? null,
+                    extraWeight: data.extraWeight ?? null,
+                    manualWeightKg: data.manualWeightKg ?? null,
+                    ready: false,
+                    finishedAt: null,
+                    sortOrder: data.sortOrder ?? null,
+                },
+                select: { id: true },
+            });
         });
 
         return prisma.pallet.findUniqueOrThrow({
@@ -427,7 +425,7 @@ export class PalletsRepository {
 
     async finalizeWarehousePalletsTransport(input: {
         orderId: number;
-        weights: Array<{ palletId?: number; palletName?: string; manualWeightKg: number }>;
+        weights: Array<{ palletId: number; manualWeightKg: number }>;
         waitingForTransportStatusId: number;
     }) {
         return prisma.$transaction(async (transaction) => {
@@ -436,13 +434,10 @@ export class PalletsRepository {
                 select: { id: true, name: true },
             });
             const palletsById = new Map(pallets.map((pallet) => [pallet.id, pallet]));
-            const palletsByName = new Map(pallets.map((pallet) => [pallet.name.toLowerCase(), pallet]));
             const now = new Date();
 
             for (const weight of input.weights) {
-                const pallet = weight.palletId
-                    ? palletsById.get(weight.palletId)
-                    : palletsByName.get(weight.palletName!.toLowerCase());
+                const pallet = palletsById.get(weight.palletId);
 
                 if (!pallet) continue;
 
@@ -918,4 +913,19 @@ export class PalletsRepository {
             ],
         };
     }
+}
+
+function getNextPalletName(prefix: string, existingNames: string[]): string {
+    const normalizedPrefix = prefix.trim().toUpperCase();
+    const namePattern = new RegExp(`^${escapeRegExp(normalizedPrefix)}(\\d+)$`, 'i');
+    const largestNumber = existingNames.reduce((largest, name) => {
+        const match = namePattern.exec(name);
+        return match?.[1] ? Math.max(largest, Number.parseInt(match[1], 10)) : largest;
+    }, 0);
+
+    return `${normalizedPrefix}${String(largestNumber + 1).padStart(2, '0')}`;
+}
+
+function escapeRegExp(value: string): string {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }

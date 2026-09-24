@@ -47,7 +47,6 @@ export class WarehousePalletsService {
     async addPallet(orderId: number, input: CreatePalletRequest, user: AppUser | undefined, sourceClientId?: string): Promise<PalletResponse> {
         const order = await this.ensureWarehouseOrderCanUsePallets(orderId);
         this.ensureWarehousePalletManagementAllowed(order);
-        await this.ensurePalletNameAvailable(orderId, input.name);
         const status = await this.ensureStatusExists(palletStatusCodes.inProgress);
         const pallet = await palletsRepository.createWarehousePallet(orderId, input, status.id, user?.id ?? null);
         broadcastWarehouseChange({ eventName: 'pallets_changed', warehouseOrderId: orderId, palletId: pallet.id, actor: toSocketActor(user), sourceClientId });
@@ -66,10 +65,6 @@ export class WarehousePalletsService {
         const pallet = await this.ensurePalletExists(orderId, palletId);
         this.ensurePalletUnlocked(pallet.workflowStatus);
         broadcastWarehouseChange({ eventName: 'pallets_changed', warehouseOrderId: orderId, palletId, actor: toSocketActor(user), sourceClientId, departmentOrderIds: pallet.assignments.map((assignment) => assignment.orderId) });
-        if (input.name && input.name !== pallet.name) {
-            await this.ensurePalletNameAvailable(orderId, input.name);
-        }
-
         const updatedPallet = await palletsRepository.updatePallet(palletId, input);
 
 
@@ -520,21 +515,16 @@ export class WarehousePalletsService {
 
     private async ensurePalletWeightsMatchOrder(
         orderId: number,
-        weights: Array<{ palletId?: number; palletName?: string }>,
+        weights: Array<{ palletId: number }>,
     ): Promise<void> {
         const pallets = await palletsRepository.findPalletsForWarehouseOrder(orderId);
-        const weightKeys = new Set(weights.map((weight) => (
-            weight.palletId ? `id:${weight.palletId}` : `name:${weight.palletName!.toLowerCase()}`
-        )));
-        const palletKeys = new Set(pallets.map((pallet) => `id:${pallet.id}`));
-        const palletNameKeys = new Set(pallets.map((pallet) => `name:${pallet.name.toLowerCase()}`));
+        const weightIds = new Set(weights.map((weight) => weight.palletId));
+        const palletIds = new Set(pallets.map((pallet) => pallet.id));
         const missingWeights = pallets.filter((pallet) => (
-            !weightKeys.has(`id:${pallet.id}`) && !weightKeys.has(`name:${pallet.name.toLowerCase()}`)
+            !weightIds.has(pallet.id)
         ));
         const unknownWeights = weights.filter((weight) => (
-            weight.palletId
-                ? !palletKeys.has(`id:${weight.palletId}`)
-                : !palletNameKeys.has(`name:${weight.palletName!.toLowerCase()}`)
+            !palletIds.has(weight.palletId)
         ));
 
         if (missingWeights.length === 0 && unknownWeights.length === 0) return;
@@ -549,13 +539,6 @@ export class WarehousePalletsService {
         if (pallet) return pallet;
 
         throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Paleta nie istnieje.');
-    }
-
-    private async ensurePalletNameAvailable(orderId: number, name: string): Promise<void> {
-        const existingPallet = await palletsRepository.findPalletByNameForWarehouseOrder(orderId, name);
-        if (!existingPallet) return;
-
-        throw new AppError(ErrorNames.CONFLICT, 409, 'Paleta o takiej nazwie już istnieje.');
     }
 
     private async ensureWarehouseItemExists(orderId: number, itemId: number) {

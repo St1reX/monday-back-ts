@@ -65,9 +65,8 @@ export const finishWarehouseCollectionSchema = z.object({
 
 const transportPalletSchema = z.object({
     palletId: positiveIntSchema.optional(),
-    palletName: nonEmptyStringSchema.optional(),
     manualWeightKg: z.number().nonnegative(),
-});
+}).strict();
 
 const transportPackageSchema = z.object({
     packageId: positiveIntSchema,

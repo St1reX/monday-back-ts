@@ -477,9 +477,20 @@ export class WarehouseOrdersService {
                     : 'Uzupełnij ręczne wagi wszystkich palet.',
             );
         }
-        return order.noPallets
-            ? warehousePalletsService.finalizeNoPalletsTransport(id, { pallets: input.pallets.map(({ manualWeightKg }) => ({ manualWeightKg })) }, user)
-            : warehousePalletsService.finalizePalletsTransport(id, { pallets: input.pallets }, user);
+        if (order.noPallets) {
+            return warehousePalletsService.finalizeNoPalletsTransport(
+                id,
+                { pallets: input.pallets.map(({ manualWeightKg }) => ({ manualWeightKg })) },
+                user,
+            );
+        }
+
+        const pallets = input.pallets.map((pallet) => {
+            if (pallet.palletId) return { palletId: pallet.palletId, manualWeightKg: pallet.manualWeightKg };
+
+            throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Każda paleta musi mieć identyfikator.');
+        });
+        return warehousePalletsService.finalizePalletsTransport(id, { pallets }, user);
     }
 
     async ship(
