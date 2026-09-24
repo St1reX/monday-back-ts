@@ -19,22 +19,22 @@ validation and the core response shapes for:
 - products and their files (`/products`),
 - warehouse orders, items and uploads (`/warehouse/orders`),
 - pallets and cutting pallets (nested under orders),
-- packages and shipping labels (nested under warehouse orders).
+- packages and their labels (nested under warehouse orders),
+- standalone GLS shipping labels (`/shipping-labels`).
 
 Small nested action responses that repeat an internal resource are intentionally
 shown as a generic object for now. Their route, method, parameters and request
 payload are already contractual; the detailed response object can be expanded
 without changing the endpoint contract.
 
-The shortage module is ready for a mobile client: it supports session auth or
-an integration key, creating records with `source: "mobile app"`, filtering, status
-changes, moving between departments, archiving and image uploads.
+The shortage module supports session-authenticated creation with
+`source: "mobile app"`, filtering, status changes, archiving and image uploads.
 
 The API currently uses server sessions, not Bearer tokens. A mobile application
 must preserve and send the cookie returned by `/auth/login` (`credentials:
-'include'` for browser-like clients). The `x-api-key` mechanism is only enabled
-for the modules that explicitly permit it; it is not a replacement for session
-authentication everywhere.
+'include'` for browser-like clients). `x-api-key` is reserved for explicitly
+documented integration endpoints; it is not a replacement for session
+authentication.
 
 ## Implemented modules not yet covered by OpenAPI
 
