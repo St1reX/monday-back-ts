@@ -43,6 +43,9 @@ const envSchema = z.object({
     EXTERNAL_PRODUCTS_MYSQL_CHARSET: z.string().min(1).optional(),
     EXTERNAL_PRODUCTS_MYSQL_CONNECT_TIMEOUT_MS: z.string().optional(),
     EXTERNAL_PRODUCTS_MYSQL_SSL: z.string().optional(),
+    DEPARTMENT_ORDERS_COMPLETION_CRON_ENABLED: z.string().optional(),
+    DEPARTMENT_ORDERS_COMPLETION_CRON_HOUR: z.string().optional(),
+    DEPARTMENT_ORDERS_COMPLETION_CRON_ON_STARTUP: z.string().optional(),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);

@@ -63,7 +63,14 @@ function visibleAnnouncementsWhere(input: {
     userId: number;
     canManageAnnouncements: boolean;
 }): Prisma.AnnouncementWhereInput {
-    if (input.canManageAnnouncements) return {};
+    if (input.canManageAnnouncements) {
+        return {
+            OR: [
+                { createdBy: { not: null } },
+                { targets: { some: { userId: input.userId } } },
+            ],
+        };
+    }
 
     return {
         OR: [
