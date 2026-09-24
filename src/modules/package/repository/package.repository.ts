@@ -80,7 +80,7 @@ export class PackageRepository {
 
         return packages.map((warehousePackage) => ({
             ...warehousePackage,
-            availableItems: availableItems.filter((item) => item.packageId !== warehousePackage.id),
+            availableItems,
         }));
     }
 
@@ -440,6 +440,7 @@ export class PackageRepository {
         return prisma.warehouseOrderItem.findMany({
             where: {
                 warehouseOrderId: orderId,
+                packageId: null,
             },
             include: warehousePackageItemInclude,
             orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],

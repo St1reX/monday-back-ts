@@ -143,7 +143,10 @@ export class PackageService {
         const order = await this.ensureSmallOrderExists(orderId);
         this.ensurePackageManagementAllowed(order.workflowStatus.code);
         await this.ensurePackageExists(orderId, packageId);
-        await this.ensureWarehouseItemExists(orderId, input.itemId);
+        const warehouseItem = await this.ensureWarehouseItemExists(orderId, input.itemId);
+        if (warehouseItem.packageId) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Pozycja jest już przypisana do paczki.');
+        }
         const collectedStatus = await this.ensureItemStatusExists(warehouseItemStatusCodes.collected);
         const item = await packageRepository.addItemToPackage({
             itemId: input.itemId,
