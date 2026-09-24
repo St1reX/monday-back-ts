@@ -5,13 +5,14 @@ the interactive Swagger UI at `/docs` and the same document as JSON at
 `/docs/openapi.json`. Open the YAML file in [Swagger Editor](https://editor.swagger.io/)
 when you want to edit or generate a client outside the application.
 
-## Current scope
+## Source of truth and current scope
 
-`openapi.yaml` is deliberately an incremental contract. It contains every
-implemented operation for the agreed modules, verified request validation and
-the core response shapes for:
+`openapi.yaml` is an incremental contract, not a route dump. It contains the
+implemented operations for the documented modules, their verified request
+validation and the core response shapes for:
 
-- authentication (`/auth`),
+- authentication (`/auth`), including registration,
+- warehouses and production sites (`/locations`),
 - shortages (`/shortages`),
 - health checks (`/health`).
 - department orders and their items (`/orders`),
@@ -35,7 +36,7 @@ must preserve and send the cookie returned by `/auth/login` (`credentials:
 for the modules that explicitly permit it; it is not a replacement for session
 authentication everywhere.
 
-## Modules outside the agreed scope
+## Implemented modules not yet covered by OpenAPI
 
 These routes are implemented. Add a module to `openapi.yaml` only after checking
 both its Zod request schema and controller response type.
@@ -58,6 +59,10 @@ both its Zod request schema and controller response type.
 | Tickets | `/tickets` |
 | User settings | `/user-settings` |
 
+Do not treat this table as an API contract. Before using one of these modules
+outside the web application, document its request Zod schema and controller
+response in `openapi.yaml`.
+
 ## Conventions confirmed by the backend
 
 - Identifiers in path parameters are positive integers unless a module's Zod
@@ -68,3 +73,7 @@ both its Zod request schema and controller response type.
   the OpenAPI operation.
 - The server exposes no `/api/v1` prefix today. Do not invent one in a mobile
   client; versioning needs a separate migration decision.
+- Every router is mounted automatically at `/<module-name>` from its
+  `*.routes.ts` filename. Nested routers may add segments beneath that path;
+  Swagger remains the source of truth only for routes explicitly present in
+  `openapi.yaml`.

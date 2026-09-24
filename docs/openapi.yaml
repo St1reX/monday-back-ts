@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
     title: Monday API
-    version: 0.1.0
+    version: 0.2.0
     description: |
         Kontrakt API dla aplikacji webowej i mobilnej.
 servers:
@@ -9,6 +9,7 @@ servers:
       description: Local development
 tags:
     - name: Authentication
+    - name: Locations
     - name: Shortages
     - name: Health
     - name: Orders
@@ -17,6 +18,26 @@ tags:
     - name: Packages
     - name: Pallets
 paths:
+    /auth/register:
+        post:
+            tags: [Authentication]
+            summary: Register a user and create a session
+            description: Available only to guests. The session cookie is sent in `Set-Cookie`.
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/AuthCredentials'
+            responses:
+                '201':
+                    description: User created and session established
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/AuthUser'
+                '409': { $ref: '#/components/responses/Conflict' }
+                '422': { $ref: '#/components/responses/ValidationError' }
     /auth/login:
         post:
             tags: [Authentication]
@@ -82,12 +103,126 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/AuthUser'
                 '401': { $ref: '#/components/responses/Unauthorized' }
+    /locations/warehouses:
+        get:
+            tags: [Locations]
+            summary: List warehouses
+            security: [{ sessionCookie: [] }]
+            responses:
+                '200':
+                    description: Warehouses
+                    content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Location' } } } }
+                '401': { $ref: '#/components/responses/Unauthorized' }
+        post:
+            tags: [Locations]
+            summary: Create a warehouse
+            security: [{ sessionCookie: [] }]
+            requestBody:
+                required: true
+                content: { application/json: { schema: { $ref: '#/components/schemas/CreateLocationRequest' } } }
+            responses:
+                '201':
+                    description: Warehouse created
+                    content: { application/json: { schema: { $ref: '#/components/schemas/Location' } } }
+                '401': { $ref: '#/components/responses/Unauthorized' }
+                '422': { $ref: '#/components/responses/ValidationError' }
+    /locations/warehouses/{id}:
+        parameters: [{ $ref: '#/components/parameters/PositiveId' }]
+        get:
+            tags: [Locations]
+            summary: Get a warehouse
+            security: [{ sessionCookie: [] }]
+            responses:
+                '200':
+                    description: Warehouse
+                    content: { application/json: { schema: { $ref: '#/components/schemas/Location' } } }
+                '401': { $ref: '#/components/responses/Unauthorized' }
+                '404': { $ref: '#/components/responses/NotFound' }
+        patch:
+            tags: [Locations]
+            summary: Update a warehouse
+            security: [{ sessionCookie: [] }]
+            requestBody:
+                required: true
+                content: { application/json: { schema: { $ref: '#/components/schemas/PatchLocationRequest' } } }
+            responses:
+                '200':
+                    description: Warehouse updated
+                    content: { application/json: { schema: { $ref: '#/components/schemas/Location' } } }
+                '401': { $ref: '#/components/responses/Unauthorized' }
+                '404': { $ref: '#/components/responses/NotFound' }
+                '422': { $ref: '#/components/responses/ValidationError' }
+        delete:
+            tags: [Locations]
+            summary: Delete a warehouse
+            security: [{ sessionCookie: [] }]
+            responses:
+                '200': { $ref: '#/components/responses/Message' }
+                '401': { $ref: '#/components/responses/Unauthorized' }
+                '404': { $ref: '#/components/responses/NotFound' }
+    /locations/production-sites:
+        get:
+            tags: [Locations]
+            summary: List production sites
+            security: [{ sessionCookie: [] }]
+            responses:
+                '200':
+                    description: Production sites
+                    content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Location' } } } }
+                '401': { $ref: '#/components/responses/Unauthorized' }
+        post:
+            tags: [Locations]
+            summary: Create a production site
+            security: [{ sessionCookie: [] }]
+            requestBody:
+                required: true
+                content: { application/json: { schema: { $ref: '#/components/schemas/CreateLocationRequest' } } }
+            responses:
+                '201':
+                    description: Production site created
+                    content: { application/json: { schema: { $ref: '#/components/schemas/Location' } } }
+                '401': { $ref: '#/components/responses/Unauthorized' }
+                '422': { $ref: '#/components/responses/ValidationError' }
+    /locations/production-sites/{id}:
+        parameters: [{ $ref: '#/components/parameters/PositiveId' }]
+        get:
+            tags: [Locations]
+            summary: Get a production site
+            security: [{ sessionCookie: [] }]
+            responses:
+                '200':
+                    description: Production site
+                    content: { application/json: { schema: { $ref: '#/components/schemas/Location' } } }
+                '401': { $ref: '#/components/responses/Unauthorized' }
+                '404': { $ref: '#/components/responses/NotFound' }
+        patch:
+            tags: [Locations]
+            summary: Update a production site
+            security: [{ sessionCookie: [] }]
+            requestBody:
+                required: true
+                content: { application/json: { schema: { $ref: '#/components/schemas/PatchLocationRequest' } } }
+            responses:
+                '200':
+                    description: Production site updated
+                    content: { application/json: { schema: { $ref: '#/components/schemas/Location' } } }
+                '401': { $ref: '#/components/responses/Unauthorized' }
+                '404': { $ref: '#/components/responses/NotFound' }
+                '422': { $ref: '#/components/responses/ValidationError' }
+        delete:
+            tags: [Locations]
+            summary: Delete a production site
+            security: [{ sessionCookie: [] }]
+            responses:
+                '200': { $ref: '#/components/responses/Message' }
+                '401': { $ref: '#/components/responses/Unauthorized' }
+                '404': { $ref: '#/components/responses/NotFound' }
     /shortages:
         get:
             tags: [Shortages]
             summary: List shortages
-            description: Requires `shortages:read` access or a valid `x-api-key` header.
-            security: [{ sessionCookie: [] }, { apiKey: [] }]
+            description: Requires `shortages:read` access.
+            security: [{ sessionCookie: [] }]
             parameters:
                 - $ref: '#/components/parameters/DepartmentIdQuery'
                 - name: departmentSlug
@@ -112,9 +247,9 @@ paths:
             tags: [Shortages]
             summary: Create a shortage
             description: |
-                Requires `shortages:write` access or a valid `x-api-key` header.
+                Requires `shortages:write` access.
                 A mobile client should set `source` to `mobile app`.
-            security: [{ sessionCookie: [] }, { apiKey: [] }]
+            security: [{ sessionCookie: [] }]
             requestBody:
                 required: true
                 content:
@@ -132,7 +267,7 @@ paths:
         get:
             tags: [Shortages]
             summary: List available shortage statuses
-            security: [{ sessionCookie: [] }, { apiKey: [] }]
+            security: [{ sessionCookie: [] }]
             responses:
                 '200':
                     description: Statuses
@@ -148,7 +283,7 @@ paths:
         patch:
             tags: [Shortages]
             summary: Update a shortage
-            security: [{ sessionCookie: [] }, { apiKey: [] }]
+            security: [{ sessionCookie: [] }]
             requestBody:
                 required: true
                 content:
@@ -166,7 +301,7 @@ paths:
         patch:
             tags: [Shortages]
             summary: Change a shortage status
-            security: [{ sessionCookie: [] }, { apiKey: [] }]
+            security: [{ sessionCookie: [] }]
             parameters: [{ $ref: '#/components/parameters/PositiveId' }]
             requestBody:
                 required: true
@@ -189,7 +324,7 @@ paths:
         post:
             tags: [Shortages]
             summary: Archive a shortage
-            security: [{ sessionCookie: [] }, { apiKey: [] }]
+            security: [{ sessionCookie: [] }]
             parameters: [{ $ref: '#/components/parameters/PositiveId' }]
             responses:
                 '200':
@@ -201,7 +336,7 @@ paths:
         post:
             tags: [Shortages]
             summary: Upload or replace a shortage image
-            security: [{ sessionCookie: [] }, { apiKey: [] }]
+            security: [{ sessionCookie: [] }]
             parameters: [{ $ref: '#/components/parameters/PositiveId' }]
             requestBody:
                 required: true
@@ -1572,6 +1707,11 @@ components:
             content:
                 application/json:
                     schema: { $ref: '#/components/schemas/AppError' }
+        Conflict:
+            description: Resource conflicts with existing data.
+            content:
+                application/json:
+                    schema: { $ref: '#/components/schemas/AppError' }
         ValidationError:
             description: Request validation failed.
             content:
@@ -1702,6 +1842,7 @@ components:
                 laserId: { type: [integer, 'null'] }
                 status: { type: [string, 'null'] }
                 assignedToId: { type: [integer, 'null'] }
+                manualDimensions: { type: [string, 'null'] }
                 notes: { type: [string, 'null'] }
                 expectedUpdatedAt: { type: string, format: date-time }
         StatusPatchRequest:
@@ -1787,12 +1928,12 @@ components:
                 sortOrder: { type: [integer, 'null'] }
         WarehouseOrderRequest:
             type: object
-            required: [items]
+            required: [dateTo, items]
             properties:
                 orderNumber: { type: string }
                 company: { type: [string, 'null'] }
                 orderType: { type: string, enum: [BULK, SMALL, INTERNAL], default: BULK }
-                dateTo: { type: [string, 'null'], format: date-time }
+                dateTo: { type: string, format: date-time }
                 noPallets: { type: boolean, default: false }
                 invertedPacking: { type: boolean, default: false }
                 items:
@@ -1813,7 +1954,7 @@ components:
                 file: { type: string, format: binary }
                 import:
                     type: string
-                    description: JSON-encoded import configuration validated by warehouseOrderImportSchema.
+                    description: JSON-encoded import configuration. `dateTo` is required and must be an ISO date (`YYYY-MM-DD`).
         ReadyForTransportRequest:
             type: object
             properties:
@@ -1964,6 +2105,52 @@ components:
                     type: object
                     description: Current application user. Its detailed shape will be extracted separately.
                     additionalProperties: true
+        Location:
+            type: object
+            required: [id, slug, name, countryCode, createdAt, updatedAt]
+            properties:
+                id: { type: integer, minimum: 1 }
+                slug: { type: string, pattern: '^[a-z0-9-]+$' }
+                name: { type: string }
+                shortcut: { type: [string, 'null'] }
+                street: { type: [string, 'null'] }
+                buildingNumber: { type: [string, 'null'] }
+                city: { type: [string, 'null'] }
+                postalCode: { type: [string, 'null'] }
+                countryCode: { type: string, pattern: '^[A-Z]{2}$' }
+                latitude: { type: [number, 'null'], minimum: -90, maximum: 90 }
+                longitude: { type: [number, 'null'], minimum: -180, maximum: 180 }
+                createdAt: { type: string, format: date-time }
+                updatedAt: { type: string, format: date-time }
+        CreateLocationRequest:
+            type: object
+            required: [slug, name]
+            properties:
+                slug: { type: string, pattern: '^[a-z0-9-]+$' }
+                name: { type: string, minLength: 1 }
+                shortcut: { type: [string, 'null'] }
+                street: { type: [string, 'null'] }
+                buildingNumber: { type: [string, 'null'] }
+                city: { type: [string, 'null'] }
+                postalCode: { type: [string, 'null'] }
+                countryCode: { type: string, pattern: '^[A-Z]{2}$', default: PL }
+                latitude: { type: [number, 'null'], minimum: -90, maximum: 90 }
+                longitude: { type: [number, 'null'], minimum: -180, maximum: 180 }
+            description: Provide a complete address (street, buildingNumber, city and postalCode) or both coordinates.
+        PatchLocationRequest:
+            type: object
+            description: Send at least one field. Address and coordinate completeness is validated against the saved location.
+            properties:
+                slug: { type: string, pattern: '^[a-z0-9-]+$' }
+                name: { type: string, minLength: 1 }
+                shortcut: { type: [string, 'null'] }
+                street: { type: [string, 'null'] }
+                buildingNumber: { type: [string, 'null'] }
+                city: { type: [string, 'null'] }
+                postalCode: { type: [string, 'null'] }
+                countryCode: { type: string, pattern: '^[A-Z]{2}$' }
+                latitude: { type: [number, 'null'], minimum: -90, maximum: 90 }
+                longitude: { type: [number, 'null'], minimum: -180, maximum: 180 }
         SuccessResponse:
             type: object
             required: [success]
@@ -1971,7 +2158,7 @@ components:
                 success: { type: boolean, const: true }
         CreateShortageRequest:
             type: object
-            required: [quantity, status]
+            required: [quantity]
             properties:
                 departmentId: { type: integer, minimum: 1 }
                 departmentSlug: { type: string, minLength: 1 }
@@ -1992,11 +2179,24 @@ components:
                 - required: [departmentId]
                 - required: [departmentSlug]
         PatchShortageRequest:
-            allOf:
-                - $ref: '#/components/schemas/CreateShortageRequest'
-                - type: object
-                  properties:
-                      expectedUpdatedAt: { type: string, format: date-time }
+            type: object
+            description: Send at least one mutable field.
+            properties:
+                departmentId: { type: integer, minimum: 1 }
+                departmentSlug: { type: string, minLength: 1 }
+                productId: { type: [integer, 'null'], minimum: 1 }
+                sourceWarehouseOrderId: { type: integer, minimum: 1 }
+                sourceWarehouseOrderItemId: { type: integer, minimum: 1 }
+                skuCode: { type: string, minLength: 1 }
+                productName: { type: string, minLength: 1 }
+                dimension: { type: [string, 'null'] }
+                quantity: { type: integer, minimum: 1 }
+                reason: { type: [string, 'null'] }
+                imagePath: { type: [string, 'null'] }
+                source: { type: [string, 'null'], enum: ['browser app', 'mobile app', null] }
+                laserId: { type: [integer, 'null'], minimum: 1 }
+                status: { type: string, minLength: 1 }
+                expectedUpdatedAt: { type: string, format: date-time }
         Shortage:
             type: object
             required: [id, departmentId, department, quantity, status, isArchived, updatedAt]
