@@ -1,10 +1,10 @@
 import { z } from 'zod';
-import { SheetRollMachine } from '@prisma/client';
 import {
     nonEmptyStringSchema,
     positiveIntSchema,
 } from '../../../shared/schemas/common.schema.js';
 import moment from '../../../shared/utils/formatDate.js';
+import { materialRollMachineValues } from '../constants/materialInventory.constants.js';
 
 const requiredNumberSchema = z.preprocess((value) => {
     if (value === null || value === undefined || value === '') return undefined;
@@ -54,7 +54,7 @@ export const patchRollSchema = z.object({
 });
 
 export const installRollSchema = z.object({
-    machine: z.enum(SheetRollMachine),
+    machine: z.enum(materialRollMachineValues),
     installDate: nonEmptyStringSchema,
     isPartial: z.boolean().default(false),
     partialWeight: optionalNumberSchema,
