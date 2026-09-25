@@ -1,13 +1,12 @@
 import { z } from 'zod';
 import {
     nonEmptyStringSchema,
+    nonEmptyPatchSchema,
     nonNegativeIntSchema,
-    positiveIntSchema,
+    idParamSchema,
 } from '../../../shared/schemas/common.schema.js';
 
-export const laserIdSchema = z.object({
-    id: positiveIntSchema,
-});
+export const laserIdSchema = idParamSchema;
 
 export const laserHistoryQuerySchema = z.object({
     days: z.coerce.number().int().min(1).max(31).default(1),
@@ -20,4 +19,4 @@ export const addLaserSchema = z.object({
     sortOrder: nonNegativeIntSchema.optional(),
 });
 
-export const patchLaserSchema = addLaserSchema.partial();
+export const patchLaserSchema = nonEmptyPatchSchema(addLaserSchema);

@@ -1,11 +1,13 @@
 import { z } from 'zod';
 import {
     nonEmptyStringSchema,
+    nonEmptyPatchSchema,
     nonNegativeIntSchema,
+    idParamSchema,
     nullableTextSchema,
-    positiveIntSchema,
     queryBooleanSchema,
     requestBooleanSchema,
+    countryCodeSchema,
 } from '../../../shared/schemas/common.schema.js';
 import { contractorCourierValues } from '../constants/contractorCouriers.const.js';
 
@@ -17,9 +19,7 @@ const optionalEmailSchema = z.preprocess((value) => {
     return email || null;
 }, z.email().nullable());
 
-export const contractorIdSchema = z.object({
-    id: positiveIntSchema,
-});
+export const contractorIdSchema = idParamSchema;
 
 export const getContractorsQuerySchema = z.object({
     active: queryBooleanSchema.transform((value) => value ?? true),
@@ -34,10 +34,10 @@ export const addContractorSchema = z.object({
     buildingNumber: nullableTextSchema.optional(),
     city: nullableTextSchema.optional(),
     postalCode: nullableTextSchema.optional(),
-    country: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/).optional(),
+    country: countryCodeSchema.optional(),
     preferredCourier: z.enum(contractorCourierValues).optional(),
     sortOrder: nonNegativeIntSchema.optional(),
     active: requestBooleanSchema.optional(),
 });
 
-export const patchContractorSchema = addContractorSchema.partial();
+export const patchContractorSchema = nonEmptyPatchSchema(addContractorSchema);

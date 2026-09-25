@@ -2,15 +2,14 @@ import { z } from 'zod';
 import {
     nonEmptyStringSchema,
     nonNegativeIntSchema,
+    idParamSchema,
     positiveIntSchema,
     requestBooleanSchema,
 } from '../../../shared/schemas/common.schema.js';
 import { warehouseOrderTypes } from '../constants/warehouse.const.js';
 import { warehouseCouriers } from '../../package/constants/packageCouriers.const.js';
 
-export const warehouseOrderIdSchema = z.object({
-    id: positiveIntSchema,
-});
+export const warehouseOrderIdSchema = idParamSchema;
 
 export const getWarehouseOrdersQuerySchema = z.object({
     status: nonEmptyStringSchema.optional(),

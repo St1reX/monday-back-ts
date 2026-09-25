@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { nullableTextSchema, positiveIntSchema } from '../../../shared/schemas/common.schema.js';
+import { expectedUpdatedAtSchema, nullableTextSchema, positiveIntSchema } from '../../../shared/schemas/common.schema.js';
 
 export const cuttingPalletOrderParamsSchema = z.object({
     orderId: positiveIntSchema,
@@ -19,5 +19,5 @@ export const createCuttingPalletSchema = z.object({
 
 export const assignCuttingPalletItemSchema = z.object({
     cuttingPalletId: positiveIntSchema.nullable(),
-    expectedUpdatedAt: z.string().datetime({ offset: true }).optional(),
+    expectedUpdatedAt: expectedUpdatedAtSchema,
 });

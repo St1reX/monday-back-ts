@@ -4,6 +4,10 @@ export const nonEmptyStringSchema = z.string().trim().min(1);
 
 export const positiveIntSchema = z.coerce.number().int().positive();
 
+export const idParamSchema = z.object({
+    id: positiveIntSchema,
+});
+
 export const nonNegativeIntSchema = z.coerce.number().int().min(0);
 
 export const nonNegativeNumberSchema = z.coerce.number().nonnegative();
@@ -56,6 +60,14 @@ export const requestBooleanSchema = z.preprocess((value) => {
 
     return value;
 }, z.boolean());
+
+export const slugSchema = z.string().trim().toLowerCase().regex(/^[a-z0-9-]+$/);
+
+export const countryCodeSchema = z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/);
+
+export const expectedUpdatedAtSchema = z.string().datetime({ offset: true }).optional();
+
+export const passwordSchema = z.string().min(4, 'Password must have at least 4 characters');
 
 export function nonEmptyPatchSchema<TShape extends z.ZodRawShape>(
     schema: z.ZodObject<TShape>,

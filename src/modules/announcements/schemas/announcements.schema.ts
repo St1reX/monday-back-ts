@@ -1,10 +1,8 @@
 import { z } from 'zod';
-import { nonEmptyStringSchema, positiveIntSchema } from '../../../shared/schemas/common.schema.js';
+import { idParamSchema, nonEmptyStringSchema, positiveIntSchema } from '../../../shared/schemas/common.schema.js';
 import { announcementReactions } from '../constants/announcements.const.js';
 
-export const announcementIdSchema = z.object({
-    id: positiveIntSchema,
-});
+export const announcementIdSchema = idParamSchema;
 
 export const announcementSchema = z.object({
     title: nonEmptyStringSchema,

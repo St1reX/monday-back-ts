@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
     nonEmptyPatchSchema,
     nonEmptyStringSchema,
+    expectedUpdatedAtSchema,
     nullableTextSchema,
     positiveIntSchema,
 } from '../../../shared/schemas/common.schema.js';
@@ -36,15 +37,15 @@ export const patchOrderItemSchema = nonEmptyPatchSchema(z.object({
     assignedToId: positiveIntSchema.nullable().optional(),
     manualDimensions: nullableTextSchema,
     notes: nullableTextSchema,
-    expectedUpdatedAt: z.string().datetime({ offset: true }).optional(),
+    expectedUpdatedAt: expectedUpdatedAtSchema,
 }));
 
 export const patchOrderItemStatusSchema = z.object({
     status: nonEmptyStringSchema.nullable(),
-    expectedUpdatedAt: z.string().datetime({ offset: true }).optional(),
+    expectedUpdatedAt: expectedUpdatedAtSchema,
 });
 
 export const patchOrderItemLaserStatusSchema = z.object({
     laserStatus: nonEmptyStringSchema,
-    expectedUpdatedAt: z.string().datetime({ offset: true }).optional(),
+    expectedUpdatedAt: expectedUpdatedAtSchema,
 });

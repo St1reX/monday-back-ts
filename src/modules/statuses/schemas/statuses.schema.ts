@@ -1,15 +1,15 @@
 import { z } from 'zod';
 import {
     nonEmptyStringSchema,
+    nonEmptyPatchSchema,
     nonNegativeIntSchema,
+    idParamSchema,
     nullableTextSchema,
     positiveIntSchema,
     queryBooleanSchema,
 } from '../../../shared/schemas/common.schema.js';
 
-export const statusIdSchema = z.object({
-    id: positiveIntSchema,
-});
+export const statusIdSchema = idParamSchema;
 
 export const getStatusesQuerySchema = z.object({
     scope: nonEmptyStringSchema.optional(),
@@ -30,4 +30,4 @@ export const addStatusSchema = z.object({
     departmentId: positiveIntSchema.nullable().optional(),
 });
 
-export const patchStatusSchema = addStatusSchema.partial();
+export const patchStatusSchema = nonEmptyPatchSchema(addStatusSchema);

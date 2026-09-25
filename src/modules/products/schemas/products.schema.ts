@@ -1,15 +1,15 @@
 import { z } from 'zod';
 import {
     nonEmptyStringSchema,
+    nonEmptyPatchSchema,
+    idParamSchema,
     nullableNonNegativeIntSchema,
     nullableNumberSchema,
     nullableTextSchema,
     positiveIntSchema,
 } from '../../../shared/schemas/common.schema.js';
 
-export const productIdSchema = z.object({
-    id: positiveIntSchema,
-});
+export const productIdSchema = idParamSchema;
 
 export const getProductsQuerySchema = z.object({
     departmentId: positiveIntSchema.optional(),
@@ -38,7 +38,7 @@ export const addProductSchema = z.object({
     assignedToId: positiveIntSchema.nullable().optional(),
 });
 
-export const patchProductSchema = addProductSchema.partial();
+export const patchProductSchema = nonEmptyPatchSchema(addProductSchema);
 
 export const setProductAssignmentSchema = z.object({
     assignedToId: positiveIntSchema.nullable(),

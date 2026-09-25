@@ -2,15 +2,14 @@ import { z } from 'zod';
 import {
     nonEmptyPatchSchema,
     nonEmptyStringSchema,
+    idParamSchema,
     nullableDateSchema,
     nullableTextSchema,
     positiveIntSchema,
     queryBooleanSchema,
 } from '../../../shared/schemas/common.schema.js';
 
-export const orderIdSchema = z.object({
-    id: positiveIntSchema,
-});
+export const orderIdSchema = idParamSchema;
 
 export const getOrdersQuerySchema = z.object({
     departmentId: positiveIntSchema.optional(),

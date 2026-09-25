@@ -1,6 +1,3 @@
-import { z } from 'zod';
-import { positiveIntSchema } from '../../../shared/schemas/common.schema.js';
+import { idParamSchema } from '../../../shared/schemas/common.schema.js';
 
-export const notificationIdSchema = z.object({
-    id: positiveIntSchema,
-});
+export const notificationIdSchema = idParamSchema;

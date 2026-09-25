@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
     nonEmptyStringSchema,
+    idParamSchema,
     positiveIntSchema,
 } from '../../../shared/schemas/common.schema.js';
 import moment from '../../../shared/utils/formatDate.js';
@@ -27,9 +28,7 @@ const dateSchema = z.preprocess((value) => {
     return date.isValid() ? date.toDate() : undefined;
 }, z.date());
 
-const idSchema = z.object({
-    id: positiveIntSchema,
-});
+const idSchema = idParamSchema;
 
 export const getRollsQuerySchema = z.object({
     archived: z.enum(['true', 'false']).optional().transform((value) => value === 'true'),

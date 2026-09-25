@@ -1,13 +1,14 @@
 import { z } from 'zod';
 import {
     nonEmptyStringSchema,
+    nonEmptyPatchSchema,
+    countryCodeSchema,
+    idParamSchema,
     nullableNumberSchema,
     nullableTextSchema,
-    positiveIntSchema,
+    slugSchema,
 } from '../../../shared/schemas/common.schema.js';
 
-const slugSchema = z.string().trim().toLowerCase().regex(/^[a-z0-9-]+$/);
-const countryCodeSchema = z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/);
 const nullableLatitudeSchema = nullableNumberSchema.refine(
     (value) => value === null || (value >= -90 && value <= 90),
     'Szerokość geograficzna musi mieścić się w zakresie od -90 do 90.',
@@ -17,9 +18,7 @@ const nullableLongitudeSchema = nullableNumberSchema.refine(
     'Długość geograficzna musi mieścić się w zakresie od -180 do 180.',
 );
 
-export const locationIdSchema = z.object({
-    id: positiveIntSchema,
-});
+export const locationIdSchema = idParamSchema;
 
 const locationFieldsSchema = z.object({
     slug: slugSchema,
@@ -61,4 +60,4 @@ export const addLocationSchema = locationFieldsSchema.superRefine((input, contex
 // Walidacja kompletności jest wykonywana w serwisie na połączeniu bieżącej
 // lokalizacji z payloadem PATCH. Zod v4 nie pozwala użyć partial() na schemacie
 // zawierającym superRefine().
-export const patchLocationSchema = locationFieldsSchema.partial();
+export const patchLocationSchema = nonEmptyPatchSchema(locationFieldsSchema);

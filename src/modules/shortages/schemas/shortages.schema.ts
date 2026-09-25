@@ -1,15 +1,15 @@
 import { z } from 'zod';
 import {
     nonEmptyStringSchema,
+    expectedUpdatedAtSchema,
+    idParamSchema,
     nullableTextSchema,
     positiveIntSchema,
     requestBooleanSchema,
 } from '../../../shared/schemas/common.schema.js';
 import { shortageSourceCodes } from '../constants/shortages.const.js';
 
-export const shortageIdSchema = z.object({
-    id: positiveIntSchema,
-});
+export const shortageIdSchema = idParamSchema;
 
 export const getShortagesQuerySchema = z.object({
     departmentId: positiveIntSchema.optional(),
@@ -39,7 +39,7 @@ export const createShortageSchema = z.object({
 export const patchShortageSchema = createShortageSchema.omit({
     allowDuplicate: true,
 }).partial().extend({
-    expectedUpdatedAt: z.string().datetime({ offset: true }).optional(),
+    expectedUpdatedAt: expectedUpdatedAtSchema,
 }).refine(
     (input) => Object.keys(input).some((key) => key !== 'expectedUpdatedAt'),
     { message: 'Brak danych do aktualizacji.' },
@@ -47,5 +47,5 @@ export const patchShortageSchema = createShortageSchema.omit({
 
 export const patchShortageStatusSchema = z.object({
     status: nonEmptyStringSchema,
-    expectedUpdatedAt: z.string().datetime({ offset: true }).optional(),
+    expectedUpdatedAt: expectedUpdatedAtSchema,
 });

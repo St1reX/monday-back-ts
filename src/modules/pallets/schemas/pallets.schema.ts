@@ -3,6 +3,8 @@ import { z } from 'zod';
 import {
     nonEmptyPatchSchema,
     nonEmptyStringSchema,
+    expectedUpdatedAtSchema,
+    idParamSchema,
     nonNegativeNumberSchema,
     nullableIntSchema,
     nullableNumberSchema,
@@ -28,9 +30,7 @@ export const warehouseOrderPalletIdSchema = z.object({
     palletId: positiveIntSchema,
 });
 
-export const warehouseOrderPalletsOrderIdSchema = z.object({
-    id: positiveIntSchema,
-});
+export const warehouseOrderPalletsOrderIdSchema = idParamSchema;
 
 export const warehousePalletItemParamsSchema = warehouseOrderPalletIdSchema.extend({
     itemId: positiveIntSchema,
@@ -62,7 +62,7 @@ export const patchPalletStatusSchema = z.object({
 
 export const assignOrderItemPalletSchema = z.object({
     palletId: positiveIntSchema.nullable(),
-    expectedUpdatedAt: z.string().datetime({ offset: true }).optional(),
+    expectedUpdatedAt: expectedUpdatedAtSchema,
 });
 
 export const assignOrderPalletItemsSchema = z.object({

@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import {
     nonEmptyStringSchema,
+    idParamSchema,
+    nonEmptyPatchSchema,
     nullablePositiveNumberSchema,
     positiveIntSchema,
 } from '../../../shared/schemas/common.schema.js';
@@ -15,21 +17,17 @@ export const warehousePackageItemParamsSchema = warehousePackageParamsSchema.ext
     itemId: positiveIntSchema,
 });
 
-export const warehouseOrderPackagesParamsSchema = z.object({
-    id: positiveIntSchema,
-});
+export const warehouseOrderPackagesParamsSchema = idParamSchema;
 
 export const createWarehousePackageSchema = z.object({
     name: nonEmptyStringSchema.optional(),
     weightKg: nullablePositiveNumberSchema.optional(),
 });
 
-export const patchWarehousePackageSchema = z.object({
+export const patchWarehousePackageSchema = nonEmptyPatchSchema(z.object({
     name: nonEmptyStringSchema.optional(),
     weightKg: nullablePositiveNumberSchema.optional(),
-}).refine((input) => Object.keys(input).length > 0, {
-    message: 'Podaj dane do zmiany.',
-});
+}), 'Podaj dane do zmiany.');
 
 export const addWarehousePackageItemSchema = z.object({
     itemId: positiveIntSchema,

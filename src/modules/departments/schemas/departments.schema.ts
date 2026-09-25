@@ -1,24 +1,24 @@
 import { z } from 'zod';
 import {
     nonEmptyStringSchema,
+    nonEmptyPatchSchema,
+    idParamSchema,
     nullableTextSchema,
-    positiveIntSchema,
     queryBooleanSchema,
+    slugSchema,
 } from '../../../shared/schemas/common.schema.js';
 
-export const departmentIdSchema = z.object({
-    id: positiveIntSchema,
-});
+export const departmentIdSchema = idParamSchema;
 
 export const getDepartmentsQuerySchema = z.object({
     active: queryBooleanSchema.transform((value) => value ?? true),
 });
 
 export const addDepartmentSchema = z.object({
-    slug: z.string().trim().toLowerCase().regex(/^[a-z0-9-]+$/),
+    slug: slugSchema,
     name: nonEmptyStringSchema,
     shortcut: nullableTextSchema.optional(),
     active: z.boolean().optional(),
 });
 
-export const patchDepartmentSchema = addDepartmentSchema.partial();
+export const patchDepartmentSchema = nonEmptyPatchSchema(addDepartmentSchema);
