@@ -21,6 +21,8 @@ validation and the core response shapes for:
 - pallets and cutting pallets (nested under orders),
 - packages and their labels (nested under warehouse orders),
 - standalone GLS shipping labels (`/shipping-labels`).
+- material inventory rolls, including installation, archiving and documents
+  (`/material-inventory/rolls`).
 
 Small nested action responses that repeat an internal resource are intentionally
 shown as a generic object for now. Their route, method, parameters and request
@@ -48,7 +50,6 @@ both its Zod request schema and controller response type.
 | Contractors | `/contractors` |
 | Departments | `/departments` |
 | Lasers | `/lasers` |
-| Material inventory | `/material-inventory` |
 | Notifications | `/notifications` |
 | Permissions | `/permissions` |
 | Print jobs | `/print-jobs` |

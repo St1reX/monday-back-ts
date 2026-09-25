@@ -18,6 +18,7 @@ tags:
     - name: Packages
     - name: Pallets
     - name: Shipping labels
+    - name: Material inventory
 paths:
     /auth/register:
         post:
@@ -922,10 +923,8 @@ paths:
                                     schema:
                                         {
                                             type: object,
-                                            required: [name],
                                             properties:
                                                 {
-                                                    name: { type: string, minLength: 1 },
                                                     person: { type: [string, 'null'] },
                                                 },
                                         },
@@ -1669,6 +1668,121 @@ paths:
                         },
                 }
             responses: { '200': { $ref: '#/components/responses/Resource' } }
+    /material-inventory/rolls:
+        get:
+            tags: [Material inventory]
+            summary: List material rolls
+            security: [{ sessionCookie: [] }]
+            parameters:
+                - name: archived
+                  in: query
+                  required: false
+                  schema: { type: boolean, default: false }
+                  description: Return archived rolls instead of active rolls.
+            responses: { '200': { $ref: '#/components/responses/MaterialRollList' } }
+        post:
+            tags: [Material inventory]
+            summary: Add a material roll
+            security: [{ sessionCookie: [] }]
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        { schema: { $ref: '#/components/schemas/CreateMaterialRollRequest' } }
+            responses:
+                '201': { $ref: '#/components/responses/MaterialRoll' }
+                '400': { $ref: '#/components/responses/BadRequest' }
+                '422': { $ref: '#/components/responses/ValidationError' }
+    /material-inventory/rolls/{id}:
+        parameters: [{ $ref: '#/components/parameters/PositiveId' }]
+        patch:
+            tags: [Material inventory]
+            summary: Update a material roll
+            security: [{ sessionCookie: [] }]
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        { schema: { $ref: '#/components/schemas/PatchMaterialRollRequest' } }
+            responses:
+                '200': { $ref: '#/components/responses/MaterialRoll' }
+                '400': { $ref: '#/components/responses/BadRequest' }
+                '404': { $ref: '#/components/responses/NotFound' }
+                '422': { $ref: '#/components/responses/ValidationError' }
+        delete:
+            tags: [Material inventory]
+            summary: Delete an uninstalled material roll
+            security: [{ sessionCookie: [] }]
+            responses:
+                '200': { $ref: '#/components/responses/DeleteMaterialRoll' }
+                '404': { $ref: '#/components/responses/NotFound' }
+                '409': { $ref: '#/components/responses/Conflict' }
+    /material-inventory/rolls/{id}/archive:
+        post:
+            tags: [Material inventory]
+            summary: Archive a material roll
+            security: [{ sessionCookie: [] }]
+            parameters: [{ $ref: '#/components/parameters/PositiveId' }]
+            responses:
+                '200': { $ref: '#/components/responses/MaterialRoll' }
+                '404': { $ref: '#/components/responses/NotFound' }
+                '409': { $ref: '#/components/responses/Conflict' }
+    /material-inventory/rolls/{id}/unarchive:
+        post:
+            tags: [Material inventory]
+            summary: Restore an archived material roll
+            security: [{ sessionCookie: [] }]
+            parameters: [{ $ref: '#/components/parameters/PositiveId' }]
+            responses:
+                '200': { $ref: '#/components/responses/MaterialRoll' }
+                '404': { $ref: '#/components/responses/NotFound' }
+                '409': { $ref: '#/components/responses/Conflict' }
+    /material-inventory/rolls/{id}/document:
+        post:
+            tags: [Material inventory]
+            summary: Upload or replace a material roll document
+            security: [{ sessionCookie: [] }]
+            parameters: [{ $ref: '#/components/parameters/PositiveId' }]
+            requestBody:
+                required: true
+                content:
+                    multipart/form-data:
+                        schema:
+                            type: object
+                            required: [document]
+                            properties:
+                                document:
+                                    type: string
+                                    format: binary
+                                    description: PDF, Word, Excel, CSV or TXT file up to 15 MB.
+            responses:
+                '200': { $ref: '#/components/responses/MaterialRoll' }
+                '404': { $ref: '#/components/responses/NotFound' }
+                '422': { $ref: '#/components/responses/ValidationError' }
+        delete:
+            tags: [Material inventory]
+            summary: Remove a material roll document
+            security: [{ sessionCookie: [] }]
+            parameters: [{ $ref: '#/components/parameters/PositiveId' }]
+            responses:
+                '200': { $ref: '#/components/responses/MaterialRoll' }
+                '404': { $ref: '#/components/responses/NotFound' }
+    /material-inventory/rolls/{id}/install:
+        post:
+            tags: [Material inventory]
+            summary: Install a material roll on a machine
+            security: [{ sessionCookie: [] }]
+            parameters: [{ $ref: '#/components/parameters/PositiveId' }]
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        { schema: { $ref: '#/components/schemas/InstallMaterialRollRequest' } }
+            responses:
+                '200': { $ref: '#/components/responses/MaterialRoll' }
+                '404': { $ref: '#/components/responses/NotFound' }
+                '409': { $ref: '#/components/responses/Conflict' }
+                '422': { $ref: '#/components/responses/ValidationError' }
 components:
     securitySchemes:
         sessionCookie:
@@ -1717,6 +1831,11 @@ components:
             required: true
             schema: { type: integer, minimum: 1 }
     responses:
+        BadRequest:
+            description: Request cannot be processed because a referenced resource or state is invalid.
+            content:
+                application/json:
+                    schema: { $ref: '#/components/schemas/AppError' }
         Unauthorized:
             description: Missing or invalid authentication.
             content:
@@ -1850,7 +1969,82 @@ components:
                                 },
                         },
                 }
+        MaterialRoll:
+            description: Material roll.
+            content:
+                application/json:
+                    schema: { $ref: '#/components/schemas/MaterialRoll' }
+        MaterialRollList:
+            description: Material rolls.
+            content:
+                application/json:
+                    schema:
+                        type: array
+                        items: { $ref: '#/components/schemas/MaterialRoll' }
+        DeleteMaterialRoll:
+            description: Material roll deleted.
+            content:
+                application/json:
+                    schema:
+                        type: object
+                        required: [message]
+                        properties: { message: { type: string } }
     schemas:
+        CreateMaterialRollRequest:
+            type: object
+            required: [number, receivedDate, weight, width, thickness, hardness, laserId]
+            properties:
+                number: { type: string, minLength: 1 }
+                receivedDate: { type: string, minLength: 1, description: Date accepted by the server's date parser. }
+                weight: { type: number, exclusiveMinimum: 0 }
+                width: { type: number, exclusiveMinimum: 0 }
+                thickness: { type: number, exclusiveMinimum: 0 }
+                grade: { type: [string, 'null'], minLength: 1 }
+                hardness: { type: number, exclusiveMinimum: 0 }
+                laserId: { type: integer, minimum: 1 }
+        PatchMaterialRollRequest:
+            type: object
+            minProperties: 1
+            properties:
+                number: { type: string, minLength: 1 }
+                receivedDate: { type: string, minLength: 1, description: Date accepted by the server's date parser. }
+                weight: { type: number, exclusiveMinimum: 0 }
+                width: { type: number, exclusiveMinimum: 0 }
+                thickness: { type: number, exclusiveMinimum: 0 }
+                grade: { type: [string, 'null'], minLength: 1 }
+                hardness: { type: number, exclusiveMinimum: 0 }
+                laserId: { type: integer, minimum: 1 }
+        InstallMaterialRollRequest:
+            type: object
+            required: [machine, installDate]
+            properties:
+                machine: { type: string, enum: [Laser, GilotynaDuza, GilotynaMala] }
+                installDate: { type: string, minLength: 1 }
+                isPartial: { type: boolean, default: false }
+                partialWeight: { type: number, exclusiveMinimum: 0 }
+            description: When isPartial is true, partialWeight is required and must be lower than the roll's current weight.
+        MaterialRoll:
+            type: object
+            required: [id, number, receivedDate, weight, width, thickness, hardness, partialInstall, laserId, laserName]
+            properties:
+                id: { type: integer, minimum: 1 }
+                number: { type: string }
+                receivedDate: { type: string, format: date-time }
+                weight: { type: number }
+                width: { type: number }
+                thickness: { type: number }
+                grade: { type: [string, 'null'] }
+                hardness: { type: number }
+                installDate: { type: [string, 'null'] }
+                machine: { type: [string, 'null'], enum: [Laser, GilotynaDuza, GilotynaMala, null] }
+                installedAt: { type: [string, 'null'], format: date-time }
+                partialInstall: { type: boolean }
+                originalWeightBeforePartial: { type: [number, 'null'] }
+                documentPath: { type: [string, 'null'] }
+                documentOriginalName: { type: [string, 'null'] }
+                archivedAt: { type: [string, 'null'], format: date-time }
+                laserId: { type: integer, minimum: 1 }
+                laserName: { type: string }
         OrderMenuPatchRequest:
             type: object
             properties:
@@ -1928,9 +2122,8 @@ components:
                 assignedToId: { type: [integer, 'null'] }
         PalletRequest:
             type: object
-            required: [name, type]
+            required: [type]
             properties:
-                name: { type: string, minLength: 1 }
                 type: { type: string, enum: [EuPaleta, Skrzynia] }
                 weight: { type: [number, 'null'] }
                 extraWeight: { type: [number, 'null'] }
@@ -1940,7 +2133,6 @@ components:
             type: object
             description: Send at least one property.
             properties:
-                name: { type: string, minLength: 1 }
                 type: { type: string, enum: [EuPaleta, Skrzynia] }
                 weight: { type: [number, 'null'] }
                 extraWeight: { type: [number, 'null'] }
@@ -1988,7 +2180,6 @@ components:
                             properties:
                                 {
                                     palletId: { type: integer },
-                                    palletName: { type: string },
                                     manualWeightKg: { type: number, minimum: 0 },
                                 },
                         }
