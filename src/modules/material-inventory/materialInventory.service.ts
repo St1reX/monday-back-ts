@@ -1,4 +1,6 @@
 import { AppError, ErrorNames } from '../../errors/errors.js';
+import { deleteUploadFileByPublicPath } from '../../config/multer.js';
+import type { UploadedFile } from '../../types/upload.types.js';
 import { toMaterialRollResponse } from './mappers/materialRoll.mapper.js';
 import { MaterialInventoryRepository } from './repository/materialInventory.repository.js';
 import type {
@@ -46,8 +48,33 @@ export class MaterialInventoryService {
     }
 
     async deleteRoll(id: number): Promise<void> {
-        await this.ensureRollExists(id);
+        const roll = await this.ensureRollExists(id);
         await materialInventoryRepository.deleteRoll(id);
+        await deleteUploadFileByPublicPath(roll.documentPath);
+    }
+
+    async uploadDocument(id: number, document: UploadedFile): Promise<MaterialRollResponse> {
+        const roll = await this.ensureRollExists(id);
+        const updatedRoll = await materialInventoryRepository.updateDocument(id, {
+            documentPath: document.filePath,
+            documentOriginalName: document.originalName ?? null,
+        });
+
+        await deleteUploadFileByPublicPath(roll.documentPath);
+
+        return toMaterialRollResponse(updatedRoll);
+    }
+
+    async deleteDocument(id: number): Promise<MaterialRollResponse> {
+        const roll = await this.ensureRollExists(id);
+        const updatedRoll = await materialInventoryRepository.updateDocument(id, {
+            documentPath: null,
+            documentOriginalName: null,
+        });
+
+        await deleteUploadFileByPublicPath(roll.documentPath);
+
+        return toMaterialRollResponse(updatedRoll);
     }
 
     async installRoll(id: number, input: InstallRollRequest): Promise<MaterialRollResponse> {

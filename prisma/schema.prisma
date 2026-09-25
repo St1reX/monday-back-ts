@@ -67,6 +67,8 @@ model SheetRoll {
   installedAt                 DateTime?         @map("installed_at")
   partialInstall              Boolean           @default(false) @map("partial_install")
   originalWeightBeforePartial Float?            @map("original_weight_before_partial")
+  documentPath                String?           @map("document_path")
+  documentOriginalName        String?           @map("document_original_name")
   laserId                     Int               @map("laser_id")
   createdAt                   DateTime          @default(now()) @map("created_at")
   updatedAt                   DateTime          @default(now()) @updatedAt @map("updated_at")

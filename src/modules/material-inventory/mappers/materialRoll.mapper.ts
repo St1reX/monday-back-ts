@@ -21,6 +21,8 @@ export function toMaterialRollResponse(
             : null,
         partialInstall: row.partialInstall,
         originalWeightBeforePartial: row.originalWeightBeforePartial,
+        documentPath: row.documentPath,
+        documentOriginalName: row.documentOriginalName,
         laserId: row.laserId,
         laserName: row.laser.name,
     };

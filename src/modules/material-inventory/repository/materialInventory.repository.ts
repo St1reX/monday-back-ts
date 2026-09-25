@@ -49,6 +49,17 @@ export class MaterialInventoryRepository {
         });
     }
 
+    async updateDocument(
+        id: number,
+        document: { documentPath: string | null; documentOriginalName: string | null },
+    ): Promise<SheetRollWithLaser> {
+        return prisma.sheetRoll.update({
+            where: { id },
+            data: document,
+            include: sheetRollInclude,
+        });
+    }
+
     async installRoll(id: number, data: {
         machine: SheetRollMachine;
         installDate: string;

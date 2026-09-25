@@ -1,4 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
+import { deleteUploadedFile, toUploadedFile } from '../../config/multer.js';
+import { AppError, ErrorNames } from '../../errors/errors.js';
 import {
     addRollSchema,
     installRollSchema,
@@ -81,6 +83,47 @@ export class MaterialInventoryController {
             const params = rollIdSchema.parse(req.params);
             const input = installRollSchema.parse(req.body);
             const roll = await materialInventoryService.installRoll(params.id, input);
+
+            res.json(roll);
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async uploadDocument(
+        req: Request,
+        res: Response<MaterialRollResponse>,
+        next: NextFunction,
+    ): Promise<void> {
+        try {
+            const params = rollIdSchema.parse(req.params);
+            const document = req.file ? toUploadedFile(req.file) : null;
+
+            if (!document) {
+                throw new AppError(
+                    ErrorNames.VALIDATION_ERROR,
+                    422,
+                    'Nie przesłano dokumentu wałka.',
+                );
+            }
+
+            const roll = await materialInventoryService.uploadDocument(params.id, document);
+
+            res.json(roll);
+        } catch (error) {
+            await deleteUploadedFile(req.file);
+            next(error);
+        }
+    }
+
+    async deleteDocument(
+        req: Request,
+        res: Response<MaterialRollResponse>,
+        next: NextFunction,
+    ): Promise<void> {
+        try {
+            const params = rollIdSchema.parse(req.params);
+            const roll = await materialInventoryService.deleteDocument(params.id);
 
             res.json(roll);
         } catch (error) {

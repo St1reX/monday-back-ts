@@ -3,6 +3,7 @@ import { requireModule } from '../../middleware/auth/access.middleware.js';
 import { accessLevels } from '../../shared/constants/accessLevels.js';
 import { modules } from '../../shared/constants/modules.js';
 import { MaterialInventoryController } from './materialInventory.controller.js';
+import { materialRollDocumentUpload } from './uploads/materialInventory.upload.js';
 
 const materialInventoryRouter = Router();
 const materialInventoryController = new MaterialInventoryController();
@@ -20,6 +21,17 @@ materialInventoryRouter.get('/rolls', canReadMaterialInventory, materialInventor
 materialInventoryRouter.post('/rolls', canWriteMaterialInventory, materialInventoryController.addRoll);
 materialInventoryRouter.patch('/rolls/:id', canWriteMaterialInventory, materialInventoryController.patchRoll);
 materialInventoryRouter.delete('/rolls/:id', canManageMaterialInventory, materialInventoryController.deleteRoll);
+materialInventoryRouter.post(
+    '/rolls/:id/document',
+    canWriteMaterialInventory,
+    materialRollDocumentUpload.single('document'),
+    materialInventoryController.uploadDocument,
+);
+materialInventoryRouter.delete(
+    '/rolls/:id/document',
+    canWriteMaterialInventory,
+    materialInventoryController.deleteDocument,
+);
 materialInventoryRouter.post('/rolls/:id/install', canWriteMaterialInventory, materialInventoryController.installRoll);
 
 export default materialInventoryRouter;
