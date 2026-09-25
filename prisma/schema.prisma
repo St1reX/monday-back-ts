@@ -69,6 +69,7 @@ model SheetRoll {
   originalWeightBeforePartial Float?            @map("original_weight_before_partial")
   documentPath                String?           @map("document_path")
   documentOriginalName        String?           @map("document_original_name")
+  archivedAt                  DateTime?         @map("archived_at")
   laserId                     Int               @map("laser_id")
   createdAt                   DateTime          @default(now()) @map("created_at")
   updatedAt                   DateTime          @default(now()) @updatedAt @map("updated_at")
@@ -76,6 +77,7 @@ model SheetRoll {
 
   @@index([laserId])
   @@index([number])
+  @@index([archivedAt])
   @@map("sheet_rolls")
 }
 

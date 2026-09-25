@@ -3,6 +3,7 @@ import { deleteUploadedFile, toUploadedFile } from '../../config/multer.js';
 import { AppError, ErrorNames } from '../../errors/errors.js';
 import {
     addRollSchema,
+    getRollsQuerySchema,
     installRollSchema,
     patchRollSchema,
     rollIdSchema,
@@ -14,12 +15,13 @@ const materialInventoryService = new MaterialInventoryService();
 
 export class MaterialInventoryController {
     async getRolls(
-        _req: Request,
+        req: Request,
         res: Response<MaterialRollResponse[]>,
         next: NextFunction,
     ): Promise<void> {
         try {
-            const rolls = await materialInventoryService.getRolls();
+            const query = getRollsQuerySchema.parse(req.query);
+            const rolls = await materialInventoryService.getRolls(query);
 
             res.json(rolls);
         } catch (error) {
@@ -69,6 +71,36 @@ export class MaterialInventoryController {
             await materialInventoryService.deleteRoll(params.id);
 
             res.json({ message: 'Roll successfully deleted.' });
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async archiveRoll(
+        req: Request,
+        res: Response<MaterialRollResponse>,
+        next: NextFunction,
+    ): Promise<void> {
+        try {
+            const params = rollIdSchema.parse(req.params);
+            const roll = await materialInventoryService.archiveRoll(params.id);
+
+            res.json(roll);
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async unarchiveRoll(
+        req: Request,
+        res: Response<MaterialRollResponse>,
+        next: NextFunction,
+    ): Promise<void> {
+        try {
+            const params = rollIdSchema.parse(req.params);
+            const roll = await materialInventoryService.unarchiveRoll(params.id);
+
+            res.json(roll);
         } catch (error) {
             next(error);
         }

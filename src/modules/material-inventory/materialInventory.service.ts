@@ -5,6 +5,7 @@ import { toMaterialRollResponse } from './mappers/materialRoll.mapper.js';
 import { MaterialInventoryRepository } from './repository/materialInventory.repository.js';
 import type {
     AddRollRequest,
+    GetRollsQuery,
     InstallRollRequest,
     PatchRollRequest,
 } from './types/requests/materialInventory.request.types.js';
@@ -13,8 +14,8 @@ import type { MaterialRollResponse } from './types/responses/materialInventory.r
 const materialInventoryRepository = new MaterialInventoryRepository();
 
 export class MaterialInventoryService {
-    async getRolls(): Promise<MaterialRollResponse[]> {
-        const rolls = await materialInventoryRepository.findRolls();
+    async getRolls(query: GetRollsQuery): Promise<MaterialRollResponse[]> {
+        const rolls = await materialInventoryRepository.findRolls(query.archived);
 
         return rolls.map(toMaterialRollResponse);
     }
@@ -49,8 +50,33 @@ export class MaterialInventoryService {
 
     async deleteRoll(id: number): Promise<void> {
         const roll = await this.ensureRollExists(id);
+        if (roll.machine) {
+            throw new AppError(
+                ErrorNames.CONFLICT,
+                409,
+                'Założony wałek można wyłącznie zarchiwizować.',
+            );
+        }
         await materialInventoryRepository.deleteRoll(id);
         await deleteUploadFileByPublicPath(roll.documentPath);
+    }
+
+    async archiveRoll(id: number): Promise<MaterialRollResponse> {
+        const roll = await this.ensureRollExists(id);
+        if (roll.archivedAt) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Wałek jest już w archiwum.');
+        }
+
+        return toMaterialRollResponse(await materialInventoryRepository.archiveRoll(id));
+    }
+
+    async unarchiveRoll(id: number): Promise<MaterialRollResponse> {
+        const roll = await this.ensureRollExists(id);
+        if (!roll.archivedAt) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Wałek nie jest zarchiwizowany.');
+        }
+
+        return toMaterialRollResponse(await materialInventoryRepository.unarchiveRoll(id));
     }
 
     async uploadDocument(id: number, document: UploadedFile): Promise<MaterialRollResponse> {
@@ -79,6 +105,10 @@ export class MaterialInventoryService {
 
     async installRoll(id: number, input: InstallRollRequest): Promise<MaterialRollResponse> {
         const roll = await this.ensureRollExists(id);
+
+        if (roll.archivedAt) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Nie można założyć zarchiwizowanego wałka.');
+        }
 
         if (roll.installDate || roll.installedAt) {
             throw new AppError(

@@ -21,6 +21,8 @@ materialInventoryRouter.get('/rolls', canReadMaterialInventory, materialInventor
 materialInventoryRouter.post('/rolls', canWriteMaterialInventory, materialInventoryController.addRoll);
 materialInventoryRouter.patch('/rolls/:id', canWriteMaterialInventory, materialInventoryController.patchRoll);
 materialInventoryRouter.delete('/rolls/:id', canManageMaterialInventory, materialInventoryController.deleteRoll);
+materialInventoryRouter.post('/rolls/:id/archive', canWriteMaterialInventory, materialInventoryController.archiveRoll);
+materialInventoryRouter.post('/rolls/:id/unarchive', canWriteMaterialInventory, materialInventoryController.unarchiveRoll);
 materialInventoryRouter.post(
     '/rolls/:id/document',
     canWriteMaterialInventory,

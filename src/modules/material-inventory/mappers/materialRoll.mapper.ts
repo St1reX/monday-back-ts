@@ -23,6 +23,9 @@ export function toMaterialRollResponse(
         originalWeightBeforePartial: row.originalWeightBeforePartial,
         documentPath: row.documentPath,
         documentOriginalName: row.documentOriginalName,
+        archivedAt: row.archivedAt
+            ? moment(row.archivedAt).toISOString()
+            : null,
         laserId: row.laserId,
         laserName: row.laser.name,
     };

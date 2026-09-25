@@ -31,6 +31,10 @@ const idSchema = z.object({
     id: positiveIntSchema,
 });
 
+export const getRollsQuerySchema = z.object({
+    archived: z.enum(['true', 'false']).optional().transform((value) => value === 'true'),
+});
+
 export const addRollSchema = z.object({
     number: nonEmptyStringSchema,
     receivedDate: dateSchema,

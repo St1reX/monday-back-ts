@@ -11,8 +11,11 @@ export type SheetRollWithLaser = Prisma.SheetRollGetPayload<{
 }>;
 
 export class MaterialInventoryRepository {
-    async findRolls(): Promise<SheetRollWithLaser[]> {
+    async findRolls(archived: boolean): Promise<SheetRollWithLaser[]> {
         return prisma.sheetRoll.findMany({
+            where: {
+                archivedAt: archived ? { not: null } : null,
+            },
             include: sheetRollInclude,
             orderBy: [{ laser: { name: 'asc' } }, { id: 'asc' }],
         });
@@ -46,6 +49,22 @@ export class MaterialInventoryRepository {
     async deleteRoll(id: number): Promise<void> {
         await prisma.sheetRoll.delete({
             where: { id },
+        });
+    }
+
+    async archiveRoll(id: number): Promise<SheetRollWithLaser> {
+        return prisma.sheetRoll.update({
+            where: { id },
+            data: { archivedAt: new Date() },
+            include: sheetRollInclude,
+        });
+    }
+
+    async unarchiveRoll(id: number): Promise<SheetRollWithLaser> {
+        return prisma.sheetRoll.update({
+            where: { id },
+            data: { archivedAt: null },
+            include: sheetRollInclude,
         });
     }
 
