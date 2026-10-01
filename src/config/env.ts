@@ -31,6 +31,7 @@ const envSchema = z.object({
     INPOST_SERVICE: z.string().min(1).default('inpost_courier_standard'),
     INPOST_LABEL_RETRY_ATTEMPTS: z.coerce.number().int().positive().default(5),
     INPOST_LABEL_RETRY_DELAY_MS: z.coerce.number().int().positive().default(1000),
+    GEOAPIFY_API_KEY: z.string().min(1),
     EXTERNAL_PRODUCTS_SYNC_ENABLED: z.string().optional(),
     EXTERNAL_PRODUCTS_SYNC_HOUR: z.string().optional(),
     EXTERNAL_PRODUCTS_SYNC_ON_STARTUP: z.string().optional(),

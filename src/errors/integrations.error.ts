@@ -2,6 +2,7 @@ import { AppError, ErrorNames, isAppError } from './errors.js';
 
 export const integrationProviders = {
     baseLinker: 'baselinker',
+    geoapify: 'geoapify',
     gls: 'gls',
     inpost: 'inpost',
 } as const;
@@ -84,6 +85,8 @@ function parseIntegrationError(
             return parseInpostError(payload, fallbackMessage);
         case integrationProviders.baseLinker:
             return parseBaseLinkerError(payload, fallbackMessage);
+        case integrationProviders.geoapify:
+            return parseGeoapifyError(payload, fallbackMessage);
         case integrationProviders.gls:
             return parseGlsError(payload, fallbackMessage);
     }
@@ -112,6 +115,16 @@ function parseBaseLinkerError(payload: unknown, fallbackMessage: string): Parsed
     return {
         message: message ? `BaseLinker: ${message}` : fallbackMessage,
         providerCode: getString(response?.error_code) || undefined,
+    };
+}
+
+function parseGeoapifyError(payload: unknown, fallbackMessage: string): ParsedIntegrationError {
+    const response = toRecord(payload);
+    const message = getString(response?.message);
+
+    return {
+        message: message ? `Geoapify: ${message}` : fallbackMessage,
+        providerCode: getString(response?.code) || undefined,
     };
 }
 

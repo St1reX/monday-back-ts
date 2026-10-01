@@ -1,5 +1,6 @@
 import type { ProductionSite, Warehouse } from '@prisma/client';
 import { AppError, ErrorNames } from '../../errors/errors.js';
+import { GeoapifyClient } from './integrations/geoapify/geoapify.client.js';
 import { toLocationResponse } from './mappers/location.mapper.js';
 import { LocationsRepository } from './repository/locations.repository.js';
 import type {
@@ -9,15 +10,7 @@ import type {
 import type { LocationResponse } from './types/responses/locations.response.types.js';
 
 const locationsRepository = new LocationsRepository();
-
-type LocationPositionData = {
-    street: string | null | undefined;
-    buildingNumber: string | null | undefined;
-    city: string | null | undefined;
-    postalCode: string | null | undefined;
-    latitude: number | null | undefined;
-    longitude: number | null | undefined;
-};
+const geoapifyClient = new GeoapifyClient();
 
 export class LocationsService {
     async getWarehouses(): Promise<LocationResponse[]> {
@@ -35,21 +28,27 @@ export class LocationsService {
     async addWarehouse(input: AddLocationRequest): Promise<LocationResponse> {
         await this.ensureWarehouseSlugIsAvailable(input.slug);
 
-        const warehouse = await locationsRepository.createWarehouse(input);
+        const warehouse = await locationsRepository.createWarehouse({
+            ...input,
+            ...await geoapifyClient.geocodeNewAddress(input),
+        });
 
         return toLocationResponse(warehouse);
     }
 
     async patchWarehouse(id: number, input: PatchLocationRequest): Promise<LocationResponse> {
         const currentWarehouse = await this.ensureWarehouseExists(id);
-        this.ensurePatchInput(input, 'magazynu');
-        this.ensureLocationPositionIsProvided({ ...currentWarehouse, ...input });
-
         if (input.slug && input.slug !== currentWarehouse.slug) {
             await this.ensureWarehouseSlugIsAvailable(input.slug);
         }
 
-        const warehouse = await locationsRepository.updateWarehouse(id, input);
+        const warehouse = await locationsRepository.updateWarehouse(id, {
+            ...input,
+            ...await geoapifyClient.geocodeUpdatedAddress(currentWarehouse, {
+                ...currentWarehouse,
+                ...input,
+            }),
+        });
 
         return toLocationResponse(warehouse);
     }
@@ -84,21 +83,27 @@ export class LocationsService {
     async addProductionSite(input: AddLocationRequest): Promise<LocationResponse> {
         await this.ensureProductionSiteSlugIsAvailable(input.slug);
 
-        const productionSite = await locationsRepository.createProductionSite(input);
+        const productionSite = await locationsRepository.createProductionSite({
+            ...input,
+            ...await geoapifyClient.geocodeNewAddress(input),
+        });
 
         return toLocationResponse(productionSite);
     }
 
     async patchProductionSite(id: number, input: PatchLocationRequest): Promise<LocationResponse> {
         const currentProductionSite = await this.ensureProductionSiteExists(id);
-        this.ensurePatchInput(input, 'zakładu produkcyjnego');
-        this.ensureLocationPositionIsProvided({ ...currentProductionSite, ...input });
-
         if (input.slug && input.slug !== currentProductionSite.slug) {
             await this.ensureProductionSiteSlugIsAvailable(input.slug);
         }
 
-        const productionSite = await locationsRepository.updateProductionSite(id, input);
+        const productionSite = await locationsRepository.updateProductionSite(id, {
+            ...input,
+            ...await geoapifyClient.geocodeUpdatedAddress(currentProductionSite, {
+                ...currentProductionSite,
+                ...input,
+            }),
+        });
 
         return toLocationResponse(productionSite);
     }
@@ -106,40 +111,6 @@ export class LocationsService {
     async deleteProductionSite(id: number): Promise<void> {
         await this.ensureProductionSiteExists(id);
         await locationsRepository.deleteProductionSite(id);
-    }
-
-    private ensurePatchInput(input: PatchLocationRequest, locationName: string): void {
-        if (Object.keys(input).length > 0) return;
-
-        throw new AppError(
-            ErrorNames.VALIDATION_ERROR,
-            422,
-            `Nie podano danych do aktualizacji ${locationName}.`,
-        );
-    }
-
-    private ensureLocationPositionIsProvided(location: LocationPositionData): void {
-        const hasLatitude = location.latitude !== null && location.latitude !== undefined;
-        const hasLongitude = location.longitude !== null && location.longitude !== undefined;
-        const hasCompleteAddress = Boolean(
-            location.street && location.buildingNumber && location.city && location.postalCode,
-        );
-
-        if (hasLatitude !== hasLongitude) {
-            throw new AppError(
-                ErrorNames.VALIDATION_ERROR,
-                422,
-                'Szerokość i długość geograficzna muszą być podane razem.',
-            );
-        }
-
-        if ((hasLatitude && hasLongitude) || hasCompleteAddress) return;
-
-        throw new AppError(
-            ErrorNames.VALIDATION_ERROR,
-            422,
-            'Podaj kompletne dane adresowe albo obie współrzędne geograficzne.',
-        );
     }
 
     private async ensureWarehouseExists(id: number): Promise<Warehouse> {

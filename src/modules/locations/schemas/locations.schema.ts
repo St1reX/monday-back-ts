@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import {
     nonEmptyStringSchema,
-    nonEmptyPatchSchema,
     countryCodeSchema,
     idParamSchema,
     nullableNumberSchema,
@@ -57,7 +56,40 @@ export const addLocationSchema = locationFieldsSchema.superRefine((input, contex
     });
 });
 
-// Walidacja kompletności jest wykonywana w serwisie na połączeniu bieżącej
-// lokalizacji z payloadem PATCH. Zod v4 nie pozwala użyć partial() na schemacie
-// zawierającym superRefine().
-export const patchLocationSchema = nonEmptyPatchSchema(locationFieldsSchema);
+export const patchLocationSchema = locationFieldsSchema.partial().superRefine((input, context) => {
+    if (Object.keys(input).length === 0) {
+        context.addIssue({
+            code: 'custom',
+            message: 'Brak danych do aktualizacji.',
+        });
+    }
+
+    const isAddressUpdated = [
+        input.street,
+        input.buildingNumber,
+        input.city,
+        input.postalCode,
+        input.countryCode,
+    ].some((value) => value !== undefined);
+    const hasCompleteAddress = Boolean(
+        input.street && input.buildingNumber && input.city && input.postalCode,
+    );
+    const hasLatitude = input.latitude !== undefined;
+    const hasLongitude = input.longitude !== undefined;
+
+    if (hasLatitude !== hasLongitude) {
+        context.addIssue({
+            code: 'custom',
+            path: [hasLatitude ? 'longitude' : 'latitude'],
+            message: 'Szerokość i długość geograficzna muszą być podane razem.',
+        });
+    }
+
+    if (isAddressUpdated && !hasCompleteAddress) {
+        context.addIssue({
+            code: 'custom',
+            path: ['street'],
+            message: 'Przy zmianie adresu podaj ulicę, numer, kod pocztowy i miasto.',
+        });
+    }
+});
