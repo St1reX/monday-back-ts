@@ -174,6 +174,7 @@ model AppUser {
   ownedPallets                Pallet[]                       @relation("PalletOwner")
   pickedUpPallets             Pallet[]                       @relation("PalletPickedUpBy")
   deliveredPallets            Pallet[]                       @relation("PalletDeliveredBy")
+  supervisedDepartments       Department[]                   @relation("DepartmentSupervisor")
 
   @@map("app_users")
 }
@@ -306,23 +307,31 @@ model AnnouncementReaction {
 }
 
 model Department {
-  id                        Int                       @id @default(autoincrement())
-  slug                      String                    @unique
-  name                      String
-  shortcut                  String?
-  active                    Int                       @default(1)
-  createdAt                 DateTime                  @default(now()) @map("created_at")
-  updatedAt                 DateTime                  @default(now()) @updatedAt @map("updated_at")
-  products                  Product[]
-  orders                    Order[]
-  brakiShortages            BrakiShortage[]
-  ownedPallets              Pallet[]
-  cuttingPallets            CuttingPallet[]
-  productionScheduleEntries ProductionScheduleEntry[]
-  userAccesses              UserDepartmentAccess[]
-  workflowStatuses          WorkflowStatus[]
-  tickets                   Ticket[]
+  id                              Int           @id @default(autoincrement())
+  slug                            String        @unique
+  name                            String
+  shortcut                        String?
+  active                          Int           @default(1)
+  supervisorUserId                Int?          @map("supervisor_user_id")
+  defaultPrintClientId            Int?          @map("default_print_client_id")
+  overrideShortageQuantityWithMoq Boolean       @default(false) @map("override_shortage_quantity_with_moq")
+  autoCreatePrintJobForShortage   Boolean       @default(false) @map("auto_create_print_job_for_shortage")
+  createdAt                       DateTime      @default(now()) @map("created_at")
+  updatedAt                       DateTime      @default(now()) @updatedAt @map("updated_at")
+  supervisor                      AppUser?      @relation("DepartmentSupervisor", fields: [supervisorUserId], references: [id], onDelete: SetNull)
+  defaultPrintClient              PrintClient?  @relation("DepartmentDefaultPrintClient", fields: [defaultPrintClientId], references: [id], onDelete: SetNull)
+  products                        Product[]
+  orders                          Order[]
+  brakiShortages                  BrakiShortage[]
+  ownedPallets                    Pallet[]
+  cuttingPallets                  CuttingPallet[]
+  productionScheduleEntries       ProductionScheduleEntry[]
+  userAccesses                    UserDepartmentAccess[]
+  workflowStatuses                WorkflowStatus[]
+  tickets                         Ticket[]
 
+  @@index([supervisorUserId])
+  @@index([defaultPrintClientId])
   @@map("departments")
 }
 
@@ -466,6 +475,7 @@ model PrintClient {
   productionSite   ProductionSite? @relation(fields: [productionSiteId], references: [id], onDelete: Restrict)
   warehouse        Warehouse?      @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
   printJobs        PrintJob[]
+  defaultForDepartments Department[] @relation("DepartmentDefaultPrintClient")
 
   @@index([productionSiteId])
   @@index([warehouseId])
