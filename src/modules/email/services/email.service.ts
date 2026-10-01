@@ -1,10 +1,12 @@
 import nodemailer from 'nodemailer';
+import { fileURLToPath } from 'node:url';
 import { env } from '../../../config/env.js';
 import { appLogger } from '../../../config/logger/appLogger.js';
-import type { SendSystemMessageEmailInput, SystemMessageTemplateData } from '../types/email.types.js';
+import type { DepartmentOrderReadyEmailInput } from '../types/email.types.js';
 import { EmailTemplateService } from './emailTemplate.service.js';
 
 const emailTemplateService = new EmailTemplateService();
+const logoPath = fileURLToPath(new URL('../assets/monday-logo.svg', import.meta.url));
 
 export class EmailService {
     private readonly transporter = nodemailer.createTransport({
@@ -17,30 +19,37 @@ export class EmailService {
         },
     });
 
-    async sendSystemMessage(input: SendSystemMessageEmailInput): Promise<void> {
-        const renderedEmail = await emailTemplateService.renderSystemMessage(this.toSystemMessageTemplateData(input));
+    async sendDepartmentOrderReady(input: DepartmentOrderReadyEmailInput): Promise<void> {
+        const { to, ...templateData } = input;
+        const html = await emailTemplateService.renderDepartmentOrderReady(templateData);
         const info = await this.transporter.sendMail({
             from: env.SMTP_FROM_ADDRESS,
-            to: input.to,
-            subject: renderedEmail.subject,
-            html: renderedEmail.html,
-            text: renderedEmail.text,
+            to,
+            subject: `Gotowość działu ${input.departmentName} — zamówienie ${input.departmentOrderNumber}`,
+            html,
+            text: [
+                `Dział ${input.departmentName} ukończył podzamówienie ${input.departmentOrderNumber} i przekazał je do magazynu.`,
+                '',
+                `Zamówienie magazynowe: ${input.warehouseOrderNumber}`,
+                '',
+                'Otwórz zamówienie w magazynie:',
+                input.warehouseOrderUrl,
+            ].join('\n'),
+            attachments: [{
+                filename: 'monday-logo.svg',
+                path: logoPath,
+                cid: 'monday-logo',
+                contentType: 'image/svg+xml',
+            }],
         });
 
         appLogger.info({
             message: 'Email sent.',
-            template: 'system-message',
+            template: 'department-order-ready',
             messageId: info.messageId,
             recipients: info.accepted,
             rejectedRecipients: info.rejected,
         });
     }
 
-    private toSystemMessageTemplateData(input: SendSystemMessageEmailInput): SystemMessageTemplateData {
-        return {
-            title: input.title,
-            messageLines: input.message.split(/\r?\n/).filter(Boolean),
-            ...(input.action ? { actionLabel: input.action.label, actionUrl: input.action.url } : {}),
-        };
-    }
 }

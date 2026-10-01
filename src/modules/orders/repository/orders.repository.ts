@@ -20,6 +20,7 @@ const orderInclude = {
     sourceWarehouseOrder: {
         select: {
             orderType: true,
+            orderNumber: true,
         },
     },
     _count: {

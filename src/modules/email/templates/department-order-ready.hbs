@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pl">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Gotowość działu {{departmentName}}</title>
+</head>
+<body style="margin:0;background:#f7f8fb;color:#151721;font-family:Inter,Arial,sans-serif;line-height:1.5;">
+    <span style="display:none;max-height:0;overflow:hidden;opacity:0;">Dział {{departmentName}} przekazał zamówienie do magazynu.</span>
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#f7f8fb;">
+        <tr>
+            <td style="padding:32px 16px;">
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:640px;margin:0 auto;background:#ffffff;border:1px solid #dfe2ea;border-radius:8px;overflow:hidden;">
+                    {{> email-header}}
+                    <tr>
+                        <td style="padding:32px;">
+                            <div style="margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#3b43b1;">Gotowość działu</div>
+                            <h1 style="margin:0 0 24px;font-size:25px;line-height:1.25;color:#121f68;">Zamówienie jest gotowe</h1>
+                            <p style="margin:0 0 24px;font-size:16px;color:#55596b;">Dział <strong style="color:#151721;">{{departmentName}}</strong> ukończył podzamówienie i zgłosił jego gotowość do magazynu.</p>
+                            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 28px;border:1px solid #dfe2ea;border-radius:8px;background:#f7f8fb;">
+                                <tr>
+                                    <td style="padding:18px 20px;border-bottom:1px solid #dfe2ea;">
+                                        <div style="font-size:12px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:#696e83;">Podzamówienie działu</div>
+                                        <div style="margin-top:4px;font-size:18px;font-weight:700;color:#151721;">{{departmentOrderNumber}}</div>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td style="padding:18px 20px;">
+                                        <div style="font-size:12px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:#696e83;">Zamówienie magazynowe</div>
+                                        <div style="margin-top:4px;font-size:18px;font-weight:700;color:#151721;">{{warehouseOrderNumber}}</div>
+                                    </td>
+                                </tr>
+                            </table>
+                            <a href="{{warehouseOrderUrl}}" style="display:inline-block;padding:13px 20px;background:#121f68;color:#ffffff;font-size:15px;font-weight:700;line-height:1;text-decoration:none;border-radius:7px;">Otwórz zamówienie w magazynie</a>
+                        </td>
+                    </tr>
+                    {{> email-footer}}
+                </table>
+            </td>
+        </tr>
+    </table>
+</body>
+</html>

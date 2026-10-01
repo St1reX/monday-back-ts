@@ -1,11 +1,14 @@
 import type { WorkflowStatus } from '@prisma/client';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { env, frontendUrl } from '../../../config/env.js';
+import { appLogger } from '../../../config/logger/appLogger.js';
 import { getUploadFilePathByPublicPath } from '../../../config/multer.js';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import { toSocketActor } from '../../../sockets/socketActor.js';
 import type { AppUser } from '../../../types/appUser.types.js';
 import { palletStatusCodes } from '../../pallets/constants/pallets.const.js';
+import { EmailService } from '../../email/services/email.service.js';
 import {
     assertDepartmentAccess,
     assertModuleAccess,
@@ -14,23 +17,18 @@ import {
 import { accessLevels } from '../../../shared/constants/accessLevels.js';
 import { modules } from '../../../shared/constants/modules.js';
 import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
-import {
-    orderStatusCodes,
-} from '../constants/orders.const.js';
+import { orderStatusCodes } from '../constants/orders.const.js';
 import {
     warehouseItemStatusCodes,
     warehouseOrderUsesPallets,
 } from '../../warehouse/constants/warehouse.const.js';
-import {
-    toOrderResponse,
-    toReadyForWarehouseErrorMessage,
-} from '../mappers/order.mapper.js';
+import { toOrderResponse, toReadyForWarehouseErrorMessage } from '../mappers/order.mapper.js';
 import { OrdersRepository } from '../repository/orders.repository.js';
-import {
-    broadcastOrderUpdated,
-    broadcastOrderReadyForWarehouse,
-} from '../sockets/orderSockets.js';
-import type { GetOrdersQuery, PatchOrderMenuRequest } from '../types/requests/orders.request.types.js';
+import { broadcastOrderUpdated, broadcastOrderReadyForWarehouse } from '../sockets/orderSockets.js';
+import type {
+    GetOrdersQuery,
+    PatchOrderMenuRequest,
+} from '../types/requests/orders.request.types.js';
 import type {
     OrderResponse,
     ReadyForWarehouseErrorDetails,
@@ -38,6 +36,7 @@ import type {
 import type { StatusResponse } from '../../statuses/types/responses/statuses.response.types.js';
 
 const ordersRepository = new OrdersRepository();
+const emailService = new EmailService();
 
 export class OrdersService {
     async getOrders(query: GetOrdersQuery, user: AppUser): Promise<OrderResponse[]> {
@@ -48,12 +47,18 @@ export class OrdersService {
 
     async getOrder(id: number, user: AppUser): Promise<OrderResponse> {
         const order = await this.ensureOrderExists(id);
-        assertDepartmentAccess(user, { department: order.department.slug, level: accessLevels.read });
+        assertDepartmentAccess(user, {
+            department: order.department.slug,
+            level: accessLevels.read,
+        });
 
         return toOrderResponse(order);
     }
 
-    async getOrderDxfArchive(id: number, user: AppUser): Promise<{
+    async getOrderDxfArchive(
+        id: number,
+        user: AppUser,
+    ): Promise<{
         archiveName: string;
         files: Array<{ filePath: string; archiveName: string }>;
     } | null> {
@@ -63,7 +68,10 @@ export class OrdersService {
         }
 
         const orderAccess = await this.ensureOrderExists(id);
-        assertDepartmentAccess(user, { department: orderAccess.department.slug, level: accessLevels.read });
+        assertDepartmentAccess(user, {
+            department: orderAccess.department.slug,
+            level: accessLevels.read,
+        });
 
         const archiveNames = new Map<string, number>();
         const addedFilePaths = new Set<string>();
@@ -84,15 +92,17 @@ export class OrdersService {
 
                 addedFilePaths.add(dxfFile.filePath);
                 const originalName = path.basename(dxfFile.originalName || dxfFile.filePath);
-                const safeName = path
-                    .basename(`${item.product.skuCode}--${originalName}`)
-                    .replace(/[^a-zA-Z0-9._-]/g, '_') || 'plik.dxf';
+                const safeName =
+                    path
+                        .basename(`${item.product.skuCode}--${originalName}`)
+                        .replace(/[^a-zA-Z0-9._-]/g, '_') || 'plik.dxf';
                 const occurrence = archiveNames.get(safeName) ?? 0;
                 archiveNames.set(safeName, occurrence + 1);
                 const extension = path.extname(safeName);
-                const archiveName = occurrence === 0
-                    ? safeName
-                    : `${path.basename(safeName, extension)} (${occurrence + 1})${extension}`;
+                const archiveName =
+                    occurrence === 0
+                        ? safeName
+                        : `${path.basename(safeName, extension)} (${occurrence + 1})${extension}`;
 
                 files.push({ filePath, archiveName });
             }
@@ -100,9 +110,9 @@ export class OrdersService {
 
         if (!files.length) return null;
 
-        const safeOrderName = path
-            .basename(order.name || `zamowienie-${id}`)
-            .replace(/[^a-zA-Z0-9._-]/g, '_') || `zamowienie-${id}`;
+        const safeOrderName =
+            path.basename(order.name || `zamowienie-${id}`).replace(/[^a-zA-Z0-9._-]/g, '_') ||
+            `zamowienie-${id}`;
 
         return {
             archiveName: `${safeOrderName}.zip`,
@@ -177,9 +187,16 @@ export class OrdersService {
      *
      * - Status źródłowych pozycji magazynowych zmienia się tylko dla pozycji powiązanych z tym zamówieniem działowym.
      */
-    async markReadyForWarehouse(id: number, user: AppUser, sourceClientId?: string): Promise<OrderResponse> {
+    async markReadyForWarehouse(
+        id: number,
+        user: AppUser,
+        sourceClientId?: string,
+    ): Promise<OrderResponse> {
         const order = await this.ensureOrderReadyForWarehouse(id);
-        assertDepartmentAccess(user, { department: order.department.slug, level: accessLevels.write });
+        assertDepartmentAccess(user, {
+            department: order.department.slug,
+            level: accessLevels.write,
+        });
         const readyOrderStatus = await this.ensureStatusExists(orderStatusCodes.sentToWarehouse);
         const warehouseReadyStatus = await ordersRepository.findWarehouseItemStatusByCode(
             warehouseItemStatusCodes.productionReady,
@@ -195,6 +212,34 @@ export class OrdersService {
         });
 
         broadcastOrderReadyForWarehouse(order.id, toSocketActor(user), sourceClientId);
+        if (
+            !frontendUrl ||
+            !updatedOrder.sourceWarehouseOrderId ||
+            !updatedOrder.sourceWarehouseOrder
+        ) {
+            appLogger.warn({
+                message:
+                    'Department order ready email was not sent because its source warehouse order or frontend URL is missing.',
+                departmentOrderId: updatedOrder.id,
+            });
+        } else {
+            const warehouseOrderUrl = `${frontendUrl.replace(/\/$/, '')}/magazyn/zamowienia/${updatedOrder.sourceWarehouseOrderId}`;
+            emailService
+                .sendDepartmentOrderReady({
+                    to: env.NOTIFICATION_EMAILS_RECIPIENTS,
+                    departmentName: updatedOrder.department.name,
+                    departmentOrderNumber: updatedOrder.name || `#${updatedOrder.id}`,
+                    warehouseOrderNumber: updatedOrder.sourceWarehouseOrder.orderNumber,
+                    warehouseOrderUrl,
+                })
+                .catch((error: unknown) => {
+                    appLogger.error({
+                        message: 'Failed to send department order ready email.',
+                        departmentOrderId: updatedOrder.id,
+                        error: error instanceof Error ? error.message : String(error),
+                    });
+                });
+        }
 
         return toOrderResponse(updatedOrder);
     }
@@ -203,22 +248,14 @@ export class OrdersService {
         const order = await ordersRepository.findOrderById(id);
         if (order) return order;
 
-        throw new AppError(
-            ErrorNames.RESOURCE_NOT_FOUND,
-            404,
-            'Zamówienie nie istnieje.',
-        );
+        throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Zamówienie nie istnieje.');
     }
 
     private async ensureStatusExists(code: string): Promise<WorkflowStatus> {
         const status = await ordersRepository.findStatusByCode(code);
         if (status) return status;
 
-        throw new AppError(
-            ErrorNames.BAD_REQUEST,
-            400,
-            'Status zamówienia nie istnieje.',
-        );
+        throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Status zamówienia nie istnieje.');
     }
 
     /**
@@ -239,11 +276,7 @@ export class OrdersService {
     private async ensureOrderReadyForWarehouse(id: number) {
         const order = await ordersRepository.findOrderReadySummary(id);
         if (!order) {
-            throw new AppError(
-                ErrorNames.RESOURCE_NOT_FOUND,
-                404,
-                'Zamówienie nie istnieje.',
-            );
+            throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Zamówienie nie istnieje.');
         }
 
         if (order.isArchived) {
@@ -255,25 +288,17 @@ export class OrdersService {
         }
 
         if (order.workflowStatus?.code === orderStatusCodes.sentToWarehouse) {
-            throw new AppError(
-                ErrorNames.CONFLICT,
-                409,
-                'Zamówienie jest już wysłane na magazyn.',
-            );
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Zamówienie jest już wysłane na magazyn.');
         }
 
-        const notReadyItems = order.items.filter((item) =>
-            !item.workflowStatus?.isTerminal,
-        );
-        const usesPallets = !order.sourceWarehouseOrder || warehouseOrderUsesPallets(order.sourceWarehouseOrder.orderType);
-        const unassignedItems = usesPallets
-            ? order.items.filter((item) => !item.palletId)
-            : [];
-        const visiblePallets = usesPallets
-            ? await ordersRepository.findVisiblePallets(order)
-            : [];
-        const notReadyPallets = visiblePallets.filter((pallet) =>
-            pallet.workflowStatus.code === palletStatusCodes.inProgress,
+        const notReadyItems = order.items.filter((item) => !item.workflowStatus?.isTerminal);
+        const usesPallets =
+            !order.sourceWarehouseOrder ||
+            warehouseOrderUsesPallets(order.sourceWarehouseOrder.orderType);
+        const unassignedItems = usesPallets ? order.items.filter((item) => !item.palletId) : [];
+        const visiblePallets = usesPallets ? await ordersRepository.findVisiblePallets(order) : [];
+        const notReadyPallets = visiblePallets.filter(
+            (pallet) => pallet.workflowStatus.code === palletStatusCodes.inProgress,
         );
 
         if (
@@ -307,12 +332,19 @@ export class OrdersService {
         workflowStatus: { code: string } | null;
     }): void {
         if (order.isArchived) {
-            throw new AppError(ErrorNames.CONFLICT, 409, 'Nie można zmieniać archiwalnego zamówienia.');
+            throw new AppError(
+                ErrorNames.CONFLICT,
+                409,
+                'Nie można zmieniać archiwalnego zamówienia.',
+            );
         }
 
         if (order.workflowStatus?.code === orderStatusCodes.sentToWarehouse) {
-            throw new AppError(ErrorNames.CONFLICT, 409, 'Nie można zmieniać zamówienia wysłanego na magazyn.');
+            throw new AppError(
+                ErrorNames.CONFLICT,
+                409,
+                'Nie można zmieniać zamówienia wysłanego na magazyn.',
+            );
         }
     }
-
 }

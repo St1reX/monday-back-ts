@@ -1,18 +1,12 @@
 export type EmailRecipient = string | string[];
 
-export type SystemMessageTemplateData = {
-    title: string;
-    messageLines: string[];
-    actionLabel?: string;
-    actionUrl?: string;
+export type DepartmentOrderReadyTemplateData = {
+    departmentName: string;
+    departmentOrderNumber: string;
+    warehouseOrderNumber: string;
+    warehouseOrderUrl: string;
 };
 
-export type SendSystemMessageEmailInput = {
+export type DepartmentOrderReadyEmailInput = DepartmentOrderReadyTemplateData & {
     to: EmailRecipient;
-    title: string;
-    message: string;
-    action?: {
-        label: string;
-        url: string;
-    };
 };

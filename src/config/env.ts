@@ -19,6 +19,11 @@ const envSchema = z.object({
     SMTP_LOGIN: z.string().min(1),
     SMTP_PASSWORD: z.string().min(1),
     SMTP_FROM_ADDRESS: z.email(),
+    NOTIFICATION_EMAILS_RECIPIENTS: z.string().transform((value) => value
+        .split(/[;,]/)
+        .map((recipient) => recipient.trim())
+        .filter(Boolean),
+    ).pipe(z.array(z.email()).min(1)),
     UPLOADS_ROOT_PATH: z.string().min(1).default('public/uploads'),
     BASELINKER_API_URL: z.string().url().default('https://api.baselinker.com/connector.php'),
     BASELINKER_API_TOKEN: z.string().min(1).optional(),
