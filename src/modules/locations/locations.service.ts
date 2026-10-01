@@ -1,6 +1,6 @@
 import type { ProductionSite, Warehouse } from '@prisma/client';
 import { AppError, ErrorNames } from '../../errors/errors.js';
-import { GeoapifyClient } from './integrations/geoapify/geoapify.client.js';
+import { GeoapifyClient } from '../../infrastructure/integrations/geoapify/geoapify.client.js';
 import { toLocationResponse } from './mappers/location.mapper.js';
 import { LocationsRepository } from './repository/locations.repository.js';
 import type {

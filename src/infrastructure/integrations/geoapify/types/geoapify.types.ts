@@ -4,6 +4,7 @@ export type GeoapifyAddress = {
     city?: string | null;
     postalCode?: string | null;
     countryCode?: string | null;
+    country?: string | null;
 };
 
 export type CompleteGeoapifyAddress = GeoapifyAddress & {

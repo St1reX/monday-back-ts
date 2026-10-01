@@ -1,10 +1,10 @@
-import { env } from '../../../../config/env.js';
+import { env } from '../../../config/env.js';
 import {
     createIntegrationResponseError,
     integrationProviders,
     readIntegrationJsonResponse,
-} from '../../../../errors/integrations.error.js';
-import { AppError, ErrorNames } from '../../../../errors/errors.js';
+} from '../../../errors/integrations.error.js';
+import { AppError, ErrorNames } from '../../../errors/errors.js';
 import type {
     CompleteGeoapifyAddress,
     GeoapifyAddress,
@@ -29,7 +29,7 @@ export class GeoapifyClient {
     }
 
     private async geocodeAddress(address: CompleteGeoapifyAddress): Promise<GeocodedCoordinates> {
-        const countryCode = address.countryCode || 'PL';
+        const countryCode = address.countryCode || address.country || 'PL';
         const searchAddress = [
             `${address.street} ${address.buildingNumber}`,
             `${address.postalCode} ${address.city}`,
@@ -65,10 +65,7 @@ export class GeoapifyClient {
             );
         }
 
-        return {
-            latitude,
-            longitude,
-        };
+        return { latitude, longitude };
     }
 
     private hasCompleteAddress(address: GeoapifyAddress): address is CompleteGeoapifyAddress {
@@ -84,6 +81,7 @@ export class GeoapifyClient {
             && first.city === second.city
             && first.postalCode === second.postalCode
             && first.countryCode === second.countryCode
+            && first.country === second.country
         );
     }
 }

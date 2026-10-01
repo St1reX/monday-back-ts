@@ -1,5 +1,6 @@
 import { deleteUploadFileByPublicPath } from '../../config/multer.js';
 import { AppError, ErrorNames } from '../../errors/errors.js';
+import { GeoapifyClient } from '../../infrastructure/integrations/geoapify/geoapify.client.js';
 import { contractorCourierOptions } from './constants/contractorCouriers.const.js';
 import { toContractorResponse } from './mappers/contractor.mapper.js';
 import { ContractorsRepository } from './repository/contractors.repository.js';
@@ -12,6 +13,7 @@ import type { ContractorResponse } from './types/responses/contractors.response.
 import type { ContractorCourierResponse } from './types/responses/contractors.response.types.js';
 
 const contractorsRepository = new ContractorsRepository();
+const geoapifyClient = new GeoapifyClient();
 
 export class ContractorsService {
     async getContractors(query: GetContractorsQuery): Promise<ContractorResponse[]> {
@@ -39,6 +41,7 @@ export class ContractorsService {
         const contractor = await contractorsRepository.createContractor({
             ...input,
             photo: photo || input.photo,
+            ...await geoapifyClient.geocodeNewAddress(input),
         });
 
         return toContractorResponse(contractor);
@@ -66,6 +69,10 @@ export class ContractorsService {
         const contractor = await contractorsRepository.updateContractor(id, {
             ...input,
             photo: photo || input.photo,
+            ...await geoapifyClient.geocodeUpdatedAddress(currentContractor, {
+                ...currentContractor,
+                ...input,
+            }),
         });
 
         if (photo) {

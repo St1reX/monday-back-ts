@@ -17,6 +17,8 @@ export function toContractorResponse(
         city: contractor.city,
         postalCode: contractor.postalCode,
         country: contractor.country,
+        latitude: contractor.latitude,
+        longitude: contractor.longitude,
         preferredCourier: contractor.preferredCourier,
         preferredCourierLabel:
             contractorCourierLabels[contractor.preferredCourier],

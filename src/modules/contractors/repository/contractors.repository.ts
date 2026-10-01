@@ -6,6 +6,10 @@ import type {
     PatchContractorRequest,
 } from '../types/requests/contractors.request.types.js';
 import { contractorCouriers } from '../constants/contractorCouriers.const.js';
+import type { GeocodedCoordinates } from '../../../infrastructure/integrations/geoapify/types/geoapify.types.js';
+
+type AddContractorData = AddContractorRequest & GeocodedCoordinates;
+type PatchContractorData = PatchContractorRequest & GeocodedCoordinates;
 
 export class ContractorsRepository {
     async findContractors(query: GetContractorsQuery): Promise<OrderContractor[]> {
@@ -48,7 +52,7 @@ export class ContractorsRepository {
         return departmentOrders + warehouseOrders;
     }
 
-    async createContractor(data: AddContractorRequest): Promise<OrderContractor> {
+    async createContractor(data: AddContractorData): Promise<OrderContractor> {
         return prisma.orderContractor.create({
             data: {
                 name: data.name,
@@ -60,6 +64,8 @@ export class ContractorsRepository {
                 city: data.city || null,
                 postalCode: data.postalCode || null,
                 country: data.country || 'PL',
+                latitude: data.latitude,
+                longitude: data.longitude,
                 preferredCourier: data.preferredCourier || contractorCouriers.gls,
                 active: data.active ?? true,
                 sortOrder: data.sortOrder ?? 0,
@@ -67,7 +73,7 @@ export class ContractorsRepository {
         });
     }
 
-    async updateContractor(id: number, data: PatchContractorRequest): Promise<OrderContractor> {
+    async updateContractor(id: number, data: PatchContractorData): Promise<OrderContractor> {
         return prisma.orderContractor.update({
             where: { id },
             data,

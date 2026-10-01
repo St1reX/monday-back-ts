@@ -435,6 +435,8 @@ model OrderContractor {
   city             String?
   postalCode       String?  @map("postal_code")
   country          String   @default("PL")
+  latitude         Float?
+  longitude        Float?
   preferredCourier OrderContractorCourier @default(gls) @map("preferred_courier")
   active           Boolean  @default(true)
   sortOrder        Int      @default(0) @map("sort_order")
