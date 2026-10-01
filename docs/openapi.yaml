@@ -17,7 +17,6 @@ tags:
     - name: Warehouse
     - name: Packages
     - name: Pallets
-    - name: Shipping labels
     - name: Material inventory
 paths:
     /auth/register:
@@ -219,25 +218,6 @@ paths:
                 '200': { $ref: '#/components/responses/Message' }
                 '401': { $ref: '#/components/responses/Unauthorized' }
                 '404': { $ref: '#/components/responses/NotFound' }
-    /shipping-labels:
-        post:
-            tags: [Shipping labels]
-            summary: Create and queue a GLS shipping label for printing
-            description: Requires `warehouse:write` access. The generated PDF is stored by the backend and immediately created as a print job for the selected print client.
-            security: [{ sessionCookie: [] }]
-            requestBody:
-                required: true
-                content:
-                    application/json:
-                        schema: { $ref: '#/components/schemas/CreateShippingLabelRequest' }
-            responses:
-                '201':
-                    description: GLS label created and print job queued
-                    content:
-                        application/json:
-                            schema: { $ref: '#/components/schemas/PrintJob' }
-                '401': { $ref: '#/components/responses/Unauthorized' }
-                '422': { $ref: '#/components/responses/ValidationError' }
     /shortages:
         get:
             tags: [Shortages]
@@ -2222,25 +2202,6 @@ components:
             required: [printClientId]
             properties:
                 printClientId: { type: integer, minimum: 1 }
-        CreateShippingLabelRequest:
-            type: object
-            required: [printClientId, reference, weightKg, recipient]
-            properties:
-                printClientId: { type: integer, minimum: 1 }
-                reference: { type: string, minLength: 1 }
-                weightKg: { type: number, exclusiveMinimum: 0 }
-                recipient:
-                    type: object
-                    required: [name, countryCode, postalCode, city, street, buildingNumber, phone]
-                    properties:
-                        name: { type: string, minLength: 1 }
-                        countryCode: { type: string, minLength: 1 }
-                        postalCode: { type: string, minLength: 1 }
-                        city: { type: string, minLength: 1 }
-                        street: { type: string, minLength: 1 }
-                        buildingNumber: { type: string, minLength: 1 }
-                        phone: { type: string, minLength: 1 }
-                        email: { type: string, format: email }
         PrintJob:
             type: object
             required: [id, printClientId, printClientName, isColor, printSize, status, createdAt, updatedAt]

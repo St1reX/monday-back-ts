@@ -20,7 +20,6 @@ validation and the core response shapes for:
 - warehouse orders, items and uploads (`/warehouse/orders`),
 - pallets and cutting pallets (nested under orders),
 - packages and their labels (nested under warehouse orders),
-- standalone GLS shipping labels (`/shipping-labels`).
 - material inventory rolls, including installation, archiving and documents
   (`/material-inventory/rolls`).
 
