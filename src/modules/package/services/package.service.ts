@@ -18,9 +18,9 @@ import {
     warehouseOrderStatusCodes,
     warehouseOrderUsesPackages,
 } from '../../warehouse/constants/warehouse.const.js';
-import { GlsClient } from '../integrations/gls/gls.client.js';
-import { InpostClient } from '../integrations/inpost/inpost.client.js';
-import { BaseLinkerClient } from '../../warehouse/integrations/baselinker/baselinker.client.js';
+import { BaseLinkerClient } from '../../../infrastructure/integrations/baselinker/baselinker.client.js';
+import { GlsClient } from '../../../infrastructure/integrations/gls/gls.client.js';
+import { InpostClient } from '../../../infrastructure/integrations/inpost/inpost.client.js';
 import { toWarehousePackageItemResponse, toWarehousePackageResponse } from '../mappers/package.mapper.js';
 import {
     PackageRepository,

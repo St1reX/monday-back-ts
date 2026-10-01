@@ -1,10 +1,10 @@
-import { env } from '../../../../config/env.js';
+import { env } from '../../../config/env.js';
 import {
     createIntegrationResponseError,
     integrationProviders,
     readIntegrationJsonResponse,
-} from '../../../../errors/integrations.error.js';
-import { AppError, ErrorNames } from '../../../../errors/errors.js';
+} from '../../../errors/integrations.error.js';
+import { AppError, ErrorNames } from '../../../errors/errors.js';
 import type {
     BaseLinkerProductDetails,
     BaseLinkerProductsDataResponse,

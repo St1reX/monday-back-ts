@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { deleteUploadFileByPublicPath, getUploadDirectory, toUploadPublicPath } from '../../../config/multer.js';
-import { GlsClient } from '../../package/integrations/gls/gls.client.js';
+import { GlsClient } from '../../../infrastructure/integrations/gls/gls.client.js';
 import { PrintJobsService } from '../../print-jobs/services/printJobs.service.js';
 import type { PrintJobResponse } from '../../print-jobs/types/responses/printJobs.response.types.js';
 import type { CreateShippingLabelRequest } from '../types/requests/shippingLabels.request.types.js';

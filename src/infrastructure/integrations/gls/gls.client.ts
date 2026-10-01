@@ -1,10 +1,10 @@
 import soap from 'soap';
-import { env } from '../../../../config/env.js';
+import { env } from '../../../config/env.js';
 import {
     createIntegrationExceptionError,
     integrationProviders,
-} from '../../../../errors/integrations.error.js';
-import { AppError, ErrorNames } from '../../../../errors/errors.js';
+} from '../../../errors/integrations.error.js';
+import { AppError, ErrorNames } from '../../../errors/errors.js';
 import type {
     GlsLoginResponse,
     GlsShipmentInput,
