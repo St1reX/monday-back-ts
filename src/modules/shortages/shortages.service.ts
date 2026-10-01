@@ -2,6 +2,7 @@ import type { WorkflowStatus } from '@prisma/client';
 import { AppError, ErrorNames } from '../../errors/errors.js';
 import { toSocketActor } from '../../sockets/socketActor.js';
 import { NotificationsService } from '../notifications/services/notifications.service.js';
+import { PrintJobsService } from '../print-jobs/services/printJobs.service.js';
 import { assertDepartmentAccess, getAccessibleDepartmentSlugs } from '../../shared/access/access.service.js';
 import { accessLevels } from '../../shared/constants/accessLevels.js';
 import type { AppUser } from '../../types/appUser.types.js';
@@ -33,6 +34,7 @@ import type { ShortageResponse } from './types/responses/shortages.response.type
 
 const shortagesRepository = new ShortagesRepository();
 const notificationsService = new NotificationsService();
+const printJobsService = new PrintJobsService();
 
 export class ShortagesService {
     async getShortages(query: GetShortagesQuery, user: AppUser): Promise<ShortageResponse[]> {
@@ -61,7 +63,7 @@ export class ShortagesService {
      *
      * Side effects:
      *
-     * - Tworzy brak wraz z datą cięcia lub zakończenia wynikającą ze statusu.
+     * - Tworzy brak wraz z datą cięcia lub zakończenia wynikającą ze statusu oraz, jeśli jest skonfigurowany, zadanie druku.
      *
      * - Wysyła zdarzenie socketowe do działu braku.
      *
@@ -115,8 +117,14 @@ export class ShortagesService {
             await this.ensureNoRecentDuplicate(skuCode);
         }
 
+        const quantity = department.overrideShortageQuantityWithMoq && product?.moq && product.moq > 0
+            ? product.moq
+            : input.quantity;
+        const defaultPrintClientId = department.autoCreatePrintJobForShortage
+            ? this.ensureDefaultPrintClientIsConfigured(department.defaultPrintClientId)
+            : null;
         const shortage = await shortagesRepository.createShortage({
-            data: input,
+            data: { ...input, quantity },
             departmentId: department.id,
             product,
             statusId: status.id,
@@ -124,6 +132,17 @@ export class ShortagesService {
             cutAt: status.code === shortageStatusCodes.cut ? new Date() : null,
             finishedAt: status.isTerminal ? new Date() : null,
         });
+
+        if (defaultPrintClientId) {
+            await printJobsService.createJob({
+                printClientId: defaultPrintClientId,
+                skuCode: shortage.product?.skuCode ?? shortage.skuCode,
+                productName: shortage.product?.model ?? shortage.productName,
+                quantity: shortage.quantity,
+                isColor: false,
+                printSize: 'medium',
+            });
+        }
 
         broadcastShortageCreated(shortage.department.slug, shortage.id, toSocketActor(user), { sourceClientId });
         await notificationsService.createForDepartment({
@@ -429,5 +448,15 @@ export class ShortagesService {
         if (!skuCode) return null;
 
         return shortagesRepository.findProductBySkuCode(skuCode);
+    }
+
+    private ensureDefaultPrintClientIsConfigured(defaultPrintClientId: number | null): number {
+        if (defaultPrintClientId) return defaultPrintClientId;
+
+        throw new AppError(
+            ErrorNames.BAD_REQUEST,
+            400,
+            'Automatyczne tworzenie zadań druku wymaga domyślnej drukarki działu.',
+        );
     }
 }

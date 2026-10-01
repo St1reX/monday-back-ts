@@ -16,7 +16,7 @@ type DepartmentOrderCandidate = {
     id: number;
     name: string | null;
     departmentId: number;
-    department: { name: string };
+    department: { name: string; supervisorUserId: number | null };
     items: Array<{ id: number }>;
     sourceWarehouseOrder: {
         id: number;
@@ -82,7 +82,7 @@ async function findCandidates(): Promise<DepartmentOrderCandidate[]> {
             id: true,
             name: true,
             departmentId: true,
-            department: { select: { name: true } },
+            department: { select: { name: true, supervisorUserId: true } },
             items: { select: { id: true } },
             sourceWarehouseOrder: {
                 select: {
@@ -169,16 +169,9 @@ async function createManualConfirmationAnnouncements(orders: DepartmentOrderCand
     });
 
     let created = 0;
-    for (const [departmentId, departmentOrders] of ordersByDepartment) {
-        const recipientIds = (await prisma.appUser.findMany({
-            where: {
-                departmentAccesses: {
-                    some: { departmentId },
-                    none: { departmentId: { not: departmentId } },
-                },
-            },
-            select: { id: true },
-        })).map((user) => user.id);
+    for (const departmentOrders of ordersByDepartment.values()) {
+        const supervisorUserId = departmentOrders[0]?.department.supervisorUserId;
+        const recipientIds = supervisorUserId ? [supervisorUserId] : [];
         if (recipientIds.length === 0) continue;
 
         const content = [

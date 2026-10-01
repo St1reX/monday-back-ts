@@ -59,7 +59,7 @@ export type ShortageWithDetails = Prisma.BrakiShortageGetPayload<{
 
 export type ShortageProduct = Pick<
     Product,
-    'id' | 'departmentId' | 'skuCode' | 'model' | 'manualDimensions'
+    'id' | 'departmentId' | 'skuCode' | 'model' | 'manualDimensions' | 'moq'
 >;
 
 export class ShortagesRepository {
@@ -161,6 +161,7 @@ export class ShortagesRepository {
                 skuCode: true,
                 model: true,
                 manualDimensions: true,
+                moq: true,
             },
         });
     }
@@ -181,6 +182,7 @@ export class ShortagesRepository {
                 skuCode: true,
                 model: true,
                 manualDimensions: true,
+                moq: true,
             },
         });
     }
