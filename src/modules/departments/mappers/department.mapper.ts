@@ -1,6 +1,8 @@
 import type { Department } from '@prisma/client';
 import moment from '../../../shared/utils/formatDate.js';
+import type { DepartmentWithSettings } from '../repository/departments.repository.js';
 import type { DepartmentResponse } from '../types/responses/departments.response.types.js';
+import type { DepartmentSettingsResponse } from '../types/responses/departments.response.types.js';
 
 export function toDepartmentResponse(
     department: Department,
@@ -12,6 +14,25 @@ export function toDepartmentResponse(
         shortcut: department.shortcut,
         active: department.active === 1,
         createdAt: moment(department.createdAt).toISOString(),
+        updatedAt: moment(department.updatedAt).toISOString(),
+    };
+}
+
+export function toDepartmentSettingsResponse(
+    department: DepartmentWithSettings,
+): DepartmentSettingsResponse {
+    return {
+        id: department.id,
+        slug: department.slug,
+        name: department.name,
+        shortcut: department.shortcut,
+        active: department.active === 1,
+        supervisorUserId: department.supervisorUserId,
+        supervisor: department.supervisor,
+        defaultPrintClientId: department.defaultPrintClientId,
+        defaultPrintClient: department.defaultPrintClient,
+        overrideShortageQuantityWithMoq: department.overrideShortageQuantityWithMoq,
+        autoCreatePrintJobForShortage: department.autoCreatePrintJobForShortage,
         updatedAt: moment(department.updatedAt).toISOString(),
     };
 }

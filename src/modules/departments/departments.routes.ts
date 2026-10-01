@@ -13,7 +13,12 @@ const canReadDepartments = requireModule([
 const canManageDepartments = requireModule([
     { module: modules.departments, level: accessLevels.manage },
 ]);
+const canManageAdminUsers = requireModule([
+    { module: modules.adminUsers, level: accessLevels.manage },
+]);
 
+departmentsRouter.get('/admin-settings', canManageAdminUsers, departmentsController.getDepartmentSettings);
+departmentsRouter.patch('/:id/settings', canManageAdminUsers, departmentsController.patchDepartmentSettings);
 departmentsRouter.get('/', requireAuth, departmentsController.getDepartments);
 departmentsRouter.get('/:id', canReadDepartments, departmentsController.getDepartment);
 departmentsRouter.post('/', canManageDepartments, departmentsController.addDepartment);

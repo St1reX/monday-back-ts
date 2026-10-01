@@ -3,12 +3,15 @@ import {
     addDepartmentSchema,
     departmentIdSchema,
     getDepartmentsQuerySchema,
+    patchDepartmentSettingsSchema,
     patchDepartmentSchema,
 } from './schemas/departments.schema.js';
 import { DepartmentsService } from './departments.service.js';
 import type {
     DeleteDepartmentResponse,
     DepartmentResponse,
+    DepartmentSettingsOptionsResponse,
+    DepartmentSettingsResponse,
 } from './types/responses/departments.response.types.js';
 
 const departmentsService = new DepartmentsService();
@@ -31,6 +34,32 @@ export class DepartmentsController {
             const department = await departmentsService.getDepartment(params.id);
 
             res.json(department);
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async getDepartmentSettings(
+        _req: Request,
+        res: Response<DepartmentSettingsOptionsResponse>,
+        next: NextFunction,
+    ): Promise<void> {
+        try {
+            res.json(await departmentsService.getDepartmentSettings());
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async patchDepartmentSettings(
+        req: Request,
+        res: Response<DepartmentSettingsResponse>,
+        next: NextFunction,
+    ): Promise<void> {
+        try {
+            const params = departmentIdSchema.parse(req.params);
+            const input = patchDepartmentSettingsSchema.parse(req.body);
+            res.json(await departmentsService.patchDepartmentSettings(params.id, input));
         } catch (error) {
             next(error);
         }
