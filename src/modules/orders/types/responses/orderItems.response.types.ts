@@ -5,6 +5,7 @@ export type OrderItemProductResponse = {
     skuCode: string;
     model: string;
     manualDimensions: string | null;
+    weightKg: number | null;
     assignedToId: number | null;
     assignedTo: {
         id: number;
@@ -23,6 +24,12 @@ export type OrderItemResponse = {
     orderId: number;
     productId: number;
     product: OrderItemProductResponse;
+    assignedToId: number | null;
+    assignedTo: {
+        id: number;
+        username: string;
+        avatar: string | null;
+    } | null;
     palletId: number | null;
     laserId: number | null;
     laser: OrderItemLaserResponse | null;

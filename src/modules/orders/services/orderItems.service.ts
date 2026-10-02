@@ -128,13 +128,10 @@ export class OrderItemsService {
             : input.status === null
               ? { finishedAt: null, finishedById: null }
               : null;
-        const productAssigneeChanged =
-            input.assignedToId !== undefined && input.assignedToId !== currentItem.product.assignedToId;
         const productManualDimensionsChanged =
             input.manualDimensions !== undefined && input.manualDimensions !== currentItem.product.manualDimensions;
         const item = await orderItemsRepository.updateItem(orderId, itemId, {
             ...input,
-            assignedToId: productAssigneeChanged ? input.assignedToId : undefined,
             manualDimensions: productManualDimensionsChanged ? input.manualDimensions : undefined,
             statusId: input.status === undefined ? undefined : (status?.id ?? null),
             laserStatusId: workflowData?.laserStatusId,
@@ -167,7 +164,7 @@ export class OrderItemsService {
             }
         }
 
-        if (productAssigneeChanged || productManualDimensionsChanged) {
+        if (productManualDimensionsChanged) {
             const [orderItems, shortages] = await Promise.all([
                 productsRepository.findOrderItemReferences(item.productId),
                 productsRepository.findShortageReferences(item.productId),

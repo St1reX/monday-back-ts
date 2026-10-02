@@ -153,6 +153,7 @@ model AppUser {
   announcementComments        AnnouncementComment[]
   announcementReactions       AnnouncementReaction[]
   assignedProducts            Product[]                      @relation("ProductAssignee")
+  assignedOrderItems          OrderItem[]                    @relation("OrderItemAssignee")
   finishedOrderItems          OrderItem[]                    @relation("OrderItemFinishedBy")
   createdProjects             Project[]                      @relation("ProjectCreator")
   projectAssignees            ProjectAssignee[]              @relation("ProjectAssigneeUser")
@@ -740,6 +741,7 @@ model OrderItem {
   sortOrder                  Int?                @map("sort_order")
   cutAt                      DateTime?           @map("cut_at")
   finishedAt                 DateTime?           @map("finished_at")
+  assignedToId               Int?                @map("assigned_to_id")
   finishedById               Int?                @map("finished_by_id")
   createdAt                  DateTime            @default(now()) @map("created_at")
   updatedAt                  DateTime            @default(now()) @updatedAt @map("updated_at")
@@ -750,11 +752,13 @@ model OrderItem {
   sourceWarehouseOrderItem   WarehouseOrderItem? @relation(fields: [sourceWarehouseOrderItemId], references: [id], onDelete: SetNull)
   workflowStatus             WorkflowStatus?     @relation("OrderItemWorkflowStatus", fields: [statusId], references: [id], onDelete: SetNull)
   laserWorkflowStatus        WorkflowStatus      @relation("OrderItemLaserWorkflowStatus", fields: [laserStatusId], references: [id])
+  assignedTo                 AppUser?            @relation("OrderItemAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
   finishedBy                 AppUser?            @relation("OrderItemFinishedBy", fields: [finishedById], references: [id], onDelete: SetNull)
   cuttingPalletItems         CuttingPalletItem[]
 
   @@index([cutAt])
   @@index([finishedAt])
+  @@index([assignedToId])
   @@index([finishedById])
   @@index([orderId])
   @@index([productId])

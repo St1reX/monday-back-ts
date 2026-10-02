@@ -11,6 +11,8 @@ export function toOrderItemResponse(
         orderId: item.orderId,
         productId: item.productId,
         product: item.product,
+        assignedToId: item.assignedToId,
+        assignedTo: item.assignedTo,
         palletId: item.palletId,
         laserId: item.laserId,
         laser: item.laser,

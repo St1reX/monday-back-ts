@@ -14,6 +14,7 @@ const orderItemInclude = {
             skuCode: true,
             model: true,
             manualDimensions: true,
+            weightKg: true,
             assignedToId: true,
             assignedTo: {
                 select: {
@@ -36,6 +37,13 @@ const orderItemInclude = {
         select: {
             id: true,
             username: true,
+        },
+    },
+    assignedTo: {
+        select: {
+            id: true,
+            username: true,
+            avatar: true,
         },
     },
     sourceWarehouseOrderItem: {
@@ -225,6 +233,7 @@ export class OrderItemsRepository {
                     laserId: input.laserId,
                     statusId: input.statusId,
                     laserStatusId: input.laserStatusId,
+                    assignedToId: input.assignedToId,
                     notes: input.notes,
                     cutAt: input.cutAt,
                     finishedAt: input.finishedAt,
@@ -236,11 +245,10 @@ export class OrderItemsRepository {
                 },
             });
 
-            if (input.assignedToId !== undefined || input.manualDimensions !== undefined) {
+            if (input.manualDimensions !== undefined) {
                 await transaction.product.update({
                     where: { id: item.productId },
                     data: {
-                        assignedToId: input.assignedToId,
                         manualDimensions: input.manualDimensions,
                     },
                 });
