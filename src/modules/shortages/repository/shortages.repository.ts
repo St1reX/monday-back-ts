@@ -51,6 +51,12 @@ const shortageInclude = {
             username: true,
         },
     },
+    finishedBy: {
+        select: {
+            id: true,
+            username: true,
+        },
+    },
 } satisfies Prisma.BrakiShortageInclude;
 
 export type ShortageWithDetails = Prisma.BrakiShortageGetPayload<{
@@ -223,6 +229,7 @@ export class ShortagesRepository {
         product: ShortageProduct | null;
         statusId: number;
         createdBy: number | null;
+        finishedById: number | null;
         cutAt: Date | null;
         finishedAt: Date | null;
     }): Promise<ShortageWithDetails> {
@@ -244,6 +251,7 @@ export class ShortagesRepository {
                 source: toPrismaShortageSource(input.data.source),
                 timestamp: moment().toISOString(),
                 createdBy: input.createdBy,
+                finishedById: input.finishedById,
                 statusId: input.statusId,
                 cutAt: input.cutAt,
                 finishedAt: input.finishedAt,
@@ -265,6 +273,7 @@ export class ShortagesRepository {
             statusId?: number;
             cutAt?: Date | null;
             finishedAt?: Date | null;
+            finishedById?: number | null;
         },
     ): Promise<ShortageWithDetails> {
         return prisma.brakiShortage.update({
@@ -288,6 +297,7 @@ export class ShortagesRepository {
                 statusId: input.statusId,
                 cutAt: input.cutAt,
                 finishedAt: input.finishedAt,
+                finishedById: input.finishedById,
             },
             include: shortageInclude,
         });
@@ -310,6 +320,7 @@ export class ShortagesRepository {
         shortage: ShortageWithDetails;
         archivedStatusId: number;
         warehouseItemStatusId: number | null;
+        finishedById: number | null;
     }): Promise<ShortageWithDetails> {
         const now = new Date();
 
@@ -321,6 +332,7 @@ export class ShortagesRepository {
                     statusId: input.archivedStatusId,
                     archivedAt: now,
                     finishedAt: now,
+                    finishedById: input.finishedById,
                     cutAt: input.shortage.cutAt ?? now,
                 },
             });

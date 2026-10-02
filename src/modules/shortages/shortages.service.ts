@@ -129,6 +129,7 @@ export class ShortagesService {
             product,
             statusId: status.id,
             createdBy: user?.id ?? null,
+            finishedById: status.isTerminal ? user.id : null,
             cutAt: status.code === shortageStatusCodes.cut ? new Date() : null,
             finishedAt: status.isTerminal ? new Date() : null,
         });
@@ -241,6 +242,9 @@ export class ShortagesService {
             finishedAt: statusChanged
                 ? status.isTerminal ? new Date() : null
                 : undefined,
+            finishedById: statusChanged
+                ? status.isTerminal ? user.id : null
+                : undefined,
         });
 
         if (
@@ -318,6 +322,7 @@ export class ShortagesService {
             shortage,
             archivedStatusId: archivedStatus.id,
             warehouseItemStatusId: warehouseReadyStatus?.id ?? null,
+            finishedById: user.id,
         });
 
         broadcastShortageArchived(

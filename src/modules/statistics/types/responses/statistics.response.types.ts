@@ -69,12 +69,6 @@ export type DailyPerformanceStatisticsResponse = {
         completedQty: number;
         cutItems: number;
         cutQty: number;
-        activeWorkers: number;
-        workerCompletion: Array<{
-            userId: number;
-            username: string;
-            completedItems: number;
-        }>;
     };
     shortages: {
         completedItems: number;
@@ -82,6 +76,12 @@ export type DailyPerformanceStatisticsResponse = {
         cutItems: number;
         cutQty: number;
     };
+    workerCompletion: Array<{
+        userId: number;
+        username: string;
+        wholesaleQty: number;
+        shortagesQty: number;
+    }>;
     productionRate: {
         qtyPerMinute: number;
         completedQty: number;

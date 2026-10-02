@@ -128,7 +128,11 @@ export class StatisticsRepository {
                         ? undefined
                         : { slug: query.department },
             },
-            select: { quantity: true, finishedAt: true },
+            select: {
+                quantity: true,
+                finishedAt: true,
+                finishedBy: { select: { id: true, username: true } },
+            },
         });
     }
 

@@ -27,7 +27,7 @@ type CurrentShortage = CompletedItem & {
     workflowStatus: { isTerminal: boolean };
     creator: { id: number; username: string } | null;
 };
-type DailyCompletedOrderItem = {
+type DailyCompletedItem = {
     quantity: number;
     finishedAt: Date;
     finishedBy: { id: number; username: string } | null;
@@ -176,25 +176,18 @@ export function toCurrentProductionStatisticsResponse(input: {
 }
 
 export function toDailyPerformanceStatisticsResponse(input: {
-    completedOrderItems: DailyCompletedOrderItem[];
+    completedOrderItems: DailyCompletedItem[];
     cutOrderItems: Array<{ quantity: number }>;
-    completedShortages: Array<{ quantity: number; finishedAt: Date }>;
+    completedShortages: DailyCompletedItem[];
     cutShortages: Array<{ quantity: number }>;
 }): DailyPerformanceStatisticsResponse {
     const workers = new Map<
         number,
-        { username: string; completedItems: number }
+        { username: string; wholesaleQty: number; shortagesQty: number }
     >();
 
-    input.completedOrderItems.forEach((item) => {
-        if (!item.finishedBy) return;
-        const worker = workers.get(item.finishedBy.id) ?? {
-            username: item.finishedBy.username,
-            completedItems: 0,
-        };
-        worker.completedItems += 1;
-        workers.set(item.finishedBy.id, worker);
-    });
+    addWorkerCompletion(workers, input.completedOrderItems, 'wholesaleQty');
+    addWorkerCompletion(workers, input.completedShortages, 'shortagesQty');
 
     return {
         wholesale: {
@@ -202,13 +195,6 @@ export function toDailyPerformanceStatisticsResponse(input: {
             completedQty: sumQuantity(input.completedOrderItems),
             cutItems: input.cutOrderItems.length,
             cutQty: sumQuantity(input.cutOrderItems),
-            activeWorkers: workers.size,
-            workerCompletion: [...workers.entries()]
-                .map(([userId, worker]) => ({ userId, ...worker }))
-                .sort(
-                    (first, second) =>
-                        second.completedItems - first.completedItems,
-                ),
         },
         shortages: {
             completedItems: input.completedShortages.length,
@@ -216,11 +202,38 @@ export function toDailyPerformanceStatisticsResponse(input: {
             cutItems: input.cutShortages.length,
             cutQty: sumQuantity(input.cutShortages),
         },
+        workerCompletion: [...workers.entries()]
+            .map(([userId, worker]) => ({ userId, ...worker }))
+            .sort(
+                (first, second) =>
+                    second.wholesaleQty + second.shortagesQty -
+                    (first.wholesaleQty + first.shortagesQty),
+            ),
         productionRate: toProductionRate([
             ...input.completedOrderItems,
             ...input.completedShortages,
         ]),
     };
+}
+
+function addWorkerCompletion(
+    workers: Map<
+        number,
+        { username: string; wholesaleQty: number; shortagesQty: number }
+    >,
+    items: DailyCompletedItem[],
+    source: 'wholesaleQty' | 'shortagesQty',
+): void {
+    items.forEach((item) => {
+        if (!item.finishedBy) return;
+        const worker = workers.get(item.finishedBy.id) ?? {
+            username: item.finishedBy.username,
+            wholesaleQty: 0,
+            shortagesQty: 0,
+        };
+        worker[source] += item.quantity;
+        workers.set(item.finishedBy.id, worker);
+    });
 }
 
 function sumQuantity(items: Array<{ quantity: number }>): number {
