@@ -21,5 +21,10 @@ statisticsRouter.get(
     canReadStatistics,
     statisticsController.getCurrentProductionStatistics,
 );
+statisticsRouter.get(
+    '/daily-performance',
+    canReadStatistics,
+    statisticsController.getDailyPerformanceStatistics,
+);
 
 export default statisticsRouter;

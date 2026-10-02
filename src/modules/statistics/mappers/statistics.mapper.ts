@@ -1,5 +1,6 @@
 import type {
     CurrentProductionStatisticsResponse,
+    DailyPerformanceStatisticsResponse,
     HistoricalStatisticsResponse,
     StatisticsCompanyResponse,
 } from '../types/responses/statistics.response.types.js';
@@ -25,6 +26,11 @@ type CurrentOrderItem = CompletedItem & {
 type CurrentShortage = CompletedItem & {
     workflowStatus: { isTerminal: boolean };
     creator: { id: number; username: string } | null;
+};
+type DailyCompletedOrderItem = {
+    quantity: number;
+    finishedAt: Date;
+    finishedBy: { id: number; username: string } | null;
 };
 
 export function toHistoricalStatisticsResponse(input: {
@@ -166,6 +172,78 @@ export function toCurrentProductionStatisticsResponse(input: {
               }
             : null,
         workerRanking: toWorkerRanking(items, completedQty),
+    };
+}
+
+export function toDailyPerformanceStatisticsResponse(input: {
+    completedOrderItems: DailyCompletedOrderItem[];
+    cutOrderItems: Array<{ quantity: number }>;
+    completedShortages: Array<{ quantity: number; finishedAt: Date }>;
+    cutShortages: Array<{ quantity: number }>;
+}): DailyPerformanceStatisticsResponse {
+    const workers = new Map<
+        number,
+        { username: string; completedItems: number }
+    >();
+
+    input.completedOrderItems.forEach((item) => {
+        if (!item.finishedBy) return;
+        const worker = workers.get(item.finishedBy.id) ?? {
+            username: item.finishedBy.username,
+            completedItems: 0,
+        };
+        worker.completedItems += 1;
+        workers.set(item.finishedBy.id, worker);
+    });
+
+    return {
+        wholesale: {
+            completedItems: input.completedOrderItems.length,
+            completedQty: sumQuantity(input.completedOrderItems),
+            cutItems: input.cutOrderItems.length,
+            cutQty: sumQuantity(input.cutOrderItems),
+            activeWorkers: workers.size,
+            workerCompletion: [...workers.entries()]
+                .map(([userId, worker]) => ({ userId, ...worker }))
+                .sort(
+                    (first, second) =>
+                        second.completedItems - first.completedItems,
+                ),
+        },
+        shortages: {
+            completedItems: input.completedShortages.length,
+            completedQty: sumQuantity(input.completedShortages),
+            cutItems: input.cutShortages.length,
+            cutQty: sumQuantity(input.cutShortages),
+        },
+        productionRate: toProductionRate([
+            ...input.completedOrderItems,
+            ...input.completedShortages,
+        ]),
+    };
+}
+
+function sumQuantity(items: Array<{ quantity: number }>): number {
+    return items.reduce((total, item) => total + item.quantity, 0);
+}
+
+function toProductionRate(
+    items: Array<{ quantity: number; finishedAt: Date }>,
+): DailyPerformanceStatisticsResponse['productionRate'] {
+    if (items.length < 2) return null;
+
+    const finishedAt = items.map((item) => item.finishedAt.getTime());
+    const elapsedMinutes = Math.round(
+        (Math.max(...finishedAt) - Math.min(...finishedAt)) / 60_000,
+    );
+    if (elapsedMinutes < 1) return null;
+
+    return {
+        qtyPerMinute: Number(
+            (sumQuantity(items) / elapsedMinutes).toFixed(2),
+        ),
+        completedQty: sumQuantity(items),
+        elapsedMinutes,
     };
 }
 

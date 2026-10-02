@@ -1,14 +1,17 @@
 import {
     toCurrentProductionStatisticsResponse,
+    toDailyPerformanceStatisticsResponse,
     toHistoricalStatisticsResponse,
 } from './mappers/statistics.mapper.js';
 import { StatisticsRepository } from './repository/statistics.repository.js';
 import type {
+    DailyPerformanceStatisticsQuery,
     StatisticsDepartmentQuery,
     StatisticsQuery,
 } from './types/requests/statistics.request.types.js';
 import type {
     CurrentProductionStatisticsResponse,
+    DailyPerformanceStatisticsResponse,
     HistoricalStatisticsResponse,
 } from './types/responses/statistics.response.types.js';
 
@@ -35,5 +38,29 @@ export class StatisticsService {
         ]);
 
         return toCurrentProductionStatisticsResponse({ orderItems, shortages });
+    }
+
+    async getDailyPerformanceStatistics(
+        query: DailyPerformanceStatisticsQuery,
+    ): Promise<DailyPerformanceStatisticsResponse> {
+        const [
+            completedOrderItems,
+            cutOrderItems,
+            completedShortages,
+            cutShortages,
+        ] =
+            await Promise.all([
+                statisticsRepository.findOrderItemsFinishedOnDate(query),
+                statisticsRepository.findOrderItemsCutOnDate(query),
+                statisticsRepository.findShortagesFinishedOnDate(query),
+                statisticsRepository.findShortagesCutOnDate(query),
+            ]);
+
+        return toDailyPerformanceStatisticsResponse({
+            completedOrderItems,
+            cutOrderItems,
+            completedShortages,
+            cutShortages,
+        });
     }
 }

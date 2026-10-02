@@ -25,3 +25,8 @@ export const statisticsQuerySchema = statisticsDepartmentQuerySchema
                 'Data początkowa nie może być późniejsza niż data końcowa.',
         },
     );
+
+export const dailyPerformanceStatisticsQuerySchema =
+    statisticsDepartmentQuerySchema.extend({
+        date: dateQuerySchema,
+    });

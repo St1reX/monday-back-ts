@@ -1,7 +1,10 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../../../config/prisma.js';
 import moment from '../../../shared/utils/formatDate.js';
-import type { StatisticsQuery } from '../types/requests/statistics.request.types.js';
+import type {
+    DailyPerformanceStatisticsQuery,
+    StatisticsQuery,
+} from '../types/requests/statistics.request.types.js';
 
 export class StatisticsRepository {
     async findHistoricalOrderItems(query: StatisticsQuery) {
@@ -81,6 +84,66 @@ export class StatisticsRepository {
             },
         });
     }
+
+    async findOrderItemsFinishedOnDate(query: DailyPerformanceStatisticsQuery) {
+        return prisma.orderItem.findMany({
+            where: {
+                finishedAt: toDayRange(query.date),
+                order: {
+                    department:
+                        query.department === 'all'
+                            ? undefined
+                            : { slug: query.department },
+                },
+            },
+            select: {
+                quantity: true,
+                finishedAt: true,
+                finishedBy: { select: { id: true, username: true } },
+            },
+        });
+    }
+
+    async findOrderItemsCutOnDate(query: DailyPerformanceStatisticsQuery) {
+        return prisma.orderItem.findMany({
+            where: {
+                cutAt: toDayRange(query.date),
+                order: {
+                    department:
+                        query.department === 'all'
+                            ? undefined
+                            : { slug: query.department },
+                },
+            },
+            select: { quantity: true },
+        });
+    }
+
+    async findShortagesFinishedOnDate(query: DailyPerformanceStatisticsQuery) {
+        return prisma.brakiShortage.findMany({
+            where: {
+                finishedAt: toDayRange(query.date),
+                department:
+                    query.department === 'all'
+                        ? undefined
+                        : { slug: query.department },
+            },
+            select: { quantity: true, finishedAt: true },
+        });
+    }
+
+    async findShortagesCutOnDate(query: DailyPerformanceStatisticsQuery) {
+        return prisma.brakiShortage.findMany({
+            where: {
+                cutAt: toDayRange(query.date),
+                department:
+                    query.department === 'all'
+                        ? undefined
+                        : { slug: query.department },
+            },
+            select: { quantity: true },
+        });
+    }
 }
 
 function toDateRange(
@@ -93,5 +156,12 @@ function toDateRange(
         lte: query.dateTo
             ? moment.utc(query.dateTo).endOf('day').toDate()
             : undefined,
+    };
+}
+
+function toDayRange(date: Date): Prisma.DateTimeFilter {
+    return {
+        gte: date,
+        lte: moment.utc(date).endOf('day').toDate(),
     };
 }
