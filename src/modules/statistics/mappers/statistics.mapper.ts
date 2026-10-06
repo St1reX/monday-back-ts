@@ -29,7 +29,7 @@ type CurrentShortage = CompletedItem & {
 };
 type DailyCompletedItem = {
     quantity: number;
-    finishedAt: Date;
+    finishedAt: Date | null;
     finishedBy: { id: number; username: string } | null;
 };
 
@@ -209,10 +209,11 @@ export function toDailyPerformanceStatisticsResponse(input: {
                     second.wholesaleQty + second.shortagesQty -
                     (first.wholesaleQty + first.shortagesQty),
             ),
-        productionRate: toProductionRate([
-            ...input.completedOrderItems,
-            ...input.completedShortages,
-        ]),
+        productionRate: toProductionRate(
+            [...input.completedOrderItems, ...input.completedShortages].filter(
+                hasFinishedAt,
+            ),
+        ),
     };
 }
 
@@ -238,6 +239,12 @@ function addWorkerCompletion(
 
 function sumQuantity(items: Array<{ quantity: number }>): number {
     return items.reduce((total, item) => total + item.quantity, 0);
+}
+
+function hasFinishedAt(
+    item: DailyCompletedItem,
+): item is DailyCompletedItem & { finishedAt: Date } {
+    return item.finishedAt !== null;
 }
 
 function toProductionRate(
