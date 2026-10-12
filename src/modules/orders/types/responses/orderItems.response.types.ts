@@ -5,6 +5,8 @@ export type OrderItemProductResponse = {
     skuCode: string;
     model: string;
     manualDimensions: string | null;
+    thumbnailPath: string | null;
+    imagePath: string | null;
     weightKg: number | null;
     assignedToId: number | null;
     assignedTo: {

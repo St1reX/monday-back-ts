@@ -14,6 +14,8 @@ const orderItemInclude = {
             skuCode: true,
             model: true,
             manualDimensions: true,
+            thumbnailPath: true,
+            imagePath: true,
             weightKg: true,
             assignedToId: true,
             assignedTo: {
