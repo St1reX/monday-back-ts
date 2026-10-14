@@ -21,6 +21,7 @@ export function toProductResponse(
         widthCm: product.widthCm,
         warehousePosition: product.warehousePosition,
         moq: product.moq,
+        currentStock: product.currentStock,
         minStock: product.minStock,
         maxStock: product.maxStock,
         thumbnailPath: product.thumbnailPath,

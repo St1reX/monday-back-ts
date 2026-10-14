@@ -640,6 +640,7 @@ model Product {
   widthCm             Float?                     @map("width_cm")
   warehousePosition   String?                    @map("warehouse_position")
   moq                 Int?                       @map("moq")
+  currentStock        Int?                       @map("current_stock")
   minStock            Int?                       @map("min_stock")
   maxStock            Int?                       @map("max_stock")
   thumbnailPath       String?                    @map("thumbnail_path")
