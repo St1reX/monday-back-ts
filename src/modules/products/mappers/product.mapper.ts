@@ -1,6 +1,7 @@
 import type { ProductWithDetails } from '../repository/products.repository.js';
 import moment from '../../../shared/utils/formatDate.js';
 import type {
+    ContainerResponse,
     ProductAssignmentResponse,
     ProductFileResponse,
     ProductResponse,
