@@ -3,6 +3,7 @@ import { requireModule } from '../../middleware/auth/access.middleware.js';
 import { accessLevels } from '../../shared/constants/accessLevels.js';
 import { modules } from '../../shared/constants/modules.js';
 import { ProductAssignmentsController } from './controllers/productAssignments.controller.js';
+import { ContainersController } from './controllers/containers.controller.js';
 import { ProductFilesController } from './controllers/productFiles.controller.js';
 import { ProductsController } from './controllers/products.controller.js';
 import {
@@ -25,11 +26,15 @@ const canManageProducts = requireModule([
 const productsRouter = Router();
 const productsController = new ProductsController();
 const productAssignmentsController = new ProductAssignmentsController();
+const containersController = new ContainersController();
 const productFilesController = new ProductFilesController();
 
 productsRouter.get('/', canReadProducts, productsController.getProducts);
 productsRouter.get('/assignees', canReadProducts, productAssignmentsController.getAssignees);
-productsRouter.get('/containers', canReadProducts, productsController.getContainers);
+productsRouter.get('/containers', canReadProducts, containersController.getContainers);
+productsRouter.post('/containers', canWriteProducts, containersController.createContainer);
+productsRouter.patch('/containers/:containerId', canWriteProducts, containersController.patchContainer);
+productsRouter.delete('/containers/:containerId', canManageProducts, containersController.deleteContainer);
 productsRouter.get('/:id', canReadProducts, productsController.getProduct);
 productsRouter.post(
     '/',

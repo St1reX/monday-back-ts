@@ -51,10 +51,6 @@ export class ProductsService {
         return toProductResponse(product);
     }
 
-    async getContainers() {
-        return productsRepository.findContainers();
-    }
-
     async addProduct(
         input: AddProductRequest,
         user: AppUser,

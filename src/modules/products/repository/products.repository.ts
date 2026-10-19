@@ -15,6 +15,22 @@ type ProductManufacturingFileCreateData = ProductFileCreateData & {
     mimeType?: string | null;
 };
 
+const containerWithProductCountSelect = {
+    id: true,
+    name: true,
+    createdAt: true,
+    updatedAt: true,
+    _count: {
+        select: {
+            products: true,
+        },
+    },
+} satisfies Prisma.ContainerSelect;
+
+export type ContainerWithProductCount = Prisma.ContainerGetPayload<{
+    select: typeof containerWithProductCountSelect;
+}>;
+
 const productInclude = {
     department: {
         select: {
@@ -127,13 +143,24 @@ export class ProductsRepository {
         });
     }
 
-    async findContainers() {
+    async findContainers(): Promise<ContainerWithProductCount[]> {
         return prisma.container.findMany({
-            select: {
-                id: true,
-                name: true,
-            },
+            select: containerWithProductCountSelect,
             orderBy: { name: 'asc' },
+        });
+    }
+
+    async findContainerById(id: number): Promise<ContainerWithProductCount | null> {
+        return prisma.container.findUnique({
+            where: { id },
+            select: containerWithProductCountSelect,
+        });
+    }
+
+    async findContainerByName(name: string): Promise<ContainerWithProductCount | null> {
+        return prisma.container.findUnique({
+            where: { name },
+            select: containerWithProductCountSelect,
         });
     }
 
@@ -141,6 +168,25 @@ export class ProductsRepository {
         return prisma.container.count({
             where: { id: { in: ids } },
         });
+    }
+
+    async createContainer(name: string): Promise<ContainerWithProductCount> {
+        return prisma.container.create({
+            data: { name },
+            select: containerWithProductCountSelect,
+        });
+    }
+
+    async updateContainer(id: number, name: string): Promise<ContainerWithProductCount> {
+        return prisma.container.update({
+            where: { id },
+            data: { name },
+            select: containerWithProductCountSelect,
+        });
+    }
+
+    async deleteContainer(id: number): Promise<void> {
+        await prisma.container.delete({ where: { id } });
     }
 
     async findProductById(id: number): Promise<ProductWithDetails | null> {

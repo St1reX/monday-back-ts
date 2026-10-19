@@ -5,6 +5,7 @@ import type {
     ProductFileResponse,
     ProductResponse,
 } from '../types/responses/products.response.types.js';
+import type { ContainerWithProductCount } from '../repository/products.repository.js';
 
 export function toProductResponse(
     product: ProductWithDetails,
@@ -51,6 +52,16 @@ export function toProductAssignmentResponse(
     return {
         productId: product.id,
         assignedTo: product.assignedTo,
+    };
+}
+
+export function toContainerResponse(container: ContainerWithProductCount): ContainerResponse {
+    return {
+        id: container.id,
+        name: container.name,
+        productsCount: container._count.products,
+        createdAt: moment(container.createdAt).toISOString(),
+        updatedAt: moment(container.updatedAt).toISOString(),
     };
 }
 

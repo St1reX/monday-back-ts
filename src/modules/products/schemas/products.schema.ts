@@ -76,3 +76,13 @@ export const setProductAssignmentSchema = z.object({
 export const productFileIdSchema = z.object({
     fileId: positiveIntSchema,
 });
+
+export const containerIdSchema = z.object({
+    containerId: positiveIntSchema,
+});
+
+export const createContainerSchema = z.object({
+    name: nonEmptyStringSchema,
+});
+
+export const patchContainerSchema = createContainerSchema;

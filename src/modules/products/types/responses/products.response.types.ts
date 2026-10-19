@@ -27,6 +27,9 @@ export type ProductFileResponse = {
 export type ContainerResponse = {
     id: number;
     name: string;
+    productsCount: number;
+    createdAt: string;
+    updatedAt: string;
 };
 
 export type ProductContainerResponse = {
