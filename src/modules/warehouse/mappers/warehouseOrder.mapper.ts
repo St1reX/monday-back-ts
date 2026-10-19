@@ -3,7 +3,6 @@ import {
     warehousePackageStatusCodes,
     warehouseOrderTypes,
 } from '../constants/warehouse.const.js';
-import { orderStatusCodes } from '../../orders/constants/orders.const.js';
 import { palletStatusCodes } from '../../pallets/constants/pallets.const.js';
 import moment from '../../../shared/utils/formatDate.js';
 import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
@@ -35,8 +34,7 @@ function toDepartmentProgress(
             status: departmentOrder.workflowStatus
                 ? toStatusResponse(departmentOrder.workflowStatus)
                 : null,
-            isReadyForWarehouse:
-                departmentOrder.workflowStatus?.code === orderStatusCodes.sentToWarehouse,
+            isReadyForWarehouse: Boolean(departmentOrder.workflowStatus?.isTerminal),
             itemCount: departmentOrder.items.length,
             totalQuantity,
             completedQuantity,

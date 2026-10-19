@@ -39,8 +39,11 @@ import { toSocketActor } from '../../../sockets/socketActor.js';
 import { NotificationsService } from '../../notifications/services/notifications.service.js';
 import { broadcastWarehouseDepartmentOrdersChange } from '../sockets/warehouseSockets.js';
 import { broadcastOrderItemsChanged } from '../../orders/sockets/orderItemSockets.js';
+import { WarehouseItemsRepository } from '../repository/warehouseItems.repository.js';
+import { getReadyItemStatusCode, laserStatusCodes, orderStatusCodes } from '../../orders/constants/orders.const.js';
 
 const warehouseOrdersRepository = new WarehouseOrdersRepository();
+const warehouseItemsRepository = new WarehouseItemsRepository();
 const notificationsService = new NotificationsService();
 const warehouseOrderImportService = new WarehouseOrderImportService(
     warehouseOrdersRepository,
@@ -72,37 +75,119 @@ export class WarehouseOrdersService {
         sourceClientId?: string,
     ): Promise<WarehouseOrderResponse> {
         const order = await this.ensureOrderExists(id);
-        if (!await warehouseOrdersRepository.findProductById(input.productId)) {
+        const product = await warehouseOrdersRepository.findProductById(input.productId);
+        if (!product) {
             throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Nie znaleziono wybranego produktu.');
         }
-        const allowedStatuses = [
+        const collectionStatuses = [
             warehouseOrderStatusCodes.new,
             warehouseOrderStatusCodes.readyForCollection,
             warehouseOrderStatusCodes.collecting,
-            warehouseOrderStatusCodes.inProductionShortages,
         ];
-        if (!allowedStatuses.includes(order.workflowStatus.code as never)) {
-            throw new AppError(ErrorNames.CONFLICT, 409, 'Pozycje można dodawać tylko do zamówienia przed przygotowaniem transportu.');
+        const productionStatuses = [
+            warehouseOrderStatusCodes.inProductionShortages,
+            warehouseOrderStatusCodes.waitingForTransport,
+        ];
+        const orderStatus = order.workflowStatus.code;
+        if (![...collectionStatuses, ...productionStatuses].includes(orderStatus as never)) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Do tego zamówienia nie można już dodawać pozycji.');
         }
-        const inProduction = order.workflowStatus.code === warehouseOrderStatusCodes.inProductionShortages;
-        const itemStatus = await this.ensureItemStatusExists(inProduction ? warehouseItemStatusCodes.inProduction : warehouseItemStatusCodes.notCollected);
-        const departmentStatus = inProduction
-            ? await warehouseOrdersRepository.findDepartmentOrderStatusByCode('ACTIVE')
-            : null;
-        const laserStatus = inProduction
-            ? await warehouseOrdersRepository.findLaserStatusByCode('LASER_WAITING')
-            : null;
-        if (inProduction && (!departmentStatus || !laserStatus)) {
-            throw new AppError(ErrorNames.INTERNAL_SERVER_ERROR, 500, 'Brakuje statusów wymaganych do przekazania pozycji do działu.');
+
+        const isProductionStage = productionStatuses.includes(orderStatus as never);
+        const allowedItemStatuses = isProductionStage
+            ? [warehouseItemStatusCodes.collected, warehouseItemStatusCodes.inProduction, warehouseItemStatusCodes.productionReady]
+            : [warehouseItemStatusCodes.notCollected, warehouseItemStatusCodes.collected];
+        if (!allowedItemStatuses.includes(input.statusCode as never)) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Wybrany status nie jest dostępny na obecnym etapie zamówienia.');
         }
+
+        const departmentAlreadyReady = order.departmentOrders.some(
+            (departmentOrder) =>
+                departmentOrder.department.id === product.department.id &&
+                Boolean(departmentOrder.workflowStatus?.isTerminal),
+        );
+        if (
+            input.statusCode === warehouseItemStatusCodes.inProduction &&
+            departmentAlreadyReady
+        ) {
+            throw new AppError(
+                ErrorNames.CONFLICT,
+                409,
+                'Dział zgłosił już gotowość. Możesz dodać wyłącznie pozycję gotową na produkcji.',
+            );
+        }
+
+        const requiresCarrier =
+            order.orderType !== warehouseOrderTypes.internal &&
+            [warehouseItemStatusCodes.collected, warehouseItemStatusCodes.productionReady].includes(input.statusCode as never);
+        let palletId: number | null = null;
+        let packageId: number | null = null;
+        if (requiresCarrier && order.orderType === warehouseOrderTypes.small) {
+            if (!input.packageId) {
+                throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Wskaż paczkę dla dodawanej pozycji.');
+            }
+            if (!await warehouseItemsRepository.warehousePackageExists(id, input.packageId)) {
+                throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Wskazana paczka nie należy do tego zamówienia.');
+            }
+            packageId = input.packageId;
+        }
+        if (requiresCarrier && order.orderType === warehouseOrderTypes.bulk) {
+            palletId = order.noPallets
+                ? await warehouseItemsRepository.findVirtualPalletId(id)
+                : input.palletId ?? null;
+            if (!palletId) {
+                throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Wskaż paletę dla dodawanej pozycji.');
+            }
+            if (!await warehouseItemsRepository.warehousePalletExists(id, palletId)) {
+                throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Wskazana paleta nie należy do tego zamówienia.');
+            }
+        }
+
+        const createsDepartmentItem = [
+            warehouseItemStatusCodes.inProduction,
+            warehouseItemStatusCodes.productionReady,
+        ].includes(input.statusCode as never);
+        const isProductionReady = input.statusCode === warehouseItemStatusCodes.productionReady;
+        const [itemStatus, activeDepartmentStatus, terminalDepartmentStatus, departmentItemStatus, laserStatus] = await Promise.all([
+            this.ensureItemStatusExists(input.statusCode),
+            createsDepartmentItem && !isProductionReady
+                ? warehouseOrdersRepository.findDepartmentOrderStatusByCode(orderStatusCodes.active)
+                : Promise.resolve(null),
+            isProductionReady
+                ? warehouseOrdersRepository.findTerminalDepartmentOrderStatus(product.department.id)
+                : Promise.resolve(null),
+            isProductionReady
+                ? warehouseOrdersRepository.findDepartmentItemStatusByCode(
+                    getReadyItemStatusCode(product.department.slug),
+                    product.department.id,
+                )
+                : Promise.resolve(null),
+            createsDepartmentItem
+                ? warehouseOrdersRepository.findLaserStatusByCode(
+                    isProductionReady ? laserStatusCodes.cut : laserStatusCodes.waiting,
+                )
+                : Promise.resolve(null),
+        ]);
+        const departmentStatus = isProductionReady ? terminalDepartmentStatus : activeDepartmentStatus;
+        if (createsDepartmentItem && (!departmentStatus || !laserStatus || (isProductionReady && !departmentItemStatus))) {
+            throw new AppError(ErrorNames.INTERNAL_SERVER_ERROR, 500, 'Brakuje statusów wymaganych do dodania pozycji działowej.');
+        }
+        const resetOrderStatus = orderStatus === warehouseOrderStatusCodes.waitingForTransport
+            ? await this.ensureOrderStatusExists(warehouseOrderStatusCodes.inProductionShortages)
+            : null;
+
         const result = await warehouseOrdersRepository.addItem({
             orderId: id,
             productId: input.productId,
             quantity: input.quantity,
             warehouseItemStatusId: itemStatus.id,
+            palletId,
+            packageId,
             departmentOrderStatusId: departmentStatus?.id ?? null,
+            departmentItemStatusId: departmentItemStatus?.id ?? null,
             laserStatusId: laserStatus?.id ?? null,
-            mergeDepartmentOrderItem: inProduction,
+            departmentOrderIsTerminal: createsDepartmentItem ? isProductionReady : null,
+            resetOrderStatusId: resetOrderStatus?.id ?? null,
         });
 
         const itemIdsByOrder = new Map<number, number[]>();

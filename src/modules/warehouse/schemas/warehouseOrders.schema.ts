@@ -50,6 +50,9 @@ export const createWarehouseOrderSchema = z.object({
 export const addWarehouseOrderItemSchema = z.object({
     productId: positiveIntSchema,
     quantity: positiveIntSchema,
+    statusCode: z.enum(['NOT_COLLECTED', 'COLLECTED', 'IN_PRODUCTION', 'PRODUCTION_READY']),
+    palletId: positiveIntSchema.optional(),
+    packageId: positiveIntSchema.optional(),
 });
 
 export const startWarehouseCollectionSchema = z.object({

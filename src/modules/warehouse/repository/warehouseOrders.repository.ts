@@ -215,6 +215,55 @@ export class WarehouseOrdersRepository {
         return prisma.workflowStatus.findFirst({ where: { scope: 'department_order', code, active: true, departmentId: null } });
     }
 
+    async findTerminalDepartmentOrderStatus(departmentId: number): Promise<WorkflowStatus | null> {
+        const departmentStatus = await prisma.workflowStatus.findFirst({
+            where: {
+                scope: 'department_order',
+                active: true,
+                isTerminal: true,
+                departmentId,
+            },
+            orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+        });
+        if (departmentStatus) return departmentStatus;
+
+        return prisma.workflowStatus.findFirst({
+            where: {
+                scope: 'department_order',
+                active: true,
+                isTerminal: true,
+                departmentId: null,
+            },
+            orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+        });
+    }
+
+    async findDepartmentItemStatusByCode(
+        code: string,
+        departmentId: number,
+    ): Promise<WorkflowStatus | null> {
+        const departmentStatus = await prisma.workflowStatus.findFirst({
+            where: {
+                scope: 'department_item',
+                code,
+                active: true,
+                departmentId,
+            },
+            orderBy: { id: 'asc' },
+        });
+        if (departmentStatus) return departmentStatus;
+
+        return prisma.workflowStatus.findFirst({
+            where: {
+                scope: 'department_item',
+                code,
+                active: true,
+                departmentId: null,
+            },
+            orderBy: { id: 'asc' },
+        });
+    }
+
     async findLaserStatusByCode(code: string): Promise<WorkflowStatus | null> {
         return prisma.workflowStatus.findFirst({ where: { scope: 'laser', code, active: true, departmentId: null } });
     }
@@ -433,9 +482,13 @@ export class WarehouseOrdersRepository {
         productId: number;
         quantity: number;
         warehouseItemStatusId: number;
+        palletId: number | null;
+        packageId: number | null;
         departmentOrderStatusId: number | null;
+        departmentItemStatusId: number | null;
         laserStatusId: number | null;
-        mergeDepartmentOrderItem: boolean;
+        departmentOrderIsTerminal: boolean | null;
+        resetOrderStatusId: number | null;
     }): Promise<AddWarehouseOrderItemResult> {
         return prisma.$transaction(async (transaction) => {
             const order = await transaction.warehouseOrder.findUniqueOrThrow({
@@ -451,18 +504,44 @@ export class WarehouseOrdersRepository {
                 orderBy: [{ sortOrder: 'desc' }, { id: 'desc' }],
                 select: { sortOrder: true },
             });
+            if (input.resetOrderStatusId) {
+                await transaction.warehouseOrder.update({
+                    where: { id: input.orderId },
+                    data: { statusId: input.resetOrderStatusId, readyAt: null },
+                });
+            }
             const mergeTarget = await transaction.warehouseOrderItem.findFirst({
                 where: {
                     warehouseOrderId: input.orderId,
                     productId: input.productId,
                     statusId: input.warehouseItemStatusId,
-                    ...(input.mergeDepartmentOrderItem
-                        ? { departmentOrderItems: { some: { workflowStatus: null } } }
+                    palletId: input.palletId,
+                    packageId: input.packageId,
+                    ...(input.departmentOrderIsTerminal !== null
+                        ? {
+                            departmentOrderItems: {
+                                some: {
+                                    order: {
+                                        workflowStatus: {
+                                            isTerminal: input.departmentOrderIsTerminal,
+                                        },
+                                    },
+                                },
+                            },
+                        }
                         : {}),
                 },
                 include: {
                     departmentOrderItems: {
-                        where: input.mergeDepartmentOrderItem ? { workflowStatus: null } : undefined,
+                        where: input.departmentOrderIsTerminal === null
+                            ? undefined
+                            : {
+                                order: {
+                                    workflowStatus: {
+                                        isTerminal: input.departmentOrderIsTerminal,
+                                    },
+                                },
+                            },
                         select: { id: true, orderId: true },
                     },
                 },
@@ -498,13 +577,24 @@ export class WarehouseOrdersRepository {
                     productId: input.productId,
                     quantity: input.quantity,
                     statusId: input.warehouseItemStatusId,
+                    palletId: input.palletId,
+                    packageId: input.packageId,
                     sortOrder: (lastItem?.sortOrder ?? -1) + 1,
                 },
             });
 
-            if (input.departmentOrderStatusId && input.laserStatusId) {
+            if (
+                input.departmentOrderStatusId &&
+                input.laserStatusId &&
+                input.departmentOrderIsTerminal !== null
+            ) {
                 let departmentOrder = await transaction.order.findFirst({
-                    where: { sourceWarehouseOrderId: input.orderId, departmentId: product.departmentId, isArchived: false },
+                    where: {
+                        sourceWarehouseOrderId: input.orderId,
+                        departmentId: product.departmentId,
+                        isArchived: false,
+                        workflowStatus: { isTerminal: input.departmentOrderIsTerminal },
+                    },
                     select: { id: true },
                 });
                 if (!departmentOrder) {
@@ -527,7 +617,9 @@ export class WarehouseOrdersRepository {
                         productId: input.productId,
                         sourceWarehouseOrderItemId: item.id,
                         quantity: input.quantity,
+                        statusId: input.departmentItemStatusId,
                         laserStatusId: input.laserStatusId,
+                        finishedAt: input.departmentItemStatusId ? new Date() : null,
                         sortOrder: item.sortOrder,
                     },
                 });
