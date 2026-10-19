@@ -43,6 +43,20 @@ const productInclude = {
     manufacturingFiles: {
         orderBy: { createdAt: 'asc' },
     },
+    containers: {
+        include: {
+            container: {
+                select: {
+                    name: true,
+                },
+            },
+        },
+        orderBy: {
+            container: {
+                name: 'asc',
+            },
+        },
+    },
 } satisfies Prisma.ProductInclude;
 
 export type ProductWithDetails = Prisma.ProductGetPayload<{
@@ -113,6 +127,22 @@ export class ProductsRepository {
         });
     }
 
+    async findContainers() {
+        return prisma.container.findMany({
+            select: {
+                id: true,
+                name: true,
+            },
+            orderBy: { name: 'asc' },
+        });
+    }
+
+    async countContainersByIds(ids: number[]): Promise<number> {
+        return prisma.container.count({
+            where: { id: { in: ids } },
+        });
+    }
+
     async findProductById(id: number): Promise<ProductWithDetails | null> {
         return prisma.product.findUnique({
             where: { id },
@@ -172,6 +202,12 @@ export class ProductsRepository {
                 imagePath: data.imagePath || null,
                 weightKg: data.weightKg ?? null,
                 assignedToId: data.assignedToId ?? null,
+                containers: data.containers ? {
+                    create: data.containers.map((container) => ({
+                        quantity: container.quantity,
+                        container: { connect: { id: container.containerId } },
+                    })),
+                } : undefined,
             },
             include: productInclude,
         });
@@ -202,6 +238,12 @@ export class ProductsRepository {
                     imagePath: input.product.imagePath || null,
                     weightKg: input.product.weightKg ?? null,
                     assignedToId: input.product.assignedToId ?? null,
+                    containers: input.product.containers ? {
+                        create: input.product.containers.map((container) => ({
+                            quantity: container.quantity,
+                            container: { connect: { id: container.containerId } },
+                        })),
+                    } : undefined,
                 },
             });
 
@@ -234,10 +276,27 @@ export class ProductsRepository {
     }
 
     async updateProduct(id: number, data: PatchProductRequest): Promise<ProductWithDetails> {
-        return prisma.product.update({
-            where: { id },
-            data,
-            include: productInclude,
+        const { containers, ...productData } = data;
+
+        return prisma.$transaction(async (transaction) => {
+            if (containers !== undefined) {
+                await transaction.productContainer.deleteMany({ where: { productId: id } });
+
+                if (containers.length > 0) {
+                    await transaction.productContainer.createMany({
+                        data: containers.map((container) => ({
+                            productId: id,
+                            ...container,
+                        })),
+                    });
+                }
+            }
+
+            return transaction.product.update({
+                where: { id },
+                data: productData,
+                include: productInclude,
+            });
         });
     }
 

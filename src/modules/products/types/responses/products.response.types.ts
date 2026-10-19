@@ -24,6 +24,17 @@ export type ProductFileResponse = {
     createdAt: string;
 };
 
+export type ContainerResponse = {
+    id: number;
+    name: string;
+};
+
+export type ProductContainerResponse = {
+    containerId: number;
+    name: string;
+    quantity: number;
+};
+
 export type ProductResponse = {
     id: number;
     departmentId: number;
@@ -48,6 +59,7 @@ export type ProductResponse = {
     stats: ProductStatsResponse | null;
     dxfFiles: ProductFileResponse[];
     manufacturingFiles: ProductFileResponse[];
+    containers: ProductContainerResponse[];
     createdAt: string;
     updatedAt: string;
 };

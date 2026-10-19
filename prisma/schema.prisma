@@ -657,9 +657,32 @@ model Product {
   stats               ProductStats?
   dxfFiles            ProductDxfFile[]
   manufacturingFiles  ProductManufacturingFile[]
+  containers          ProductContainer[]
 
   @@index([assignedToId])
   @@map("products")
+}
+
+model Container {
+  id        Int                @id @default(autoincrement())
+  name      String             @unique
+  createdAt DateTime           @default(now()) @map("created_at")
+  updatedAt DateTime           @default(now()) @updatedAt @map("updated_at")
+  products  ProductContainer[]
+
+  @@map("containers")
+}
+
+model ProductContainer {
+  productId   Int       @map("product_id")
+  containerId Int       @map("container_id")
+  quantity    Int
+  product     Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  container   Container @relation(fields: [containerId], references: [id], onDelete: Cascade)
+
+  @@id([productId, containerId])
+  @@index([containerId])
+  @@map("product_containers")
 }
 
 model ProductDxfFile {

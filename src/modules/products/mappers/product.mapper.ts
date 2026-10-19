@@ -35,6 +35,11 @@ export function toProductResponse(
         manufacturingFiles: product.manufacturingFiles.map(
             toProductFileResponse,
         ),
+        containers: product.containers.map((productContainer) => ({
+            containerId: productContainer.containerId,
+            name: productContainer.container.name,
+            quantity: productContainer.quantity,
+        })),
         createdAt: moment(product.createdAt).toISOString(),
         updatedAt: moment(product.updatedAt).toISOString(),
     };

@@ -29,6 +29,7 @@ const productFilesController = new ProductFilesController();
 
 productsRouter.get('/', canReadProducts, productsController.getProducts);
 productsRouter.get('/assignees', canReadProducts, productAssignmentsController.getAssignees);
+productsRouter.get('/containers', canReadProducts, productsController.getContainers);
 productsRouter.get('/:id', canReadProducts, productsController.getProduct);
 productsRouter.post(
     '/',

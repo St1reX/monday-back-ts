@@ -7,6 +7,7 @@ import {
 } from '../schemas/products.schema.js';
 import { ProductsService } from '../services/products.service.js';
 import type {
+    ContainerResponse,
     DeleteProductResponse,
     ProductResponse,
     ProductsPageResponse,
@@ -19,6 +20,16 @@ import {
 const productsService = new ProductsService();
 
 export class ProductsController {
+    async getContainers(req: Request, res: Response<ContainerResponse[]>, next: NextFunction): Promise<void> {
+        try {
+            const containers = await productsService.getContainers();
+
+            res.json(containers);
+        } catch (error) {
+            next(error);
+        }
+    }
+
     async getProducts(
         req: Request,
         res: Response<ProductResponse[] | ProductsPageResponse>,

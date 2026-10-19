@@ -9,6 +9,33 @@ import {
     positiveIntSchema,
 } from '../../../shared/schemas/common.schema.js';
 
+const productContainersSchema = z.preprocess((value) => {
+    if (typeof value !== 'string') return value;
+
+    try {
+        return JSON.parse(value);
+    } catch {
+        return value;
+    }
+}, z.array(z.object({
+    containerId: positiveIntSchema,
+    quantity: positiveIntSchema,
+})).superRefine((containers, context) => {
+    const ids = new Set<number>();
+
+    containers.forEach((container, index) => {
+        if (ids.has(container.containerId)) {
+            context.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: 'Jednostka może być przypisana do produktu tylko raz.',
+                path: [index, 'containerId'],
+            });
+        }
+
+        ids.add(container.containerId);
+    });
+}));
+
 export const productIdSchema = idParamSchema;
 
 export const getProductsQuerySchema = z.object({
@@ -37,6 +64,7 @@ export const addProductSchema = z.object({
     imagePath: nullableTextSchema.optional(),
     weightKg: nullableNumberSchema.optional(),
     assignedToId: positiveIntSchema.nullable().optional(),
+    containers: productContainersSchema.optional(),
 });
 
 export const patchProductSchema = nonEmptyPatchSchema(addProductSchema);

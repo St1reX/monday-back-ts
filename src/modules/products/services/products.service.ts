@@ -51,6 +51,10 @@ export class ProductsService {
         return toProductResponse(product);
     }
 
+    async getContainers() {
+        return productsRepository.findContainers();
+    }
+
     async addProduct(
         input: AddProductRequest,
         user: AppUser,
@@ -63,6 +67,7 @@ export class ProductsService {
         });
         await this.ensureUserExists(input.assignedToId);
         await this.ensureSkuCodeIsAvailable(input.skuCode);
+        await this.ensureContainersExist(input.containers);
 
         const imagePath = files?.imagePath || input.imagePath;
         const product = await productsRepository.createProductWithFiles({
@@ -107,6 +112,7 @@ export class ProductsService {
         }
 
         await this.ensureUserExists(input.assignedToId);
+        await this.ensureContainersExist(input.containers);
 
         if (input.skuCode && input.skuCode !== currentProduct.skuCode) {
             await this.ensureSkuCodeIsAvailable(input.skuCode);
@@ -185,6 +191,17 @@ export class ProductsService {
         if (exists) return;
 
         throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Użytkownik nie istnieje.');
+    }
+
+    private async ensureContainersExist(containers?: Array<{ containerId: number }>): Promise<void> {
+        if (containers === undefined || containers.length === 0) return;
+
+        const ids = containers.map((container) => container.containerId);
+        const count = await productsRepository.countContainersByIds(ids);
+
+        if (count === ids.length) return;
+
+        throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Co najmniej jedna jednostka nie istnieje.');
     }
 }
 
