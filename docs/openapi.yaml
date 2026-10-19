@@ -18,6 +18,10 @@ tags:
     - name: Packages
     - name: Pallets
     - name: Material inventory
+    - name: Print jobs
+    - name: Permissions
+    - name: Departments
+    - name: Contractors
 paths:
     /auth/register:
         post:
@@ -605,6 +609,35 @@ paths:
             summary: List users that can be assigned to products
             security: [{ sessionCookie: [] }]
             responses: { '200': { $ref: '#/components/responses/ResourceList' } }
+    /products/containers:
+        get:
+            tags: [Products]
+            summary: List product containers
+            security: [{ sessionCookie: [] }]
+            responses: { '200': { $ref: '#/components/responses/ProductContainerList' } }
+        post:
+            tags: [Products]
+            summary: Create a product container
+            security: [{ sessionCookie: [] }]
+            requestBody:
+                required: true
+                content: { application/json: { schema: { $ref: '#/components/schemas/ProductContainerRequest' } } }
+            responses: { '201': { $ref: '#/components/responses/ProductContainer' } }
+    /products/containers/{containerId}:
+        parameters: [{ $ref: '#/components/parameters/ContainerId' }]
+        patch:
+            tags: [Products]
+            summary: Rename a product container
+            security: [{ sessionCookie: [] }]
+            requestBody:
+                required: true
+                content: { application/json: { schema: { $ref: '#/components/schemas/ProductContainerRequest' } } }
+            responses: { '200': { $ref: '#/components/responses/ProductContainer' } }
+        delete:
+            tags: [Products]
+            summary: Delete a product container
+            security: [{ sessionCookie: [] }]
+            responses: { '200': { $ref: '#/components/responses/Message' } }
     /products/{id}:
         parameters: [{ $ref: '#/components/parameters/PositiveId' }]
         get:
@@ -1466,6 +1499,13 @@ paths:
                         },
                 }
             responses: { '201': { $ref: '#/components/responses/Resource' } }
+    /warehouse/orders/{id}/packages/print-clients:
+        get:
+            tags: [Warehouse, Packages]
+            summary: List print clients available for a warehouse order
+            security: [{ sessionCookie: [] }]
+            parameters: [{ $ref: '#/components/parameters/PositiveId' }]
+            responses: { '200': { $ref: '#/components/responses/ResourceList' } }
     /warehouse/orders/{id}/packages/{packageId}:
         parameters:
             [
@@ -1747,6 +1787,277 @@ paths:
             responses:
                 '200': { $ref: '#/components/responses/MaterialRoll' }
                 '404': { $ref: '#/components/responses/NotFound' }
+    /print-jobs/production-sites:
+        get:
+            tags: [Print jobs]
+            summary: List production sites available for print clients
+            security: [{ sessionCookie: [] }]
+            responses: { '200': { $ref: '#/components/responses/PrintProductionSiteList' } }
+    /print-jobs/warehouses:
+        get:
+            tags: [Print jobs]
+            summary: List warehouses available for print clients
+            security: [{ sessionCookie: [] }]
+            responses: { '200': { $ref: '#/components/responses/PrintWarehouseList' } }
+    /print-jobs/statuses:
+        get:
+            tags: [Print jobs]
+            summary: List print job statuses
+            security: [{ sessionCookie: [] }]
+            responses: { '200': { $ref: '#/components/responses/StatusList' } }
+    /print-jobs/clients:
+        get:
+            tags: [Print jobs]
+            summary: List print clients
+            security: [{ sessionCookie: [] }]
+            responses: { '200': { $ref: '#/components/responses/PrintClientList' } }
+        post:
+            tags: [Print jobs]
+            summary: Create a print client
+            security: [{ sessionCookie: [] }]
+            requestBody:
+                required: true
+                content: { application/json: { schema: { $ref: '#/components/schemas/CreatePrintClientRequest' } } }
+            responses: { '201': { $ref: '#/components/responses/PrintClient' } }
+    /print-jobs/clients/{clientId}:
+        parameters: [{ $ref: '#/components/parameters/PrintClientId' }]
+        get:
+            tags: [Print jobs]
+            summary: Get a print client
+            security: [{ sessionCookie: [] }]
+            responses: { '200': { $ref: '#/components/responses/PrintClient' } }
+        delete:
+            tags: [Print jobs]
+            summary: Delete a print client
+            security: [{ sessionCookie: [] }]
+            responses: { '200': { $ref: '#/components/responses/Message' } }
+    /print-jobs/clients/{clientId}/jobs:
+        get:
+            tags: [Print jobs]
+            summary: List jobs of a print client
+            security: [{ sessionCookie: [] }]
+            parameters: [{ $ref: '#/components/parameters/PrintClientId' }]
+            responses: { '200': { $ref: '#/components/responses/PrintJobList' } }
+    /print-jobs/jobs:
+        get:
+            tags: [Print jobs]
+            summary: List print jobs
+            security: [{ sessionCookie: [] }]
+            parameters:
+                - { name: clientId, in: query, schema: { type: integer, minimum: 1 } }
+                - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+                - { name: pageSize, in: query, schema: { type: integer, enum: [25, 50, 100], default: 25 } }
+            responses: { '200': { $ref: '#/components/responses/PrintJobPage' } }
+        post:
+            tags: [Print jobs]
+            summary: Create a print job, optionally with a print file
+            security: [{ sessionCookie: [] }]
+            requestBody:
+                required: true
+                content: { multipart/form-data: { schema: { $ref: '#/components/schemas/CreatePrintJobForm' } } }
+            responses: { '201': { $ref: '#/components/responses/PrintJob' } }
+    /print-jobs/jobs/{jobId}/status:
+        patch:
+            tags: [Print jobs]
+            summary: Change a print job status
+            security: [{ sessionCookie: [] }]
+            parameters: [{ $ref: '#/components/parameters/PrintJobId' }]
+            requestBody:
+                required: true
+                content: { application/json: { schema: { $ref: '#/components/schemas/PatchPrintJobStatusRequest' } } }
+            responses: { '200': { $ref: '#/components/responses/PrintJob' } }
+    /print-jobs/claim:
+        get:
+            tags: [Print jobs]
+            summary: Claim pending jobs for the print client identified by API key
+            security: [{ apiKey: [] }]
+            responses: { '200': { $ref: '#/components/responses/ClaimPrintJobs' } }
+    /print-jobs/jobs/{jobId}/complete:
+        post:
+            tags: [Print jobs]
+            summary: Mark a claimed print job as completed
+            security: [{ apiKey: [] }]
+            parameters: [{ $ref: '#/components/parameters/PrintJobId' }]
+            responses: { '200': { $ref: '#/components/responses/PrintJob' } }
+    /print-jobs/jobs/{jobId}/failed:
+        post:
+            tags: [Print jobs]
+            summary: Mark a claimed print job as failed
+            security: [{ apiKey: [] }]
+            parameters: [{ $ref: '#/components/parameters/PrintJobId' }]
+            responses: { '200': { $ref: '#/components/responses/PrintJob' } }
+    /permissions/modules:
+        get:
+            tags: [Permissions]
+            summary: List permission modules
+            security: [{ sessionCookie: [] }]
+            parameters: [{ name: active, in: query, schema: { type: boolean, default: true } }]
+            responses: { '200': { $ref: '#/components/responses/PermissionModuleList' } }
+        post:
+            tags: [Permissions]
+            summary: Create a permission module
+            security: [{ sessionCookie: [] }]
+            requestBody:
+                required: true
+                content: { application/json: { schema: { $ref: '#/components/schemas/PermissionModuleRequest' } } }
+            responses: { '201': { $ref: '#/components/responses/PermissionModule' } }
+    /permissions/modules/{id}:
+        parameters: [{ $ref: '#/components/parameters/PositiveId' }]
+        get:
+            tags: [Permissions]
+            summary: Get a permission module
+            security: [{ sessionCookie: [] }]
+            responses: { '200': { $ref: '#/components/responses/PermissionModule' } }
+        patch:
+            tags: [Permissions]
+            summary: Update a permission module
+            security: [{ sessionCookie: [] }]
+            requestBody:
+                required: true
+                content: { application/json: { schema: { $ref: '#/components/schemas/PatchPermissionModuleRequest' } } }
+            responses: { '200': { $ref: '#/components/responses/PermissionModule' } }
+        delete:
+            tags: [Permissions]
+            summary: Delete a permission module
+            security: [{ sessionCookie: [] }]
+            responses: { '200': { $ref: '#/components/responses/Message' } }
+    /permissions/access-options:
+        get:
+            tags: [Permissions]
+            summary: List departments and modules available in access forms
+            security: [{ sessionCookie: [] }]
+            responses: { '200': { $ref: '#/components/responses/PermissionAccessOptions' } }
+    /permissions/users:
+        get:
+            tags: [Permissions]
+            summary: List users with access assignments
+            security: [{ sessionCookie: [] }]
+            responses: { '200': { $ref: '#/components/responses/PermissionUserList' } }
+        post:
+            tags: [Permissions]
+            summary: Create a user with department and module access
+            security: [{ sessionCookie: [] }]
+            requestBody:
+                required: true
+                content: { application/json: { schema: { $ref: '#/components/schemas/CreatePermissionUserRequest' } } }
+            responses: { '201': { $ref: '#/components/responses/PermissionUser' } }
+    /permissions/users/{id}:
+        parameters: [{ $ref: '#/components/parameters/PositiveId' }]
+        patch:
+            tags: [Permissions]
+            summary: Update a user's name and access assignments
+            security: [{ sessionCookie: [] }]
+            requestBody:
+                required: true
+                content: { application/json: { schema: { $ref: '#/components/schemas/PatchPermissionUserRequest' } } }
+            responses: { '200': { $ref: '#/components/responses/PermissionUser' } }
+        delete:
+            tags: [Permissions]
+            summary: Delete a user
+            security: [{ sessionCookie: [] }]
+            responses: { '200': { $ref: '#/components/responses/Message' } }
+    /permissions/users/{id}/password:
+        patch:
+            tags: [Permissions]
+            summary: Change a user's password
+            security: [{ sessionCookie: [] }]
+            parameters: [{ $ref: '#/components/parameters/PositiveId' }]
+            requestBody:
+                required: true
+                content: { application/json: { schema: { $ref: '#/components/schemas/PatchPermissionUserPasswordRequest' } } }
+            responses: { '200': { $ref: '#/components/responses/Success' } }
+    /departments:
+        get:
+            tags: [Departments]
+            summary: List departments
+            security: [{ sessionCookie: [] }]
+            parameters: [{ name: active, in: query, schema: { type: boolean, default: true } }]
+            responses: { '200': { $ref: '#/components/responses/DepartmentList' } }
+        post:
+            tags: [Departments]
+            summary: Create a department
+            security: [{ sessionCookie: [] }]
+            requestBody:
+                required: true
+                content: { application/json: { schema: { $ref: '#/components/schemas/DepartmentRequest' } } }
+            responses: { '201': { $ref: '#/components/responses/Department' } }
+    /departments/{id}:
+        parameters: [{ $ref: '#/components/parameters/PositiveId' }]
+        get:
+            tags: [Departments]
+            summary: Get a department
+            security: [{ sessionCookie: [] }]
+            responses: { '200': { $ref: '#/components/responses/Department' } }
+        patch:
+            tags: [Departments]
+            summary: Update a department
+            security: [{ sessionCookie: [] }]
+            requestBody:
+                required: true
+                content: { application/json: { schema: { $ref: '#/components/schemas/PatchDepartmentRequest' } } }
+            responses: { '200': { $ref: '#/components/responses/Department' } }
+        delete:
+            tags: [Departments]
+            summary: Delete a department
+            security: [{ sessionCookie: [] }]
+            responses: { '200': { $ref: '#/components/responses/Message' } }
+    /departments/admin-settings:
+        get:
+            tags: [Departments]
+            summary: Get department settings and selectable supervisors and print clients
+            security: [{ sessionCookie: [] }]
+            responses: { '200': { $ref: '#/components/responses/DepartmentSettingsOptions' } }
+    /departments/{id}/settings:
+        patch:
+            tags: [Departments]
+            summary: Update department settings
+            security: [{ sessionCookie: [] }]
+            parameters: [{ $ref: '#/components/parameters/PositiveId' }]
+            requestBody:
+                required: true
+                content: { application/json: { schema: { $ref: '#/components/schemas/PatchDepartmentSettingsRequest' } } }
+            responses: { '200': { $ref: '#/components/responses/DepartmentSettings' } }
+    /contractors:
+        get:
+            tags: [Contractors]
+            summary: List order contractors
+            security: [{ sessionCookie: [] }]
+            parameters: [{ name: active, in: query, schema: { type: boolean, default: true } }]
+            responses: { '200': { $ref: '#/components/responses/ContractorList' } }
+        post:
+            tags: [Contractors]
+            summary: Create an order contractor, optionally with a photo
+            security: [{ sessionCookie: [] }]
+            requestBody:
+                required: true
+                content: { multipart/form-data: { schema: { $ref: '#/components/schemas/ContractorForm' } } }
+            responses: { '201': { $ref: '#/components/responses/Contractor' } }
+    /contractors/couriers:
+        get:
+            tags: [Contractors]
+            summary: List supported courier options
+            security: [{ sessionCookie: [] }]
+            responses: { '200': { $ref: '#/components/responses/ContractorCourierList' } }
+    /contractors/{id}:
+        parameters: [{ $ref: '#/components/parameters/PositiveId' }]
+        get:
+            tags: [Contractors]
+            summary: Get an order contractor
+            security: [{ sessionCookie: [] }]
+            responses: { '200': { $ref: '#/components/responses/Contractor' } }
+        patch:
+            tags: [Contractors]
+            summary: Update an order contractor, optionally with a photo
+            security: [{ sessionCookie: [] }]
+            requestBody:
+                required: true
+                content: { multipart/form-data: { schema: { $ref: '#/components/schemas/PatchContractorForm' } } }
+            responses: { '200': { $ref: '#/components/responses/Contractor' } }
+        delete:
+            tags: [Contractors]
+            summary: Delete an order contractor
+            security: [{ sessionCookie: [] }]
+            responses: { '200': { $ref: '#/components/responses/Message' } }
     /material-inventory/rolls/{id}/install:
         post:
             tags: [Material inventory]
@@ -1807,6 +2118,21 @@ components:
             schema: { type: integer, minimum: 1 }
         FileId:
             name: fileId
+            in: path
+            required: true
+            schema: { type: integer, minimum: 1 }
+        ContainerId:
+            name: containerId
+            in: path
+            required: true
+            schema: { type: integer, minimum: 1 }
+        PrintClientId:
+            name: clientId
+            in: path
+            required: true
+            schema: { type: integer, minimum: 1 }
+        PrintJobId:
+            name: jobId
             in: path
             required: true
             schema: { type: integer, minimum: 1 }
@@ -1902,7 +2228,7 @@ components:
                                             },
                                             {
                                                 type: object,
-                                                required: [items, total, page, pageSize],
+                                                required: [items, total, page, pageSize, summary],
                                                 properties:
                                                     {
                                                         items:
@@ -1916,6 +2242,17 @@ components:
                                                         total: { type: integer },
                                                         page: { type: integer },
                                                         pageSize: { type: integer },
+                                                        summary:
+                                                            {
+                                                                type: object,
+                                                                required: [withDxf, withAssignee, withoutPhoto],
+                                                                properties:
+                                                                    {
+                                                                        withDxf: { type: integer, minimum: 0 },
+                                                                        withAssignee: { type: integer, minimum: 0 },
+                                                                        withoutPhoto: { type: integer, minimum: 0 },
+                                                                    },
+                                                            },
                                                     },
                                             },
                                         ],
@@ -1969,7 +2306,426 @@ components:
                         type: object
                         required: [message]
                         properties: { message: { type: string } }
+        Success:
+            description: Successful action.
+            content: { application/json: { schema: { $ref: '#/components/schemas/SuccessResponse' } } }
+        ProductContainer:
+            description: Product container.
+            content: { application/json: { schema: { $ref: '#/components/schemas/ProductContainer' } } }
+        ProductContainerList:
+            description: Product containers.
+            content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/ProductContainer' } } } }
+        PrintProductionSiteList:
+            description: Production sites available for print clients.
+            content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/PrintProductionSite' } } } }
+        PrintWarehouseList:
+            description: Warehouses available for print clients.
+            content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/PrintWarehouse' } } } }
+        PrintClient:
+            description: Print client.
+            content: { application/json: { schema: { $ref: '#/components/schemas/PrintClient' } } }
+        PrintClientList:
+            description: Print clients.
+            content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/PrintClient' } } } }
+        PrintJob:
+            description: Print job.
+            content: { application/json: { schema: { $ref: '#/components/schemas/PrintJob' } } }
+        PrintJobList:
+            description: Print jobs.
+            content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/PrintJob' } } } }
+        PrintJobPage:
+            description: Paginated print jobs.
+            content: { application/json: { schema: { $ref: '#/components/schemas/PrintJobPage' } } }
+        ClaimPrintJobs:
+            description: Claimed jobs for an API-key authenticated print client.
+            content: { application/json: { schema: { $ref: '#/components/schemas/ClaimPrintJobsResponse' } } }
+        PermissionModule:
+            description: Permission module.
+            content: { application/json: { schema: { $ref: '#/components/schemas/PermissionModule' } } }
+        PermissionModuleList:
+            description: Permission modules.
+            content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/PermissionModule' } } } }
+        PermissionUser:
+            description: User with access assignments.
+            content: { application/json: { schema: { $ref: '#/components/schemas/PermissionUser' } } }
+        PermissionUserList:
+            description: Users with access assignments.
+            content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/PermissionUser' } } } }
+        PermissionAccessOptions:
+            description: Available departments and modules for access assignment.
+            content: { application/json: { schema: { $ref: '#/components/schemas/PermissionAccessOptions' } } }
+        Department:
+            description: Department.
+            content: { application/json: { schema: { $ref: '#/components/schemas/Department' } } }
+        DepartmentList:
+            description: Departments.
+            content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Department' } } } }
+        DepartmentSettings:
+            description: Department settings.
+            content: { application/json: { schema: { $ref: '#/components/schemas/DepartmentSettings' } } }
+        DepartmentSettingsOptions:
+            description: Department settings with selectable related resources.
+            content: { application/json: { schema: { $ref: '#/components/schemas/DepartmentSettingsOptions' } } }
+        Contractor:
+            description: Order contractor.
+            content: { application/json: { schema: { $ref: '#/components/schemas/Contractor' } } }
+        ContractorList:
+            description: Order contractors.
+            content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Contractor' } } } }
+        ContractorCourierList:
+            description: Supported courier options.
+            content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/ContractorCourier' } } } }
     schemas:
+        ProductContainerRequest:
+            type: object
+            required: [name]
+            properties: { name: { type: string, minLength: 1 } }
+        ProductContainer:
+            type: object
+            required: [id, name, productsCount, createdAt, updatedAt]
+            properties:
+                id: { type: integer, minimum: 1 }
+                name: { type: string }
+                productsCount: { type: integer, minimum: 0 }
+                createdAt: { type: string, format: date-time }
+                updatedAt: { type: string, format: date-time }
+        CreatePrintClientRequest:
+            type: object
+            description: Exactly one of productionSiteId or warehouseId is required.
+            properties:
+                productionSiteId: { type: integer, minimum: 1 }
+                warehouseId: { type: integer, minimum: 1 }
+                name: { type: string, minLength: 1 }
+            oneOf: [{ required: [productionSiteId] }, { required: [warehouseId] }]
+        CreatePrintJobForm:
+            type: object
+            required: [printClientId]
+            properties:
+                printClientId: { type: integer, minimum: 1 }
+                skuCode: { type: [string, 'null'], minLength: 1 }
+                quantity: { type: integer, minimum: 1 }
+                productName: { type: [string, 'null'], minLength: 1 }
+                filePath: { type: [string, 'null'], minLength: 1 }
+                file: { type: string, format: binary, description: PDF, image, ZPL or TXT file up to 20 MB. }
+                isColor: { oneOf: [{ type: boolean }, { type: integer }, { type: string }] }
+                printSize: { type: string, enum: [small, medium, large], default: medium }
+        PatchPrintJobStatusRequest:
+            type: object
+            required: [status]
+            properties: { status: { type: string, enum: [PENDING, CLAIMED, COMPLETED, FAILED] } }
+        PrintProductionSite:
+            type: object
+            required: [id, slug, name, clientsCount]
+            properties:
+                id: { type: integer, minimum: 1 }
+                slug: { type: string }
+                name: { type: string }
+                clientsCount: { type: integer, minimum: 0 }
+        PrintWarehouse:
+            type: object
+            required: [id, slug, name, countryCode, active, clientsCount]
+            properties:
+                id: { type: integer, minimum: 1 }
+                slug: { type: string }
+                name: { type: string }
+                shortcut: { type: [string, 'null'] }
+                street: { type: [string, 'null'] }
+                buildingNumber: { type: [string, 'null'] }
+                city: { type: [string, 'null'] }
+                postalCode: { type: [string, 'null'] }
+                countryCode: { type: string }
+                active: { type: boolean }
+                clientsCount: { type: integer, minimum: 0 }
+        PrintClient:
+            type: object
+            required: [id, name, apiKey, active, productionSite, warehouse, jobsCount, pendingCount, claimedCount, completedCount, failedCount, createdAt, updatedAt]
+            properties:
+                id: { type: integer, minimum: 1 }
+                name: { type: string }
+                apiKey: { type: string, description: API key used by the print client. }
+                active: { type: boolean }
+                productionSite: { $ref: '#/components/schemas/PrintProductionSiteContext' }
+                warehouse: { $ref: '#/components/schemas/PrintWarehouseContext' }
+                jobsCount: { type: integer, minimum: 0 }
+                pendingCount: { type: integer, minimum: 0 }
+                claimedCount: { type: integer, minimum: 0 }
+                completedCount: { type: integer, minimum: 0 }
+                failedCount: { type: integer, minimum: 0 }
+                createdAt: { type: string, format: date-time }
+                updatedAt: { type: string, format: date-time }
+        PrintWarehouseContext:
+            type: [object, 'null']
+            required: [id, slug, name, shortcut, street, buildingNumber, city, postalCode, countryCode, active]
+            properties:
+                id: { type: integer, minimum: 1 }
+                slug: { type: string }
+                name: { type: string }
+                shortcut: { type: [string, 'null'] }
+                street: { type: [string, 'null'] }
+                buildingNumber: { type: [string, 'null'] }
+                city: { type: [string, 'null'] }
+                postalCode: { type: [string, 'null'] }
+                countryCode: { type: string }
+                active: { type: boolean }
+        PrintProductionSiteContext:
+            type: [object, 'null']
+            required: [id, slug, name]
+            properties:
+                id: { type: integer, minimum: 1 }
+                slug: { type: string }
+                name: { type: string }
+        PrintJobPage:
+            type: object
+            required: [items, total, page, pageSize, summary]
+            properties:
+                items: { type: array, items: { $ref: '#/components/schemas/PrintJob' } }
+                total: { type: integer, minimum: 0 }
+                page: { type: integer, minimum: 1 }
+                pageSize: { type: integer, enum: [25, 50, 100] }
+                summary:
+                    type: object
+                    required: [pending, claimed, completedToday]
+                    properties:
+                        pending: { type: integer, minimum: 0 }
+                        claimed: { type: integer, minimum: 0 }
+                        completedToday: { type: integer, minimum: 0 }
+        ClaimPrintJobsResponse:
+            type: object
+            required: [client, count, jobs]
+            properties:
+                client:
+                    type: object
+                    required: [id, name, productionSite, productionSiteSlug, warehouse, warehouseSlug]
+                    properties:
+                        id: { type: integer, minimum: 1 }
+                        name: { type: string }
+                        productionSite: { type: [string, 'null'] }
+                        productionSiteSlug: { type: [string, 'null'] }
+                        warehouse: { type: [string, 'null'] }
+                        warehouseSlug: { type: [string, 'null'] }
+                count: { type: integer, minimum: 0 }
+                jobs: { type: array, items: { $ref: '#/components/schemas/PrintJob' } }
+        PermissionModuleRequest:
+            type: object
+            required: [slug, name]
+            properties:
+                slug: { type: string, pattern: '^[a-z0-9-]+$' }
+                name: { type: string, minLength: 1 }
+                description: { type: [string, 'null'] }
+                sortOrder: { type: integer, minimum: 0 }
+                active: { type: boolean }
+        PatchPermissionModuleRequest:
+            type: object
+            minProperties: 1
+            properties:
+                slug: { type: string, pattern: '^[a-z0-9-]+$' }
+                name: { type: string, minLength: 1 }
+                description: { type: [string, 'null'] }
+                sortOrder: { type: integer, minimum: 0 }
+                active: { type: boolean }
+        PermissionModule:
+            type: object
+            required: [id, slug, name, description, sortOrder, active, createdAt, updatedAt]
+            properties:
+                id: { type: integer, minimum: 1 }
+                slug: { type: string }
+                name: { type: string }
+                description: { type: [string, 'null'] }
+                sortOrder: { type: integer, minimum: 0 }
+                active: { type: boolean }
+                createdAt: { type: string, format: date-time }
+                updatedAt: { type: string, format: date-time }
+        PermissionAccessAssignment:
+            type: object
+            required: [id, name, accessLevel]
+            properties:
+                id: { type: integer, minimum: 1 }
+                name: { type: string }
+                accessLevel: { type: string, enum: [read, write, manage] }
+        CreatePermissionUserRequest:
+            type: object
+            required: [username, password, departmentAccesses, moduleAccesses]
+            properties:
+                username: { type: string, minLength: 1 }
+                password: { type: string, minLength: 4, format: password }
+                departmentAccesses: { type: array, items: { $ref: '#/components/schemas/DepartmentAccessAssignmentRequest' } }
+                moduleAccesses: { type: array, items: { $ref: '#/components/schemas/ModuleAccessAssignmentRequest' } }
+        PatchPermissionUserRequest:
+            type: object
+            required: [departmentAccesses, moduleAccesses]
+            properties:
+                username: { type: string, minLength: 1 }
+                departmentAccesses: { type: array, items: { $ref: '#/components/schemas/DepartmentAccessAssignmentRequest' } }
+                moduleAccesses: { type: array, items: { $ref: '#/components/schemas/ModuleAccessAssignmentRequest' } }
+        DepartmentAccessAssignmentRequest:
+            type: object
+            required: [departmentId, accessLevel]
+            properties:
+                departmentId: { type: integer, minimum: 1 }
+                accessLevel: { type: string, enum: [read, write, manage] }
+        ModuleAccessAssignmentRequest:
+            type: object
+            required: [moduleId, accessLevel]
+            properties:
+                moduleId: { type: integer, minimum: 1 }
+                accessLevel: { type: string, enum: [read, write, manage] }
+        PatchPermissionUserPasswordRequest:
+            type: object
+            required: [password]
+            properties: { password: { type: string, minLength: 4, format: password } }
+        PermissionUser:
+            type: object
+            required: [id, username, avatar, createdAt, departmentAccesses, moduleAccesses]
+            properties:
+                id: { type: integer, minimum: 1 }
+                username: { type: string }
+                avatar: { type: [string, 'null'] }
+                createdAt: { type: string, format: date-time }
+                departmentAccesses: { type: array, items: { $ref: '#/components/schemas/PermissionAccessAssignment' } }
+                moduleAccesses: { type: array, items: { $ref: '#/components/schemas/PermissionAccessAssignment' } }
+        PermissionAccessOptions:
+            type: object
+            required: [departments, modules]
+            properties:
+                departments: { type: array, items: { $ref: '#/components/schemas/PermissionDepartment' } }
+                modules: { type: array, items: { $ref: '#/components/schemas/PermissionModule' } }
+        PermissionDepartment:
+            type: object
+            required: [id, slug, name]
+            properties:
+                id: { type: integer, minimum: 1 }
+                slug: { type: string }
+                name: { type: string }
+        DepartmentRequest:
+            type: object
+            required: [slug, name]
+            properties:
+                slug: { type: string, pattern: '^[a-z0-9-]+$' }
+                name: { type: string, minLength: 1 }
+                shortcut: { type: [string, 'null'] }
+                active: { type: boolean }
+        PatchDepartmentRequest:
+            type: object
+            minProperties: 1
+            properties:
+                slug: { type: string, pattern: '^[a-z0-9-]+$' }
+                name: { type: string, minLength: 1 }
+                shortcut: { type: [string, 'null'] }
+                active: { type: boolean }
+        Department:
+            type: object
+            required: [id, slug, name, shortcut, active, createdAt, updatedAt]
+            properties:
+                id: { type: integer, minimum: 1 }
+                slug: { type: string }
+                name: { type: string }
+                shortcut: { type: [string, 'null'] }
+                active: { type: boolean }
+                createdAt: { type: string, format: date-time }
+                updatedAt: { type: string, format: date-time }
+        PatchDepartmentSettingsRequest:
+            type: object
+            minProperties: 1
+            properties:
+                supervisorUserId: { type: [integer, 'null'], minimum: 1 }
+                defaultPrintClientId: { type: [integer, 'null'], minimum: 1 }
+                overrideShortageQuantityWithMoq: { type: boolean }
+                autoCreatePrintJobForShortage: { type: boolean }
+        DepartmentSettings:
+            type: object
+            required: [id, slug, name, shortcut, active, supervisorUserId, supervisor, defaultPrintClientId, defaultPrintClient, overrideShortageQuantityWithMoq, autoCreatePrintJobForShortage, updatedAt]
+            properties:
+                id: { type: integer, minimum: 1 }
+                slug: { type: string }
+                name: { type: string }
+                shortcut: { type: [string, 'null'] }
+                active: { type: boolean }
+                supervisorUserId: { type: [integer, 'null'] }
+                supervisor: { $ref: '#/components/schemas/DepartmentSupervisor' }
+                defaultPrintClientId: { type: [integer, 'null'] }
+                defaultPrintClient: { $ref: '#/components/schemas/DepartmentPrintClient' }
+                overrideShortageQuantityWithMoq: { type: boolean }
+                autoCreatePrintJobForShortage: { type: boolean }
+                updatedAt: { type: string, format: date-time }
+        DepartmentSupervisor:
+            type: [object, 'null']
+            required: [id, username]
+            properties:
+                id: { type: integer, minimum: 1 }
+                username: { type: string }
+        DepartmentPrintClient:
+            type: [object, 'null']
+            required: [id, name]
+            properties:
+                id: { type: integer, minimum: 1 }
+                name: { type: string }
+        DepartmentSettingsOptions:
+            type: object
+            required: [departments, supervisors, printClients]
+            properties:
+                departments: { type: array, items: { $ref: '#/components/schemas/DepartmentSettings' } }
+                supervisors: { type: array, items: { $ref: '#/components/schemas/DepartmentSupervisor' } }
+                printClients: { type: array, items: { $ref: '#/components/schemas/DepartmentPrintClient' } }
+        ContractorForm:
+            type: object
+            required: [name]
+            properties:
+                name: { type: string, minLength: 1 }
+                photo: { type: string, format: binary, description: PNG, JPG, JPEG or WEBP file up to 5 MB. }
+                email: { type: [string, 'null'], format: email }
+                phone: { type: [string, 'null'] }
+                street: { type: [string, 'null'] }
+                buildingNumber: { type: [string, 'null'] }
+                city: { type: [string, 'null'] }
+                postalCode: { type: [string, 'null'] }
+                country: { type: string, pattern: '^[A-Z]{2}$' }
+                preferredCourier: { type: string, enum: [gls, inpost] }
+                sortOrder: { type: integer, minimum: 0 }
+                active: { type: boolean }
+        PatchContractorForm:
+            type: object
+            minProperties: 1
+            properties:
+                name: { type: string, minLength: 1 }
+                photo: { type: string, format: binary, description: PNG, JPG, JPEG or WEBP file up to 5 MB. }
+                email: { type: [string, 'null'], format: email }
+                phone: { type: [string, 'null'] }
+                street: { type: [string, 'null'] }
+                buildingNumber: { type: [string, 'null'] }
+                city: { type: [string, 'null'] }
+                postalCode: { type: [string, 'null'] }
+                country: { type: string, pattern: '^[A-Z]{2}$' }
+                preferredCourier: { type: string, enum: [gls, inpost] }
+                sortOrder: { type: integer, minimum: 0 }
+                active: { type: boolean }
+        Contractor:
+            type: object
+            required: [id, name, photo, email, phone, street, buildingNumber, city, postalCode, country, latitude, longitude, preferredCourier, preferredCourierLabel, active, sortOrder, createdAt, updatedAt]
+            properties:
+                id: { type: integer, minimum: 1 }
+                name: { type: string }
+                photo: { type: [string, 'null'] }
+                email: { type: [string, 'null'], format: email }
+                phone: { type: [string, 'null'] }
+                street: { type: [string, 'null'] }
+                buildingNumber: { type: [string, 'null'] }
+                city: { type: [string, 'null'] }
+                postalCode: { type: [string, 'null'] }
+                country: { type: string }
+                latitude: { type: [number, 'null'] }
+                longitude: { type: [number, 'null'] }
+                preferredCourier: { type: string, enum: [gls, inpost] }
+                preferredCourierLabel: { type: string }
+                active: { type: boolean }
+                sortOrder: { type: integer, minimum: 0 }
+                createdAt: { type: string, format: date-time }
+                updatedAt: { type: string, format: date-time }
+        ContractorCourier:
+            type: object
+            required: [value, label]
+            properties:
+                value: { type: string, enum: [gls, inpost] }
+                label: { type: string }
         CreateMaterialRollRequest:
             type: object
             required: [number, receivedDate, weight, width, thickness, hardness, laserId]
@@ -2078,6 +2834,25 @@ components:
                 departmentId: { type: integer, minimum: 1 }
                 skuCode: { type: string, minLength: 1 }
                 model: { type: string, minLength: 1 }
+                manualDimensions: { type: [string, 'null'] }
+                manufacturing: { type: [string, 'null'] }
+                heightCm: { type: [number, 'null'] }
+                lengthCm: { type: [number, 'null'] }
+                widthCm: { type: [number, 'null'] }
+                warehousePosition: { type: [string, 'null'] }
+                moq: { type: [integer, 'null'], minimum: 0 }
+                currentStock: { type: [integer, 'null'], minimum: 0 }
+                minStock: { type: [integer, 'null'], minimum: 0 }
+                maxStock: { type: [integer, 'null'], minimum: 0 }
+                thumbnailPath: { type: [string, 'null'] }
+                imagePath: { type: [string, 'null'] }
+                weightKg: { type: [number, 'null'] }
+                assignedToId: { type: [integer, 'null'], minimum: 1 }
+                containers:
+                    description: JSON-encoded array in multipart requests.
+                    oneOf:
+                        - { type: string }
+                        - { type: array, items: { $ref: '#/components/schemas/ProductContainerAssignmentRequest' } }
                 image: { type: string, format: binary }
                 dxf: { type: array, maxItems: 10, items: { type: string, format: binary } }
                 manufacturingFiles:
@@ -2101,6 +2876,15 @@ components:
                 maxStock: { type: [integer, 'null'], minimum: 0 }
                 weightKg: { type: [number, 'null'] }
                 assignedToId: { type: [integer, 'null'] }
+                thumbnailPath: { type: [string, 'null'] }
+                imagePath: { type: [string, 'null'] }
+                containers: { type: array, items: { $ref: '#/components/schemas/ProductContainerAssignmentRequest' } }
+        ProductContainerAssignmentRequest:
+            type: object
+            required: [containerId, quantity]
+            properties:
+                containerId: { type: integer, minimum: 1 }
+                quantity: { type: integer, minimum: 1 }
         PalletRequest:
             type: object
             required: [type]
@@ -2246,7 +3030,7 @@ components:
                 updatedAt: { type: string, format: date-time }
         Product:
             type: object
-            required: [id, departmentId, skuCode, model, department, dxfFiles, manufacturingFiles]
+            required: [id, departmentId, skuCode, model, manualDimensions, manufacturing, heightCm, lengthCm, widthCm, warehousePosition, moq, currentStock, minStock, maxStock, thumbnailPath, imagePath, weightKg, assignedToId, department, assignedTo, stats, dxfFiles, manufacturingFiles, containers, createdAt, updatedAt]
             properties:
                 id: { type: integer }
                 departmentId: { type: integer }
@@ -2254,15 +3038,35 @@ components:
                 model: { type: string }
                 manualDimensions: { type: [string, 'null'] }
                 manufacturing: { type: [string, 'null'] }
+                heightCm: { type: [number, 'null'] }
+                lengthCm: { type: [number, 'null'] }
+                widthCm: { type: [number, 'null'] }
                 imagePath: { type: [string, 'null'] }
                 thumbnailPath: { type: [string, 'null'] }
                 warehousePosition: { type: [string, 'null'] }
+                moq: { type: [integer, 'null'] }
+                currentStock: { type: [integer, 'null'] }
+                minStock: { type: [integer, 'null'] }
+                maxStock: { type: [integer, 'null'] }
                 weightKg: { type: [number, 'null'] }
+                assignedToId: { type: [integer, 'null'] }
                 department: { type: object, additionalProperties: true }
                 assignedTo: { type: [object, 'null'], additionalProperties: true }
+                stats: { type: [object, 'null'], additionalProperties: true }
                 dxfFiles: { type: array, items: { type: object, additionalProperties: true } }
                 manufacturingFiles:
                     { type: array, items: { type: object, additionalProperties: true } }
+                containers:
+                    type: array
+                    items:
+                        type: object
+                        required: [containerId, name, quantity]
+                        properties:
+                            containerId: { type: integer, minimum: 1 }
+                            name: { type: string }
+                            quantity: { type: integer, minimum: 1 }
+                createdAt: { type: string, format: date-time }
+                updatedAt: { type: string, format: date-time }
         Pallet:
             type: object
             required: [id, name, ready, locked, items, availableItems, summary]

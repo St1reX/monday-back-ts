@@ -22,6 +22,11 @@ validation and the core response shapes for:
 - packages and their labels (nested under warehouse orders),
 - material inventory rolls, including installation, archiving and documents
   (`/material-inventory/rolls`).
+- print clients and print jobs, including the print-client API-key workflow
+  (`/print-jobs`),
+- permission modules and user access assignments (`/permissions`),
+- departments and their administrative settings (`/departments`),
+- order contractors and courier options (`/contractors`).
 
 Small nested action responses that repeat an internal resource are intentionally
 shown as a generic object for now. Their route, method, parameters and request
@@ -34,8 +39,8 @@ The shortage module supports session-authenticated creation with
 The API currently uses server sessions, not Bearer tokens. A mobile application
 must preserve and send the cookie returned by `/auth/login` (`credentials:
 'include'` for browser-like clients). `x-api-key` is reserved for explicitly
-documented integration endpoints; it is not a replacement for session
-authentication.
+documented print-client integration endpoints (`/print-jobs/claim` and the
+complete/failed actions); it is not a replacement for session authentication.
 
 ## Implemented modules not yet covered by OpenAPI
 
@@ -46,12 +51,8 @@ both its Zod request schema and controller response type.
 | --- | --- |
 | Announcements | `/announcements` |
 | Czat zamówień | `/chat/orders` |
-| Contractors | `/contractors` |
-| Departments | `/departments` |
 | Lasers | `/lasers` |
 | Notifications | `/notifications` |
-| Permissions | `/permissions` |
-| Print jobs | `/print-jobs` |
 | Projects | `/projects` |
 | Schedule | `/schedule` |
 | Statistics | `/statistics` |
