@@ -1870,20 +1870,20 @@ paths:
         get:
             tags: [Print jobs]
             summary: Claim pending jobs for the print client identified by API key
-            security: [{ apiKey: [] }]
+            security: [{ printClientBearer: [] }, { printClientApiKey: [] }, { printClientApiKeyLegacy: [] }]
             responses: { '200': { $ref: '#/components/responses/ClaimPrintJobs' } }
     /print-jobs/jobs/{jobId}/complete:
         post:
             tags: [Print jobs]
             summary: Mark a claimed print job as completed
-            security: [{ apiKey: [] }]
+            security: [{ printClientBearer: [] }, { printClientApiKey: [] }, { printClientApiKeyLegacy: [] }]
             parameters: [{ $ref: '#/components/parameters/PrintJobId' }]
             responses: { '200': { $ref: '#/components/responses/PrintJob' } }
     /print-jobs/jobs/{jobId}/failed:
         post:
             tags: [Print jobs]
             summary: Mark a claimed print job as failed
-            security: [{ apiKey: [] }]
+            security: [{ printClientBearer: [] }, { printClientApiKey: [] }, { printClientApiKeyLegacy: [] }]
             parameters: [{ $ref: '#/components/parameters/PrintJobId' }]
             responses: { '200': { $ref: '#/components/responses/PrintJob' } }
     /permissions/modules:
@@ -2081,11 +2081,20 @@ components:
             in: cookie
             name: connect.sid
             description: Session cookie returned by `POST /auth/login`.
-        apiKey:
+        printClientBearer:
+            type: http
+            scheme: bearer
+            description: 'Print-client API key sent as Authorization: Bearer <api-key>.'
+        printClientApiKey:
             type: apiKey
-            in: header
-            name: x-api-key
-            description: API key enabled only for selected integrations.
+            in: query
+            name: apiKey
+            description: Print-client API key. Prefer the Authorization Bearer header.
+        printClientApiKeyLegacy:
+            type: apiKey
+            in: query
+            name: api_key
+            description: Legacy query-param alias for the print-client API key.
     parameters:
         PositiveId:
             name: id

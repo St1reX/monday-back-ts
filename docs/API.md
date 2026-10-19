@@ -38,9 +38,10 @@ The shortage module supports session-authenticated creation with
 
 The API currently uses server sessions, not Bearer tokens. A mobile application
 must preserve and send the cookie returned by `/auth/login` (`credentials:
-'include'` for browser-like clients). `x-api-key` is reserved for explicitly
-documented print-client integration endpoints (`/print-jobs/claim` and the
-complete/failed actions); it is not a replacement for session authentication.
+'include'` for browser-like clients). The print-client integration endpoints
+(`/print-jobs/claim` and the complete/failed actions) accept their client key
+as `Authorization: Bearer <api-key>` or as `apiKey` / `api_key` query
+parameters; it is not a replacement for session authentication.
 
 ## Implemented modules not yet covered by OpenAPI
 
