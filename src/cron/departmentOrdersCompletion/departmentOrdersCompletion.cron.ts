@@ -1,14 +1,13 @@
 import { WarehouseOrderType } from '@prisma/client';
-import { env } from '../config/env.js';
-import { appLogger } from '../config/logger/appLogger.js';
-import { prisma } from '../config/prisma.js';
-import { orderStatusCodes, orderStatusScope } from '../modules/orders/constants/orders.const.js';
-import { palletStatusCodes, palletStatusScope } from '../modules/pallets/constants/pallets.const.js';
+import { appLogger } from '../../config/logger/appLogger.js';
+import { prisma } from '../../config/prisma.js';
+import { orderStatusCodes, orderStatusScope } from '../../modules/orders/constants/orders.const.js';
+import { palletStatusCodes, palletStatusScope } from '../../modules/pallets/constants/pallets.const.js';
 import {
     warehouseOrderStatusCodes,
-} from '../modules/warehouse/constants/warehouse.const.js';
+} from '../../modules/warehouse/constants/warehouse.const.js';
+import { departmentOrdersCompletionConfig } from './departmentOrdersCompletion.config.js';
 
-const DEFAULT_CRON_HOUR = 0;
 const CRON_PALLET_PREFIX = 'CRON';
 const URGENT_ACTION_TITLE = 'Wymagana pilna akcja';
 
@@ -25,17 +24,6 @@ type DepartmentOrderCandidate = {
         noPallets: boolean;
     };
 };
-
-function parseBoolean(value: string | undefined, fallback: boolean): boolean {
-    if (!value) return fallback;
-
-    return ['1', 'true', 'yes', 'on'].includes(value.trim().toLowerCase());
-}
-
-function parseHour(value: string | undefined): number {
-    const hour = Number.parseInt(value ?? '', 10);
-    return Number.isInteger(hour) && hour >= 0 && hour <= 23 ? hour : DEFAULT_CRON_HOUR;
-}
 
 function millisecondsUntilNextRun(hour: number): number {
     const nextRun = new Date();
@@ -254,13 +242,13 @@ function schedule(hour: number): void {
 }
 
 export function startDepartmentOrdersCompletionCron(): void {
-    if (!parseBoolean(env.DEPARTMENT_ORDERS_COMPLETION_CRON_ENABLED, false)) {
+    if (!departmentOrdersCompletionConfig.enabled) {
         appLogger.info('[department-orders-completion-cron] Cron is disabled.');
         return;
     }
 
-    if (parseBoolean(env.DEPARTMENT_ORDERS_COMPLETION_CRON_ON_STARTUP, false)) void runSafely();
-    schedule(parseHour(env.DEPARTMENT_ORDERS_COMPLETION_CRON_HOUR));
+    if (departmentOrdersCompletionConfig.runOnStartup) void runSafely();
+    schedule(departmentOrdersCompletionConfig.hour);
 }
 
 export function stopDepartmentOrdersCompletionCron(): void {

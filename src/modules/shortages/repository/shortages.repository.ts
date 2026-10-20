@@ -130,6 +130,31 @@ export class ShortagesRepository {
         });
     }
 
+    async findDoneShortagesForAutoArchive(cutoff: Date): Promise<ShortageWithDetails[]> {
+        return prisma.brakiShortage.findMany({
+            where: {
+                isArchived: false,
+                workflowStatus: {
+                    scope: shortageStatusScope,
+                    code: shortageStatusCodes.done,
+                },
+                OR: [
+                    { finishedAt: { lte: cutoff } },
+                    {
+                        finishedAt: null,
+                        updatedAt: { lte: cutoff },
+                    },
+                ],
+            },
+            include: shortageInclude,
+            orderBy: [
+                { finishedAt: 'asc' },
+                { updatedAt: 'asc' },
+                { id: 'asc' },
+            ],
+        });
+    }
+
     async findDefaultStatuses(): Promise<WorkflowStatus[]> {
         return prisma.workflowStatus.findMany({
             where: {

@@ -1,9 +1,11 @@
 import mysql, { type ConnectionOptions, type RowDataPacket } from 'mysql2/promise';
-import { env } from '../config/env.js';
-import { appLogger } from '../config/logger/appLogger.js';
-import { prisma } from '../config/prisma.js';
+import { appLogger } from '../../config/logger/appLogger.js';
+import { prisma } from '../../config/prisma.js';
+import {
+    externalProductsCatalogMySqlConfig,
+    externalProductsSyncConfig,
+} from './externalProductsSync.config.js';
 
-const DEFAULT_SYNC_HOUR = 2;
 const WEIGHT_PARAM_ID = 2;
 const PRODUCT_IMAGE_BASE_URL = 'https://www.bolma.pl/img/';
 const PRODUCT_THUMBNAIL_BASE_URL = 'https://www.bolma.pl/img/thumbs/w249h233q100/';
@@ -76,8 +78,8 @@ function parseBoolean(value: unknown, fallback = false): boolean {
 }
 
 function getMySqlConfig(): ConnectionOptions | null {
-    if (env.EXTERNAL_PRODUCTS_MYSQL_URL) {
-        const url = new URL(env.EXTERNAL_PRODUCTS_MYSQL_URL);
+    if (externalProductsCatalogMySqlConfig.url) {
+        const url = new URL(externalProductsCatalogMySqlConfig.url);
 
         return {
             host: url.hostname,
@@ -85,25 +87,35 @@ function getMySqlConfig(): ConnectionOptions | null {
             database: url.pathname.replace(/^\/+/, ''),
             user: decodeURIComponent(url.username),
             password: decodeURIComponent(url.password),
-            charset: env.EXTERNAL_PRODUCTS_MYSQL_CHARSET ?? 'utf8',
-            connectTimeout: normalizeInteger(env.EXTERNAL_PRODUCTS_MYSQL_CONNECT_TIMEOUT_MS, 10000),
-            ssl: parseBoolean(env.EXTERNAL_PRODUCTS_MYSQL_SSL) ? {} : undefined,
+            charset: externalProductsCatalogMySqlConfig.charset ?? 'utf8',
+            connectTimeout: normalizeInteger(
+                externalProductsCatalogMySqlConfig.connectTimeoutMs,
+                10000,
+            ),
+            ssl: parseBoolean(externalProductsCatalogMySqlConfig.ssl) ? {} : undefined,
         };
     }
 
-    if (!env.EXTERNAL_PRODUCTS_MYSQL_HOST || !env.EXTERNAL_PRODUCTS_MYSQL_DATABASE || !env.EXTERNAL_PRODUCTS_MYSQL_USER) {
+    if (
+        !externalProductsCatalogMySqlConfig.host ||
+        !externalProductsCatalogMySqlConfig.database ||
+        !externalProductsCatalogMySqlConfig.username
+    ) {
         return null;
     }
 
     return {
-        host: env.EXTERNAL_PRODUCTS_MYSQL_HOST,
-        port: normalizeInteger(env.EXTERNAL_PRODUCTS_MYSQL_PORT, 3306),
-        database: env.EXTERNAL_PRODUCTS_MYSQL_DATABASE,
-        user: env.EXTERNAL_PRODUCTS_MYSQL_USER,
-        password: env.EXTERNAL_PRODUCTS_MYSQL_PASSWORD ?? '',
-        charset: env.EXTERNAL_PRODUCTS_MYSQL_CHARSET ?? 'utf8',
-        connectTimeout: normalizeInteger(env.EXTERNAL_PRODUCTS_MYSQL_CONNECT_TIMEOUT_MS, 10000),
-        ssl: parseBoolean(env.EXTERNAL_PRODUCTS_MYSQL_SSL) ? {} : undefined,
+        host: externalProductsCatalogMySqlConfig.host,
+        port: normalizeInteger(externalProductsCatalogMySqlConfig.port, 3306),
+        database: externalProductsCatalogMySqlConfig.database,
+        user: externalProductsCatalogMySqlConfig.username,
+        password: externalProductsCatalogMySqlConfig.password ?? '',
+        charset: externalProductsCatalogMySqlConfig.charset ?? 'utf8',
+        connectTimeout: normalizeInteger(
+            externalProductsCatalogMySqlConfig.connectTimeoutMs,
+            10000,
+        ),
+        ssl: parseBoolean(externalProductsCatalogMySqlConfig.ssl) ? {} : undefined,
     };
 }
 
@@ -337,8 +349,7 @@ function scheduleExternalProductsSync(hour: number): void {
 
 export function startExternalProductsSyncCron(): void {
     const mysqlConfig = getMySqlConfig();
-    const enabled = parseBoolean(env.EXTERNAL_PRODUCTS_SYNC_ENABLED, Boolean(mysqlConfig));
-    if (!enabled) {
+    if (!externalProductsSyncConfig.enabled) {
         appLogger.info('[external-products-sync] Synchronization is disabled.');
         return;
     }
@@ -347,9 +358,8 @@ export function startExternalProductsSyncCron(): void {
         return;
     }
 
-    const hour = normalizeInteger(env.EXTERNAL_PRODUCTS_SYNC_HOUR, DEFAULT_SYNC_HOUR);
-    if (parseBoolean(env.EXTERNAL_PRODUCTS_SYNC_ON_STARTUP, true)) void runExternalProductsSync();
-    scheduleExternalProductsSync(hour);
+    if (externalProductsSyncConfig.runOnStartup) void runExternalProductsSync();
+    scheduleExternalProductsSync(externalProductsSyncConfig.hour);
 }
 
 export function stopExternalProductsSyncCron(): void {
