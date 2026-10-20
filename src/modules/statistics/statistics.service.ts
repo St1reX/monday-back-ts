@@ -50,10 +50,10 @@ export class StatisticsService {
             cutShortages,
         ] =
             await Promise.all([
-                statisticsRepository.findOrderItemsFinishedOnDate(query),
-                statisticsRepository.findOrderItemsCutOnDate(query),
-                statisticsRepository.findShortagesFinishedOnDate(query),
-                statisticsRepository.findShortagesCutOnDate(query),
+                statisticsRepository.findOrderItemsFinishedInDateRange(query),
+                statisticsRepository.findOrderItemsCutInDateRange(query),
+                statisticsRepository.findShortagesFinishedInDateRange(query),
+                statisticsRepository.findShortagesCutInDateRange(query),
             ]);
 
         return toDailyPerformanceStatisticsResponse({

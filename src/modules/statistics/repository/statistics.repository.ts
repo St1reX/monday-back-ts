@@ -85,10 +85,10 @@ export class StatisticsRepository {
         });
     }
 
-    async findOrderItemsFinishedOnDate(query: DailyPerformanceStatisticsQuery) {
+    async findOrderItemsFinishedInDateRange(query: DailyPerformanceStatisticsQuery) {
         return prisma.orderItem.findMany({
             where: {
-                finishedAt: toDayRange(query.date),
+                finishedAt: toDateRange(query),
                 order: {
                     department:
                         query.department === 'all'
@@ -104,10 +104,10 @@ export class StatisticsRepository {
         });
     }
 
-    async findOrderItemsCutOnDate(query: DailyPerformanceStatisticsQuery) {
+    async findOrderItemsCutInDateRange(query: DailyPerformanceStatisticsQuery) {
         return prisma.orderItem.findMany({
             where: {
-                cutAt: toDayRange(query.date),
+                cutAt: toDateRange(query),
                 order: {
                     department:
                         query.department === 'all'
@@ -119,10 +119,10 @@ export class StatisticsRepository {
         });
     }
 
-    async findShortagesFinishedOnDate(query: DailyPerformanceStatisticsQuery) {
+    async findShortagesFinishedInDateRange(query: DailyPerformanceStatisticsQuery) {
         return prisma.brakiShortage.findMany({
             where: {
-                finishedAt: toDayRange(query.date),
+                finishedAt: toDateRange(query),
                 department:
                     query.department === 'all'
                         ? undefined
@@ -136,10 +136,10 @@ export class StatisticsRepository {
         });
     }
 
-    async findShortagesCutOnDate(query: DailyPerformanceStatisticsQuery) {
+    async findShortagesCutInDateRange(query: DailyPerformanceStatisticsQuery) {
         return prisma.brakiShortage.findMany({
             where: {
-                cutAt: toDayRange(query.date),
+                cutAt: toDateRange(query),
                 department:
                     query.department === 'all'
                         ? undefined
@@ -160,12 +160,5 @@ function toDateRange(
         lte: query.dateTo
             ? moment.utc(query.dateTo).endOf('day').toDate()
             : undefined,
-    };
-}
-
-function toDayRange(date: Date): Prisma.DateTimeFilter {
-    return {
-        gte: date,
-        lte: moment.utc(date).endOf('day').toDate(),
     };
 }

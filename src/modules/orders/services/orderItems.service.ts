@@ -7,7 +7,6 @@ import type { AppUser } from '../../../types/appUser.types.js';
 import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
 import type { StatusResponse } from '../../statuses/types/responses/statuses.response.types.js';
 import {
-    getReadyItemStatusCode,
     laserStatusCodes,
     orderItemStatusCodes,
     orderStatusCodes,
@@ -124,7 +123,7 @@ export class OrderItemsService {
             ? await this.ensureStatusExists(input.status, order.departmentId)
             : null;
         const workflowData = status
-            ? await this.getStatusWorkflowData(status, currentItem, order.department.slug, user.id)
+            ? await this.getStatusWorkflowData(status, currentItem, user.id)
             : input.status === null
               ? { finishedAt: null, finishedById: null }
               : null;
@@ -145,7 +144,7 @@ export class OrderItemsService {
         if (input.status !== undefined) {
             await this.syncSourceWarehouseItemStatus(
                 item,
-                status ? this.isFinishedStatus(status, order.department.slug) : false,
+                status?.isTerminal ?? false,
                 user.id,
             );
         }
@@ -197,7 +196,7 @@ export class OrderItemsService {
             ? await this.ensureStatusExists(input.status, order.departmentId)
             : null;
         const workflowData = status
-            ? await this.getStatusWorkflowData(status, currentItem, order.department.slug, user.id)
+            ? await this.getStatusWorkflowData(status, currentItem, user.id)
             : { finishedAt: null, finishedById: null };
         const item = await orderItemsRepository.updateItemStatus(orderId, itemId, {
             statusId: status?.id ?? null,
@@ -206,7 +205,7 @@ export class OrderItemsService {
 
         await this.syncSourceWarehouseItemStatus(
             item,
-            status ? this.isFinishedStatus(status, order.department.slug) : false,
+            status?.isTerminal ?? false,
             user.id,
         );
 
@@ -333,10 +332,6 @@ export class OrderItemsService {
         throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Status lasera nie istnieje.');
     }
 
-    private isFinishedStatus(status: WorkflowStatus, departmentSlug: string): boolean {
-        return status.isTerminal || status.code === getReadyItemStatusCode(departmentSlug);
-    }
-
     /**
      * Utrzymuje status pozycji magazynowej zgodny z realizacją jej kopii w dziale.
      *
@@ -379,7 +374,6 @@ export class OrderItemsService {
     private async getStatusWorkflowData(
         status: WorkflowStatus,
         item: { laserId: number | null; cutAt: Date | null; workflowStatus: WorkflowStatus | null },
-        departmentSlug: string,
         userId: number,
     ): Promise<{
         laserStatusId?: number;
@@ -394,7 +388,7 @@ export class OrderItemsService {
                 : null;
         const cutAt =
             status.code === orderItemStatusCodes.cut || laserCutStatus ? new Date() : undefined;
-        const isFinished = this.isFinishedStatus(status, departmentSlug);
+        const isFinished = status.isTerminal;
 
         return {
             laserStatusId: laserCutStatus?.id,

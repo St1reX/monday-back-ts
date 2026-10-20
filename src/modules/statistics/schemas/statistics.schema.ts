@@ -28,5 +28,9 @@ export const statisticsQuerySchema = statisticsDepartmentQuerySchema
 
 export const dailyPerformanceStatisticsQuerySchema =
     statisticsDepartmentQuerySchema.extend({
-        date: dateQuerySchema,
+        dateFrom: dateQuerySchema,
+        dateTo: dateQuerySchema,
+    })
+    .refine((input) => input.dateFrom <= input.dateTo, {
+        message: 'Data początkowa nie może być późniejsza niż data końcowa.',
     });

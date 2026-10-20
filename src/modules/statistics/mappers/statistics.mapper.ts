@@ -250,19 +250,41 @@ function hasFinishedAt(
 function toProductionRate(
     items: Array<{ quantity: number; finishedAt: Date }>,
 ): DailyPerformanceStatisticsResponse['productionRate'] {
-    if (items.length < 2) return null;
+    const completionsByDay = new Map<
+        string,
+        Array<{ quantity: number; finishedAt: Date }>
+    >();
 
-    const finishedAt = items.map((item) => item.finishedAt.getTime());
-    const elapsedMinutes = Math.round(
-        (Math.max(...finishedAt) - Math.min(...finishedAt)) / 60_000,
-    );
-    if (elapsedMinutes < 1) return null;
+    items.forEach((item) => {
+        const day = moment.utc(item.finishedAt).format('YYYY-MM-DD');
+        const completions = completionsByDay.get(day) ?? [];
+        completions.push(item);
+        completionsByDay.set(day, completions);
+    });
+
+    let completedQty = 0;
+    let elapsedMinutes = 0;
+
+    completionsByDay.forEach((completions) => {
+        if (completions.length < 2) return;
+
+        const completionTimes = completions.map((item) => item.finishedAt.getTime());
+        const dayElapsedMinutes = Math.round(
+            (Math.max(...completionTimes) - Math.min(...completionTimes)) / 60_000,
+        );
+        if (dayElapsedMinutes < 1) return;
+
+        elapsedMinutes += dayElapsedMinutes;
+        completedQty += sumQuantity(completions);
+    });
+
+    if (!elapsedMinutes) return null;
 
     return {
         qtyPerMinute: Number(
-            (sumQuantity(items) / elapsedMinutes).toFixed(2),
+            (completedQty / elapsedMinutes).toFixed(2),
         ),
-        completedQty: sumQuantity(items),
+        completedQty,
         elapsedMinutes,
     };
 }

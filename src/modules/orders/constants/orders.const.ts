@@ -27,14 +27,3 @@ export const cuttingPalletStatusByDepartment: Record<string, string> = {
     opaski: 'IN_PROGRESS',
     ss: 'LASER_CUT',
 };
-
-const readyItemStatusByDepartment: Record<string, string> = {
-    blotniki: orderItemStatusCodes.packed,
-    opaski: orderItemStatusCodes.packed,
-    progi: orderItemStatusCodes.done,
-    ss: orderItemStatusCodes.packed,
-};
-
-export function getReadyItemStatusCode(departmentSlug: string): string {
-    return readyItemStatusByDepartment[departmentSlug]!;
-}

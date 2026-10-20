@@ -40,7 +40,7 @@ import { NotificationsService } from '../../notifications/services/notifications
 import { broadcastWarehouseDepartmentOrdersChange } from '../sockets/warehouseSockets.js';
 import { broadcastOrderItemsChanged } from '../../orders/sockets/orderItemSockets.js';
 import { WarehouseItemsRepository } from '../repository/warehouseItems.repository.js';
-import { getReadyItemStatusCode, laserStatusCodes, orderStatusCodes } from '../../orders/constants/orders.const.js';
+import { laserStatusCodes, orderStatusCodes } from '../../orders/constants/orders.const.js';
 
 const warehouseOrdersRepository = new WarehouseOrdersRepository();
 const warehouseItemsRepository = new WarehouseItemsRepository();
@@ -157,10 +157,7 @@ export class WarehouseOrdersService {
                 ? warehouseOrdersRepository.findTerminalDepartmentOrderStatus(product.department.id)
                 : Promise.resolve(null),
             isProductionReady
-                ? warehouseOrdersRepository.findDepartmentItemStatusByCode(
-                    getReadyItemStatusCode(product.department.slug),
-                    product.department.id,
-                )
+                ? warehouseOrdersRepository.findTerminalDepartmentItemStatus(product.department.id)
                 : Promise.resolve(null),
             createsDepartmentItem
                 ? warehouseOrdersRepository.findLaserStatusByCode(

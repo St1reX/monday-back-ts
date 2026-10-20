@@ -264,6 +264,31 @@ export class WarehouseOrdersRepository {
         });
     }
 
+    async findTerminalDepartmentItemStatus(
+        departmentId: number,
+    ): Promise<WorkflowStatus | null> {
+        const departmentStatus = await prisma.workflowStatus.findFirst({
+            where: {
+                scope: 'department_item',
+                active: true,
+                isTerminal: true,
+                departmentId,
+            },
+            orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+        });
+        if (departmentStatus) return departmentStatus;
+
+        return prisma.workflowStatus.findFirst({
+            where: {
+                scope: 'department_item',
+                active: true,
+                isTerminal: true,
+                departmentId: null,
+            },
+            orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+        });
+    }
+
     async findLaserStatusByCode(code: string): Promise<WorkflowStatus | null> {
         return prisma.workflowStatus.findFirst({ where: { scope: 'laser', code, active: true, departmentId: null } });
     }
