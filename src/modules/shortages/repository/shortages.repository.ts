@@ -343,7 +343,7 @@ export class ShortagesRepository {
                     isArchived: true,
                     statusId: input.archivedStatusId,
                     archivedAt: now,
-                    finishedAt: now,
+                    finishedAt: input.shortage.finishedAt ?? now,
                     finishedById: input.finishedById,
                     cutAt: input.shortage.cutAt ?? now,
                 },
