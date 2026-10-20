@@ -36,6 +36,14 @@ const shortageInclude = {
             manualDimensions: true,
             thumbnailPath: true,
             imagePath: true,
+            assignedToId: true,
+            assignedTo: {
+                select: {
+                    id: true,
+                    username: true,
+                    avatar: true,
+                },
+            },
         },
     },
     laser: {
