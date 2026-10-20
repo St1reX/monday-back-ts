@@ -1,5 +1,7 @@
 import type { Prisma, PrintClient, WorkflowStatus } from '@prisma/client';
 import { prisma } from '../../../config/prisma.js';
+import { shortageStatusScope } from '../../shortages/constants/shortages.const.js';
+import { warehouseItemStatusScope } from '../../warehouse/constants/warehouse.const.js';
 import { printJobStatusCodes, printJobStatusScope } from '../constants/printJobs.const.js';
 import type {
     CreatePrintClientRequest,
@@ -13,6 +15,15 @@ const printJobInclude = {
             name: true,
             productionSite: { select: { slug: true, name: true } },
             warehouse: { select: { slug: true, name: true } },
+        },
+    },
+    shortage: {
+        select: {
+            id: true,
+            isArchived: true,
+            sourceWarehouseOrderItemId: true,
+            department: { select: { slug: true } },
+            workflowStatus: { select: { isTerminal: true } },
         },
     },
     workflowStatus: true,
@@ -118,6 +129,28 @@ export class PrintJobsRepository {
         return prisma.workflowStatus.findFirst({
             where: {
                 scope: printJobStatusScope,
+                code,
+                active: true,
+                departmentId: null,
+            },
+        });
+    }
+
+    async findShortageStatusByCode(code: string): Promise<WorkflowStatus | null> {
+        return prisma.workflowStatus.findFirst({
+            where: {
+                scope: shortageStatusScope,
+                code,
+                active: true,
+                departmentId: null,
+            },
+        });
+    }
+
+    async findWarehouseItemStatusByCode(code: string): Promise<WorkflowStatus | null> {
+        return prisma.workflowStatus.findFirst({
+            where: {
+                scope: warehouseItemStatusScope,
                 code,
                 active: true,
                 departmentId: null,
@@ -265,10 +298,12 @@ export class PrintJobsRepository {
         filePath: string | null;
         printClientId: number;
         statusId: number;
+        shortageId?: number;
     }): Promise<PrintJobWithDetails> {
         const job = await prisma.printJob.create({
             data: {
                 printClientId: input.printClientId,
+                shortageId: input.shortageId,
                 skuCode: input.data.skuCode || null,
                 productName: input.productName,
                 quantity: input.data.quantity || 1,
@@ -328,15 +363,42 @@ export class PrintJobsRepository {
         statusId: number;
         completedAt?: Date | null;
         claimedAt?: Date | null;
-    }): Promise<PrintJobWithDetails> {
-        return prisma.printJob.update({
-            where: { id: input.jobId },
-            data: {
-                statusId: input.statusId,
-                completedAt: input.completedAt,
-                claimedAt: input.claimedAt,
-            },
-            include: printJobInclude,
+        shortage?: {
+            id: number;
+            statusId: number;
+            warehouseItemStatusId: number | null;
+        };
+    }): Promise<{ job: PrintJobWithDetails; completedShortageId: number | null }> {
+        return prisma.$transaction(async (transaction) => {
+            const job = await transaction.printJob.update({
+                where: { id: input.jobId },
+                data: {
+                    statusId: input.statusId,
+                    completedAt: input.completedAt,
+                    claimedAt: input.claimedAt,
+                },
+                include: printJobInclude,
+            });
+
+            if (!input.shortage) return { job, completedShortageId: null };
+
+            await transaction.brakiShortage.update({
+                where: { id: input.shortage.id },
+                data: {
+                    statusId: input.shortage.statusId,
+                    finishedAt: new Date(),
+                    finishedById: null,
+                },
+            });
+
+            if (input.shortage.warehouseItemStatusId && job.shortage?.sourceWarehouseOrderItemId) {
+                await transaction.warehouseOrderItem.update({
+                    where: { id: job.shortage.sourceWarehouseOrderItemId },
+                    data: { statusId: input.shortage.warehouseItemStatusId },
+                });
+            }
+
+            return { job, completedShortageId: input.shortage.id };
         });
     }
 

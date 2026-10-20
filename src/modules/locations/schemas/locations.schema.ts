@@ -64,16 +64,6 @@ export const patchLocationSchema = locationFieldsSchema.partial().superRefine((i
         });
     }
 
-    const isAddressUpdated = [
-        input.street,
-        input.buildingNumber,
-        input.city,
-        input.postalCode,
-        input.countryCode,
-    ].some((value) => value !== undefined);
-    const hasCompleteAddress = Boolean(
-        input.street && input.buildingNumber && input.city && input.postalCode,
-    );
     const hasLatitude = input.latitude !== undefined;
     const hasLongitude = input.longitude !== undefined;
 
@@ -85,11 +75,4 @@ export const patchLocationSchema = locationFieldsSchema.partial().superRefine((i
         });
     }
 
-    if (isAddressUpdated && !hasCompleteAddress) {
-        context.addIssue({
-            code: 'custom',
-            path: ['street'],
-            message: 'Przy zmianie adresu podaj ulicę, numer, kod pocztowy i miasto.',
-        });
-    }
 });

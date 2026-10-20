@@ -112,6 +112,7 @@ model BrakiShortage {
   creator                    AppUser?            @relation("ShortageCreator", fields: [createdBy], references: [id], onDelete: SetNull)
   finishedBy                 AppUser?            @relation("ShortageFinishedBy", fields: [finishedById], references: [id], onDelete: SetNull)
   workflowStatus             WorkflowStatus      @relation("BrakiShortageWorkflowStatus", fields: [statusId], references: [id])
+  printJob                   PrintJob?
 
   @@index([cutAt])
   @@index([finishedAt])
@@ -490,6 +491,7 @@ model PrintClient {
 model PrintJob {
   id            Int       @id @default(autoincrement())
   printClientId Int       @map("print_client_id")
+  shortageId    Int?      @unique @map("shortage_id")
   skuCode       String?   @map("sku_code")
   productName   String?   @map("product_name")
   filePath      String?   @map("file_path")
@@ -503,6 +505,7 @@ model PrintJob {
   updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at")
 
   printClient    PrintClient    @relation(fields: [printClientId], references: [id], onDelete: Cascade)
+  shortage       BrakiShortage? @relation(fields: [shortageId], references: [id], onDelete: SetNull)
   workflowStatus WorkflowStatus @relation("PrintJobWorkflowStatus", fields: [statusId], references: [id])
 
   @@index([printClientId, statusId, createdAt], map: "idx_print_jobs_client_status")

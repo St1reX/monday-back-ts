@@ -1,6 +1,9 @@
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
 import { printJobStatusCodes } from '../constants/printJobs.const.js';
+import { shortageStatusCodes } from '../../shortages/constants/shortages.const.js';
+import { broadcastShortageUpdated } from '../../shortages/sockets/shortageSockets.js';
+import { warehouseItemStatusCodes } from '../../warehouse/constants/warehouse.const.js';
 import {
     toPrintProductionSiteResponse,
     toPrintJobResponse,
@@ -70,6 +73,21 @@ export class PrintJobsService {
     }
 
     async createJob(input: CreatePrintJobRequest, uploadedFilePath?: string | null): Promise<PrintJobResponse> {
+        return this.createJobWithShortage(input, uploadedFilePath);
+    }
+
+    async createShortageJob(
+        input: CreatePrintJobRequest,
+        shortageId: number,
+    ): Promise<PrintJobResponse> {
+        return this.createJobWithShortage(input, null, shortageId);
+    }
+
+    private async createJobWithShortage(
+        input: CreatePrintJobRequest,
+        uploadedFilePath?: string | null,
+        shortageId?: number,
+    ): Promise<PrintJobResponse> {
         if (!input.skuCode && !input.filePath && !uploadedFilePath) {
             throw new AppError(
                 ErrorNames.BAD_REQUEST,
@@ -88,6 +106,7 @@ export class PrintJobsService {
             filePath: uploadedFilePath || input.filePath || null,
             printClientId: printClient.id,
             statusId: pendingStatus.id,
+            shortageId,
         });
 
         return toPrintJobResponse(job);
@@ -97,17 +116,43 @@ export class PrintJobsService {
         jobId: number,
         input: PatchPrintJobStatusRequest,
     ): Promise<PrintJobResponse> {
-        await this.ensureJobExists(jobId);
+        const job = await this.ensureJobExists(jobId);
 
         const status = await this.ensureStatusExists(input.status);
-        const updatedJob = await printJobsRepository.updateJobStatus({
+        const linkedShortage = job.shortage;
+        const completesLinkedShortage =
+            input.status === printJobStatusCodes.completed &&
+            job.workflowStatus.code !== printJobStatusCodes.completed &&
+            linkedShortage &&
+            !linkedShortage.isArchived &&
+            !linkedShortage.workflowStatus.isTerminal;
+        const shortageStatus = completesLinkedShortage
+            ? await this.ensureShortageStatusExists(shortageStatusCodes.done)
+            : null;
+        const warehouseItemStatus = completesLinkedShortage &&
+            shortageStatus?.isTerminal &&
+            linkedShortage?.sourceWarehouseOrderItemId
+            ? await this.ensureWarehouseItemStatusExists(warehouseItemStatusCodes.productionReady)
+            : null;
+        const result = await printJobsRepository.updateJobStatus({
             jobId,
             statusId: status.id,
             completedAt: input.status === printJobStatusCodes.completed ? new Date() : undefined,
             claimedAt: input.status === printJobStatusCodes.claimed ? new Date() : undefined,
+            shortage: shortageStatus && linkedShortage
+                ? {
+                    id: linkedShortage.id,
+                    statusId: shortageStatus.id,
+                    warehouseItemStatusId: warehouseItemStatus?.id ?? null,
+                }
+                : undefined,
         });
 
-        return toPrintJobResponse(updatedJob);
+        if (result.completedShortageId && linkedShortage) {
+            broadcastShortageUpdated(linkedShortage.department.slug, result.completedShortageId, null);
+        }
+
+        return toPrintJobResponse(result.job);
     }
 
     async claimJobs(client: PrintClientWithContext): Promise<ClaimPrintJobsResponse> {
@@ -205,5 +250,19 @@ export class PrintJobsService {
             400,
             'Status zadania druku nie istnieje.',
         );
+    }
+
+    private async ensureShortageStatusExists(code: string) {
+        const status = await printJobsRepository.findShortageStatusByCode(code);
+        if (status) return status;
+
+        throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Status braku nie istnieje.');
+    }
+
+    private async ensureWarehouseItemStatusExists(code: string) {
+        const status = await printJobsRepository.findWarehouseItemStatusByCode(code);
+        if (status) return status;
+
+        throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Status pozycji magazynowej nie istnieje.');
     }
 }

@@ -135,14 +135,14 @@ export class ShortagesService {
         });
 
         if (defaultPrintClientId) {
-            await printJobsService.createJob({
+            await printJobsService.createShortageJob({
                 printClientId: defaultPrintClientId,
                 skuCode: shortage.product?.skuCode ?? shortage.skuCode,
                 productName: shortage.product?.model ?? shortage.productName,
                 quantity: shortage.quantity,
                 isColor: false,
                 printSize: 'medium',
-            });
+            }, shortage.id);
         }
 
         broadcastShortageCreated(shortage.department.slug, shortage.id, toSocketActor(user), { sourceClientId });
