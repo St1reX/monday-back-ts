@@ -12,6 +12,7 @@ export type PalletItemResponse = {
     sourceType: PalletItemSourceType;
     orderId: number | null;
     warehouseOrderId: number | null;
+    sourceWarehouseOrderItemId: number | null;
     department: {
         id: number;
         slug: string;

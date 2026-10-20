@@ -102,7 +102,13 @@ export class WarehousePalletsController {
     async removeItem(req: Request, res: Response<PalletItemResponse>, next: NextFunction): Promise<void> {
         try {
             const params = warehousePalletItemParamsSchema.parse(req.params);
-            const item = await warehousePalletsService.removeItem(params.id, params.palletId, params.itemId, req.session.user, req.header('x-client-id'));
+            const item = await warehousePalletsService.removeItem(
+                params.id,
+                params.palletId,
+                params.itemId,
+                req.session.user,
+                req.header('x-client-id'),
+            );
 
             res.json(item);
         } catch (error) {

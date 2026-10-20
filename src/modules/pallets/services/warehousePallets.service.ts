@@ -137,7 +137,7 @@ export class WarehousePalletsService {
     }
 
     /**
-     * Dodaje pozycję magazynową do palety w trakcie zbierania albo obsługi braków.
+     * Dodaje pozycję do palety w trakcie zbierania albo obsługi braków.
      *
      * Preconditions:
      *
@@ -145,11 +145,13 @@ export class WarehousePalletsService {
      *
      * - Pozycja nie jest już przypisana do innej palety.
      *
-     * - Podczas obsługi braków paleta musi być przypisana do zamówienia działowego realizującego tę pozycję.
+     * - Podczas obsługi braków pozycja musi być przekazana do zamówienia działowego przypisanego do palety.
      *
      * Side effects:
      *
-     * - Przypisuje pozycję do palety i podczas zbierania zmienia jej status na zebraną.
+     * - Podczas zbierania przypisuje pozycję magazynową i zmienia jej status na zebraną.
+     *
+     * - Podczas obsługi braków przypisuje powiązaną pozycję działową bez zmiany statusu magazynowego.
      *
      * - Wysyła zmianę do magazynu oraz wszystkich działów przypisanych do palety.
      *
@@ -159,7 +161,7 @@ export class WarehousePalletsService {
      *
      * Important:
      *
-     * - Ograniczenie działowe obowiązuje tylko po przejściu do produkcji braków — wcześniej magazyn może kompletować paletę niezależnie od działu.
+     * - Podczas zbierania magazyn może kompletować paletę niezależnie od działu.
      */
     async addItem(
         orderId: number,
@@ -171,28 +173,37 @@ export class WarehousePalletsService {
         const order = await this.ensureWarehouseOrderAllowsItemPalletAssignment(orderId);
         const pallet = await this.ensurePalletExists(orderId, palletId);
         this.ensurePalletUnlocked(pallet.workflowStatus);
+
+        if (order.workflowStatus.code === warehouseOrderStatusCodes.inProductionShortages) {
+            const departmentOrderItem = await palletsRepository.findDepartmentOrderItem(
+                orderId,
+                pallet.assignments.map((assignment) => assignment.orderId),
+                { sourceWarehouseOrderItemId: input.itemId },
+            );
+
+            if (!departmentOrderItem) {
+                throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Nie znaleziono pozycji przekazanej do produkcji.');
+            }
+
+            if (departmentOrderItem.palletId) {
+                throw new AppError(ErrorNames.CONFLICT, 409, 'Pozycja jest już przypisana do palety.');
+            }
+
+            await palletsRepository.assignOrderItemToPallet(departmentOrderItem.orderId, departmentOrderItem.id, palletId);
+            broadcastWarehouseChange({ eventName: 'pallets_changed', warehouseOrderId: orderId, palletId, actor: toSocketActor(user), sourceClientId, departmentOrderIds: pallet.assignments.map((assignment) => assignment.orderId) });
+
+            return toPalletItemResponse(departmentOrderItem, palletItemSourceTypes.order);
+        }
+
         const warehouseItem = await this.ensureWarehouseItemExists(orderId, input.itemId);
-        this.ensureCollectedItemCanBeModifiedDuringProduction(order, warehouseItem.workflowStatus.code);
-        if (warehouseItem.palletId || await palletsRepository.hasDepartmentItemOnPallet(orderId, input.itemId)) {
+        if (warehouseItem.palletId) {
             throw new AppError(ErrorNames.CONFLICT, 409, 'Pozycja jest już przypisana do palety.');
         }
-        if (
-            order.workflowStatus.code === warehouseOrderStatusCodes.inProductionShortages &&
-            !await palletsRepository.isWarehouseItemAvailableForPalletAssignments(orderId, palletId, input.itemId)
-        ) {
-            throw new AppError(
-                ErrorNames.CONFLICT,
-                409,
-                'Pozycję można dodać wyłącznie do palety przypisanej do jej zamówienia działowego.',
-            );
-        }
-        const collectedStatus = order.workflowStatus.code === warehouseOrderStatusCodes.collecting
-            ? await this.ensureWarehouseItemStatusExists(warehouseItemStatusCodes.collected)
-            : null;
+        const collectedStatus = await this.ensureWarehouseItemStatusExists(warehouseItemStatusCodes.collected);
         const item = await palletsRepository.addWarehouseItemToPallet({
             itemId: input.itemId,
             palletId,
-            collectedStatusId: collectedStatus?.id,
+            collectedStatusId: collectedStatus.id,
         });
         broadcastWarehouseChange({ eventName: 'pallets_changed', warehouseOrderId: orderId, palletId, actor: toSocketActor(user), sourceClientId, departmentOrderIds: pallet.assignments.map((assignment) => assignment.orderId) });
 
@@ -200,7 +211,7 @@ export class WarehousePalletsService {
     }
 
     /**
-     * Zdejmuje pozycję magazynową z palety i, podczas zbierania, przywraca ją do stanu niezebranego.
+     * Zdejmuje pozycję z palety i, podczas zbierania, przywraca ją do stanu niezebranego.
      *
      * Preconditions:
      *
@@ -210,7 +221,9 @@ export class WarehousePalletsService {
      *
      * Side effects:
      *
-     * - Usuwa przypisanie palety oraz opcjonalnie cofa status zebrania.
+     * - Podczas zbierania usuwa przypisanie pozycji magazynowej i cofa status zebrania.
+     *
+     * - Podczas obsługi braków odpina wyłącznie powiązaną pozycję działową.
      *
      * - Wysyła zmianę do magazynu i działów powiązanych z paletą.
      *
@@ -228,19 +241,38 @@ export class WarehousePalletsService {
         const order = await this.ensureWarehouseOrderAllowsItemPalletAssignment(orderId);
         const pallet = await this.ensurePalletExists(orderId, palletId);
         this.ensurePalletUnlocked(pallet.workflowStatus);
+
+        if (order.workflowStatus.code === warehouseOrderStatusCodes.inProductionShortages) {
+            const departmentOrderItem = await palletsRepository.findDepartmentOrderItem(
+                orderId,
+                pallet.assignments.map((assignment) => assignment.orderId),
+                { sourceWarehouseOrderItemId: itemId },
+            );
+
+            if (!departmentOrderItem) {
+                throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Nie znaleziono pozycji przekazanej do produkcji.');
+            }
+
+            if (departmentOrderItem.palletId !== palletId) {
+                throw new AppError(ErrorNames.CONFLICT, 409, 'Ta pozycja nie jest przypisana do wskazanej palety.');
+            }
+
+            await palletsRepository.assignOrderItemToPallet(departmentOrderItem.orderId, departmentOrderItem.id, null);
+            broadcastWarehouseChange({ eventName: 'pallets_changed', warehouseOrderId: orderId, palletId, actor: toSocketActor(user), sourceClientId, departmentOrderIds: pallet.assignments.map((assignment) => assignment.orderId) });
+
+            return toPalletItemResponse(departmentOrderItem, palletItemSourceTypes.order);
+        }
+
         const item = await this.ensureWarehouseItemExists(orderId, itemId);
-        this.ensureCollectedItemCanBeModifiedDuringProduction(order, item.workflowStatus.code);
         broadcastWarehouseChange({ eventName: 'pallets_changed', warehouseOrderId: orderId, palletId, actor: toSocketActor(user), sourceClientId, departmentOrderIds: pallet.assignments.map((assignment) => assignment.orderId) });
         if (item.palletId !== palletId) {
             throw new AppError(ErrorNames.CONFLICT, 409, 'Ta pozycja nie jest przypisana do wskazanej palety.');
         }
 
-        const notCollectedStatus = order.workflowStatus.code === warehouseOrderStatusCodes.collecting
-            ? await this.ensureWarehouseItemStatusExists(warehouseItemStatusCodes.notCollected)
-            : null;
+        const notCollectedStatus = await this.ensureWarehouseItemStatusExists(warehouseItemStatusCodes.notCollected);
         const updatedItem = await palletsRepository.removeWarehouseItemFromPallet({
             itemId,
-            notCollectedStatusId: notCollectedStatus?.id,
+            notCollectedStatusId: notCollectedStatus.id,
         });
 
 
@@ -495,21 +527,6 @@ export class WarehousePalletsService {
             ErrorNames.CONFLICT,
             409,
             'Palety można edytować wyłącznie podczas zbierania lub produkcji braków.',
-        );
-    }
-
-    private ensureCollectedItemCanBeModifiedDuringProduction(order: WarehousePalletContext, itemStatusCode: string): void {
-        if (
-            order.workflowStatus.code !== warehouseOrderStatusCodes.inProductionShortages ||
-            itemStatusCode !== warehouseItemStatusCodes.collected
-        ) {
-            return;
-        }
-
-        throw new AppError(
-            ErrorNames.CONFLICT,
-            409,
-            'Pozycja zebrana w magazynie zakończyła już swój etap i nie może być modyfikowana.',
         );
     }
 

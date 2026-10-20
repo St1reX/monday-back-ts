@@ -715,45 +715,21 @@ export class PalletsRepository {
         });
     }
 
-    async hasDepartmentItemOnPallet(orderId: number, itemId: number): Promise<boolean> {
-        const item = await prisma.warehouseOrderItem.findFirst({
+    async findDepartmentOrderItem(
+        warehouseOrderId: number,
+        departmentOrderIds: number[],
+        itemWhere: Pick<Prisma.OrderItemWhereInput, 'id' | 'sourceWarehouseOrderItemId'>,
+    ): Promise<PalletOrderItemWithPallet | null> {
+        if (departmentOrderIds.length === 0) return null;
+
+        return prisma.orderItem.findFirst({
             where: {
-                id: itemId,
-                warehouseOrderId: orderId,
-                departmentOrderItems: { some: { palletId: { not: null } } },
+                orderId: { in: departmentOrderIds },
+                sourceWarehouseOrderItem: { warehouseOrderId },
+                ...itemWhere,
             },
-            select: { id: true },
+            include: orderPalletItemWithPalletInclude,
         });
-
-        return Boolean(item);
-    }
-
-    async isWarehouseItemAvailableForPalletAssignments(
-        orderId: number,
-        palletId: number,
-        itemId: number,
-    ): Promise<boolean> {
-        const pallet = await prisma.pallet.findFirst({
-            where: { id: palletId, warehouseOrderId: orderId },
-            select: { assignments: { select: { orderId: true } } },
-        });
-        const departmentOrderIds = pallet?.assignments.map((assignment) => assignment.orderId) ?? [];
-        if (departmentOrderIds.length === 0) return false;
-
-        const item = await prisma.warehouseOrderItem.findFirst({
-            where: {
-                id: itemId,
-                warehouseOrderId: orderId,
-                palletId: null,
-                departmentOrderItems: {
-                    some: { orderId: { in: departmentOrderIds } },
-                    none: { palletId: { not: null } },
-                },
-            },
-            select: { id: true },
-        });
-
-        return Boolean(item);
     }
 
     async addWarehouseItemToPallet(input: {

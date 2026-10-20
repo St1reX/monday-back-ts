@@ -28,6 +28,8 @@ export function toPalletItemResponse(
         orderId: 'orderId' in item ? item.orderId : null,
         warehouseOrderId:
             'warehouseOrderId' in item ? item.warehouseOrderId : null,
+        sourceWarehouseOrderItemId:
+            'sourceWarehouseOrderItemId' in item ? item.sourceWarehouseOrderItemId : null,
         department: 'order' in item ? item.order.department : null,
         productId: item.productId,
         skuCode: item.product?.skuCode ?? null,
