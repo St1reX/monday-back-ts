@@ -1,7 +1,6 @@
 import type { Prisma, PrintClient, WorkflowStatus } from '@prisma/client';
 import { prisma } from '../../../config/prisma.js';
 import { shortageStatusScope } from '../../shortages/constants/shortages.const.js';
-import { warehouseItemStatusScope } from '../../warehouse/constants/warehouse.const.js';
 import { printJobStatusCodes, printJobStatusScope } from '../constants/printJobs.const.js';
 import type {
     CreatePrintClientRequest,
@@ -21,7 +20,6 @@ const printJobInclude = {
         select: {
             id: true,
             isArchived: true,
-            sourceWarehouseOrderItemId: true,
             department: { select: { slug: true } },
             workflowStatus: { select: { isTerminal: true } },
         },
@@ -140,17 +138,6 @@ export class PrintJobsRepository {
         return prisma.workflowStatus.findFirst({
             where: {
                 scope: shortageStatusScope,
-                code,
-                active: true,
-                departmentId: null,
-            },
-        });
-    }
-
-    async findWarehouseItemStatusByCode(code: string): Promise<WorkflowStatus | null> {
-        return prisma.workflowStatus.findFirst({
-            where: {
-                scope: warehouseItemStatusScope,
                 code,
                 active: true,
                 departmentId: null,
@@ -366,7 +353,6 @@ export class PrintJobsRepository {
         shortage?: {
             id: number;
             statusId: number;
-            warehouseItemStatusId: number | null;
         };
     }): Promise<{ job: PrintJobWithDetails; completedShortageId: number | null }> {
         return prisma.$transaction(async (transaction) => {
@@ -390,13 +376,6 @@ export class PrintJobsRepository {
                     finishedById: null,
                 },
             });
-
-            if (input.shortage.warehouseItemStatusId && job.shortage?.sourceWarehouseOrderItemId) {
-                await transaction.warehouseOrderItem.update({
-                    where: { id: job.shortage.sourceWarehouseOrderItemId },
-                    data: { statusId: input.shortage.warehouseItemStatusId },
-                });
-            }
 
             return { job, completedShortageId: input.shortage.id };
         });

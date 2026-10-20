@@ -600,12 +600,9 @@ export class WarehouseOrdersService {
         const shippedStatus = await this.ensureOrderStatusExists(
             warehouseOrderStatusCodes.shipped,
         );
-        const terminalShortageStatusIds =
-            await warehouseOrdersRepository.findTerminalShortageStatusIds();
         const shippedOrder = await warehouseOrdersRepository.shipOrder({
             orderId: id,
             shippedStatusId: shippedStatus.id,
-            terminalShortageStatusIds,
         });
         broadcastWarehouseDepartmentOrdersChange({
             eventName: 'department_orders_changed',

@@ -49,10 +49,6 @@ export function toLaserOrderItemQueueResponse(
 export function toLaserShortageQueueResponse(
     shortage: LaserShortageWithDetails,
 ): LaserQueueItemResponse {
-    const warehouseOrder =
-        shortage.sourceWarehouseOrderItem?.warehouseOrder ||
-        shortage.sourceWarehouseOrder;
-
     return {
         id: shortage.id,
         source: laserQueueItemSources.shortage,
@@ -70,17 +66,8 @@ export function toLaserShortageQueueResponse(
             name: null,
             dateTo: null,
         },
-        warehouseOrder: warehouseOrder
-            ? {
-                  id: warehouseOrder.id,
-                  orderNumber: warehouseOrder.orderNumber,
-                  company: warehouseOrder.company,
-                  dateTo: warehouseOrder.dateTo
-                      ? moment(warehouseOrder.dateTo).toISOString()
-                      : null,
-              }
-            : null,
-        sourceWarehouseOrderItemId: shortage.sourceWarehouseOrderItemId,
+        warehouseOrder: null,
+        sourceWarehouseOrderItemId: null,
         cutAt:
             shortage.cutAt || shortage.finishedAt
                 ? moment(shortage.cutAt || shortage.finishedAt).toISOString()

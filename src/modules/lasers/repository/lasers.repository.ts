@@ -47,12 +47,6 @@ const laserShortageInclude = {
         },
     },
     laser: true,
-    sourceWarehouseOrder: true,
-    sourceWarehouseOrderItem: {
-        include: {
-            warehouseOrder: true,
-        },
-    },
 } satisfies Prisma.BrakiShortageInclude;
 
 export type LaserOrderItemWithDetails = Prisma.OrderItemGetPayload<{

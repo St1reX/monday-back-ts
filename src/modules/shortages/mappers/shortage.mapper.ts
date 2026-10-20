@@ -18,8 +18,6 @@ export function toShortageResponse(
         product: shortage.product,
         laserId: shortage.laserId,
         laser: shortage.laser,
-        sourceWarehouseOrderId: shortage.sourceWarehouseOrderId,
-        sourceWarehouseOrderItemId: shortage.sourceWarehouseOrderItemId,
         productName: shortage.productName,
         skuCode: shortage.skuCode,
         dimension: shortage.dimension,

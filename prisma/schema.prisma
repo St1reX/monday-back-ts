@@ -86,8 +86,6 @@ model BrakiShortage {
   departmentId               Int                 @map("department_id")
   productId                  Int?                @map("product_id")
   laserId                    Int?                @map("laser_id")
-  sourceWarehouseOrderId     Int?                @map("source_warehouse_order_id")
-  sourceWarehouseOrderItemId Int?                @unique @map("source_warehouse_order_item_id")
   productName                String?             @map("product_name")
   skuCode                    String?             @map("sku_code")
   dimension                  String?
@@ -107,8 +105,6 @@ model BrakiShortage {
   department                 Department          @relation(fields: [departmentId], references: [id])
   product                    Product?            @relation(fields: [productId], references: [id], onDelete: SetNull)
   laser                      Laser?              @relation(fields: [laserId], references: [id], onDelete: SetNull)
-  sourceWarehouseOrder       WarehouseOrder?     @relation("BrakiShortageSourceWarehouseOrder", fields: [sourceWarehouseOrderId], references: [id], onDelete: SetNull)
-  sourceWarehouseOrderItem   WarehouseOrderItem? @relation("BrakiShortageSourceWarehouseOrderItem", fields: [sourceWarehouseOrderItemId], references: [id], onDelete: SetNull)
   creator                    AppUser?            @relation("ShortageCreator", fields: [createdBy], references: [id], onDelete: SetNull)
   finishedBy                 AppUser?            @relation("ShortageFinishedBy", fields: [finishedById], references: [id], onDelete: SetNull)
   workflowStatus             WorkflowStatus      @relation("BrakiShortageWorkflowStatus", fields: [statusId], references: [id])
@@ -119,7 +115,6 @@ model BrakiShortage {
   @@index([departmentId, isArchived])
   @@index([productId])
   @@index([laserId])
-  @@index([sourceWarehouseOrderId])
   @@index([createdBy])
   @@index([finishedById])
   @@index([statusId])
@@ -824,7 +819,6 @@ model WarehouseOrder {
   pallets          Pallet[]
   packages         WarehouseOrderPackage[]
   packingSessions  WarehouseOrderPackingSession[] @relation("WarehousePackingSessionOrder")
-  brakiShortages   BrakiShortage[]                @relation("BrakiShortageSourceWarehouseOrder")
 
   @@index([statusId, createdAt])
   @@index([orderType, statusId])
@@ -867,7 +861,6 @@ model WarehouseOrderItem {
   package              WarehouseOrderPackage? @relation(fields: [packageId], references: [id], onDelete: SetNull)
   workflowStatus       WorkflowStatus         @relation("WarehouseOrderItemWorkflowStatus", fields: [statusId], references: [id])
   departmentOrderItems OrderItem[]
-  brakiShortages       BrakiShortage[]        @relation("BrakiShortageSourceWarehouseOrderItem")
 
   @@index([warehouseOrderId])
   @@index([productId])

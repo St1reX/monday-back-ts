@@ -6,7 +6,6 @@ import { PrintJobsService } from '../print-jobs/services/printJobs.service.js';
 import { assertDepartmentAccess, getAccessibleDepartmentSlugs } from '../../shared/access/access.service.js';
 import { accessLevels } from '../../shared/constants/accessLevels.js';
 import type { AppUser } from '../../types/appUser.types.js';
-import { warehouseItemStatusCodes } from '../warehouse/constants/warehouse.const.js';
 import { toStatusResponse } from '../statuses/mappers/status.mapper.js';
 import type { StatusResponse } from '../statuses/types/responses/statuses.response.types.js';
 import {
@@ -135,14 +134,14 @@ export class ShortagesService {
         });
 
         if (defaultPrintClientId) {
-            await printJobsService.createShortageJob({
+            await printJobsService.createJob({
                 printClientId: defaultPrintClientId,
                 skuCode: shortage.product?.skuCode ?? shortage.skuCode,
                 productName: shortage.product?.model ?? shortage.productName,
                 quantity: shortage.quantity,
                 isColor: false,
                 printSize: 'medium',
-            }, shortage.id);
+            }, null, shortage.id);
         }
 
         broadcastShortageCreated(shortage.department.slug, shortage.id, toSocketActor(user), { sourceClientId });
@@ -247,25 +246,6 @@ export class ShortagesService {
                 : undefined,
         });
 
-        if (
-            statusChanged &&
-            shortage.sourceWarehouseOrderItemId &&
-            (status.isTerminal || shortage.workflowStatus.isTerminal)
-        ) {
-            const warehouseStatus = await shortagesRepository.findWarehouseItemStatusByCode(
-                status.isTerminal
-                    ? warehouseItemStatusCodes.productionReady
-                    : warehouseItemStatusCodes.inProduction,
-            );
-            if (!warehouseStatus) {
-                throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Status pozycji magazynowej nie istnieje.');
-            }
-            await shortagesRepository.markSourceWarehouseItemStatus(
-                shortage.sourceWarehouseOrderItemId,
-                warehouseStatus.id,
-            );
-        }
-
         broadcastShortageUpdated(
             updatedShortage.department.slug,
             updatedShortage.id,
@@ -286,7 +266,7 @@ export class ShortagesService {
     }
 
     /**
-     * Archiwizuje brak i zwalnia powiązaną pozycję magazynową jako gotową produkcyjnie.
+     * Archiwizuje brak.
      *
      * Preconditions:
      *
@@ -294,13 +274,13 @@ export class ShortagesService {
      *
      * Side effects:
      *
-     * - Ustawia status archiwalny oraz końcowy status źródłowej pozycji magazynowej.
+     * - Ustawia status archiwalny i kończy brak.
      *
      * - Wysyła zdarzenie archiwizacji przez socket.
      *
      * Touches:
      *
-     * - Shortages / Warehouse / Sockets.
+     * - Shortages / Sockets.
      */
     async archiveShortage(
         id: number,
@@ -315,13 +295,9 @@ export class ShortagesService {
         if (shortage.isArchived) return toShortageResponse(shortage);
 
         const archivedStatus = await this.ensureStatusExists(shortageStatusCodes.archived);
-        const warehouseReadyStatus = await shortagesRepository.findWarehouseItemStatusByCode(
-            warehouseItemStatusCodes.productionReady,
-        );
         const archivedShortage = await shortagesRepository.archiveShortage({
             shortage,
             archivedStatusId: archivedStatus.id,
-            warehouseItemStatusId: warehouseReadyStatus?.id ?? null,
             finishedById: user.id,
         });
 

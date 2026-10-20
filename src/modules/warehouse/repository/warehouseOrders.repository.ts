@@ -786,9 +786,6 @@ export class WarehouseOrdersRepository {
 
     async deleteOrderWithDependencies(orderId: number): Promise<void> {
         await prisma.$transaction(async (transaction) => {
-            await transaction.brakiShortage.deleteMany({
-                where: { sourceWarehouseOrderId: orderId },
-            });
             await transaction.order.deleteMany({
                 where: { sourceWarehouseOrderId: orderId },
             });
@@ -1039,7 +1036,6 @@ export class WarehouseOrdersRepository {
     async shipOrder(input: {
         orderId: number;
         shippedStatusId: number;
-        terminalShortageStatusIds: number[];
     }): Promise<WarehouseOrderWithDetails> {
         const archivedAt = new Date();
 
@@ -1057,37 +1053,11 @@ export class WarehouseOrdersRepository {
                 data: { isArchived: true },
             });
 
-            await transaction.brakiShortage.updateMany({
-                where: {
-                    sourceWarehouseOrderId: input.orderId,
-                    isArchived: false,
-                    statusId: input.terminalShortageStatusIds.length
-                        ? { notIn: input.terminalShortageStatusIds }
-                        : undefined,
-                },
-                data: {
-                    isArchived: true,
-                    archivedAt,
-                },
-            });
-
             return transaction.warehouseOrder.findUniqueOrThrow({
                 where: { id: input.orderId },
                 include: warehouseOrderInclude,
             });
         });
-    }
-
-    async findTerminalShortageStatusIds(): Promise<number[]> {
-        const statuses = await prisma.workflowStatus.findMany({
-            where: {
-                scope: 'shortage',
-                isTerminal: true,
-            },
-            select: { id: true },
-        });
-
-        return statuses.map((status) => status.id);
     }
 
 }

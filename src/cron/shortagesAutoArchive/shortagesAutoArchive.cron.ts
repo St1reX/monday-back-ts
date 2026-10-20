@@ -2,7 +2,6 @@ import { appLogger } from '../../config/logger/appLogger.js';
 import { shortageStatusCodes } from '../../modules/shortages/constants/shortages.const.js';
 import { ShortagesRepository } from '../../modules/shortages/repository/shortages.repository.js';
 import { broadcastShortageArchived } from '../../modules/shortages/sockets/shortageSockets.js';
-import { warehouseItemStatusCodes } from '../../modules/warehouse/constants/warehouse.const.js';
 import { shortagesAutoArchiveConfig } from './shortagesAutoArchive.config.js';
 
 const shortagesRepository = new ShortagesRepository();
@@ -18,12 +17,9 @@ async function runShortagesAutoArchive(): Promise<void> {
     const cutoff = new Date(
         Date.now() - shortagesAutoArchiveConfig.archiveAfterHours * 60 * 60 * 1000,
     );
-    const [shortages, archivedStatus, warehouseReadyStatus] = await Promise.all([
+    const [shortages, archivedStatus] = await Promise.all([
         shortagesRepository.findDoneShortagesForAutoArchive(cutoff),
         shortagesRepository.findStatusByCode(shortageStatusCodes.archived),
-        shortagesRepository.findWarehouseItemStatusByCode(
-            warehouseItemStatusCodes.productionReady,
-        ),
     ]);
 
     if (!archivedStatus) {
@@ -36,7 +32,6 @@ async function runShortagesAutoArchive(): Promise<void> {
             const archivedShortage = await shortagesRepository.archiveShortage({
                 shortage,
                 archivedStatusId: archivedStatus.id,
-                warehouseItemStatusId: warehouseReadyStatus?.id ?? null,
                 finishedById: null,
             });
             broadcastShortageArchived(

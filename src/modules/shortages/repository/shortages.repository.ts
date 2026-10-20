@@ -7,7 +7,6 @@ import {
 } from '@prisma/client';
 import { prisma } from '../../../config/prisma.js';
 import moment from '../../../shared/utils/formatDate.js';
-import { warehouseItemStatusScope } from '../../warehouse/constants/warehouse.const.js';
 import {
     shortageSourceCodes,
     shortageStatusCodes,
@@ -271,10 +270,6 @@ export class ShortagesRepository {
                 departmentId: input.departmentId,
                 productId: input.product?.id ?? input.data.productId ?? null,
                 laserId: input.data.laserId ?? null,
-                sourceWarehouseOrderId:
-                    input.data.sourceWarehouseOrderId ?? null,
-                sourceWarehouseOrderItemId:
-                    input.data.sourceWarehouseOrderItemId ?? null,
                 productName: input.product ? null : input.data.productName ?? null,
                 skuCode: input.product ? null : input.data.skuCode ?? null,
                 dimension: input.product ? null : input.data.dimension ?? null,
@@ -315,8 +310,6 @@ export class ShortagesRepository {
                 departmentId: input.departmentId,
                 productId: input.product?.id ?? input.productId,
                 laserId: input.laserId,
-                sourceWarehouseOrderId: input.sourceWarehouseOrderId,
-                sourceWarehouseOrderItemId: input.sourceWarehouseOrderItemId,
                 productName: input.product ? null : input.productName,
                 skuCode: input.product ? null : input.skuCode,
                 dimension: input.product ? null : input.dimension,
@@ -336,23 +329,9 @@ export class ShortagesRepository {
         });
     }
 
-    async findWarehouseItemStatusByCode(
-        code: string,
-    ): Promise<WorkflowStatus | null> {
-        return prisma.workflowStatus.findFirst({
-            where: {
-                scope: warehouseItemStatusScope,
-                code,
-                active: true,
-                departmentId: null,
-            },
-        });
-    }
-
     async archiveShortage(input: {
         shortage: ShortageWithDetails;
         archivedStatusId: number;
-        warehouseItemStatusId: number | null;
         finishedById: number | null;
     }): Promise<ShortageWithDetails> {
         const now = new Date();
@@ -370,16 +349,6 @@ export class ShortagesRepository {
                 },
             });
 
-            if (
-                input.shortage.sourceWarehouseOrderItemId &&
-                input.warehouseItemStatusId
-            ) {
-                await transaction.warehouseOrderItem.update({
-                    where: { id: input.shortage.sourceWarehouseOrderItemId },
-                    data: { statusId: input.warehouseItemStatusId },
-                });
-            }
-
             return transaction.brakiShortage.findUniqueOrThrow({
                 where: { id: input.shortage.id },
                 include: shortageInclude,
@@ -387,15 +356,6 @@ export class ShortagesRepository {
         });
     }
 
-    async markSourceWarehouseItemStatus(
-        sourceWarehouseOrderItemId: number,
-        warehouseItemStatusId: number,
-    ): Promise<void> {
-        await prisma.warehouseOrderItem.update({
-            where: { id: sourceWarehouseOrderItemId },
-            data: { statusId: warehouseItemStatusId },
-        });
-    }
 }
 
 function toPrismaShortageSource(source?: string | null): ShortageSource | null {

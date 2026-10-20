@@ -30,8 +30,6 @@ export type ShortageResponse = {
         id: number;
         name: string;
     } | null;
-    sourceWarehouseOrderId: number | null;
-    sourceWarehouseOrderItemId: number | null;
     productName: string | null;
     skuCode: string | null;
     dimension: string | null;

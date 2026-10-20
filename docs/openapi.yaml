@@ -3188,8 +3188,6 @@ components:
                 departmentId: { type: integer, minimum: 1 }
                 departmentSlug: { type: string, minLength: 1 }
                 productId: { type: [integer, 'null'], minimum: 1 }
-                sourceWarehouseOrderId: { type: integer, minimum: 1 }
-                sourceWarehouseOrderItemId: { type: integer, minimum: 1 }
                 skuCode: { type: string, minLength: 1 }
                 productName: { type: string, minLength: 1 }
                 dimension: { type: [string, 'null'] }
@@ -3210,8 +3208,6 @@ components:
                 departmentId: { type: integer, minimum: 1 }
                 departmentSlug: { type: string, minLength: 1 }
                 productId: { type: [integer, 'null'], minimum: 1 }
-                sourceWarehouseOrderId: { type: integer, minimum: 1 }
-                sourceWarehouseOrderItemId: { type: integer, minimum: 1 }
                 skuCode: { type: string, minLength: 1 }
                 productName: { type: string, minLength: 1 }
                 dimension: { type: [string, 'null'] }
@@ -3240,8 +3236,6 @@ components:
                 product: { type: [object, 'null'], additionalProperties: true }
                 laserId: { type: [integer, 'null'] }
                 laser: { type: [object, 'null'], additionalProperties: true }
-                sourceWarehouseOrderId: { type: [integer, 'null'] }
-                sourceWarehouseOrderItemId: { type: [integer, 'null'] }
                 productName: { type: [string, 'null'] }
                 skuCode: { type: [string, 'null'] }
                 dimension: { type: [string, 'null'] }
