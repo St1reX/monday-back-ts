@@ -715,6 +715,19 @@ export class PalletsRepository {
         });
     }
 
+    async hasDepartmentItemOnPallet(orderId: number, itemId: number): Promise<boolean> {
+        const item = await prisma.warehouseOrderItem.findFirst({
+            where: {
+                id: itemId,
+                warehouseOrderId: orderId,
+                departmentOrderItems: { some: { palletId: { not: null } } },
+            },
+            select: { id: true },
+        });
+
+        return Boolean(item);
+    }
+
     async isWarehouseItemAvailableForPalletAssignments(
         orderId: number,
         palletId: number,
@@ -732,7 +745,10 @@ export class PalletsRepository {
                 id: itemId,
                 warehouseOrderId: orderId,
                 palletId: null,
-                departmentOrderItems: { some: { orderId: { in: departmentOrderIds } } },
+                departmentOrderItems: {
+                    some: { orderId: { in: departmentOrderIds } },
+                    none: { palletId: { not: null } },
+                },
             },
             select: { id: true },
         });
@@ -869,7 +885,11 @@ export class PalletsRepository {
 
     private async findUnassignedWarehouseItems(orderId: number): Promise<PalletWarehouseItem[]> {
         return prisma.warehouseOrderItem.findMany({
-            where: { warehouseOrderId: orderId, palletId: null },
+            where: {
+                warehouseOrderId: orderId,
+                palletId: null,
+                departmentOrderItems: { none: { palletId: { not: null } } },
+            },
             include: warehousePalletItemInclude,
             orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
         });
@@ -885,7 +905,10 @@ export class PalletsRepository {
             where: {
                 warehouseOrderId: orderId,
                 palletId: null,
-                departmentOrderItems: { some: { orderId: { in: departmentOrderIds } } },
+                departmentOrderItems: {
+                    some: { orderId: { in: departmentOrderIds } },
+                    none: { palletId: { not: null } },
+                },
             },
             include: warehousePalletItemInclude,
             orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],

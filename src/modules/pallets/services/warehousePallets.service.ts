@@ -173,7 +173,7 @@ export class WarehousePalletsService {
         this.ensurePalletUnlocked(pallet.workflowStatus);
         const warehouseItem = await this.ensureWarehouseItemExists(orderId, input.itemId);
         this.ensureCollectedItemCanBeModifiedDuringProduction(order, warehouseItem.workflowStatus.code);
-        if (warehouseItem.palletId) {
+        if (warehouseItem.palletId || await palletsRepository.hasDepartmentItemOnPallet(orderId, input.itemId)) {
             throw new AppError(ErrorNames.CONFLICT, 409, 'Pozycja jest już przypisana do palety.');
         }
         if (
