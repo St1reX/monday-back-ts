@@ -19,6 +19,7 @@ export function toOrderResponse(order: OrderWithDetails): OrderResponse {
             : null,
         sourceWarehouseOrderId: order.sourceWarehouseOrderId,
         sourceWarehouseOrderType: order.sourceWarehouseOrder?.orderType ?? null,
+        sourceWarehouseOrderNoPallets: order.sourceWarehouseOrder?.noPallets ?? false,
         status: order.workflowStatus
             ? toStatusResponse(order.workflowStatus)
             : null,

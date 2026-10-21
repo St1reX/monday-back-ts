@@ -171,7 +171,9 @@ export class OrdersService {
      *
      * - Zamówienie nie jest archiwalne ani wcześniej wysłane na magazyn.
      *
-     * - Każda pozycja jest ukończona i przypisana do palety, a każda paleta jest gotowa.
+     * - Przy `noPallets` każda pozycja musi być ukończona; brakujące przypisania są
+     *   automatycznie uzupełniane pierwszą paletą działu. W pozostałych przypadkach
+     *   każda pozycja musi być przypisana do gotowej palety.
      *
      * Side effects:
      *
@@ -201,15 +203,42 @@ export class OrdersService {
         const warehouseReadyStatus = await ordersRepository.findWarehouseItemStatusByCode(
             warehouseItemStatusCodes.productionReady,
         );
+        const automaticallyAssignPallet = order.sourceWarehouseOrder?.noPallets === true;
+        const [palletInProgressStatus, palletReadyStatus] = automaticallyAssignPallet
+            ? await Promise.all([
+                ordersRepository.findPalletStatusByCode(palletStatusCodes.inProgress),
+                ordersRepository.findPalletStatusByCode(palletStatusCodes.deliveredByDriver),
+            ])
+            : [null, null];
+        if (
+            automaticallyAssignPallet &&
+            (!order.sourceWarehouseOrderId || !palletInProgressStatus || !palletReadyStatus)
+        ) {
+            throw new AppError(
+                ErrorNames.BAD_REQUEST,
+                400,
+                'Nie można automatycznie przypisać palety do tego zamówienia.',
+            );
+        }
         const sourceWarehouseOrderItemIds = order.items
             .map((item) => item.sourceWarehouseOrderItemId)
             .filter((itemId): itemId is number => Number.isInteger(itemId));
-        const updatedOrder = await ordersRepository.markReadyForWarehouse({
+        const readyForWarehouseInput = {
             orderId: order.id,
             orderStatusId: readyOrderStatus.id,
             warehouseItemStatusId: warehouseReadyStatus?.id || null,
             sourceWarehouseOrderItemIds,
-        });
+        };
+        const updatedOrder = automaticallyAssignPallet
+            ? await ordersRepository.markReadyForWarehouseWithoutPallets({
+                ...readyForWarehouseInput,
+                departmentId: order.departmentId,
+                departmentPalletPrefix: order.department.shortcut || order.department.slug,
+                sourceWarehouseOrderId: order.sourceWarehouseOrderId!,
+                palletInProgressStatusId: palletInProgressStatus!.id,
+                palletReadyStatusId: palletReadyStatus!.id,
+            })
+            : await ordersRepository.markReadyForWarehouse(readyForWarehouseInput);
 
         broadcastOrderReadyForWarehouse(order.id, toSocketActor(user), sourceClientId);
         if (
@@ -292,9 +321,10 @@ export class OrdersService {
         }
 
         const notReadyItems = order.items.filter((item) => !item.workflowStatus?.isTerminal);
-        const usesPallets =
+        const usesPallets = order.sourceWarehouseOrder?.noPallets !== true && (
             !order.sourceWarehouseOrder ||
-            warehouseOrderUsesPallets(order.sourceWarehouseOrder.orderType);
+            warehouseOrderUsesPallets(order.sourceWarehouseOrder.orderType)
+        );
         const unassignedItems = usesPallets ? order.items.filter((item) => !item.palletId) : [];
         const visiblePallets = usesPallets ? await ordersRepository.findVisiblePallets(order) : [];
         const notReadyPallets = visiblePallets.filter(

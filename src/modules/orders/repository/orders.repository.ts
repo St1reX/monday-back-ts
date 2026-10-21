@@ -4,6 +4,7 @@ import {
     orderStatusScope,
 } from '../constants/orders.const.js';
 import { warehouseItemStatusScope } from '../../warehouse/constants/warehouse.const.js';
+import { palletStatusScope } from '../../pallets/constants/pallets.const.js';
 import type { GetOrdersQuery, PatchOrderMenuRequest } from '../types/requests/orders.request.types.js';
 
 const orderInclude = {
@@ -21,6 +22,7 @@ const orderInclude = {
         select: {
             orderType: true,
             orderNumber: true,
+            noPallets: true,
         },
     },
     _count: {
@@ -36,12 +38,14 @@ const orderReadyInclude = {
             id: true,
             slug: true,
             name: true,
+            shortcut: true,
         },
     },
     workflowStatus: true,
     sourceWarehouseOrder: {
         select: {
             orderType: true,
+            noPallets: true,
         },
     },
     items: {
@@ -184,6 +188,17 @@ export class OrdersRepository {
         });
     }
 
+    async findPalletStatusByCode(code: string): Promise<WorkflowStatus | null> {
+        return prisma.workflowStatus.findFirst({
+            where: {
+                scope: palletStatusScope,
+                code,
+                active: true,
+                departmentId: null,
+            },
+        });
+    }
+
     async findVisiblePallets(order: Pick<OrderReadySummary, 'id' | 'departmentId' | 'sourceWarehouseOrderId'>) {
         const filters: Prisma.PalletWhereInput[] = [
             { assignments: { some: { orderId: order.id } } },
@@ -229,22 +244,95 @@ export class OrdersRepository {
         sourceWarehouseOrderItemIds: number[];
     }): Promise<OrderWithDetails> {
         return prisma.$transaction(async (transaction) => {
-            await transaction.order.update({
-                where: { id: input.orderId },
-                data: { statusId: input.orderStatusId },
+            return this.finishMarkingReadyForWarehouse(transaction, input);
+        });
+    }
+
+    async markReadyForWarehouseWithoutPallets(input: {
+        orderId: number;
+        departmentId: number;
+        departmentPalletPrefix: string;
+        sourceWarehouseOrderId: number;
+        palletInProgressStatusId: number;
+        palletReadyStatusId: number;
+        orderStatusId: number;
+        warehouseItemStatusId: number | null;
+        sourceWarehouseOrderItemIds: number[];
+    }): Promise<OrderWithDetails> {
+        return prisma.$transaction(async (transaction) => {
+            let pallet = await transaction.pallet.findFirst({
+                where: {
+                    warehouseOrderId: input.sourceWarehouseOrderId,
+                    ownerDepartmentId: input.departmentId,
+                },
+                select: { id: true },
+                orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
             });
 
-            if (input.warehouseItemStatusId && input.sourceWarehouseOrderItemIds.length > 0) {
-                await transaction.warehouseOrderItem.updateMany({
-                    where: { id: { in: input.sourceWarehouseOrderItemIds } },
-                    data: { statusId: input.warehouseItemStatusId },
+            if (!pallet) {
+                pallet = await transaction.pallet.create({
+                    data: {
+                        warehouseOrderId: input.sourceWarehouseOrderId,
+                        ownerDepartmentId: input.departmentId,
+                        statusId: input.palletInProgressStatusId,
+                        name: `${input.departmentPalletPrefix.toUpperCase()}01`,
+                        ready: false,
+                    },
+                    select: { id: true },
                 });
             }
 
-            return transaction.order.findUniqueOrThrow({
-                where: { id: input.orderId },
-                include: orderInclude,
+            await transaction.palletOrderAssignment.createMany({
+                data: [{ palletId: pallet.id, orderId: input.orderId }],
+                skipDuplicates: true,
             });
+            await transaction.orderItem.updateMany({
+                where: { orderId: input.orderId, palletId: null },
+                data: { palletId: pallet.id },
+            });
+            await transaction.pallet.updateMany({
+                where: {
+                    warehouseOrderId: input.sourceWarehouseOrderId,
+                    ownerDepartmentId: input.departmentId,
+                    statusId: input.palletInProgressStatusId,
+                    assignments: { some: { orderId: input.orderId } },
+                },
+                data: {
+                    statusId: input.palletReadyStatusId,
+                    ready: true,
+                    readyForTransportAt: null,
+                    finishedAt: new Date(),
+                },
+            });
+
+            return this.finishMarkingReadyForWarehouse(transaction, input);
+        });
+    }
+
+    private async finishMarkingReadyForWarehouse(
+        transaction: Prisma.TransactionClient,
+        input: {
+            orderId: number;
+            orderStatusId: number;
+            warehouseItemStatusId: number | null;
+            sourceWarehouseOrderItemIds: number[];
+        },
+    ): Promise<OrderWithDetails> {
+        await transaction.order.update({
+            where: { id: input.orderId },
+            data: { statusId: input.orderStatusId },
+        });
+
+        if (input.warehouseItemStatusId && input.sourceWarehouseOrderItemIds.length > 0) {
+            await transaction.warehouseOrderItem.updateMany({
+                where: { id: { in: input.sourceWarehouseOrderItemIds } },
+                data: { statusId: input.warehouseItemStatusId },
+            });
+        }
+
+        return transaction.order.findUniqueOrThrow({
+            where: { id: input.orderId },
+            include: orderInclude,
         });
     }
 }

@@ -3026,6 +3026,8 @@ components:
                 contractorId: { type: [integer, 'null'] }
                 contractor: { type: [object, 'null'], additionalProperties: true }
                 sourceWarehouseOrderId: { type: [integer, 'null'] }
+                sourceWarehouseOrderType: { type: [string, 'null'] }
+                sourceWarehouseOrderNoPallets: { type: boolean }
                 status: { oneOf: [{ $ref: '#/components/schemas/Status' }, { type: 'null' }] }
                 type: { type: string }
                 name: { type: [string, 'null'] }
