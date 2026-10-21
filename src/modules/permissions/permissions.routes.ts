@@ -17,6 +17,11 @@ permissionsRouter.post('/modules', canManageUsersAccess, permissionsController.a
 permissionsRouter.patch('/modules/:id', canManageUsersAccess, permissionsController.patchModule);
 permissionsRouter.delete('/modules/:id', canManageUsersAccess, permissionsController.deleteModule);
 permissionsRouter.get('/access-options', canManageUsersAccess, permissionsController.getAccessOptions);
+permissionsRouter.get('/roles', canManageUsersAccess, permissionsController.getRoles);
+permissionsRouter.get('/roles/:id', canManageUsersAccess, permissionsController.getRole);
+permissionsRouter.post('/roles', canManageUsersAccess, permissionsController.addRole);
+permissionsRouter.patch('/roles/:id', canManageUsersAccess, permissionsController.patchRole);
+permissionsRouter.delete('/roles/:id', canManageUsersAccess, permissionsController.deleteRole);
 permissionsRouter.get('/users', canManageUsersAccess, permissionsController.getUsers);
 permissionsRouter.post('/users', canManageUsersAccess, permissionsController.addUser);
 permissionsRouter.patch('/users/:id', canManageUsersAccess, permissionsController.patchUser);

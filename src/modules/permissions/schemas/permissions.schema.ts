@@ -32,17 +32,32 @@ const accessLevelSchema = z.enum([accessLevels.read, accessLevels.write, accessL
 
 const departmentAccessSchema = z.object({
     departmentId: positiveIntSchema,
-    accessLevel: accessLevelSchema,
 });
 
-const moduleAccessSchema = z.object({
+const roleModuleAccessSchema = z.object({
     moduleId: positiveIntSchema,
     accessLevel: accessLevelSchema,
 });
 
+export const permissionRoleIdSchema = idParamSchema;
+
+export const addPermissionRoleSchema = z.object({
+    slug: slugSchema,
+    name: nonEmptyStringSchema,
+    description: nullableTextSchema.optional(),
+    moduleAccesses: z.array(roleModuleAccessSchema),
+});
+
+export const patchPermissionRoleSchema = nonEmptyPatchSchema(z.object({
+    slug: slugSchema.optional(),
+    name: nonEmptyStringSchema.optional(),
+    description: nullableTextSchema.optional(),
+    moduleAccesses: z.array(roleModuleAccessSchema).optional(),
+}));
+
 const userAccessSchema = z.object({
     departmentAccesses: z.array(departmentAccessSchema),
-    moduleAccesses: z.array(moduleAccessSchema),
+    roleId: positiveIntSchema,
 });
 
 export const permissionUserIdSchema = idParamSchema;

@@ -4,6 +4,9 @@ import {
     getPermissionModulesQuerySchema,
     patchPermissionModuleSchema,
     permissionModuleIdSchema,
+    addPermissionRoleSchema,
+    patchPermissionRoleSchema,
+    permissionRoleIdSchema,
     addPermissionUserSchema,
     patchPermissionUserSchema,
     patchPermissionUserPasswordSchema,
@@ -15,6 +18,7 @@ import type {
     PermissionModuleResponse,
     PermissionAccessOptionsResponse,
     PermissionUserResponse,
+    PermissionRoleResponse,
 } from './types/responses/permissions.response.types.js';
 
 const permissionsService = new PermissionsService();
@@ -84,6 +88,52 @@ export class PermissionsController {
     async getAccessOptions(_req: Request, res: Response<PermissionAccessOptionsResponse>, next: NextFunction): Promise<void> {
         try {
             res.json(await permissionsService.getAccessOptions());
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async getRoles(_req: Request, res: Response<PermissionRoleResponse[]>, next: NextFunction): Promise<void> {
+        try {
+            res.json(await permissionsService.getRoles());
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async getRole(req: Request, res: Response<PermissionRoleResponse>, next: NextFunction): Promise<void> {
+        try {
+            const params = permissionRoleIdSchema.parse(req.params);
+            res.json(await permissionsService.getRole(params.id));
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async addRole(req: Request, res: Response<PermissionRoleResponse>, next: NextFunction): Promise<void> {
+        try {
+            const input = addPermissionRoleSchema.parse(req.body);
+            res.status(201).json(await permissionsService.addRole(input));
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async patchRole(req: Request, res: Response<PermissionRoleResponse>, next: NextFunction): Promise<void> {
+        try {
+            const params = permissionRoleIdSchema.parse(req.params);
+            const input = patchPermissionRoleSchema.parse(req.body);
+            res.json(await permissionsService.patchRole(params.id, input));
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async deleteRole(req: Request, res: Response<{ message: string }>, next: NextFunction): Promise<void> {
+        try {
+            const params = permissionRoleIdSchema.parse(req.params);
+            await permissionsService.deleteRole(params.id);
+            res.json({ message: 'Rola została usunięta.' });
         } catch (error) {
             next(error);
         }

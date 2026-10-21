@@ -15,18 +15,22 @@ const userAccessInclude = {
         },
         orderBy: { departmentId: 'asc' },
     },
-    moduleAccesses: {
-        where: { module: { active: true } },
+    role: {
         include: {
-            module: {
-                select: {
-                    id: true,
-                    slug: true,
-                    name: true,
+            moduleAccesses: {
+                where: { module: { active: true } },
+                include: {
+                    module: {
+                        select: {
+                            id: true,
+                            slug: true,
+                            name: true,
+                        },
+                    },
                 },
+                orderBy: { moduleId: 'asc' },
             },
         },
-        orderBy: { moduleId: 'asc' },
     },
 } satisfies Prisma.AppUserInclude;
 

@@ -142,6 +142,7 @@ model AppUser {
   username                    String                         @unique
   passwordHash                String                         @map("password_hash")
   accessVersion               Int                            @default(1) @map("access_version")
+  roleId                      Int?                           @map("role_id")
   department                  String?
   avatar                      String?
   createdAt                   DateTime                       @default(now()) @map("created_at")
@@ -168,7 +169,7 @@ model AppUser {
   orderChatMessageReads       ChatOrderMessageRead[]
   notificationAssignments     NotificationAssignment[]
   departmentAccesses          UserDepartmentAccess[]
-  moduleAccesses              UserModuleAccess[]
+  role                        AppRole?                       @relation(fields: [roleId], references: [id], onDelete: Restrict)
   warehousePackingSessions    WarehouseOrderPackingSession[] @relation("WarehousePackingSessionUser")
   createdWarehouseOrders      WarehouseOrder[]               @relation("WarehouseOrderCreator")
   palletAssignments           PalletOrderAssignment[]        @relation("PalletOrderAssignmentAssigner")
@@ -180,6 +181,19 @@ model AppUser {
   @@map("app_users")
 }
 
+model AppRole {
+  id            Int                @id @default(autoincrement())
+  slug          String             @unique
+  name          String
+  description   String?
+  createdAt     DateTime           @default(now()) @map("created_at")
+  updatedAt     DateTime           @default(now()) @updatedAt @map("updated_at")
+  users         AppUser[]
+  moduleAccesses RoleModuleAccess[]
+
+  @@map("app_roles")
+}
+
 model AppModule {
   id            Int                @id @default(autoincrement())
   slug          String             @unique
@@ -189,7 +203,7 @@ model AppModule {
   sortOrder     Int                @default(0) @map("sort_order")
   createdAt     DateTime           @default(now()) @map("created_at")
   updatedAt     DateTime           @default(now()) @updatedAt @map("updated_at")
-  userAccesses  UserModuleAccess[]
+  roleAccesses  RoleModuleAccess[]
 
   @@map("app_modules")
 }
@@ -197,7 +211,6 @@ model AppModule {
 model UserDepartmentAccess {
   userId       Int        @map("user_id")
   departmentId Int        @map("department_id")
-  accessLevel  AccessLevel @default(read) @map("access_level")
   createdAt    DateTime   @default(now()) @map("created_at")
   updatedAt    DateTime   @default(now()) @updatedAt @map("updated_at")
   user         AppUser    @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -208,18 +221,19 @@ model UserDepartmentAccess {
   @@map("user_department_access")
 }
 
-model UserModuleAccess {
+model RoleModuleAccess {
   id           Int         @id @default(autoincrement())
-  userId       Int         @map("user_id")
+  roleId       Int         @map("role_id")
   moduleId     Int         @map("module_id")
   accessLevel  AccessLevel @default(read) @map("access_level")
   createdAt    DateTime    @default(now()) @map("created_at")
   updatedAt    DateTime    @default(now()) @updatedAt @map("updated_at")
-  user         AppUser     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role         AppRole     @relation(fields: [roleId], references: [id], onDelete: Cascade)
   module       AppModule   @relation(fields: [moduleId], references: [id], onDelete: Cascade)
 
-  @@unique([userId, moduleId])
-  @@map("user_module_access")
+  @@unique([roleId, moduleId])
+  @@index([moduleId])
+  @@map("role_module_access")
 }
 
 model AppUserSetting {

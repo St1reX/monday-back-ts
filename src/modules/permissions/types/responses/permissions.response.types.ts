@@ -19,10 +19,17 @@ export type PermissionDepartmentResponse = {
     name: string;
 };
 
-export type PermissionUserAccessResponse = {
+import type { AccessLevel } from '@prisma/client';
+
+export type PermissionAccessResponse = {
     id: number;
     name: string;
     accessLevel: AccessLevel;
+};
+
+export type PermissionDepartmentAccessResponse = {
+    id: number;
+    name: string;
 };
 
 export type PermissionUserResponse = {
@@ -30,12 +37,25 @@ export type PermissionUserResponse = {
     username: string;
     avatar: string | null;
     createdAt: string;
-    departmentAccesses: PermissionUserAccessResponse[];
-    moduleAccesses: PermissionUserAccessResponse[];
+    role: PermissionRoleSummaryResponse | null;
+    departmentAccesses: PermissionDepartmentAccessResponse[];
+};
+
+export type PermissionRoleSummaryResponse = {
+    id: number;
+    slug: string;
+    name: string;
+};
+
+export type PermissionRoleResponse = PermissionRoleSummaryResponse & {
+    description: string | null;
+    moduleAccesses: PermissionAccessResponse[];
+    createdAt: string;
+    updatedAt: string;
 };
 
 export type PermissionAccessOptionsResponse = {
     departments: PermissionDepartmentResponse[];
     modules: PermissionModuleResponse[];
+    roles: PermissionRoleSummaryResponse[];
 };
-import type { AccessLevel } from '@prisma/client';

@@ -3,6 +3,8 @@ import type {
     addPermissionModuleSchema,
     getPermissionModulesQuerySchema,
     patchPermissionModuleSchema,
+    addPermissionRoleSchema,
+    patchPermissionRoleSchema,
     addPermissionUserSchema,
     patchPermissionUserSchema,
     patchPermissionUserPasswordSchema,
@@ -13,6 +15,9 @@ export type GetPermissionModulesQuery = z.infer<typeof getPermissionModulesQuery
 export type AddPermissionModuleRequest = z.infer<typeof addPermissionModuleSchema>;
 
 export type PatchPermissionModuleRequest = z.infer<typeof patchPermissionModuleSchema>;
+
+export type AddPermissionRoleRequest = z.infer<typeof addPermissionRoleSchema>;
+export type PatchPermissionRoleRequest = z.infer<typeof patchPermissionRoleSchema>;
 
 export type AddPermissionUserRequest = z.infer<typeof addPermissionUserSchema>;
 export type PatchPermissionUserRequest = z.infer<typeof patchPermissionUserSchema>;

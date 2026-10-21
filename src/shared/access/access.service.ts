@@ -24,12 +24,8 @@ export function hasDepartmentAccess(
     user: AppUser,
     requirement: DepartmentAccessRequirement,
 ): boolean {
-    const requiredLevel = requirement.level || accessLevels.read;
-
     return user.access.departments.some(
-        (access) =>
-            access.departmentSlug === requirement.department &&
-            hasRequiredAccessLevel(access.accessLevel, requiredLevel),
+        (access) => access.departmentSlug === requirement.department,
     );
 }
 
@@ -57,13 +53,3 @@ export function hasModuleAccess(
     });
 }
 
-export function assertModuleAccess(
-    user: AppUser,
-    requirement: ModuleAccessRequirement,
-): void {
-    if (hasModuleAccess(user, requirement)) {
-        return;
-    }
-
-    throw new AppError(ErrorNames.FORBIDDEN, 403, 'Brak uprawnień do tego modułu.');
-}

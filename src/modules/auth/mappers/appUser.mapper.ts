@@ -8,9 +8,12 @@ export function toAppUser(user: UserWithAccess): AppUser {
         username: user.username,
         avatar: user.avatar,
         accessVersion: user.accessVersion,
+        role: user.role
+            ? { id: user.role.id, slug: user.role.slug, name: user.role.name }
+            : null,
         access: {
             departments: user.departmentAccesses.map(toDepartmentAccess),
-            modules: user.moduleAccesses.map(toModuleAccess),
+            modules: user.role?.moduleAccesses.map(toModuleAccess) ?? [],
         },
     };
 }
@@ -20,11 +23,10 @@ function toDepartmentAccess(access: UserWithAccess['departmentAccesses'][number]
         departmentId: access.departmentId,
         departmentSlug: access.department.slug,
         departmentName: access.department.name,
-        accessLevel: access.accessLevel as AccessLevel,
     };
 }
 
-function toModuleAccess(access: UserWithAccess['moduleAccesses'][number]): ModuleAccess {
+function toModuleAccess(access: NonNullable<UserWithAccess['role']>['moduleAccesses'][number]): ModuleAccess {
     return {
         moduleId: access.moduleId,
         moduleSlug: access.module.slug,

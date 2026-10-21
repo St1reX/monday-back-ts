@@ -4,7 +4,6 @@ export type DepartmentAccess = {
     departmentId: number;
     departmentSlug: string;
     departmentName: string;
-    accessLevel: AccessLevel;
 };
 
 export type ModuleAccess = {
@@ -19,10 +18,17 @@ export type AppUserAccess = {
     modules: ModuleAccess[];
 };
 
+export type AppUserRole = {
+    id: number;
+    slug: string;
+    name: string;
+};
+
 export type AppUser = {
     id: number;
     username: string;
     avatar: string | null;
     accessVersion: number;
+    role: AppUserRole | null;
     access: AppUserAccess;
 };

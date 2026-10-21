@@ -11,11 +11,9 @@ import { palletStatusCodes } from '../../pallets/constants/pallets.const.js';
 import { EmailService } from '../../email/services/email.service.js';
 import {
     assertDepartmentAccess,
-    assertModuleAccess,
     getAccessibleDepartmentSlugs,
 } from '../../../shared/access/access.service.js';
 import { accessLevels } from '../../../shared/constants/accessLevels.js';
-import { modules } from '../../../shared/constants/modules.js';
 import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
 import { orderStatusCodes } from '../constants/orders.const.js';
 import {
@@ -139,7 +137,6 @@ export class OrdersService {
             department: currentOrder.department.slug,
             level: accessLevels.write,
         });
-        assertModuleAccess(user, { module: modules.orders, level: accessLevels.write });
 
         const order = await ordersRepository.updateOrderMetadata(id, input);
 
@@ -154,10 +151,6 @@ export class OrdersService {
 
         assertDepartmentAccess(user, {
             department: order.department.slug,
-            level: accessLevels.manage,
-        });
-        assertModuleAccess(user, {
-            module: modules.orders,
             level: accessLevels.manage,
         });
 
