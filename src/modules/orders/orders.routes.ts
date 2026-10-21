@@ -39,6 +39,7 @@ ordersRouter.get('/:orderId/cutting-pallets', canReadOrders, cuttingPalletsContr
 ordersRouter.post('/:orderId/cutting-pallets', canWriteOrders, cuttingPalletsController.createPallet);
 ordersRouter.delete('/:orderId/cutting-pallets/:cuttingPalletId', canManageOrders, cuttingPalletsController.deletePallet);
 ordersRouter.get('/:orderId/pallets/importable', canReadOrders, orderPalletsController.getImportablePallets);
+ordersRouter.get('/:orderId/pallets/owners', canWriteOrders, orderPalletsController.getPalletOwners);
 ordersRouter.post('/:orderId/pallets/import', canWriteOrders, orderPalletsController.importPallet);
 ordersRouter.post('/:orderId/pallets', canWriteOrders, orderPalletsController.addPallet);
 ordersRouter.post('/:orderId/pallets/:palletId/ready', canWriteOrders, orderPalletsController.markPalletReady);

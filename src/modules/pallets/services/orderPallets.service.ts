@@ -27,11 +27,15 @@ import {
 import type {
     AssignOrderItemPalletRequest,
     AssignOrderPalletItemsRequest,
-    CreatePalletRequest,
+    CreateOrderPalletRequest,
     ImportOrderPalletRequest,
     PatchPalletRequest,
 } from '../types/requests/pallets.request.types.js';
-import type { PalletReadyErrorDetails, PalletResponse } from '../types/responses/pallets.response.types.js';
+import type {
+    PalletOwnerResponse,
+    PalletReadyErrorDetails,
+    PalletResponse,
+} from '../types/responses/pallets.response.types.js';
 
 const palletsRepository = new PalletsRepository();
 
@@ -60,9 +64,19 @@ export class OrderPalletsService {
         return pallets.map(toPalletResponse);
     }
 
+    async getPalletOwners(orderId: number, user: AppUser): Promise<PalletOwnerResponse[]> {
+        const order = await this.ensureOrderExists(orderId);
+        assertDepartmentAccess(user, {
+            department: order.department.slug,
+            level: accessLevels.write,
+        });
+
+        return palletsRepository.findDepartmentUsers(order.departmentId);
+    }
+
     async addPallet(
         orderId: number,
-        input: CreatePalletRequest,
+        input: CreateOrderPalletRequest,
         user: AppUser,
         sourceClientId?: string,
     ): Promise<PalletResponse> {
@@ -72,6 +86,7 @@ export class OrderPalletsService {
             level: accessLevels.write,
         });
         this.ensureOrderPalletManagementAllowed(order);
+        await this.ensurePalletOwnerHasDepartmentAccess(order.departmentId, input.ownerUserId);
         const status = await this.ensureStatusExists(palletStatusCodes.inProgress);
         const createdPallet = await palletsRepository.createOrderPallet(order, input, status.id, user.id);
         const pallet = await palletsRepository.findPalletForOrder(order, createdPallet.id);
@@ -529,5 +544,20 @@ export class OrderPalletsService {
         if (status) return status;
 
         throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Status palety nie istnieje.');
+    }
+
+    private async ensurePalletOwnerHasDepartmentAccess(
+        departmentId: number,
+        ownerUserId: number,
+    ): Promise<void> {
+        const users = await palletsRepository.findDepartmentUsers(departmentId);
+
+        if (users.some((user) => user.id === ownerUserId)) return;
+
+        throw new AppError(
+            ErrorNames.VALIDATION_ERROR,
+            422,
+            'Wybrany właściciel nie ma dostępu do działu zamówienia.',
+        );
     }
 }

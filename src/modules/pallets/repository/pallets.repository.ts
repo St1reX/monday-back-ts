@@ -5,7 +5,11 @@ import {
     warehouseOrderStatusScope,
 } from '../../warehouse/constants/warehouse.const.js';
 import { palletStatusCodes, palletStatusScope } from '../constants/pallets.const.js';
-import type { CreatePalletRequest, PatchPalletRequest } from '../types/requests/pallets.request.types.js';
+import type {
+    CreateOrderPalletRequest,
+    CreatePalletRequest,
+    PatchPalletRequest,
+} from '../types/requests/pallets.request.types.js';
 
 const palletItemProductSelect = {
     id: true,
@@ -148,6 +152,21 @@ type PatchPalletData = PatchPalletRequest & {
 };
 
 export class PalletsRepository {
+    async findDepartmentUsers(departmentId: number): Promise<Array<{ id: number; username: string }>> {
+        return prisma.appUser.findMany({
+            where: {
+                departmentAccesses: {
+                    some: { departmentId },
+                },
+            },
+            select: {
+                id: true,
+                username: true,
+            },
+            orderBy: { username: 'asc' },
+        });
+    }
+
     async findOrderContext(orderId: number): Promise<OrderPalletContext | null> {
         return prisma.order.findUnique({
             where: { id: orderId },
@@ -332,7 +351,7 @@ export class PalletsRepository {
 
     async createOrderPallet(
         order: OrderPalletContext,
-        data: CreatePalletRequest,
+        data: CreateOrderPalletRequest,
         statusId: number,
         assignedById: number,
     ): Promise<PalletWithDetails> {
@@ -348,7 +367,7 @@ export class PalletsRepository {
                 data: {
                     warehouseOrderId: order.sourceWarehouseOrderId,
                     ownerDepartmentId: order.departmentId,
-                    ownerUserId: assignedById,
+                    ownerUserId: data.ownerUserId,
                     statusId,
                     name: getNextPalletName(
                         order.department.shortcut || order.department.slug.toUpperCase(),

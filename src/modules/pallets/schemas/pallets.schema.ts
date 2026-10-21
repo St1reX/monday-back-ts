@@ -52,6 +52,10 @@ const palletDataSchema = z.object({
     sortOrder: nullableIntSchema.optional(),
 }).strict();
 
+export const createOrderPalletSchema = palletDataSchema.extend({
+    ownerUserId: positiveIntSchema,
+}).strict();
+
 export const createPalletSchema = palletDataSchema;
 
 export const patchPalletSchema = nonEmptyPatchSchema(palletDataSchema);

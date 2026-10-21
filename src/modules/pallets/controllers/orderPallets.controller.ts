@@ -2,7 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 import {
     assignOrderItemPalletSchema,
     assignOrderPalletItemsSchema,
-    createPalletSchema,
+    createOrderPalletSchema,
     importOrderPalletSchema,
     orderItemPalletParamsSchema,
     orderPalletIdSchema,
@@ -10,7 +10,11 @@ import {
     patchPalletSchema,
 } from '../schemas/pallets.schema.js';
 import { OrderPalletsService } from '../services/orderPallets.service.js';
-import type { DeletePalletResponse, PalletResponse } from '../types/responses/pallets.response.types.js';
+import type {
+    DeletePalletResponse,
+    PalletOwnerResponse,
+    PalletResponse,
+} from '../types/responses/pallets.response.types.js';
 
 const orderPalletsService = new OrderPalletsService();
 
@@ -37,10 +41,21 @@ export class OrderPalletsController {
         }
     }
 
+    async getPalletOwners(req: Request, res: Response<PalletOwnerResponse[]>, next: NextFunction): Promise<void> {
+        try {
+            const params = orderPalletsOrderIdSchema.parse(req.params);
+            const owners = await orderPalletsService.getPalletOwners(params.orderId, req.session.user!);
+
+            res.json(owners);
+        } catch (error) {
+            next(error);
+        }
+    }
+
     async addPallet(req: Request, res: Response<PalletResponse>, next: NextFunction): Promise<void> {
         try {
             const params = orderPalletsOrderIdSchema.parse(req.params);
-            const input = createPalletSchema.parse(req.body);
+            const input = createOrderPalletSchema.parse(req.body);
             const pallet = await orderPalletsService.addPallet(
                 params.orderId,
                 input,

@@ -3,6 +3,7 @@ import type {
     addWarehousePalletItemSchema,
     assignOrderPalletItemsSchema,
     assignOrderItemPalletSchema,
+    createOrderPalletSchema,
     createPalletSchema,
     finalizeWarehouseNoPalletsTransportSchema,
     finalizeWarehousePalletsTransportSchema,
@@ -12,6 +13,7 @@ import type {
 } from '../../schemas/pallets.schema.js';
 
 export type CreatePalletRequest = z.infer<typeof createPalletSchema>;
+export type CreateOrderPalletRequest = z.infer<typeof createOrderPalletSchema>;
 export type PatchPalletRequest = z.infer<typeof patchPalletSchema>;
 export type PatchPalletStatusRequest = z.infer<typeof patchPalletStatusSchema>;
 export type AssignOrderItemPalletRequest = z.infer<typeof assignOrderItemPalletSchema>;

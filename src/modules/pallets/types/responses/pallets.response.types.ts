@@ -7,6 +7,8 @@ type PalletUserResponse = {
     username: string;
 } | null;
 
+export type PalletOwnerResponse = NonNullable<PalletUserResponse>;
+
 export type PalletItemResponse = {
     id: number;
     sourceType: PalletItemSourceType;
