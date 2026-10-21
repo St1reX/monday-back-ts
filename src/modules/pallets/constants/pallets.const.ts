@@ -1,3 +1,5 @@
+import type { PalletType } from '@prisma/client';
+
 export const palletStatusScope = 'pallet';
 
 export const palletStatusCodes = {
@@ -11,5 +13,14 @@ export const palletItemSourceTypes = {
     order: 'order',
     warehouse: 'warehouse',
 } as const;
+
+export const palletConstructionWeights: Record<PalletType, number> = {
+    EuPaleta: 25,
+    Skrzynia: 65,
+};
+
+export function getPalletConstructionWeight(type: PalletType | null): number {
+    return type ? palletConstructionWeights[type] : 0;
+}
 
 export type PalletItemSourceType = typeof palletItemSourceTypes[keyof typeof palletItemSourceTypes];
