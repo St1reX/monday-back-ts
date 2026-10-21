@@ -1,6 +1,7 @@
 import { AppError, ErrorNames } from '../../errors/errors.js';
 import { deleteUploadFileByPublicPath } from '../../config/multer.js';
 import type { UploadedFile } from '../../types/upload.types.js';
+import { getAutomaticMaterialRollLaserName } from './constants/materialInventory.constants.js';
 import { toMaterialRollResponse } from './mappers/materialRoll.mapper.js';
 import { MaterialInventoryRepository } from './repository/materialInventory.repository.js';
 import type {
@@ -13,12 +14,6 @@ import type { MaterialRollResponse } from './types/responses/materialInventory.r
 
 const materialInventoryRepository = new MaterialInventoryRepository();
 
-const materialRollLaserNames = {
-    groszek: 'Laser Groszek',
-    kamionka: 'Laser Kamionka',
-    groszekTomek: 'Laser Groszek Tomek',
-} as const;
-
 export class MaterialInventoryService {
     async getRolls(query: GetRollsQuery): Promise<MaterialRollResponse[]> {
         const rolls = await materialInventoryRepository.findRolls(query.archived);
@@ -27,7 +22,7 @@ export class MaterialInventoryService {
     }
 
     async addRoll(input: AddRollRequest): Promise<MaterialRollResponse> {
-        const laserName = this.getAutomaticLaserName(input.width, input.hardness);
+        const laserName = getAutomaticMaterialRollLaserName(input.width, input.hardness);
         const laser = await materialInventoryRepository.findActiveLaserByName(laserName);
 
         if (!laser) {
@@ -207,17 +202,5 @@ export class MaterialInventoryService {
             400,
             'Laser nie istnieje.',
         );
-    }
-
-    private getAutomaticLaserName(width: number, hardness: number): string {
-        if (width >= 1100 && width <= 1400 && hardness <= 5) {
-            return materialRollLaserNames.kamionka;
-        }
-
-        if (width >= 1400 && width <= 1560 && hardness <= 5) {
-            return materialRollLaserNames.groszekTomek;
-        }
-
-        return materialRollLaserNames.groszek;
     }
 }
