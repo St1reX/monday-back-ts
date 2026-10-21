@@ -21,7 +21,7 @@ const externalProductsCatalogMySqlConfigSchema = z.object({
 
 export const externalProductsSyncConfig = externalProductsSyncConfigSchema.parse({
     enabled: true,
-    hour: 2,
+    hour: 1,
     runOnStartup: true,
 });
 

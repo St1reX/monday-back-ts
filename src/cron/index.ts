@@ -10,6 +10,10 @@ import {
     startShortagesAutoArchiveCron,
     stopShortagesAutoArchiveCron,
 } from './shortagesAutoArchive/shortagesAutoArchive.cron.js';
+import {
+    startDataDumpCron,
+    stopDataDumpCron,
+} from './dataDump/dataDump.cron.js';
 
 const cronJobs = [
     {
@@ -23,6 +27,10 @@ const cronJobs = [
     {
         start: startShortagesAutoArchiveCron,
         stop: stopShortagesAutoArchiveCron,
+    },
+    {
+        start: startDataDumpCron,
+        stop: stopDataDumpCron,
     },
 ];
 
