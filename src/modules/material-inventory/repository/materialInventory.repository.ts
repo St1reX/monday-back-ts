@@ -96,8 +96,9 @@ export class MaterialInventoryRepository {
     async installRollPartially(input: {
         sourceRollId: number;
         sourceWeight: number;
-        installedRoll: AddRollRequest & {
+        installedRoll: Omit<AddRollRequest, 'laserId'> & {
             grade: string | null;
+            laserId: number;
             machine: SheetRollMachine;
             installDate: string;
             installedAt: Date;
@@ -106,13 +107,18 @@ export class MaterialInventoryRepository {
         };
     }): Promise<SheetRollWithLaser> {
         return prisma.$transaction(async (tx) => {
+            const { laserId, ...installedRollData } = input.installedRoll;
+
             await tx.sheetRoll.update({
                 where: { id: input.sourceRollId },
                 data: { weight: input.sourceWeight },
             });
 
             return tx.sheetRoll.create({
-                data: input.installedRoll,
+                data: {
+                    ...installedRollData,
+                    laser: { connect: { id: laserId } },
+                },
                 include: sheetRollInclude,
             });
         });
