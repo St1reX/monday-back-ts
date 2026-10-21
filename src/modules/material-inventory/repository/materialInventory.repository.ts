@@ -28,7 +28,7 @@ export class MaterialInventoryRepository {
         });
     }
 
-    async createRoll(data: AddRollRequest): Promise<SheetRollWithLaser> {
+    async createRoll(data: AddRollRequest & { laserId: number }): Promise<SheetRollWithLaser> {
         return prisma.sheetRoll.create({
             data: {
                 ...data,
@@ -125,5 +125,12 @@ export class MaterialInventoryRepository {
         });
 
         return Boolean(laser);
+    }
+
+    async findActiveLaserByName(name: string): Promise<{ id: number } | null> {
+        return prisma.laser.findFirst({
+            where: { name, active: true },
+            select: { id: true },
+        });
     }
 }

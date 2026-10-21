@@ -13,6 +13,12 @@ import type { MaterialRollResponse } from './types/responses/materialInventory.r
 
 const materialInventoryRepository = new MaterialInventoryRepository();
 
+const materialRollLaserNames = {
+    groszek: 'Laser Groszek',
+    kamionka: 'Laser Kamionka',
+    groszekTomek: 'Laser Groszek Tomek',
+} as const;
+
 export class MaterialInventoryService {
     async getRolls(query: GetRollsQuery): Promise<MaterialRollResponse[]> {
         const rolls = await materialInventoryRepository.findRolls(query.archived);
@@ -21,9 +27,18 @@ export class MaterialInventoryService {
     }
 
     async addRoll(input: AddRollRequest): Promise<MaterialRollResponse> {
-        await this.ensureLaserExists(input.laserId);
+        const laserName = this.getAutomaticLaserName(input.width, input.hardness);
+        const laser = await materialInventoryRepository.findActiveLaserByName(laserName);
 
-        const roll = await materialInventoryRepository.createRoll(input);
+        if (!laser) {
+            throw new AppError(
+                ErrorNames.BAD_REQUEST,
+                400,
+                `Brak aktywnego lasera „${laserName}” wymaganego do przypisania wałka.`,
+            );
+        }
+
+        const roll = await materialInventoryRepository.createRoll({ ...input, laserId: laser.id });
 
         return toMaterialRollResponse(roll);
     }
@@ -192,5 +207,17 @@ export class MaterialInventoryService {
             400,
             'Laser nie istnieje.',
         );
+    }
+
+    private getAutomaticLaserName(width: number, hardness: number): string {
+        if (width >= 1100 && width <= 1400 && hardness <= 5) {
+            return materialRollLaserNames.kamionka;
+        }
+
+        if (width >= 1400 && width <= 1560 && hardness <= 5) {
+            return materialRollLaserNames.groszekTomek;
+        }
+
+        return materialRollLaserNames.groszek;
     }
 }

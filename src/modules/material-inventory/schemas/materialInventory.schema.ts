@@ -42,7 +42,7 @@ export const addRollSchema = z.object({
     thickness: requiredNumberSchema,
     grade: nonEmptyStringSchema.nullable().optional(),
     hardness: requiredNumberSchema,
-    laserId: positiveIntSchema,
+    laserId: positiveIntSchema.optional(),
 });
 
 export const patchRollSchema = z.object({
