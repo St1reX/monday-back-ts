@@ -229,6 +229,12 @@ export class ShortagesService {
         await this.ensureLaserExists(input.laserId);
 
         const statusChanged = status && status.code !== shortage.workflowStatus.code;
+        const entersTerminalStatus = Boolean(
+            statusChanged && status?.isTerminal && !shortage.workflowStatus.isTerminal,
+        );
+        const leavesTerminalStatus = Boolean(
+            statusChanged && !status?.isTerminal && shortage.workflowStatus.isTerminal,
+        );
         const updatedShortage = await shortagesRepository.updateShortage(id, {
             ...input,
             departmentId: department?.id,
@@ -238,12 +244,12 @@ export class ShortagesService {
             cutAt: statusChanged && status.code === shortageStatusCodes.cut && !shortage.cutAt
                 ? new Date()
                 : undefined,
-            finishedAt: statusChanged
-                ? status.isTerminal ? new Date() : null
-                : undefined,
-            finishedById: statusChanged
-                ? status.isTerminal ? user.id : null
-                : undefined,
+            finishedAt: entersTerminalStatus
+                ? new Date()
+                : leavesTerminalStatus ? null : undefined,
+            finishedById: entersTerminalStatus
+                ? user.id
+                : leavesTerminalStatus ? null : undefined,
         });
 
         broadcastShortageUpdated(
@@ -298,7 +304,7 @@ export class ShortagesService {
         const archivedShortage = await shortagesRepository.archiveShortage({
             shortage,
             archivedStatusId: archivedStatus.id,
-            finishedById: user.id,
+            fallbackFinishedById: user.id,
         });
 
         broadcastShortageArchived(

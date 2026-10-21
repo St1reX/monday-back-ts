@@ -332,9 +332,10 @@ export class ShortagesRepository {
     async archiveShortage(input: {
         shortage: ShortageWithDetails;
         archivedStatusId: number;
-        finishedById: number | null;
+        fallbackFinishedById: number | null;
     }): Promise<ShortageWithDetails> {
         const now = new Date();
+        const isAlreadyTerminal = input.shortage.workflowStatus.isTerminal;
 
         return prisma.$transaction(async (transaction) => {
             await transaction.brakiShortage.update({
@@ -343,8 +344,10 @@ export class ShortagesRepository {
                     isArchived: true,
                     statusId: input.archivedStatusId,
                     archivedAt: now,
-                    finishedAt: input.shortage.finishedAt ?? now,
-                    finishedById: input.finishedById,
+                    finishedAt: isAlreadyTerminal ? undefined : now,
+                    finishedById: isAlreadyTerminal
+                        ? undefined
+                        : input.fallbackFinishedById,
                     cutAt: input.shortage.cutAt ?? now,
                 },
             });

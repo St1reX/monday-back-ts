@@ -40,7 +40,7 @@ export type ShortageResponse = {
     timestamp: string | null;
     createdBy: number | null;
     creatorName: string | null;
-    archivedByName: string | null;
+    finishedByName: string | null;
     status: StatusResponse;
     isArchived: boolean;
     cutAt: string | null;

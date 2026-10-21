@@ -32,7 +32,7 @@ async function runShortagesAutoArchive(): Promise<void> {
             const archivedShortage = await shortagesRepository.archiveShortage({
                 shortage,
                 archivedStatusId: archivedStatus.id,
-                finishedById: null,
+                fallbackFinishedById: null,
             });
             broadcastShortageArchived(
                 archivedShortage.department.slug,
