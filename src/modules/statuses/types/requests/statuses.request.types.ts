@@ -1,12 +1,9 @@
 import type { z } from 'zod';
 import type {
-    addStatusSchema,
     getStatusesQuerySchema,
-    patchStatusSchema,
+    patchStatusColorSchema,
 } from '../../schemas/statuses.schema.js';
 
-export type AddStatusRequest = z.infer<typeof addStatusSchema>;
-
-export type PatchStatusRequest = z.infer<typeof patchStatusSchema>;
+export type PatchStatusColorRequest = z.infer<typeof patchStatusColorSchema>;
 
 export type GetStatusesQuery = z.infer<typeof getStatusesQuerySchema>;
