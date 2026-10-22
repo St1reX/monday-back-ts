@@ -100,6 +100,7 @@ model BrakiShortage {
   cutAt                      DateTime?           @map("cut_at")
   finishedAt                 DateTime?           @map("finished_at")
   finishedById               Int?                @map("finished_by_id")
+  assignedToId               Int?                @map("assigned_to_id")
   archivedAt                 DateTime?           @map("archived_at")
   updatedAt                  DateTime            @default(now()) @updatedAt @map("updated_at")
   department                 Department          @relation(fields: [departmentId], references: [id])
@@ -107,6 +108,7 @@ model BrakiShortage {
   laser                      Laser?              @relation(fields: [laserId], references: [id], onDelete: SetNull)
   creator                    AppUser?            @relation("ShortageCreator", fields: [createdBy], references: [id], onDelete: SetNull)
   finishedBy                 AppUser?            @relation("ShortageFinishedBy", fields: [finishedById], references: [id], onDelete: SetNull)
+  assignedTo                 AppUser?            @relation("ShortageAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
   workflowStatus             WorkflowStatus      @relation("BrakiShortageWorkflowStatus", fields: [statusId], references: [id])
   printJob                   PrintJob?
 
@@ -117,6 +119,7 @@ model BrakiShortage {
   @@index([laserId])
   @@index([createdBy])
   @@index([finishedById])
+  @@index([assignedToId])
   @@index([statusId])
   @@index([updatedAt])
   @@map("braki_shortages")
@@ -155,6 +158,7 @@ model AppUser {
   assignedOrderItems          OrderItem[]                    @relation("OrderItemAssignee")
   finishedOrderItems          OrderItem[]                    @relation("OrderItemFinishedBy")
   finishedShortages           BrakiShortage[]                @relation("ShortageFinishedBy")
+  assignedShortages           BrakiShortage[]                @relation("ShortageAssignee")
   createdProjects             Project[]                      @relation("ProjectCreator")
   projectAssignees            ProjectAssignee[]              @relation("ProjectAssigneeUser")
   projectAssignedBy           ProjectAssignee[]              @relation("ProjectAssigneeAssignedBy")

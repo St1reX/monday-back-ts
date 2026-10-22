@@ -64,6 +64,13 @@ const shortageInclude = {
             username: true,
         },
     },
+    assignedTo: {
+        select: {
+            id: true,
+            username: true,
+            avatar: true,
+        },
+    },
 } satisfies Prisma.BrakiShortageInclude;
 
 export type ShortageWithDetails = Prisma.BrakiShortageGetPayload<{
@@ -234,6 +241,15 @@ export class ShortagesRepository {
         return Boolean(laser);
     }
 
+    async userExists(id: number): Promise<boolean> {
+        const user = await prisma.appUser.findUnique({
+            where: { id },
+            select: { id: true },
+        });
+
+        return Boolean(user);
+    }
+
     async findRecentDuplicate(
         skuCode: string,
         updatedAfter: Date,
@@ -280,6 +296,7 @@ export class ShortagesRepository {
                 timestamp: moment().toISOString(),
                 createdBy: input.createdBy,
                 finishedById: input.finishedById,
+                assignedToId: input.data.assignedToId,
                 statusId: input.statusId,
                 cutAt: input.cutAt,
                 finishedAt: input.finishedAt,
@@ -324,6 +341,7 @@ export class ShortagesRepository {
                 cutAt: input.cutAt,
                 finishedAt: input.finishedAt,
                 finishedById: input.finishedById,
+                assignedToId: input.assignedToId,
             },
             include: shortageInclude,
         });

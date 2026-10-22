@@ -29,6 +29,8 @@ export function toShortageResponse(
         createdBy: shortage.createdBy,
         creatorName: shortage.creator?.username || null,
         finishedByName: shortage.finishedBy?.username || null,
+        assignedToId: shortage.assignedToId,
+        assignedTo: shortage.assignedTo,
         status: toStatusResponse(shortage.workflowStatus),
         isArchived: shortage.isArchived,
         cutAt: shortage.cutAt ? moment(shortage.cutAt).toISOString() : null,

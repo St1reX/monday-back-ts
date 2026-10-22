@@ -110,6 +110,7 @@ export class ShortagesService {
 
         this.ensureStatusCanBeSetManually(status);
         await this.ensureLaserExists(input.laserId);
+        await this.ensureUserExists(input.assignedToId);
 
         const skuCode = input.skuCode ?? product?.skuCode ?? null;
         if (skuCode && !input.allowDuplicate) {
@@ -227,6 +228,7 @@ export class ShortagesService {
 
         if (status) this.ensureStatusCanBeSetManually(status);
         await this.ensureLaserExists(input.laserId);
+        await this.ensureUserExists(input.assignedToId);
 
         const statusChanged = status && status.code !== shortage.workflowStatus.code;
         const entersTerminalStatus = Boolean(
@@ -408,6 +410,15 @@ export class ShortagesService {
         if (exists) return;
 
         throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Nie znaleziono lasera.');
+    }
+
+    private async ensureUserExists(id?: number | null): Promise<void> {
+        if (!id) return;
+
+        const exists = await shortagesRepository.userExists(id);
+        if (exists) return;
+
+        throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Użytkownik nie istnieje.');
     }
 
     private async ensureNoRecentDuplicate(skuCode: string): Promise<void> {
