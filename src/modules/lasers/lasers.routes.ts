@@ -5,13 +5,13 @@ import { modules } from '../../shared/constants/modules.js';
 import { LasersController } from './lasers.controller.js';
 
 const canReadLaser = requireModule([
-    { module: modules.laser, level: accessLevels.read },
+    { module: modules.lasers, level: accessLevels.read },
 ]);
 const canWriteLaser = requireModule([
-    { module: modules.laser, level: accessLevels.write },
+    { module: modules.lasers, level: accessLevels.write },
 ]);
 const canManageLaser = requireModule([
-    { module: modules.laser, level: accessLevels.manage },
+    { module: modules.lasers, level: accessLevels.manage },
 ]);
 
 const lasersRouter = Router();

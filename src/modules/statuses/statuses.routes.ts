@@ -7,10 +7,10 @@ import { StatusesController } from './statuses.controller.js';
 const statusesRouter = Router();
 const statusesController = new StatusesController();
 const canReadStatuses = requireModule([
-    { module: modules.statuses, level: accessLevels.read },
+    { module: modules.workflowStatuses, level: accessLevels.read },
 ]);
 const canManageStatuses = requireModule([
-    { module: modules.statuses, level: accessLevels.manage },
+    { module: modules.workflowStatuses, level: accessLevels.manage },
 ]);
 
 statusesRouter.get('/', canReadStatuses, statusesController.getStatuses);

@@ -5,7 +5,7 @@ import { modules } from '../../shared/constants/modules.js';
 import { PermissionsController } from './permissions.controller.js';
 
 const canManageUsersAccess = requireModule([
-    { module: modules.adminUsers, level: accessLevels.manage },
+    { module: modules.administration, level: accessLevels.manage },
 ]);
 
 const permissionsRouter = Router();

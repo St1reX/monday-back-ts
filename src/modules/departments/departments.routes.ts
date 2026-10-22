@@ -14,7 +14,7 @@ const canManageDepartments = requireModule([
     { module: modules.departments, level: accessLevels.manage },
 ]);
 const canManageAdminUsers = requireModule([
-    { module: modules.adminUsers, level: accessLevels.manage },
+    { module: modules.administration, level: accessLevels.manage },
 ]);
 
 departmentsRouter.get('/admin-settings', canManageAdminUsers, departmentsController.getDepartmentSettings);

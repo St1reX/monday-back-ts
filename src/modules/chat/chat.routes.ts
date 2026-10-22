@@ -5,13 +5,13 @@ import { modules } from '../../shared/constants/modules.js';
 import { OrderChatController } from './controllers/orderChat.controller.js';
 
 const canReadChat = requireModule([
-    { module: modules.chat, level: accessLevels.read },
+    { module: modules.orderChat, level: accessLevels.read },
 ]);
 const canWriteChat = requireModule([
-    { module: modules.chat, level: accessLevels.write },
+    { module: modules.orderChat, level: accessLevels.write },
 ]);
 const canManageChat = requireModule([
-    { module: modules.chat, level: accessLevels.manage },
+    { module: modules.orderChat, level: accessLevels.manage },
 ]);
 
 const chatRouter = Router();

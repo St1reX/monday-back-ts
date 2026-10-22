@@ -5,7 +5,7 @@ import { modules } from '../../shared/constants/modules.js';
 import { StatisticsController } from './statistics.controller.js';
 
 const canReadStatistics = requireModule([
-    { module: modules.adminUsers, level: accessLevels.manage },
+    { module: modules.administration, level: accessLevels.manage },
 ]);
 
 const statisticsRouter = Router();
