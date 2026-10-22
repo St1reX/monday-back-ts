@@ -1,5 +1,10 @@
 import type { AppUser } from '../../../types/appUser.types.js';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
+import {
+    assertDepartmentAccess,
+    getAccessibleDepartmentSlugs,
+} from '../../../shared/access/access.service.js';
+import { accessLevels } from '../../../shared/constants/accessLevels.js';
 import { toChatOrderMessageResponse } from '../mappers/chat.mapper.js';
 import {
     type ChatOrderMessageWithDetails,
@@ -28,6 +33,10 @@ export class OrderChatService {
         user: AppUser,
     ): Promise<ChatOrderMessageResponse[]> {
         const order = await this.ensureStandardOrderExists(orderId);
+        assertDepartmentAccess(user, {
+            department: order.departmentSlug,
+            level: accessLevels.read,
+        });
         const messages = await chatRepository.findOrderMessages({
             orderId: order.id,
             limit: query.limit,
@@ -42,6 +51,10 @@ export class OrderChatService {
         user: AppUser,
     ): Promise<ChatOrderMessageResponse> {
         const order = await this.ensureStandardOrderExists(orderId);
+        assertDepartmentAccess(user, {
+            department: order.departmentSlug,
+            level: accessLevels.write,
+        });
         const message = await chatRepository.createOrderMessage({
             orderId: order.id,
             userId: user.id,
@@ -56,11 +69,19 @@ export class OrderChatService {
 
     async markAsRead(orderId: string, user: AppUser): Promise<void> {
         const order = await this.ensureStandardOrderExists(orderId);
+        assertDepartmentAccess(user, {
+            department: order.departmentSlug,
+            level: accessLevels.read,
+        });
         await chatRepository.markOrderRead(order.id, user.id);
     }
 
     async notifyTyping(orderId: string, user: AppUser): Promise<void> {
         const order = await this.ensureStandardOrderExists(orderId);
+        assertDepartmentAccess(user, {
+            department: order.departmentSlug,
+            level: accessLevels.write,
+        });
         broadcastOrderTyping({
             orderId,
             userId: user.id,
@@ -75,6 +96,10 @@ export class OrderChatService {
         user: AppUser,
     ): Promise<ChatOrderMessageResponse> {
         const order = await this.ensureStandardOrderExists(orderId);
+        assertDepartmentAccess(user, {
+            department: order.departmentSlug,
+            level: accessLevels.manage,
+        });
         await this.ensureOrderMessageExists(order.id, messageId);
 
         const deletedMessage = await chatRepository.softDeleteOrderMessage({
@@ -90,7 +115,10 @@ export class OrderChatService {
     }
 
     async getUnreadCounts(user: AppUser): Promise<ChatUnreadCountsResponse> {
-        const messages = await chatRepository.findUnreadOrderMessages(user.id);
+        const messages = await chatRepository.findUnreadOrderMessages(
+            user.id,
+            getAccessibleDepartmentSlugs(user),
+        );
         const counts: ChatUnreadCountsResponse = {};
 
         messages.forEach((message) => {

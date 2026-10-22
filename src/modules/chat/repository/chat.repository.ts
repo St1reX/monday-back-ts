@@ -88,9 +88,21 @@ export class ChatRepository {
         });
     }
 
-    async findUnreadOrderMessages(userId: number): Promise<Pick<ChatOrderMessage, 'orderId'>[]> {
+    async findUnreadOrderMessages(
+        userId: number,
+        departmentSlugs: string[],
+    ): Promise<Pick<ChatOrderMessage, 'orderId'>[]> {
         return prisma.chatOrderMessage.findMany({
-            where: { deletedAt: null, userId: { not: userId }, reads: { none: { userId } } },
+            where: {
+                deletedAt: null,
+                userId: { not: userId },
+                reads: { none: { userId } },
+                order: {
+                    department: {
+                        slug: { in: departmentSlugs },
+                    },
+                },
+            },
             select: { orderId: true },
         });
     }
