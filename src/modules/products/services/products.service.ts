@@ -67,15 +67,10 @@ export class ProductsService {
 
         const imagePath = files?.imagePath || input.imagePath;
         const product = await productsRepository.createProductWithFiles({
-            product: {
-                ...input,
-                imagePath,
-                thumbnailPath: imagePath || input.thumbnailPath,
-            },
+            product: { ...input, imagePath, thumbnailPath: imagePath || input.thumbnailPath },
             dxfFiles: files?.dxfFiles || [],
             manufacturingFiles: files?.manufacturingFiles || [],
         });
-
         return toProductResponse(product);
     }
 
@@ -216,6 +211,7 @@ export class ProductsService {
 
         throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Co najmniej jedna jednostka nie istnieje.');
     }
+
 
     private ensureProductionElementsBelongToProduct(
         elements: Array<{ id?: number }> | undefined,

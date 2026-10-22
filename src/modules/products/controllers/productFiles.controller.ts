@@ -2,7 +2,6 @@ import type { NextFunction, Request, Response } from 'express';
 import {
     deleteUploadedFile,
     toUploadedFile,
-    toUploadPublicPath,
 } from '../../../config/multer.js';
 import {
     productFileIdSchema,
@@ -27,8 +26,8 @@ export class ProductFilesController {
     ): Promise<void> {
         try {
             const params = productIdSchema.parse(req.params);
-            const imagePath = req.file ? toUploadPublicPath(req.file.path) : null;
-            const product = await productFilesService.setProductImage(params.id, imagePath, req.session.user!);
+            const uploadedFile = req.file ? toUploadedFile(req.file) : null;
+            const product = await productFilesService.setProductImage(params.id, uploadedFile, req.session.user!);
 
             res.json(product);
         } catch (error) {

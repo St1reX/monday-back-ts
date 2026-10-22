@@ -9,6 +9,7 @@ import {
     toProductResponse,
 } from '../mappers/product.mapper.js';
 import { ProductsRepository } from '../repository/products.repository.js';
+import { getProductionElementDxfFilename, moveProductUpload } from '../uploads/products.upload.js';
 import type { UploadedFile } from '../../../types/upload.types.js';
 import type {
     ProductFileResponse,
@@ -19,8 +20,8 @@ import type {
 const productsRepository = new ProductsRepository();
 
 export class ProductFilesService {
-    async setProductImage(productId: number, imagePath: string | null, user: AppUser): Promise<ProductResponse> {
-        if (!imagePath) {
+    async setProductImage(productId: number, file: UploadedFile | null, user: AppUser): Promise<ProductResponse> {
+        if (!file) {
             throw new AppError(
                 ErrorNames.VALIDATION_ERROR,
                 422,
@@ -33,10 +34,9 @@ export class ProductFilesService {
             department: currentProduct.department.slug,
             level: accessLevels.write,
         });
+        const storedFile = await moveProductUpload(file, currentProduct.skuCode, 'photos');
         await deleteUploadFileByPublicPath(currentProduct.imagePath);
-
-        const product = await productsRepository.setProductImage(productId, imagePath);
-
+        const product = await productsRepository.setProductImage(productId, storedFile.filePath);
         return toProductResponse(product);
     }
 
@@ -69,12 +69,8 @@ export class ProductFilesService {
             level: accessLevels.write,
         });
 
-        const dxfFile = await productsRepository.createDxfFile({
-            productId,
-            filePath: file.filePath,
-            originalName: file.originalName,
-        });
-
+        const storedFile = await moveProductUpload(file, product.skuCode, 'dxfs');
+        const dxfFile = await productsRepository.createDxfFile({ productId, filePath: storedFile.filePath, originalName: storedFile.originalName });
         return toProductFileResponse(dxfFile);
     }
 
@@ -131,9 +127,10 @@ export class ProductFilesService {
         });
 
         const element = await this.ensureProductionElementBelongsToProduct(elementId, productId);
+        const storedFile = await moveProductUpload(file, product.skuCode, 'production-elements', getProductionElementDxfFilename(product.skuCode, element.name));
         const updatedElement = await productsRepository.setProductionElementDxfFile(
             element.id,
-            file.filePath,
+            storedFile.filePath,
             file.originalName || null,
         );
 
@@ -185,13 +182,8 @@ export class ProductFilesService {
             level: accessLevels.write,
         });
 
-        const manufacturingFile = await productsRepository.createManufacturingFile({
-            productId,
-            filePath: file.filePath,
-            originalName: file.originalName,
-            mimeType: file.mimeType,
-        });
-
+        const storedFile = await moveProductUpload(file, product.skuCode, 'manufacturing-instructions');
+        const manufacturingFile = await productsRepository.createManufacturingFile({ productId, filePath: storedFile.filePath, originalName: storedFile.originalName, mimeType: storedFile.mimeType });
         return toProductFileResponse(manufacturingFile);
     }
 

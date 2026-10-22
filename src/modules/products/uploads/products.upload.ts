@@ -1,49 +1,45 @@
 import type { Request } from 'express';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { randomUUID } from 'node:crypto';
 import {
     createMulterUpload,
     deleteUploadedFiles,
     getUploadDirectory,
+    getUploadFilePathByPublicPath,
     toUploadedFile,
     toUploadPublicPath,
 } from '../../../config/multer.js';
 import type { AddProductFilesRequest } from '../types/requests/products.request.types.js';
 
-export const productPhotosDirectory = getUploadDirectory('products', 'product-photos');
-export const productDxfDirectory = getUploadDirectory('products', 'dxf');
-export const productManufacturingDirectory = getUploadDirectory('products', 'manufacturing');
+export const productUploadsStagingDirectory = getUploadDirectory('products', '_staging');
 
 export const productPhotoUpload = createMulterUpload({
-    directory: productPhotosDirectory,
+    directory: productUploadsStagingDirectory,
     allowedExtensions: ['.png', '.jpg', '.jpeg', '.webp'],
     maxFileSizeMb: 10,
 });
 
 export const productDxfUpload = createMulterUpload({
-    directory: productDxfDirectory,
+    directory: productUploadsStagingDirectory,
     allowedExtensions: ['.dxf'],
     maxFileSizeMb: 20,
 });
 
 export const productProductionElementDxfUpload = createMulterUpload({
-    directory: productDxfDirectory,
+    directory: productUploadsStagingDirectory,
     allowedExtensions: ['.dxf'],
     maxFileSizeMb: 20,
 });
 
 export const productManufacturingUpload = createMulterUpload({
-    directory: productManufacturingDirectory,
+    directory: productUploadsStagingDirectory,
     allowedExtensions: ['.png', '.jpg', '.jpeg', '.webp', '.pdf'],
     maxFileSizeMb: 20,
 });
 
 export const productCreateUpload = createMulterUpload({
-    directory: (file) => {
-        if (file.fieldname === 'image') return productPhotosDirectory;
-        if (file.fieldname === 'dxf') return productDxfDirectory;
-        if (file.fieldname === 'manufacturingFiles') return productManufacturingDirectory;
-
-        return getUploadDirectory('products');
-    },
+    directory: productUploadsStagingDirectory,
     allowedExtensions: (file) => {
         if (file.fieldname === 'image') return ['.png', '.jpg', '.jpeg', '.webp'];
         if (file.fieldname === 'dxf') return ['.dxf'];
@@ -64,6 +60,28 @@ export function parseProductCreateUploads(req: Request): AddProductFilesRequest 
         manufacturingFiles: (files.manufacturingFiles || []).map(toUploadedFile),
     };
 }
+
+export async function moveProductUpload(file: { filePath: string; originalName?: string | null; mimeType?: string | null }, skuCode: string, folder: 'photos' | 'dxfs' | 'manufacturing-instructions' | 'production-elements', filename?: string) {
+    const sourcePath = getUploadFilePathByPublicPath(file.filePath);
+    if (!sourcePath) throw new Error('Nieprawidłowa ścieżka pliku produktu.');
+    const safeSku = sanitizeSegment(skuCode);
+    const targetDirectory = getUploadDirectory('products', safeSku, folder);
+    const extension = path.extname(file.originalName || sourcePath).toLowerCase();
+    const targetPath = path.join(targetDirectory, filename || `${randomUUID()}${extension}`);
+    await fs.mkdir(targetDirectory, { recursive: true });
+    await fs.rm(targetPath, { force: true });
+    await fs.rename(sourcePath, targetPath);
+    return { ...file, filePath: toUploadPublicPath(targetPath) };
+}
+
+export function getProductionElementDxfFilename(skuCode: string, elementName: string): string {
+    return `${sanitizeSegment(skuCode)}_${sanitizeSegment(elementName)}.dxf`;
+}
+
+function sanitizeSegment(value: string): string {
+    return value.trim().replace(/[^a-zA-Z0-9._-]/g, '_').replace(/_+/g, '_').replace(/^\.+/, '').slice(0, 120) || 'unknown';
+}
+
 
 export async function deleteProductCreateUploads(req: Request): Promise<void> {
     const files = !req.files || Array.isArray(req.files) ? {} : req.files;
