@@ -4,11 +4,16 @@ import {
     toUploadedFile,
     toUploadPublicPath,
 } from '../../../config/multer.js';
-import { productFileIdSchema, productIdSchema } from '../schemas/products.schema.js';
+import {
+    productFileIdSchema,
+    productIdSchema,
+    productionElementIdSchema,
+} from '../schemas/products.schema.js';
 import { ProductFilesService } from '../services/productFiles.service.js';
 import type {
     DeleteProductFileResponse,
     ProductFileResponse,
+    ProductProductionElementResponse,
     ProductResponse,
 } from '../types/responses/products.response.types.js';
 
@@ -90,6 +95,47 @@ export class ProductFilesController {
             await productFilesService.deleteDxfFile(params.id, params.fileId, req.session.user!);
 
             res.json({ message: 'Product DXF file successfully deleted.' });
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async setProductionElementDxfFile(
+        req: Request,
+        res: Response<ProductProductionElementResponse>,
+        next: NextFunction,
+    ): Promise<void> {
+        try {
+            const params = productIdSchema.merge(productionElementIdSchema).parse(req.params);
+            const uploadedFile = req.file ? toUploadedFile(req.file) : null;
+            const element = await productFilesService.setProductionElementDxfFile(
+                params.id,
+                params.elementId,
+                uploadedFile,
+                req.session.user!,
+            );
+
+            res.json(element);
+        } catch (error) {
+            await deleteUploadedFile(req.file);
+            next(error);
+        }
+    }
+
+    async deleteProductionElementDxfFile(
+        req: Request,
+        res: Response<DeleteProductFileResponse>,
+        next: NextFunction,
+    ): Promise<void> {
+        try {
+            const params = productIdSchema.merge(productionElementIdSchema).parse(req.params);
+            await productFilesService.deleteProductionElementDxfFile(
+                params.id,
+                params.elementId,
+                req.session.user!,
+            );
+
+            res.json({ message: 'Product production element DXF file successfully deleted.' });
         } catch (error) {
             next(error);
         }

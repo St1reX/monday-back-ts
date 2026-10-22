@@ -656,6 +656,7 @@ model Product {
   dxfFiles            ProductDxfFile[]
   manufacturingFiles  ProductManufacturingFile[]
   containers          ProductContainer[]
+  productionElements  ProductProductionElement[]
 
   @@index([assignedToId])
   @@map("products")
@@ -706,6 +707,24 @@ model ProductManufacturingFile {
 
   @@index([productId])
   @@map("product_manufacturing_files")
+}
+
+model ProductProductionElement {
+  id                Int      @id @default(autoincrement())
+  productId         Int      @map("product_id")
+  name              String
+  warehousePosition String?  @map("warehouse_position")
+  currentStock      Int?     @map("current_stock")
+  quantityPerProduct Int     @map("quantity_per_product")
+  dxfFilePath       String?  @map("dxf_file_path")
+  dxfOriginalName   String?  @map("dxf_original_name")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @default(now()) @updatedAt @map("updated_at")
+  product           Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, name])
+  @@index([productId])
+  @@map("product_production_elements")
 }
 
 model ProductStats {

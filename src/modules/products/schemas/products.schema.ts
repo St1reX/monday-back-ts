@@ -36,6 +36,47 @@ const productContainersSchema = z.preprocess((value) => {
     });
 }));
 
+const productProductionElementsSchema = z.preprocess((value) => {
+    if (typeof value !== 'string') return value;
+
+    try {
+        return JSON.parse(value);
+    } catch {
+        return value;
+    }
+}, z.array(z.object({
+    id: positiveIntSchema.optional(),
+    name: nonEmptyStringSchema,
+    warehousePosition: nullableTextSchema.optional(),
+    currentStock: nullableNonNegativeIntSchema.optional(),
+    quantityPerProduct: positiveIntSchema,
+})).superRefine((elements, context) => {
+    const ids = new Set<number>();
+    const names = new Set<string>();
+
+    elements.forEach((element, index) => {
+        if (element.id && ids.has(element.id)) {
+            context.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: 'Element może wystąpić tylko raz.',
+                path: [index, 'id'],
+            });
+        }
+
+        const normalizedName = element.name.trim().toLocaleLowerCase('pl');
+        if (names.has(normalizedName)) {
+            context.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: 'Element o tej nazwie już istnieje.',
+                path: [index, 'name'],
+            });
+        }
+
+        if (element.id) ids.add(element.id);
+        names.add(normalizedName);
+    });
+}));
+
 export const productIdSchema = idParamSchema;
 
 export const getProductsQuerySchema = z.object({
@@ -65,6 +106,7 @@ export const addProductSchema = z.object({
     weightKg: nullableNumberSchema.optional(),
     assignedToId: positiveIntSchema.nullable().optional(),
     containers: productContainersSchema.optional(),
+    productionElements: productProductionElementsSchema.optional(),
 });
 
 export const patchProductSchema = nonEmptyPatchSchema(addProductSchema);
@@ -75,6 +117,10 @@ export const setProductAssignmentSchema = z.object({
 
 export const productFileIdSchema = z.object({
     fileId: positiveIntSchema,
+});
+
+export const productionElementIdSchema = z.object({
+    elementId: positiveIntSchema,
 });
 
 export const containerIdSchema = z.object({

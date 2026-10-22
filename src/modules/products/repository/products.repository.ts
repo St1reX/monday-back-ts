@@ -73,6 +73,9 @@ const productInclude = {
             },
         },
     },
+    productionElements: {
+        orderBy: [{ name: 'asc' }, { id: 'asc' }],
+    },
 } satisfies Prisma.ProductInclude;
 
 export type ProductWithDetails = Prisma.ProductGetPayload<{
@@ -254,6 +257,14 @@ export class ProductsRepository {
                         container: { connect: { id: container.containerId } },
                     })),
                 } : undefined,
+                productionElements: data.productionElements ? {
+                    create: data.productionElements.map((element) => ({
+                        name: element.name,
+                        warehousePosition: element.warehousePosition || null,
+                        currentStock: element.currentStock ?? null,
+                        quantityPerProduct: element.quantityPerProduct,
+                    })),
+                } : undefined,
             },
             include: productInclude,
         });
@@ -290,6 +301,14 @@ export class ProductsRepository {
                             container: { connect: { id: container.containerId } },
                         })),
                     } : undefined,
+                    productionElements: input.product.productionElements ? {
+                        create: input.product.productionElements.map((element) => ({
+                            name: element.name,
+                            warehousePosition: element.warehousePosition || null,
+                            currentStock: element.currentStock ?? null,
+                            quantityPerProduct: element.quantityPerProduct,
+                        })),
+                    } : undefined,
                 },
             });
 
@@ -322,7 +341,7 @@ export class ProductsRepository {
     }
 
     async updateProduct(id: number, data: PatchProductRequest): Promise<ProductWithDetails> {
-        const { containers, ...productData } = data;
+        const { containers, productionElements, ...productData } = data;
 
         return prisma.$transaction(async (transaction) => {
             if (containers !== undefined) {
@@ -335,6 +354,39 @@ export class ProductsRepository {
                             ...container,
                         })),
                     });
+                }
+            }
+
+            if (productionElements !== undefined) {
+                const retainedElementIds = productionElements
+                    .map((element) => element.id)
+                    .filter((elementId): elementId is number => Boolean(elementId));
+
+                await transaction.productProductionElement.deleteMany({
+                    where: {
+                        productId: id,
+                        id: { notIn: retainedElementIds },
+                    },
+                });
+
+                for (const element of productionElements) {
+                    const elementData = {
+                        name: element.name,
+                        warehousePosition: element.warehousePosition || null,
+                        currentStock: element.currentStock ?? null,
+                        quantityPerProduct: element.quantityPerProduct,
+                    };
+
+                    if (element.id) {
+                        await transaction.productProductionElement.update({
+                            where: { id: element.id },
+                            data: elementData,
+                        });
+                    } else {
+                        await transaction.productProductionElement.create({
+                            data: { productId: id, ...elementData },
+                        });
+                    }
                 }
             }
 
@@ -442,6 +494,26 @@ export class ProductsRepository {
         });
     }
 
+    async findProductionElementById(id: number) {
+        return prisma.productProductionElement.findUnique({
+            where: { id },
+        });
+    }
+
+    async setProductionElementDxfFile(
+        id: number,
+        filePath: string,
+        originalName: string | null,
+    ) {
+        return prisma.productProductionElement.update({
+            where: { id },
+            data: {
+                dxfFilePath: filePath,
+                dxfOriginalName: originalName,
+            },
+        });
+    }
+
     async createManufacturingFile(input: {
         productId: number;
         filePath: string;
@@ -450,6 +522,16 @@ export class ProductsRepository {
     }): Promise<ProductManufacturingFile> {
         return prisma.productManufacturingFile.create({
             data: input,
+        });
+    }
+
+    async clearProductionElementDxfFile(id: number) {
+        return prisma.productProductionElement.update({
+            where: { id },
+            data: {
+                dxfFilePath: null,
+                dxfOriginalName: null,
+            },
         });
     }
 

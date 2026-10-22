@@ -101,5 +101,12 @@ function toLaserQueueProductResponse(
             originalName: file.originalName,
             createdAt: moment(file.createdAt).toISOString(),
         })),
+        productionElements: (product?.productionElements || []).map((element) => ({
+            id: element.id,
+            name: element.name,
+            quantityPerProduct: element.quantityPerProduct,
+            dxfFilePath: element.dxfFilePath,
+            dxfOriginalName: element.dxfOriginalName,
+        })),
     };
 }

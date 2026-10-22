@@ -38,6 +38,16 @@ export type ProductContainerResponse = {
     quantity: number;
 };
 
+export type ProductProductionElementResponse = {
+    id: number;
+    name: string;
+    warehousePosition: string | null;
+    currentStock: number | null;
+    quantityPerProduct: number;
+    dxfFilePath: string | null;
+    dxfOriginalName: string | null;
+};
+
 export type ProductResponse = {
     id: number;
     departmentId: number;
@@ -63,6 +73,7 @@ export type ProductResponse = {
     dxfFiles: ProductFileResponse[];
     manufacturingFiles: ProductFileResponse[];
     containers: ProductContainerResponse[];
+    productionElements: ProductProductionElementResponse[];
     createdAt: string;
     updatedAt: string;
 };

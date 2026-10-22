@@ -24,6 +24,12 @@ export const productDxfUpload = createMulterUpload({
     maxFileSizeMb: 20,
 });
 
+export const productProductionElementDxfUpload = createMulterUpload({
+    directory: productDxfDirectory,
+    allowedExtensions: ['.dxf'],
+    maxFileSizeMb: 20,
+});
+
 export const productManufacturingUpload = createMulterUpload({
     directory: productManufacturingDirectory,
     allowedExtensions: ['.png', '.jpg', '.jpeg', '.webp', '.pdf'],

@@ -5,11 +5,16 @@ import { accessLevels } from '../../../shared/constants/accessLevels.js';
 import type { AppUser } from '../../../types/appUser.types.js';
 import {
     toProductFileResponse,
+    toProductProductionElementResponse,
     toProductResponse,
 } from '../mappers/product.mapper.js';
 import { ProductsRepository } from '../repository/products.repository.js';
 import type { UploadedFile } from '../../../types/upload.types.js';
-import type { ProductFileResponse, ProductResponse } from '../types/responses/products.response.types.js';
+import type {
+    ProductFileResponse,
+    ProductProductionElementResponse,
+    ProductResponse,
+} from '../types/responses/products.response.types.js';
 
 const productsRepository = new ProductsRepository();
 
@@ -105,6 +110,62 @@ export class ProductFilesService {
         await deleteUploadFileByPublicPath(dxfFile.filePath);
     }
 
+    async setProductionElementDxfFile(
+        productId: number,
+        elementId: number,
+        file: UploadedFile | null,
+        user: AppUser,
+    ): Promise<ProductProductionElementResponse> {
+        if (!file) {
+            throw new AppError(
+                ErrorNames.VALIDATION_ERROR,
+                422,
+                'Nie przesłano pliku DXF elementu produkcyjnego.',
+            );
+        }
+
+        const product = await this.ensureProductExists(productId);
+        assertDepartmentAccess(user, {
+            department: product.department.slug,
+            level: accessLevels.write,
+        });
+
+        const element = await this.ensureProductionElementBelongsToProduct(elementId, productId);
+        const updatedElement = await productsRepository.setProductionElementDxfFile(
+            element.id,
+            file.filePath,
+            file.originalName || null,
+        );
+
+        await deleteUploadFileByPublicPath(element.dxfFilePath);
+
+        return toProductProductionElementResponse(updatedElement);
+    }
+
+    async deleteProductionElementDxfFile(
+        productId: number,
+        elementId: number,
+        user: AppUser,
+    ): Promise<void> {
+        const product = await this.ensureProductExists(productId);
+        assertDepartmentAccess(user, {
+            department: product.department.slug,
+            level: accessLevels.write,
+        });
+
+        const element = await this.ensureProductionElementBelongsToProduct(elementId, productId);
+        if (!element.dxfFilePath) {
+            throw new AppError(
+                ErrorNames.RESOURCE_NOT_FOUND,
+                404,
+                'Plik DXF elementu produkcyjnego nie istnieje.',
+            );
+        }
+
+        await productsRepository.clearProductionElementDxfFile(element.id);
+        await deleteUploadFileByPublicPath(element.dxfFilePath);
+    }
+
     async addManufacturingFile(
         productId: number,
         file: UploadedFile | null,
@@ -174,6 +235,17 @@ export class ProductFilesService {
             ErrorNames.RESOURCE_NOT_FOUND,
             404,
             'Produkt nie istnieje.',
+        );
+    }
+
+    private async ensureProductionElementBelongsToProduct(elementId: number, productId: number) {
+        const element = await productsRepository.findProductionElementById(elementId);
+        if (element?.productId === productId) return element;
+
+        throw new AppError(
+            ErrorNames.RESOURCE_NOT_FOUND,
+            404,
+            'Element produkcyjny nie istnieje.',
         );
     }
 }
