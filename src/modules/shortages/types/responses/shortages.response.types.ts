@@ -1,6 +1,8 @@
 import type { StatusResponse } from '../../../statuses/types/responses/statuses.response.types.js';
 import type { ShortageSourceCode } from '../../constants/shortages.const.js';
 
+export type PrintJobSkippedReason = 'missing_catalog_product';
+
 export type ShortageResponse = {
     id: number;
     departmentId: number;
@@ -53,6 +55,7 @@ export type ShortageResponse = {
     finishedAt: string | null;
     archivedAt: string | null;
     updatedAt: string;
+    printJobSkippedReason: PrintJobSkippedReason | null;
 };
 
 export type DeleteShortageResponse = {

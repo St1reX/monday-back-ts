@@ -250,20 +250,43 @@ export class ShortagesRepository {
         return Boolean(user);
     }
 
-    async findRecentDuplicate(
-        skuCode: string,
-        updatedAfter: Date,
-    ): Promise<ShortageWithDetails | null> {
-        return prisma.brakiShortage.findFirst({
-            where: {
+    async findRecentDuplicate(input: {
+        skuCode: string;
+        productId?: number;
+        updatedAfter: Date;
+    }): Promise<ShortageWithDetails | null> {
+        const duplicateIdentifiers: Prisma.BrakiShortageWhereInput[] = [
+            {
                 skuCode: {
-                    equals: skuCode,
+                    equals: input.skuCode,
                     mode: 'insensitive',
                 },
-                OR: [
-                    { isArchived: false },
-                    { archivedAt: { gte: updatedAfter } },
-                    { updatedAt: { gte: updatedAfter } },
+            },
+            {
+                product: {
+                    skuCode: {
+                        equals: input.skuCode,
+                        mode: 'insensitive',
+                    },
+                },
+            },
+        ];
+
+        if (input.productId) {
+            duplicateIdentifiers.push({ productId: input.productId });
+        }
+
+        return prisma.brakiShortage.findFirst({
+            where: {
+                AND: [
+                    { OR: duplicateIdentifiers },
+                    {
+                        OR: [
+                            { isArchived: false },
+                            { archivedAt: { gte: input.updatedAfter } },
+                            { updatedAt: { gte: input.updatedAfter } },
+                        ],
+                    },
                 ],
             },
             include: shortageInclude,

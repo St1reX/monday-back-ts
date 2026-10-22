@@ -3254,6 +3254,7 @@ components:
                 finishedAt: { type: [string, 'null'], format: date-time }
                 archivedAt: { type: [string, 'null'], format: date-time }
                 updatedAt: { type: string, format: date-time }
+                printJobSkippedReason: { type: [string, 'null'], enum: [missing_catalog_product, null] }
         Status:
             type: object
             description: Status returned by the status module.
