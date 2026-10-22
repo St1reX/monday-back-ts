@@ -27,6 +27,12 @@ export type LaserQueueProductResponse = {
             originalName: string | null;
         createdAt: string;
     }>;
+    manufacturingFiles: Array<{
+        id: number;
+        filePath: string;
+        originalName: string | null;
+        createdAt: string;
+    }>;
     productionElements: Array<{
         id: number;
         name: string;

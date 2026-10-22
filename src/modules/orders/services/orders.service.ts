@@ -1,9 +1,7 @@
 import type { WorkflowStatus } from '@prisma/client';
-import fs from 'node:fs/promises';
 import path from 'node:path';
 import { env, frontendUrl } from '../../../config/env.js';
 import { appLogger } from '../../../config/logger/appLogger.js';
-import { getUploadFilePathByPublicPath } from '../../../config/multer.js';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import { toSocketActor } from '../../../sockets/socketActor.js';
 import type { AppUser } from '../../../types/appUser.types.js';
@@ -34,6 +32,7 @@ import type {
     ReadyForWarehouseErrorDetails,
 } from '../types/responses/orders.response.types.js';
 import type { StatusResponse } from '../../statuses/types/responses/statuses.response.types.js';
+import { getProductFilesArchive } from '../../products/uploads/products.upload.js';
 
 const ordersRepository = new OrdersRepository();
 const emailService = new EmailService();
@@ -55,14 +54,14 @@ export class OrdersService {
         return toOrderResponse(order);
     }
 
-    async getOrderDxfArchive(
+    async getOrderProductFilesArchive(
         id: number,
         user: AppUser,
     ): Promise<{
         archiveName: string;
         files: Array<{ filePath: string; archiveName: string }>;
     } | null> {
-        const order = await ordersRepository.findOrderDxfArchive(id);
+        const order = await ordersRepository.findOrderProductFilesArchive(id);
         if (!order) {
             throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Zamówienie nie istnieje.');
         }
@@ -73,38 +72,16 @@ export class OrdersService {
             level: accessLevels.read,
         });
 
-        const archiveNames = new Map<string, number>();
-        const addedFilePaths = new Set<string>();
         const files: Array<{ filePath: string; archiveName: string }> = [];
+        const addedFilePaths = new Set<string>();
 
         for (const item of order.items) {
-            for (const dxfFile of item.product.dxfFiles) {
-                if (addedFilePaths.has(dxfFile.filePath)) continue;
+            const productFiles = await getProductFilesArchive(item.product);
+            for (const file of productFiles) {
+                if (addedFilePaths.has(file.filePath)) continue;
 
-                const filePath = getUploadFilePathByPublicPath(dxfFile.filePath);
-                if (!filePath) continue;
-
-                try {
-                    if (!(await fs.stat(filePath)).isFile()) continue;
-                } catch {
-                    continue;
-                }
-
-                addedFilePaths.add(dxfFile.filePath);
-                const originalName = path.basename(dxfFile.originalName || dxfFile.filePath);
-                const safeName =
-                    path
-                        .basename(`${item.product.skuCode}--${originalName}`)
-                        .replace(/[^a-zA-Z0-9._-]/g, '_') || 'plik.dxf';
-                const occurrence = archiveNames.get(safeName) ?? 0;
-                archiveNames.set(safeName, occurrence + 1);
-                const extension = path.extname(safeName);
-                const archiveName =
-                    occurrence === 0
-                        ? safeName
-                        : `${path.basename(safeName, extension)} (${occurrence + 1})${extension}`;
-
-                files.push({ filePath, archiveName });
+                addedFilePaths.add(file.filePath);
+                files.push(file);
             }
         }
 

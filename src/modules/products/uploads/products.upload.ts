@@ -74,6 +74,80 @@ export async function moveProductUpload(file: { filePath: string; originalName?:
     return { ...file, filePath: toUploadPublicPath(targetPath) };
 }
 
+type ProductFileForArchive = {
+    filePath: string;
+    originalName: string | null;
+};
+
+type ProductProductionElementForArchive = {
+    dxfFilePath: string | null;
+};
+
+type ProductFilesForArchive = {
+    skuCode: string;
+    dxfFiles: ProductFileForArchive[];
+    manufacturingFiles: ProductFileForArchive[];
+    productionElements: ProductProductionElementForArchive[];
+};
+
+export async function getProductFilesArchive(product: ProductFilesForArchive): Promise<Array<{
+    filePath: string;
+    archiveName: string;
+}>> {
+    const archiveNames = new Map<string, number>();
+    const addedFilePaths = new Set<string>();
+    const files: Array<{ filePath: string; archiveName: string }> = [];
+    const skuDirectory = sanitizeSegment(product.skuCode);
+
+    const addFile = async (
+        publicPath: string | null,
+        directory: string,
+        originalName: string | null = null,
+    ): Promise<void> => {
+        if (!publicPath || addedFilePaths.has(publicPath)) return;
+
+        const filePath = getUploadFilePathByPublicPath(publicPath);
+        if (!filePath) return;
+
+        try {
+            if (!(await fs.stat(filePath)).isFile()) return;
+        } catch {
+            return;
+        }
+
+        addedFilePaths.add(publicPath);
+        const filename = sanitizeSegment(path.basename(originalName || publicPath));
+        const archivePath = path.posix.join(skuDirectory, directory, filename);
+        const occurrence = archiveNames.get(archivePath) ?? 0;
+        archiveNames.set(archivePath, occurrence + 1);
+        const extension = path.posix.extname(archivePath);
+
+        files.push({
+            filePath,
+            archiveName: occurrence === 0
+                ? archivePath
+                : path.posix.join(
+                    path.posix.dirname(archivePath),
+                    `${path.posix.basename(archivePath, extension)} (${occurrence + 1})${extension}`,
+                ),
+        });
+    };
+
+    for (const file of product.dxfFiles) {
+        await addFile(file.filePath, 'dxfs', file.originalName);
+    }
+
+    for (const file of product.manufacturingFiles) {
+        await addFile(file.filePath, 'manufacturing-instructions', file.originalName);
+    }
+
+    for (const element of product.productionElements) {
+        await addFile(element.dxfFilePath, 'production-elements');
+    }
+
+    return files;
+}
+
 export function getProductionElementDxfFilename(skuCode: string, elementName: string): string {
     return `${sanitizeSegment(skuCode)}_${sanitizeSegment(elementName)}.dxf`;
 }

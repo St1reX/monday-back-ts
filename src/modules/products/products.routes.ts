@@ -60,6 +60,7 @@ productsRouter.post(
 );
 productsRouter.delete('/:id/images', canWriteProducts, productFilesController.deleteProductImage);
 
+productsRouter.get('/:id/files/download', canReadProducts, productFilesController.downloadFilesArchive);
 productsRouter.get('/:id/dxf', canReadProducts, productFilesController.getDxfFiles);
 productsRouter.post(
     '/:id/dxf',

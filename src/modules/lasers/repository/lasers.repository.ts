@@ -15,6 +15,9 @@ const laserOrderItemInclude = {
             dxfFiles: {
                 orderBy: { createdAt: 'asc' },
             },
+            manufacturingFiles: {
+                orderBy: { createdAt: 'asc' },
+            },
             productionElements: {
                 orderBy: [{ name: 'asc' }, { id: 'asc' }],
             },
@@ -45,6 +48,9 @@ const laserShortageInclude = {
             imagePath: true,
             thumbnailPath: true,
             dxfFiles: {
+                orderBy: { createdAt: 'asc' },
+            },
+            manufacturingFiles: {
                 orderBy: { createdAt: 'asc' },
             },
             productionElements: {

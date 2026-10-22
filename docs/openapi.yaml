@@ -451,10 +451,10 @@ paths:
             security: [{ sessionCookie: [] }]
             parameters: [{ $ref: '#/components/parameters/PositiveId' }]
             responses: { '200': { $ref: '#/components/responses/Order' } }
-    /orders/{id}/dxf/download:
+    /orders/{id}/files/download:
         get:
             tags: [Orders]
-            summary: Download all order DXF files as ZIP
+            summary: Download all order product files as ZIP
             security: [{ sessionCookie: [] }]
             parameters: [{ $ref: '#/components/parameters/PositiveId' }]
             responses:
@@ -463,7 +463,7 @@ paths:
                         description: ZIP archive,
                         content: { application/zip: { schema: { type: string, format: binary } } },
                     }
-                '204': { description: The order has no DXF files. }
+                '204': { description: The order has no product files. }
     /orders/{orderId}/items:
         parameters: [{ $ref: '#/components/parameters/OrderId' }]
         get:
@@ -744,6 +744,19 @@ paths:
                         },
                 }
             responses: { '201': { $ref: '#/components/responses/Resource' } }
+    /products/{id}/files/download:
+        get:
+            tags: [Products]
+            summary: Download all product files as ZIP
+            security: [{ sessionCookie: [] }]
+            parameters: [{ $ref: '#/components/parameters/PositiveId' }]
+            responses:
+                '200':
+                    {
+                        description: ZIP archive,
+                        content: { application/zip: { schema: { type: string, format: binary } } },
+                    }
+                '204': { description: The product has no files. }
     /products/{id}/dxf/{fileId}:
         delete:
             tags: [Products]

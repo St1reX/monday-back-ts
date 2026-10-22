@@ -34,10 +34,10 @@ export class OrdersController {
         }
     }
 
-    async downloadOrderDxfArchive(req: Request, res: Response, next: NextFunction): Promise<void> {
+    async downloadOrderProductFilesArchive(req: Request, res: Response, next: NextFunction): Promise<void> {
         try {
             const params = orderIdSchema.parse(req.params);
-            const archiveInfo = await ordersService.getOrderDxfArchive(params.id, req.session.user!);
+            const archiveInfo = await ordersService.getOrderProductFilesArchive(params.id, req.session.user!);
             if (!archiveInfo) {
                 res.sendStatus(204);
                 return;

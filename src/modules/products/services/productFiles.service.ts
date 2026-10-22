@@ -9,7 +9,11 @@ import {
     toProductResponse,
 } from '../mappers/product.mapper.js';
 import { ProductsRepository } from '../repository/products.repository.js';
-import { getProductionElementDxfFilename, moveProductUpload } from '../uploads/products.upload.js';
+import {
+    getProductFilesArchive,
+    getProductionElementDxfFilename,
+    moveProductUpload,
+} from '../uploads/products.upload.js';
 import type { UploadedFile } from '../../../types/upload.types.js';
 import type {
     ProductFileResponse,
@@ -20,6 +24,25 @@ import type {
 const productsRepository = new ProductsRepository();
 
 export class ProductFilesService {
+    async getFilesArchive(productId: number, user: AppUser): Promise<{
+        archiveName: string;
+        files: Array<{ filePath: string; archiveName: string }>;
+    } | null> {
+        const product = await this.ensureProductExists(productId);
+        assertDepartmentAccess(user, {
+            department: product.department.slug,
+            level: accessLevels.read,
+        });
+
+        const files = await getProductFilesArchive(product);
+        if (!files.length) return null;
+
+        return {
+            archiveName: `${product.skuCode.replace(/[^a-zA-Z0-9._-]/g, '_') || `produkt-${productId}`}.zip`,
+            files,
+        };
+    }
+
     async setProductImage(productId: number, file: UploadedFile | null, user: AppUser): Promise<ProductResponse> {
         if (!file) {
             throw new AppError(

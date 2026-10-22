@@ -77,7 +77,7 @@ const orderReadyInclude = {
     },
 } satisfies Prisma.OrderInclude;
 
-const orderDxfArchiveInclude = {
+const orderProductFilesArchiveInclude = {
     items: {
         select: {
             product: {
@@ -89,6 +89,19 @@ const orderDxfArchiveInclude = {
                             originalName: true,
                         },
                         orderBy: { createdAt: 'asc' },
+                    },
+                    manufacturingFiles: {
+                        select: {
+                            filePath: true,
+                            originalName: true,
+                        },
+                        orderBy: { createdAt: 'asc' },
+                    },
+                    productionElements: {
+                        select: {
+                            dxfFilePath: true,
+                        },
+                        orderBy: [{ name: 'asc' }, { id: 'asc' }],
                     },
                 },
             },
@@ -105,8 +118,8 @@ export type OrderReadySummary = Prisma.OrderGetPayload<{
     include: typeof orderReadyInclude;
 }>;
 
-export type OrderDxfArchive = Prisma.OrderGetPayload<{
-    include: typeof orderDxfArchiveInclude;
+export type OrderProductFilesArchive = Prisma.OrderGetPayload<{
+    include: typeof orderProductFilesArchiveInclude;
 }>;
 
 export class OrdersRepository {
@@ -148,10 +161,10 @@ export class OrdersRepository {
         });
     }
 
-    async findOrderDxfArchive(id: number): Promise<OrderDxfArchive | null> {
+    async findOrderProductFilesArchive(id: number): Promise<OrderProductFilesArchive | null> {
         return prisma.order.findUnique({
             where: { id },
-            include: orderDxfArchiveInclude,
+            include: orderProductFilesArchiveInclude,
         });
     }
 

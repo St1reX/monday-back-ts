@@ -101,6 +101,12 @@ function toLaserQueueProductResponse(
             originalName: file.originalName,
             createdAt: moment(file.createdAt).toISOString(),
         })),
+        manufacturingFiles: (product?.manufacturingFiles || []).map((file) => ({
+            id: file.id,
+            filePath: file.filePath,
+            originalName: file.originalName,
+            createdAt: moment(file.createdAt).toISOString(),
+        })),
         productionElements: (product?.productionElements || []).map((element) => ({
             id: element.id,
             name: element.name,

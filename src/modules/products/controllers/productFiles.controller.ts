@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
+import { ZipArchive } from 'archiver';
 import {
     deleteUploadedFile,
     toUploadedFile,
@@ -19,6 +20,30 @@ import type {
 const productFilesService = new ProductFilesService();
 
 export class ProductFilesController {
+    async downloadFilesArchive(req: Request, res: Response, next: NextFunction): Promise<void> {
+        try {
+            const params = productIdSchema.parse(req.params);
+            const archiveInfo = await productFilesService.getFilesArchive(params.id, req.session.user!);
+            if (!archiveInfo) {
+                res.sendStatus(204);
+                return;
+            }
+
+            const archive = new ZipArchive({ zlib: { level: 9 } });
+            archive.on('error', next);
+            res.attachment(archiveInfo.archiveName);
+            archive.pipe(res);
+
+            archiveInfo.files.forEach((file) => {
+                archive.file(file.filePath, { name: file.archiveName });
+            });
+
+            await archive.finalize();
+        } catch (error) {
+            next(error);
+        }
+    }
+
     async setProductImage(
         req: Request,
         res: Response<ProductResponse>,
