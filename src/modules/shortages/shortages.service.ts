@@ -42,7 +42,7 @@ export class ShortagesService {
             getAccessibleDepartmentSlugs(user),
         );
 
-        return shortages.map(toShortageResponse);
+        return shortages.map((shortage) => toShortageResponse(shortage));
     }
 
     async getStatuses(): Promise<StatusResponse[]> {
@@ -58,7 +58,7 @@ export class ShortagesService {
      *
      * - Produkt, dział, status i opcjonalny laser istnieją.
      *
-     * - Dla kodu SKU nie istnieje świeży duplikat, chyba że został jawnie dopuszczony.
+     * - Dla produktu lub kodu SKU nie istnieje świeży duplikat, chyba że został jawnie dopuszczony.
      *
      * Side effects:
      *
@@ -110,16 +110,20 @@ export class ShortagesService {
 
         this.ensureStatusCanBeSetManually(status);
         await this.ensureLaserExists(input.laserId);
+        await this.ensureUserExists(input.assignedToId);
 
         const skuCode = input.skuCode ?? product?.skuCode ?? null;
         if (skuCode && !input.allowDuplicate) {
-            await this.ensureNoRecentDuplicate(skuCode);
+            await this.ensureNoRecentDuplicate({ skuCode, productId: product?.id });
         }
 
         const quantity = department.overrideShortageQuantityWithMoq && product?.moq && product.moq > 0
             ? product.moq
             : input.quantity;
-        const defaultPrintClientId = department.autoCreatePrintJobForShortage
+        const printJobSkippedReason = department.autoCreatePrintJobForShortage && !product
+            ? 'missing_catalog_product' as const
+            : null;
+        const defaultPrintClientId = department.autoCreatePrintJobForShortage && product
             ? this.ensureDefaultPrintClientIsConfigured(department.defaultPrintClientId)
             : null;
         const shortage = await shortagesRepository.createShortage({
@@ -154,7 +158,7 @@ export class ShortagesService {
             type: 'warning',
         });
 
-        return toShortageResponse(shortage);
+        return toShortageResponse(shortage, printJobSkippedReason);
     }
 
     /**
@@ -227,6 +231,7 @@ export class ShortagesService {
 
         if (status) this.ensureStatusCanBeSetManually(status);
         await this.ensureLaserExists(input.laserId);
+        await this.ensureUserExists(input.assignedToId);
 
         const statusChanged = status && status.code !== shortage.workflowStatus.code;
         const entersTerminalStatus = Boolean(
@@ -410,9 +415,21 @@ export class ShortagesService {
         throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Nie znaleziono lasera.');
     }
 
-    private async ensureNoRecentDuplicate(skuCode: string): Promise<void> {
+    private async ensureUserExists(id?: number | null): Promise<void> {
+        if (!id) return;
+
+        const exists = await shortagesRepository.userExists(id);
+        if (exists) return;
+
+        throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Użytkownik nie istnieje.');
+    }
+
+    private async ensureNoRecentDuplicate(input: { skuCode: string; productId?: number }): Promise<void> {
         const updatedAfter = new Date(Date.now() - recentShortageDuplicateWindowMs);
-        const duplicate = await shortagesRepository.findRecentDuplicate(skuCode, updatedAfter);
+        const duplicate = await shortagesRepository.findRecentDuplicate({
+            ...input,
+            updatedAfter,
+        });
         if (!duplicate) return;
 
         throw new AppError(

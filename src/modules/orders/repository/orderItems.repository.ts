@@ -4,7 +4,10 @@ import {
     laserStatusScope,
     orderItemStatusScope,
 } from '../constants/orders.const.js';
-import { warehouseItemStatusScope } from '../../warehouse/constants/warehouse.const.js';
+import {
+    warehouseItemStatusCodes,
+    warehouseItemStatusScope,
+} from '../../warehouse/constants/warehouse.const.js';
 import type { GetOrderItemStatusesQuery, PatchOrderItemRequest } from '../types/requests/orderItems.request.types.js';
 
 const orderItemInclude = {
@@ -174,7 +177,7 @@ export class OrderItemsRepository {
             where: {
                 id: input.sourceWarehouseOrderItemId,
                 ...(input.onlyWhenProductionReady
-                    ? { workflowStatus: { code: 'PRODUCTION_READY' } }
+                    ? { workflowStatus: { code: warehouseItemStatusCodes.productionReady } }
                     : {}),
             },
             data: { statusId: input.statusId },

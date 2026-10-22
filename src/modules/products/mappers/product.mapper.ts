@@ -5,6 +5,7 @@ import type {
     ProductAssignmentResponse,
     ProductFileResponse,
     ProductResponse,
+    ProductProductionElementResponse,
 } from '../types/responses/products.response.types.js';
 import type { ContainerWithProductCount } from '../repository/products.repository.js';
 
@@ -42,8 +43,27 @@ export function toProductResponse(
             name: productContainer.container.name,
             quantity: productContainer.quantity,
         })),
+        productionElements: product.productionElements.map(toProductProductionElementResponse),
         createdAt: moment(product.createdAt).toISOString(),
         updatedAt: moment(product.updatedAt).toISOString(),
+    };
+}
+
+export function toProductProductionElementResponse(element: {
+    id: number;
+    name: string;
+    warehousePosition: string | null;
+    currentStock: number | null;
+    quantityPerProduct: number;
+    dxfFilePath: string | null;
+}): ProductProductionElementResponse {
+    return {
+        id: element.id,
+        name: element.name,
+        warehousePosition: element.warehousePosition,
+        currentStock: element.currentStock,
+        quantityPerProduct: element.quantityPerProduct,
+        dxfFilePath: element.dxfFilePath,
     };
 }
 

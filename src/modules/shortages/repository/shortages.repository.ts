@@ -64,6 +64,13 @@ const shortageInclude = {
             username: true,
         },
     },
+    assignedTo: {
+        select: {
+            id: true,
+            username: true,
+            avatar: true,
+        },
+    },
 } satisfies Prisma.BrakiShortageInclude;
 
 export type ShortageWithDetails = Prisma.BrakiShortageGetPayload<{
@@ -234,20 +241,52 @@ export class ShortagesRepository {
         return Boolean(laser);
     }
 
-    async findRecentDuplicate(
-        skuCode: string,
-        updatedAfter: Date,
-    ): Promise<ShortageWithDetails | null> {
-        return prisma.brakiShortage.findFirst({
-            where: {
+    async userExists(id: number): Promise<boolean> {
+        const user = await prisma.appUser.findUnique({
+            where: { id },
+            select: { id: true },
+        });
+
+        return Boolean(user);
+    }
+
+    async findRecentDuplicate(input: {
+        skuCode: string;
+        productId?: number;
+        updatedAfter: Date;
+    }): Promise<ShortageWithDetails | null> {
+        const duplicateIdentifiers: Prisma.BrakiShortageWhereInput[] = [
+            {
                 skuCode: {
-                    equals: skuCode,
+                    equals: input.skuCode,
                     mode: 'insensitive',
                 },
-                OR: [
-                    { isArchived: false },
-                    { archivedAt: { gte: updatedAfter } },
-                    { updatedAt: { gte: updatedAfter } },
+            },
+            {
+                product: {
+                    skuCode: {
+                        equals: input.skuCode,
+                        mode: 'insensitive',
+                    },
+                },
+            },
+        ];
+
+        if (input.productId) {
+            duplicateIdentifiers.push({ productId: input.productId });
+        }
+
+        return prisma.brakiShortage.findFirst({
+            where: {
+                AND: [
+                    { OR: duplicateIdentifiers },
+                    {
+                        OR: [
+                            { isArchived: false },
+                            { archivedAt: { gte: input.updatedAfter } },
+                            { updatedAt: { gte: input.updatedAfter } },
+                        ],
+                    },
                 ],
             },
             include: shortageInclude,
@@ -280,6 +319,7 @@ export class ShortagesRepository {
                 timestamp: moment().toISOString(),
                 createdBy: input.createdBy,
                 finishedById: input.finishedById,
+                assignedToId: input.data.assignedToId,
                 statusId: input.statusId,
                 cutAt: input.cutAt,
                 finishedAt: input.finishedAt,
@@ -324,6 +364,7 @@ export class ShortagesRepository {
                 cutAt: input.cutAt,
                 finishedAt: input.finishedAt,
                 finishedById: input.finishedById,
+                assignedToId: input.assignedToId,
             },
             include: shortageInclude,
         });

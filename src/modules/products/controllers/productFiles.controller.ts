@@ -1,20 +1,49 @@
 import type { NextFunction, Request, Response } from 'express';
+import { ZipArchive } from 'archiver';
 import {
     deleteUploadedFile,
     toUploadedFile,
-    toUploadPublicPath,
 } from '../../../config/multer.js';
-import { productFileIdSchema, productIdSchema } from '../schemas/products.schema.js';
+import {
+    productFileIdSchema,
+    productIdSchema,
+    productionElementIdSchema,
+} from '../schemas/products.schema.js';
 import { ProductFilesService } from '../services/productFiles.service.js';
 import type {
     DeleteProductFileResponse,
     ProductFileResponse,
+    ProductProductionElementResponse,
     ProductResponse,
 } from '../types/responses/products.response.types.js';
 
 const productFilesService = new ProductFilesService();
 
 export class ProductFilesController {
+    async downloadFilesArchive(req: Request, res: Response, next: NextFunction): Promise<void> {
+        try {
+            const params = productIdSchema.parse(req.params);
+            const archiveInfo = await productFilesService.getFilesArchive(params.id, req.session.user!);
+            if (!archiveInfo) {
+                res.sendStatus(204);
+                return;
+            }
+
+            const archive = new ZipArchive({ zlib: { level: 9 } });
+            archive.on('error', next);
+            res.attachment(archiveInfo.archiveName);
+            archive.pipe(res);
+
+            archiveInfo.files.forEach((file) => {
+                archive.file(file.filePath, { name: file.archiveName });
+            });
+
+            await archive.finalize();
+        } catch (error) {
+            next(error);
+        }
+    }
+
     async setProductImage(
         req: Request,
         res: Response<ProductResponse>,
@@ -22,8 +51,8 @@ export class ProductFilesController {
     ): Promise<void> {
         try {
             const params = productIdSchema.parse(req.params);
-            const imagePath = req.file ? toUploadPublicPath(req.file.path) : null;
-            const product = await productFilesService.setProductImage(params.id, imagePath, req.session.user!);
+            const uploadedFile = req.file ? toUploadedFile(req.file) : null;
+            const product = await productFilesService.setProductImage(params.id, uploadedFile, req.session.user!);
 
             res.json(product);
         } catch (error) {
@@ -91,6 +120,28 @@ export class ProductFilesController {
 
             res.json({ message: 'Product DXF file successfully deleted.' });
         } catch (error) {
+            next(error);
+        }
+    }
+
+    async setProductionElementDxfFile(
+        req: Request,
+        res: Response<ProductProductionElementResponse>,
+        next: NextFunction,
+    ): Promise<void> {
+        try {
+            const params = productIdSchema.merge(productionElementIdSchema).parse(req.params);
+            const uploadedFile = req.file ? toUploadedFile(req.file) : null;
+            const element = await productFilesService.setProductionElementDxfFile(
+                params.id,
+                params.elementId,
+                uploadedFile,
+                req.session.user!,
+            );
+
+            res.json(element);
+        } catch (error) {
+            await deleteUploadedFile(req.file);
             next(error);
         }
     }

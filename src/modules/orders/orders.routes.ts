@@ -27,7 +27,7 @@ ordersRouter.get('/item-statuses', canReadOrders, orderItemsController.getStatus
 ordersRouter.get('/items/batch', canReadOrders, orderItemsController.getItemsBatch);
 ordersRouter.get('/laser-statuses', canReadOrders, orderItemsController.getLaserStatuses);
 ordersRouter.post('/:id/ready-for-warehouse', canWriteOrders, ordersController.markReadyForWarehouse);
-ordersRouter.get('/:id/dxf/download', canReadOrders, ordersController.downloadOrderDxfArchive);
+ordersRouter.get('/:id/files/download', canReadOrders, ordersController.downloadOrderProductFilesArchive);
 ordersRouter.get('/:orderId/items', canReadOrders, orderItemsController.getItems);
 ordersRouter.patch('/:orderId/items/:itemId/status', canWriteOrders, orderItemsController.patchItemStatus);
 ordersRouter.patch('/:orderId/items/:itemId/laser-status', canWriteOrders, orderItemsController.patchItemLaserStatus);

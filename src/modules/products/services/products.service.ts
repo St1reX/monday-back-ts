@@ -67,15 +67,10 @@ export class ProductsService {
 
         const imagePath = files?.imagePath || input.imagePath;
         const product = await productsRepository.createProductWithFiles({
-            product: {
-                ...input,
-                imagePath,
-                thumbnailPath: imagePath || input.thumbnailPath,
-            },
+            product: { ...input, imagePath, thumbnailPath: imagePath || input.thumbnailPath },
             dxfFiles: files?.dxfFiles || [],
             manufacturingFiles: files?.manufacturingFiles || [],
         });
-
         return toProductResponse(product);
     }
 
@@ -109,12 +104,26 @@ export class ProductsService {
 
         await this.ensureUserExists(input.assignedToId);
         await this.ensureContainersExist(input.containers);
+        this.ensureProductionElementsBelongToProduct(input.productionElements, currentProduct);
 
         if (input.skuCode && input.skuCode !== currentProduct.skuCode) {
             await this.ensureSkuCodeIsAvailable(input.skuCode);
         }
 
         const product = await productsRepository.updateProduct(id, input);
+
+        if (input.productionElements !== undefined) {
+            const retainedElementIds = new Set(
+                input.productionElements
+                    .map((element) => element.id)
+                    .filter((elementId): elementId is number => Boolean(elementId)),
+            );
+            await Promise.all(
+                currentProduct.productionElements
+                    .filter((element) => !retainedElementIds.has(element.id))
+                    .map((element) => deleteUploadFileByPublicPath(element.dxfFilePath)),
+            );
+        }
 
         if (productChangesAffectLinkedViews(input, currentProduct)) {
             const [orderItems, shortages] = await Promise.all([
@@ -155,6 +164,9 @@ export class ProductsService {
             ...product.dxfFiles.map((file) => deleteUploadFileByPublicPath(file.filePath)),
             ...product.manufacturingFiles.map((file) =>
                 deleteUploadFileByPublicPath(file.filePath),
+            ),
+            ...product.productionElements.map((element) =>
+                deleteUploadFileByPublicPath(element.dxfFilePath),
             ),
         ]);
     }
@@ -199,6 +211,27 @@ export class ProductsService {
 
         throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Co najmniej jedna jednostka nie istnieje.');
     }
+
+
+    private ensureProductionElementsBelongToProduct(
+        elements: Array<{ id?: number }> | undefined,
+        product: { productionElements: Array<{ id: number }> },
+    ): void {
+        if (elements === undefined) return;
+
+        const currentElementIds = new Set(product.productionElements.map((element) => element.id));
+        const hasForeignElement = elements.some(
+            (element) => element.id !== undefined && !currentElementIds.has(element.id),
+        );
+
+        if (!hasForeignElement) return;
+
+        throw new AppError(
+            ErrorNames.BAD_REQUEST,
+            400,
+            'Co najmniej jeden element produkcyjny nie należy do produktu.',
+        );
+    }
 }
 
 function productChangesAffectLinkedViews(
@@ -209,6 +242,7 @@ function productChangesAffectLinkedViews(
         (input.assignedToId !== undefined && input.assignedToId !== currentProduct.assignedToId) ||
         (input.manualDimensions !== undefined && input.manualDimensions !== currentProduct.manualDimensions) ||
         (input.model !== undefined && input.model !== currentProduct.model) ||
-        (input.skuCode !== undefined && input.skuCode !== currentProduct.skuCode)
+        (input.skuCode !== undefined && input.skuCode !== currentProduct.skuCode) ||
+        input.productionElements !== undefined
     );
 }

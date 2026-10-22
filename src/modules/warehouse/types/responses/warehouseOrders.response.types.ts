@@ -92,6 +92,7 @@ export type WarehouseOrderResponse = {
         packagesCount: number;
         departmentOrdersCount: number;
     };
+    allDepartmentOrdersReady: boolean;
     departmentProgress: WarehouseDepartmentProgressResponse[];
     palletProgress: WarehouseLogisticsProgressResponse;
     packageProgress: WarehouseLogisticsProgressResponse;

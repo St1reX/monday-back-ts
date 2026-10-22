@@ -8,7 +8,9 @@ import {
     type WarehouseItemWithDetails,
 } from '../repository/warehouseItems.repository.js';
 import {
-    warehouseItemStatusCodes, warehouseOrderTypes,
+    warehouseItemStatusCodes,
+    warehouseOrderStatusCodes,
+    warehouseOrderTypes,
 } from '../constants/warehouse.const.js';
 import type {
     AddWarehouseErrorItemToPalletRequest,
@@ -167,7 +169,10 @@ export class WarehouseItemsService {
         const item = await this.ensureErrorItemExists(orderId, itemId);
         this.ensureWarehouseOrderStatus(
             item.warehouseOrder.workflowStatus.code,
-            ['COLLECTING', 'IN_PRODUCTION_SHORTAGES'],
+            [
+                warehouseOrderStatusCodes.collecting,
+                warehouseOrderStatusCodes.inProductionShortages,
+            ],
             'Pozycję można dodać do palety tylko podczas zbierania albo realizacji braków na produkcji.',
         );
         const departmentStatus = await this.ensureDepartmentOrderStatusExists(orderStatusCodes.active);
@@ -210,7 +215,10 @@ export class WarehouseItemsService {
         const item = await this.ensureErrorItemExists(orderId, itemId);
         this.ensureWarehouseOrderStatus(
             item.warehouseOrder.workflowStatus.code,
-            ['COLLECTING', 'IN_PRODUCTION_SHORTAGES'],
+            [
+                warehouseOrderStatusCodes.collecting,
+                warehouseOrderStatusCodes.inProductionShortages,
+            ],
             'Pozycję można dodać do palety tylko podczas zbierania albo realizacji braków na produkcji.',
         );
         const palletExists = await warehouseItemsRepository.warehousePalletExists(orderId, input.palletId);
@@ -238,7 +246,7 @@ export class WarehouseItemsService {
     }
 
     private ensureCollectionInProgress(item: WarehouseItemWithDetails): void {
-        if (item.warehouseOrder.workflowStatus.code === 'COLLECTING') return;
+        if (item.warehouseOrder.workflowStatus.code === warehouseOrderStatusCodes.collecting) return;
         throw new AppError(ErrorNames.CONFLICT, 409, 'Pozycje można zbierać lub oznaczać jako niezebrane wyłącznie podczas zbierania zamówienia.');
     }
 

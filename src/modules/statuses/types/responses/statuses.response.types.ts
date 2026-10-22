@@ -13,7 +13,3 @@ export type StatusResponse = {
     createdAt: string;
     updatedAt: string;
 };
-
-export type DeleteStatusResponse = {
-    message: string;
-};

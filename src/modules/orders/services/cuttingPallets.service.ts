@@ -5,6 +5,7 @@ import { accessLevels } from '../../../shared/constants/accessLevels.js';
 import type { AppUser } from '../../../types/appUser.types.js';
 import {
     cuttingPalletStatusByDepartment,
+    orderItemStatusCodes,
     orderStatusCodes,
 } from '../constants/orders.const.js';
 import { toCuttingPalletResponse } from '../mappers/cuttingPallet.mapper.js';
@@ -140,7 +141,7 @@ export class CuttingPalletsService {
     }
 
     private async ensureCuttingStatus(departmentId: number, departmentSlug: string) {
-        const statusCode = cuttingPalletStatusByDepartment[departmentSlug] ?? 'CUT';
+        const statusCode = cuttingPalletStatusByDepartment[departmentSlug] ?? orderItemStatusCodes.cut;
         const status = await cuttingPalletsRepository.findCuttingStatus(statusCode, departmentId);
         if (status) return status;
 

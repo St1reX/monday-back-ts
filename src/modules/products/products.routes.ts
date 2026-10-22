@@ -9,6 +9,7 @@ import { ProductsController } from './controllers/products.controller.js';
 import {
     productCreateUpload,
     productDxfUpload,
+    productProductionElementDxfUpload,
     productManufacturingUpload,
     productPhotoUpload,
 } from './uploads/products.upload.js';
@@ -59,6 +60,7 @@ productsRouter.post(
 );
 productsRouter.delete('/:id/images', canWriteProducts, productFilesController.deleteProductImage);
 
+productsRouter.get('/:id/files/download', canReadProducts, productFilesController.downloadFilesArchive);
 productsRouter.get('/:id/dxf', canReadProducts, productFilesController.getDxfFiles);
 productsRouter.post(
     '/:id/dxf',
@@ -68,6 +70,12 @@ productsRouter.post(
 );
 productsRouter.delete('/:id/dxf/:fileId', canWriteProducts, productFilesController.deleteDxfFile);
 
+productsRouter.post(
+    '/:id/production-elements/:elementId/dxf',
+    canWriteProducts,
+    productProductionElementDxfUpload.single('dxf'),
+    productFilesController.setProductionElementDxfFile,
+);
 productsRouter.get('/:id/manufacturing-files', canReadProducts, productFilesController.getManufacturingFiles);
 productsRouter.post(
     '/:id/manufacturing-files',
