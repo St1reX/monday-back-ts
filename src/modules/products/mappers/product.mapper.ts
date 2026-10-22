@@ -56,7 +56,6 @@ export function toProductProductionElementResponse(element: {
     currentStock: number | null;
     quantityPerProduct: number;
     dxfFilePath: string | null;
-    dxfOriginalName: string | null;
 }): ProductProductionElementResponse {
     return {
         id: element.id,
@@ -65,7 +64,6 @@ export function toProductProductionElementResponse(element: {
         currentStock: element.currentStock,
         quantityPerProduct: element.quantityPerProduct,
         dxfFilePath: element.dxfFilePath,
-        dxfOriginalName: element.dxfOriginalName,
     };
 }
 

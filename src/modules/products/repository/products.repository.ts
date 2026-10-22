@@ -503,13 +503,11 @@ export class ProductsRepository {
     async setProductionElementDxfFile(
         id: number,
         filePath: string,
-        originalName: string | null,
     ) {
         return prisma.productProductionElement.update({
             where: { id },
             data: {
                 dxfFilePath: filePath,
-                dxfOriginalName: originalName,
             },
         });
     }
@@ -522,16 +520,6 @@ export class ProductsRepository {
     }): Promise<ProductManufacturingFile> {
         return prisma.productManufacturingFile.create({
             data: input,
-        });
-    }
-
-    async clearProductionElementDxfFile(id: number) {
-        return prisma.productProductionElement.update({
-            where: { id },
-            data: {
-                dxfFilePath: null,
-                dxfOriginalName: null,
-            },
         });
     }
 

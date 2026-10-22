@@ -24,7 +24,7 @@ export type LaserQueueProductResponse = {
     dxfFiles: Array<{
         id: number;
         filePath: string;
-        originalName: string | null;
+            originalName: string | null;
         createdAt: string;
     }>;
     productionElements: Array<{
@@ -32,7 +32,6 @@ export type LaserQueueProductResponse = {
         name: string;
         quantityPerProduct: number;
         dxfFilePath: string | null;
-        dxfOriginalName: string | null;
     }>;
 };
 

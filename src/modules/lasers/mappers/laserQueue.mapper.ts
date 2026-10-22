@@ -106,7 +106,6 @@ function toLaserQueueProductResponse(
             name: element.name,
             quantityPerProduct: element.quantityPerProduct,
             dxfFilePath: element.dxfFilePath,
-            dxfOriginalName: element.dxfOriginalName,
         })),
     };
 }

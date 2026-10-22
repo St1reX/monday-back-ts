@@ -131,36 +131,11 @@ export class ProductFilesService {
         const updatedElement = await productsRepository.setProductionElementDxfFile(
             element.id,
             storedFile.filePath,
-            file.originalName || null,
         );
 
         await deleteUploadFileByPublicPath(element.dxfFilePath);
 
         return toProductProductionElementResponse(updatedElement);
-    }
-
-    async deleteProductionElementDxfFile(
-        productId: number,
-        elementId: number,
-        user: AppUser,
-    ): Promise<void> {
-        const product = await this.ensureProductExists(productId);
-        assertDepartmentAccess(user, {
-            department: product.department.slug,
-            level: accessLevels.write,
-        });
-
-        const element = await this.ensureProductionElementBelongsToProduct(elementId, productId);
-        if (!element.dxfFilePath) {
-            throw new AppError(
-                ErrorNames.RESOURCE_NOT_FOUND,
-                404,
-                'Plik DXF elementu produkcyjnego nie istnieje.',
-            );
-        }
-
-        await productsRepository.clearProductionElementDxfFile(element.id);
-        await deleteUploadFileByPublicPath(element.dxfFilePath);
     }
 
     async addManufacturingFile(

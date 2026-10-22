@@ -717,7 +717,6 @@ model ProductProductionElement {
   currentStock      Int?     @map("current_stock")
   quantityPerProduct Int     @map("quantity_per_product")
   dxfFilePath       String?  @map("dxf_file_path")
-  dxfOriginalName   String?  @map("dxf_original_name")
   createdAt         DateTime @default(now()) @map("created_at")
   updatedAt         DateTime @default(now()) @updatedAt @map("updated_at")
   product           Product  @relation(fields: [productId], references: [id], onDelete: Cascade)

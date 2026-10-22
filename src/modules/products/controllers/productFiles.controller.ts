@@ -121,25 +121,6 @@ export class ProductFilesController {
         }
     }
 
-    async deleteProductionElementDxfFile(
-        req: Request,
-        res: Response<DeleteProductFileResponse>,
-        next: NextFunction,
-    ): Promise<void> {
-        try {
-            const params = productIdSchema.merge(productionElementIdSchema).parse(req.params);
-            await productFilesService.deleteProductionElementDxfFile(
-                params.id,
-                params.elementId,
-                req.session.user!,
-            );
-
-            res.json({ message: 'Product production element DXF file successfully deleted.' });
-        } catch (error) {
-            next(error);
-        }
-    }
-
     async addManufacturingFile(
         req: Request,
         res: Response<ProductFileResponse>,

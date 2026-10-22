@@ -75,11 +75,6 @@ productsRouter.post(
     productProductionElementDxfUpload.single('dxf'),
     productFilesController.setProductionElementDxfFile,
 );
-productsRouter.delete(
-    '/:id/production-elements/:elementId/dxf',
-    canWriteProducts,
-    productFilesController.deleteProductionElementDxfFile,
-);
 productsRouter.get('/:id/manufacturing-files', canReadProducts, productFilesController.getManufacturingFiles);
 productsRouter.post(
     '/:id/manufacturing-files',
