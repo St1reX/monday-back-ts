@@ -107,6 +107,11 @@ export function toWarehouseOrderResponse(
             packagesCount: order._count.packages,
             departmentOrdersCount: order._count.departmentOrders,
         },
+        allDepartmentOrdersReady:
+            order.departmentOrders.length > 0 &&
+            order.departmentOrders.every((departmentOrder) =>
+                Boolean(departmentOrder.workflowStatus?.isTerminal),
+            ),
         departmentProgress: toDepartmentProgress(order),
         palletProgress: {
             total: order.pallets.length,
