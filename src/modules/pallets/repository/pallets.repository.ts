@@ -2,6 +2,7 @@ import type { Prisma, WarehouseOrderType, WorkflowStatus } from '@prisma/client'
 import { prisma } from '../../../config/prisma.js';
 import {
     warehouseItemStatusScope,
+    warehouseOrderStatusCodes,
     warehouseOrderStatusScope,
 } from '../../warehouse/constants/warehouse.const.js';
 import { palletStatusCodes, palletStatusScope } from '../constants/pallets.const.js';
@@ -227,7 +228,8 @@ export class PalletsRepository {
             orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
         });
         const warehouseOrder = await this.findWarehouseContext(orderId);
-        const isInProduction = warehouseOrder?.workflowStatus.code === 'IN_PRODUCTION_SHORTAGES';
+        const isInProduction =
+            warehouseOrder?.workflowStatus.code === warehouseOrderStatusCodes.inProductionShortages;
         const unassignedItems = isInProduction ? null : await this.findUnassignedWarehouseItems(orderId);
 
         return Promise.all(pallets.map(async (pallet) => ({
@@ -293,7 +295,7 @@ export class PalletsRepository {
         if (!pallet) return null;
 
         const warehouseOrder = await this.findWarehouseContext(orderId);
-        const availableItems = warehouseOrder?.workflowStatus.code === 'IN_PRODUCTION_SHORTAGES'
+        const availableItems = warehouseOrder?.workflowStatus.code === warehouseOrderStatusCodes.inProductionShortages
             ? await this.findUnassignedWarehouseItemsForPalletAssignments(
                 orderId,
                 pallet.assignments.map((assignment) => assignment.orderId),

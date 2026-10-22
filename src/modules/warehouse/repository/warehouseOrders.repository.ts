@@ -3,6 +3,7 @@ import { prisma } from '../../../config/prisma.js';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import {
     warehouseItemStatusScope,
+    warehouseItemStatusCodes,
     warehouseOrderTypes,
     warehouseOrderStatusCodes,
     warehouseOrderStatusScope,
@@ -905,7 +906,9 @@ export class WarehouseOrdersRepository {
                     items: { include: { workflowStatus: true, product: { include: { department: true } } }, orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] },
                 },
             });
-            const missingItems = order.items.filter((item) => item.workflowStatus.code === 'NOT_COLLECTED');
+            const missingItems = order.items.filter(
+                (item) => item.workflowStatus.code === warehouseItemStatusCodes.notCollected,
+            );
             const itemsByDepartment = new Map<number, typeof missingItems>();
             for (const item of missingItems) {
                 const group = itemsByDepartment.get(item.product.departmentId) ?? [];
@@ -925,7 +928,13 @@ export class WarehouseOrdersRepository {
                     update: {},
                 });
             }
-            await transaction.warehouseOrderItem.updateMany({ where: { warehouseOrderId: order.id, workflowStatus: { code: 'NOT_COLLECTED' } }, data: { statusId: input.warehouseItemStatusId } });
+            await transaction.warehouseOrderItem.updateMany({
+                where: {
+                    warehouseOrderId: order.id,
+                    workflowStatus: { code: warehouseItemStatusCodes.notCollected },
+                },
+                data: { statusId: input.warehouseItemStatusId },
+            });
             await transaction.warehouseOrder.update({ where: { id: order.id }, data: { statusId: input.orderStatusId, distributedAt: new Date() } });
             return transaction.warehouseOrder.findUniqueOrThrow({ where: { id: order.id }, include: warehouseOrderInclude });
         });
@@ -956,7 +965,9 @@ export class WarehouseOrdersRepository {
             if (!order.packages.length || submittedWeights.size !== order.packages.length || order.packages.some((warehousePackage) => !submittedWeights.has(warehousePackage.id))) {
                 throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Podaj ręczną wagę każdej paczki zamówienia.');
             }
-            if (order.items.some((item) => item.workflowStatus.code === 'COLLECTED' && !item.packageId)) {
+            if (order.items.some(
+                (item) => item.workflowStatus.code === warehouseItemStatusCodes.collected && !item.packageId,
+            )) {
                 throw new AppError(ErrorNames.CONFLICT, 409, 'Wszystkie zebrane pozycje muszą być przypisane do paczek.');
             }
             const pendingDepartmentOrders = await transaction.order.count({
