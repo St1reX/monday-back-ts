@@ -49,6 +49,7 @@ const shortageInclude = {
         select: {
             id: true,
             name: true,
+            color: true,
         },
     },
     workflowStatus: true,

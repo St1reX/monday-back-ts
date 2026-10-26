@@ -7,6 +7,7 @@ export function toLaserResponse(laser: Laser): LaserResponse {
         id: laser.id,
         name: laser.name,
         description: laser.description,
+        color: laser.color,
         active: laser.active,
         sortOrder: laser.sortOrder,
         createdAt: moment(laser.createdAt).toISOString(),

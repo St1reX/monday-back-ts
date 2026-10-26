@@ -28,5 +28,6 @@ export function toMaterialRollResponse(
             : null,
         laserId: row.laserId,
         laserName: row.laser.name,
+        laserColor: row.laser.color,
     };
 }

@@ -15,6 +15,7 @@ export const laserHistoryQuerySchema = z.object({
 export const addLaserSchema = z.object({
     name: nonEmptyStringSchema,
     description: nonEmptyStringSchema.nullable().optional(),
+    color: z.string().trim().regex(/^#[0-9a-fA-F]{6}$/).nullable().optional(),
     active: z.boolean().optional(),
     sortOrder: nonNegativeIntSchema.optional(),
 });

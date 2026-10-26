@@ -19,6 +19,7 @@ export type MaterialRollResponse = {
     archivedAt: string | null;
     laserId: number;
     laserName: string;
+    laserColor: string | null;
 };
 
 export type DeleteRollResponse = {

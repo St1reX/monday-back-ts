@@ -4,6 +4,7 @@ export type LaserResponse = {
     id: number;
     name: string;
     description: string | null;
+    color: string | null;
     active: boolean;
     sortOrder: number;
     createdAt: string;
