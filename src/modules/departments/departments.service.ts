@@ -35,24 +35,39 @@ export class DepartmentsService {
         return toDepartmentResponse(department);
     }
 
-    async patchDepartment(id: number, input: PatchDepartmentRequest): Promise<DepartmentResponse> {
-        const currentDepartment = await this.ensureDepartmentExists(id);
-
-        if (Object.keys(input).length === 0) {
-            throw new AppError(
-                ErrorNames.VALIDATION_ERROR,
-                422,
-                'Nie podano danych do aktualizacji działu.',
-            );
-        }
+    async patchDepartment(id: number, input: PatchDepartmentRequest): Promise<DepartmentSettingsResponse> {
+        const currentDepartment = await this.ensureDepartmentSettingsExists(id);
 
         if (input.slug && input.slug !== currentDepartment.slug) {
             await this.ensureDepartmentSlugIsAvailable(input.slug);
         }
 
+        const defaultPrintClientId =
+            input.defaultPrintClientId === undefined
+                ? currentDepartment.defaultPrintClientId
+                : input.defaultPrintClientId;
+        const autoCreatePrintJobForShortage =
+            input.autoCreatePrintJobForShortage ?? currentDepartment.autoCreatePrintJobForShortage;
+
+        if (input.notificationRecipientUserId !== undefined && input.notificationRecipientUserId !== null) {
+            await this.ensureNotificationRecipientExists(input.notificationRecipientUserId);
+        }
+
+        if (input.defaultPrintClientId !== undefined && input.defaultPrintClientId !== null) {
+            await this.ensureActivePrintClientExists(input.defaultPrintClientId);
+        }
+
+        if (autoCreatePrintJobForShortage && !defaultPrintClientId) {
+            throw new AppError(
+                ErrorNames.VALIDATION_ERROR,
+                422,
+                'Aby automatycznie tworzyć zadania druku, ustaw domyślną drukarkę działu.',
+            );
+        }
+
         const department = await departmentsRepository.updateDepartment(id, input);
 
-        return toDepartmentResponse(department);
+        return toDepartmentSettingsResponse(department);
     }
 
     async deleteDepartment(id: number): Promise<void> {
@@ -71,46 +86,6 @@ export class DepartmentsService {
             notificationRecipients: options.notificationRecipients,
             printClients: options.printClients,
         };
-    }
-
-    async patchDepartmentSettings(
-        id: number,
-        input: {
-            notificationRecipientUserId?: number | null;
-            defaultPrintClientId?: number | null;
-            overrideShortageQuantityWithMoq?: boolean;
-            autoCreatePrintJobForShortage?: boolean;
-        },
-    ): Promise<DepartmentSettingsResponse> {
-        const currentDepartment = await this.ensureDepartmentSettingsExists(id);
-        const defaultPrintClientId =
-            input.defaultPrintClientId === undefined
-                ? currentDepartment.defaultPrintClientId
-                : input.defaultPrintClientId;
-        const autoCreatePrintJobForShortage =
-            input.autoCreatePrintJobForShortage ?? currentDepartment.autoCreatePrintJobForShortage;
-
-        if (input.notificationRecipientUserId) {
-            await this.ensureNotificationRecipientExists(input.notificationRecipientUserId);
-        }
-
-        if (input.defaultPrintClientId) {
-            await this.ensureActivePrintClientExists(input.defaultPrintClientId);
-        }
-
-        if (autoCreatePrintJobForShortage && !defaultPrintClientId) {
-            throw new AppError(
-                ErrorNames.VALIDATION_ERROR,
-                422,
-                'Aby automatycznie tworzyć zadania druku, ustaw domyślną drukarkę działu.',
-            );
-        }
-
-        const department = await departmentsRepository.updateDepartmentSettings(id, {
-            ...input,
-        });
-
-        return toDepartmentSettingsResponse(department);
     }
 
     private async ensureDepartmentExists(id: number) {

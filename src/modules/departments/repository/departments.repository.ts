@@ -95,7 +95,7 @@ export class DepartmentsRepository {
         });
     }
 
-    async updateDepartment(id: number, data: PatchDepartmentRequest): Promise<Department> {
+    async updateDepartment(id: number, data: PatchDepartmentRequest): Promise<DepartmentWithSettings> {
         return prisma.department.update({
             where: { id },
             data: {
@@ -103,7 +103,12 @@ export class DepartmentsRepository {
                 name: data.name,
                 shortcut: data.shortcut,
                 active: data.active === undefined ? undefined : data.active ? 1 : 0,
+                notificationRecipientUserId: data.notificationRecipientUserId,
+                defaultPrintClientId: data.defaultPrintClientId,
+                overrideShortageQuantityWithMoq: data.overrideShortageQuantityWithMoq,
+                autoCreatePrintJobForShortage: data.autoCreatePrintJobForShortage,
             },
+            include: departmentSettingsInclude,
         });
     }
 
@@ -114,19 +119,4 @@ export class DepartmentsRepository {
         });
     }
 
-    async updateDepartmentSettings(
-        id: number,
-        data: {
-            notificationRecipientUserId?: number | null;
-            defaultPrintClientId?: number | null;
-            overrideShortageQuantityWithMoq?: boolean;
-            autoCreatePrintJobForShortage?: boolean;
-        },
-    ): Promise<DepartmentWithSettings> {
-        return prisma.department.update({
-            where: { id },
-            data,
-            include: departmentSettingsInclude,
-        });
-    }
 }

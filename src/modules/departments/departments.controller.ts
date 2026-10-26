@@ -3,7 +3,6 @@ import {
     addDepartmentSchema,
     departmentIdSchema,
     getDepartmentsQuerySchema,
-    patchDepartmentSettingsSchema,
     patchDepartmentSchema,
 } from './schemas/departments.schema.js';
 import { DepartmentsService } from './departments.service.js';
@@ -51,20 +50,6 @@ export class DepartmentsController {
         }
     }
 
-    async patchDepartmentSettings(
-        req: Request,
-        res: Response<DepartmentSettingsResponse>,
-        next: NextFunction,
-    ): Promise<void> {
-        try {
-            const params = departmentIdSchema.parse(req.params);
-            const input = patchDepartmentSettingsSchema.parse(req.body);
-            res.json(await departmentsService.patchDepartmentSettings(params.id, input));
-        } catch (error) {
-            next(error);
-        }
-    }
-
     async addDepartment(req: Request, res: Response<DepartmentResponse>, next: NextFunction): Promise<void> {
         try {
             const input = addDepartmentSchema.parse(req.body);
@@ -76,7 +61,11 @@ export class DepartmentsController {
         }
     }
 
-    async patchDepartment(req: Request, res: Response<DepartmentResponse>, next: NextFunction): Promise<void> {
+    async patchDepartment(
+        req: Request,
+        res: Response<DepartmentSettingsResponse>,
+        next: NextFunction,
+    ): Promise<void> {
         try {
             const params = departmentIdSchema.parse(req.params);
             const input = patchDepartmentSchema.parse(req.body);

@@ -21,15 +21,14 @@ export const addDepartmentSchema = z.object({
     active: z.boolean().optional(),
 });
 
-export const patchDepartmentSchema = nonEmptyPatchSchema(addDepartmentSchema);
+const departmentSettingsSchema = z.object({
+    notificationRecipientUserId: z.number().int().positive().nullable().optional(),
+    defaultPrintClientId: z.number().int().positive().nullable().optional(),
+    overrideShortageQuantityWithMoq: z.boolean().optional(),
+    autoCreatePrintJobForShortage: z.boolean().optional(),
+});
 
-export const patchDepartmentSettingsSchema = z
-    .object({
-        notificationRecipientUserId: z.number().int().positive().nullable().optional(),
-        defaultPrintClientId: z.number().int().positive().nullable().optional(),
-        overrideShortageQuantityWithMoq: z.boolean().optional(),
-        autoCreatePrintJobForShortage: z.boolean().optional(),
-    })
-    .refine((input) => Object.keys(input).length > 0, {
-        message: 'Nie podano danych do aktualizacji ustawień działu.',
-    });
+export const patchDepartmentSchema = nonEmptyPatchSchema(
+    addDepartmentSchema.merge(departmentSettingsSchema),
+    'Nie podano danych do aktualizacji działu.',
+);
