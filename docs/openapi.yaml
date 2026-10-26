@@ -2017,7 +2017,7 @@ paths:
     /departments/admin-settings:
         get:
             tags: [Departments]
-            summary: Get department settings and selectable supervisors and print clients
+            summary: Get department settings and selectable notification recipients and print clients
             security: [{ sessionCookie: [] }]
             responses: { '200': { $ref: '#/components/responses/DepartmentSettingsOptions' } }
     /departments/{id}/settings:
@@ -2649,27 +2649,27 @@ components:
             type: object
             minProperties: 1
             properties:
-                supervisorUserId: { type: [integer, 'null'], minimum: 1 }
+                notificationRecipientUserId: { type: [integer, 'null'], minimum: 1 }
                 defaultPrintClientId: { type: [integer, 'null'], minimum: 1 }
                 overrideShortageQuantityWithMoq: { type: boolean }
                 autoCreatePrintJobForShortage: { type: boolean }
         DepartmentSettings:
             type: object
-            required: [id, slug, name, shortcut, active, supervisorUserId, supervisor, defaultPrintClientId, defaultPrintClient, overrideShortageQuantityWithMoq, autoCreatePrintJobForShortage, updatedAt]
+            required: [id, slug, name, shortcut, active, notificationRecipientUserId, notificationRecipient, defaultPrintClientId, defaultPrintClient, overrideShortageQuantityWithMoq, autoCreatePrintJobForShortage, updatedAt]
             properties:
                 id: { type: integer, minimum: 1 }
                 slug: { type: string }
                 name: { type: string }
                 shortcut: { type: [string, 'null'] }
                 active: { type: boolean }
-                supervisorUserId: { type: [integer, 'null'] }
-                supervisor: { $ref: '#/components/schemas/DepartmentSupervisor' }
+                notificationRecipientUserId: { type: [integer, 'null'] }
+                notificationRecipient: { $ref: '#/components/schemas/DepartmentNotificationRecipient' }
                 defaultPrintClientId: { type: [integer, 'null'] }
                 defaultPrintClient: { $ref: '#/components/schemas/DepartmentPrintClient' }
                 overrideShortageQuantityWithMoq: { type: boolean }
                 autoCreatePrintJobForShortage: { type: boolean }
                 updatedAt: { type: string, format: date-time }
-        DepartmentSupervisor:
+        DepartmentNotificationRecipient:
             type: [object, 'null']
             required: [id, username]
             properties:
@@ -2683,10 +2683,10 @@ components:
                 name: { type: string }
         DepartmentSettingsOptions:
             type: object
-            required: [departments, supervisors, printClients]
+            required: [departments, notificationRecipients, printClients]
             properties:
                 departments: { type: array, items: { $ref: '#/components/schemas/DepartmentSettings' } }
-                supervisors: { type: array, items: { $ref: '#/components/schemas/DepartmentSupervisor' } }
+                notificationRecipients: { type: array, items: { $ref: '#/components/schemas/DepartmentNotificationRecipient' } }
                 printClients: { type: array, items: { $ref: '#/components/schemas/DepartmentPrintClient' } }
         ContractorForm:
             type: object

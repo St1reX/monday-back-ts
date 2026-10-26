@@ -25,7 +25,7 @@ export const patchDepartmentSchema = nonEmptyPatchSchema(addDepartmentSchema);
 
 export const patchDepartmentSettingsSchema = z
     .object({
-        supervisorUserId: z.number().int().positive().nullable().optional(),
+        notificationRecipientUserId: z.number().int().positive().nullable().optional(),
         defaultPrintClientId: z.number().int().positive().nullable().optional(),
         overrideShortageQuantityWithMoq: z.boolean().optional(),
         autoCreatePrintJobForShortage: z.boolean().optional(),

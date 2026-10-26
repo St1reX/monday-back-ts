@@ -7,7 +7,7 @@ import type {
 } from '../types/requests/departments.request.types.js';
 
 const departmentSettingsInclude = {
-    supervisor: { select: { id: true, username: true } },
+    notificationRecipient: { select: { id: true, username: true } },
     defaultPrintClient: { select: { id: true, name: true } },
 } satisfies Prisma.DepartmentInclude;
 
@@ -51,7 +51,7 @@ export class DepartmentsRepository {
         });
     }
 
-    async findSupervisorById(id: number): Promise<{ id: number; username: string } | null> {
+    async findNotificationRecipientById(id: number): Promise<{ id: number; username: string } | null> {
         return prisma.appUser.findUnique({
             where: { id },
             select: { id: true, username: true },
@@ -66,10 +66,10 @@ export class DepartmentsRepository {
     }
 
     async findDepartmentSettingsOptions(): Promise<{
-        supervisors: Array<{ id: number; username: string }>;
+        notificationRecipients: Array<{ id: number; username: string }>;
         printClients: Array<{ id: number; name: string }>;
     }> {
-        const [supervisors, printClients] = await Promise.all([
+        const [notificationRecipients, printClients] = await Promise.all([
             prisma.appUser.findMany({
                 select: { id: true, username: true },
                 orderBy: { username: 'asc' },
@@ -81,7 +81,7 @@ export class DepartmentsRepository {
             }),
         ]);
 
-        return { supervisors, printClients };
+        return { notificationRecipients, printClients };
     }
 
     async createDepartment(data: AddDepartmentRequest): Promise<Department> {
@@ -117,7 +117,7 @@ export class DepartmentsRepository {
     async updateDepartmentSettings(
         id: number,
         data: {
-            supervisorUserId?: number | null;
+            notificationRecipientUserId?: number | null;
             defaultPrintClientId?: number | null;
             overrideShortageQuantityWithMoq?: boolean;
             autoCreatePrintJobForShortage?: boolean;

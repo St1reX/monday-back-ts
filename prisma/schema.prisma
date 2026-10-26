@@ -180,7 +180,7 @@ model AppUser {
   ownedPallets                Pallet[]                       @relation("PalletOwner")
   pickedUpPallets             Pallet[]                       @relation("PalletPickedUpBy")
   deliveredPallets            Pallet[]                       @relation("PalletDeliveredBy")
-  supervisedDepartments       Department[]                   @relation("DepartmentSupervisor")
+  notificationRecipientDepartments Department[]               @relation("DepartmentNotificationRecipient")
 
   @@map("app_users")
 }
@@ -331,13 +331,13 @@ model Department {
   name                            String
   shortcut                        String?
   active                          Int           @default(1)
-  supervisorUserId                Int?          @map("supervisor_user_id")
+  notificationRecipientUserId     Int?          @map("notification_recipient_user_id")
   defaultPrintClientId            Int?          @map("default_print_client_id")
   overrideShortageQuantityWithMoq Boolean       @default(false) @map("override_shortage_quantity_with_moq")
   autoCreatePrintJobForShortage   Boolean       @default(false) @map("auto_create_print_job_for_shortage")
   createdAt                       DateTime      @default(now()) @map("created_at")
   updatedAt                       DateTime      @default(now()) @updatedAt @map("updated_at")
-  supervisor                      AppUser?      @relation("DepartmentSupervisor", fields: [supervisorUserId], references: [id], onDelete: SetNull)
+  notificationRecipient           AppUser?      @relation("DepartmentNotificationRecipient", fields: [notificationRecipientUserId], references: [id], onDelete: SetNull)
   defaultPrintClient              PrintClient?  @relation("DepartmentDefaultPrintClient", fields: [defaultPrintClientId], references: [id], onDelete: SetNull)
   products                        Product[]
   orders                          Order[]
@@ -349,7 +349,7 @@ model Department {
   workflowStatuses                WorkflowStatus[]
   tickets                         Ticket[]
 
-  @@index([supervisorUserId])
+  @@index([notificationRecipientUserId])
   @@index([defaultPrintClientId])
   @@map("departments")
 }

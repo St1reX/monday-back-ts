@@ -15,7 +15,7 @@ type DepartmentOrderCandidate = {
     id: number;
     name: string | null;
     departmentId: number;
-    department: { name: string; supervisorUserId: number | null };
+    department: { name: string; notificationRecipientUserId: number | null };
     items: Array<{ id: number }>;
     sourceWarehouseOrder: {
         id: number;
@@ -70,7 +70,7 @@ async function findCandidates(): Promise<DepartmentOrderCandidate[]> {
             id: true,
             name: true,
             departmentId: true,
-            department: { select: { name: true, supervisorUserId: true } },
+            department: { select: { name: true, notificationRecipientUserId: true } },
             items: { select: { id: true } },
             sourceWarehouseOrder: {
                 select: {
@@ -158,8 +158,8 @@ async function createManualConfirmationAnnouncements(orders: DepartmentOrderCand
 
     let created = 0;
     for (const departmentOrders of ordersByDepartment.values()) {
-        const supervisorUserId = departmentOrders[0]?.department.supervisorUserId;
-        const recipientIds = supervisorUserId ? [supervisorUserId] : [];
+        const notificationRecipientUserId = departmentOrders[0]?.department.notificationRecipientUserId;
+        const recipientIds = notificationRecipientUserId ? [notificationRecipientUserId] : [];
         if (recipientIds.length === 0) continue;
 
         const content = [

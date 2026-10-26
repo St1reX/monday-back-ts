@@ -14,8 +14,8 @@ export type DepartmentSettingsResponse = {
     name: string;
     shortcut: string | null;
     active: boolean;
-    supervisorUserId: number | null;
-    supervisor: { id: number; username: string } | null;
+    notificationRecipientUserId: number | null;
+    notificationRecipient: { id: number; username: string } | null;
     defaultPrintClientId: number | null;
     defaultPrintClient: { id: number; name: string } | null;
     overrideShortageQuantityWithMoq: boolean;
@@ -25,7 +25,7 @@ export type DepartmentSettingsResponse = {
 
 export type DepartmentSettingsOptionsResponse = {
     departments: DepartmentSettingsResponse[];
-    supervisors: Array<{ id: number; username: string }>;
+    notificationRecipients: Array<{ id: number; username: string }>;
     printClients: Array<{ id: number; name: string }>;
 };
 

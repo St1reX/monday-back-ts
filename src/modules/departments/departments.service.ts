@@ -68,7 +68,7 @@ export class DepartmentsService {
 
         return {
             departments: departments.map(toDepartmentSettingsResponse),
-            supervisors: options.supervisors,
+            notificationRecipients: options.notificationRecipients,
             printClients: options.printClients,
         };
     }
@@ -76,7 +76,7 @@ export class DepartmentsService {
     async patchDepartmentSettings(
         id: number,
         input: {
-            supervisorUserId?: number | null;
+            notificationRecipientUserId?: number | null;
             defaultPrintClientId?: number | null;
             overrideShortageQuantityWithMoq?: boolean;
             autoCreatePrintJobForShortage?: boolean;
@@ -90,8 +90,8 @@ export class DepartmentsService {
         const autoCreatePrintJobForShortage =
             input.autoCreatePrintJobForShortage ?? currentDepartment.autoCreatePrintJobForShortage;
 
-        if (input.supervisorUserId) {
-            await this.ensureSupervisorExists(input.supervisorUserId);
+        if (input.notificationRecipientUserId) {
+            await this.ensureNotificationRecipientExists(input.notificationRecipientUserId);
         }
 
         if (input.defaultPrintClientId) {
@@ -142,10 +142,10 @@ export class DepartmentsService {
         throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Dział nie istnieje.');
     }
 
-    private async ensureSupervisorExists(id: number): Promise<void> {
-        if (await departmentsRepository.findSupervisorById(id)) return;
+    private async ensureNotificationRecipientExists(id: number): Promise<void> {
+        if (await departmentsRepository.findNotificationRecipientById(id)) return;
 
-        throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Wybrany opiekun nie istnieje.');
+        throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Wybrany odbiorca ogłoszeń systemowych nie istnieje.');
     }
 
     private async ensureActivePrintClientExists(id: number): Promise<void> {
