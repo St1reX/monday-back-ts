@@ -94,6 +94,7 @@ const warehouseOrderInclude = {
                     id: true,
                     slug: true,
                     name: true,
+                    color: true,
                 },
             },
             workflowStatus: true,

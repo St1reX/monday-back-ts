@@ -38,6 +38,7 @@ const productInclude = {
             slug: true,
             name: true,
             shortcut: true,
+            color: true,
         },
     },
     assignedTo: {

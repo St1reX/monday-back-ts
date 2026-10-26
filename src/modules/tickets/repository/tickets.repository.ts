@@ -10,6 +10,7 @@ const ticketInclude = {
             slug: true,
             name: true,
             shortcut: true,
+            color: true,
         },
     },
     workflowStatus: true,
