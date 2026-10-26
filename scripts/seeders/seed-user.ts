@@ -6,7 +6,6 @@ import { PrismaPg } from '@prisma/adapter-pg';
 
 const administratorRoleSlug = 'administrator';
 const databaseUrl = process.env.DATABASE_URL;
-const input = getInput(process.argv.slice(2));
 
 if (!databaseUrl) {
     throw new Error('Brakuje zmiennej środowiskowej DATABASE_URL.');
@@ -15,19 +14,23 @@ if (!databaseUrl) {
 const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) });
 
 async function main(): Promise<void> {
+    const username = await prompt('Login administratora: ');
+    if (!username) throw new Error('Login administratora nie może być pusty.');
+
+    const passwordHash = await getPasswordHash();
     const [role, existingUser, departments] = await Promise.all([
-        prisma.appRole.findUnique({ where: { slug: input.roleSlug }, select: { id: true, slug: true, name: true } }),
-        prisma.appUser.findUnique({ where: { username: input.username }, select: { id: true } }),
+        prisma.appRole.findUnique({ where: { slug: administratorRoleSlug }, select: { id: true, slug: true, name: true } }),
+        prisma.appUser.findUnique({ where: { username }, select: { id: true } }),
         prisma.department.findMany({ where: { active: 1 }, select: { id: true } }),
     ]);
 
     if (!role) {
-        throw new Error(`Nie znaleziono roli o slug: ${input.roleSlug}. Najpierw uruchom seed:roles:privileges.`);
+        throw new Error('Nie znaleziono roli Administrator. Najpierw uruchom seed:roles:privileges.');
     }
 
     const grantsAllDepartments = role.slug === administratorRoleSlug;
     const action = existingUser ? 'zaktualizowany' : 'utworzony';
-    console.log(`Użytkownik ${input.username} zostanie ${action} z rolą ${role.name}.`);
+    console.log(`Użytkownik ${username} zostanie ${action} z rolą ${role.name}.`);
     if (grantsAllDepartments) console.log(`Otrzyma także dostęp do wszystkich ${departments.length} aktywnych działów.`);
 
     if (!await confirm()) {
@@ -35,17 +38,15 @@ async function main(): Promise<void> {
         return;
     }
 
-    const passwordHash = existingUser ? null : await getPasswordHash();
-
     await prisma.$transaction(async (transaction) => {
         const currentRole = await transaction.appRole.findUnique({
-            where: { slug: input.roleSlug },
+            where: { slug: administratorRoleSlug },
             select: { id: true, slug: true },
         });
         if (!currentRole) throw new Error('Wybrana rola została usunięta przed zapisaniem zmian.');
 
         const user = await transaction.appUser.findUnique({
-            where: { username: input.username },
+            where: { username },
             select: { id: true },
         });
         const departmentAccesses = currentRole.slug === administratorRoleSlug
@@ -63,6 +64,7 @@ async function main(): Promise<void> {
                 where: { id: user.id },
                 data: {
                     roleId: currentRole.id,
+                    passwordHash,
                     accessVersion: { increment: 1 },
                     ...(departmentAccesses ? { departmentAccesses } : {}),
                 },
@@ -72,37 +74,30 @@ async function main(): Promise<void> {
 
         await transaction.appUser.create({
             data: {
-                username: input.username,
-                passwordHash: passwordHash!,
+                username,
+                passwordHash,
                 roleId: currentRole.id,
                 departmentAccesses: departmentAccesses ?? undefined,
             },
         });
     });
 
-    console.log(`Gotowe. Użytkownik ${input.username} ma rolę ${role.name}.`);
+    console.log(`Gotowe. Użytkownik ${username} ma rolę ${role.name}.`);
 }
 
-function getInput(argumentsList: string[]): { username: string; roleSlug: string } {
-    const username = getArgument(argumentsList, '--username');
-    const roleSlug = getArgument(argumentsList, '--role');
-    if (!username || !roleSlug) {
-        throw new Error('Użycie: npm run seed:user -- --username <login> --role <slug-roli>.');
+async function prompt(question: string): Promise<string> {
+    if (!process.stdin.isTTY || !process.stdout.isTTY) {
+        throw new Error('Seeder użytkownika wymaga interaktywnej konsoli.');
     }
-    return { username, roleSlug };
-}
 
-function getArgument(argumentsList: string[], name: string): string | undefined {
-    const inlineArgument = argumentsList.find((argument) => argument.startsWith(`${name}=`));
-    if (inlineArgument) return inlineArgument.slice(name.length + 1).trim() || undefined;
-
-    const argumentIndex = argumentsList.indexOf(name);
-    if (argumentIndex === -1) return undefined;
-    return argumentsList[argumentIndex + 1]?.trim() || undefined;
+    const terminal = readline.createInterface({ input: process.stdin, output: process.stdout });
+    const answer = await new Promise<string>((resolve) => terminal.question(question, resolve));
+    terminal.close();
+    return answer.trim();
 }
 
 async function getPasswordHash(): Promise<string> {
-    const password = process.env.SEED_USER_PASSWORD ?? await promptForPassword();
+    const password = await promptForPassword();
     if (password.length < 4) throw new Error('Hasło musi mieć co najmniej 4 znaki.');
     return bcrypt.hash(password, 10);
 }

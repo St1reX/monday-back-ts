@@ -2,7 +2,7 @@ import 'dotenv/config';
 import readline from 'node:readline';
 import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
-import { moduleDefinitions } from '../src/shared/constants/modules.js';
+import { moduleDefinitions } from '../../src/shared/constants/modules.js';
 
 const administratorRole = {
     slug: 'administrator',
