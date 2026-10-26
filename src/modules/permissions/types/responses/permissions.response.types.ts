@@ -17,6 +17,7 @@ export type PermissionDepartmentResponse = {
     id: number;
     slug: string;
     name: string;
+    color: string | null;
 };
 
 import type { AccessLevel } from '@prisma/client';

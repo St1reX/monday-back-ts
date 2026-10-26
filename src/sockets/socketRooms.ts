@@ -36,7 +36,7 @@ export function userRoom(userId: number): string {
 }
 
 /**
- * Builds the legacy-compatible department page key, for example `progi-orders-menu`.
+ * Builds the department page key from its slug and page name.
  */
 export function departmentPage(department: string, page: string): string {
     return `${normalizeRoomValue(department)}-${normalizeRoomValue(page)}`;

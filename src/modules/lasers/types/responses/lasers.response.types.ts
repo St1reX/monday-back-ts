@@ -47,6 +47,7 @@ export type LaserQueueDepartmentResponse = {
     slug: string;
     name: string;
     shortcut: string | null;
+    color: string | null;
 };
 
 export type LaserQueueWarehouseOrderResponse = {

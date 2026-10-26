@@ -141,7 +141,7 @@ export class SocketClient {
     }
 
     /**
-     * Emits an event to a department-scoped page, for example `progi-orders-menu`.
+     * Emits an event to a department-scoped page.
      */
     broadcastToDepartmentPage(
         department: string,

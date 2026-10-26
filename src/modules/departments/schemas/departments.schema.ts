@@ -10,6 +10,12 @@ import {
 
 export const departmentIdSchema = idParamSchema;
 
+const departmentColorSchema = z.preprocess((value) => {
+    if (value === null || value === undefined || value === '') return null;
+
+    return String(value).trim();
+}, z.string().regex(/^#[0-9a-f]{6}$/i).nullable());
+
 export const getDepartmentsQuerySchema = z.object({
     active: queryBooleanSchema.transform((value) => value ?? true),
 });
@@ -18,6 +24,7 @@ export const addDepartmentSchema = z.object({
     slug: slugSchema,
     name: nonEmptyStringSchema,
     shortcut: nullableTextSchema.optional(),
+    color: departmentColorSchema.optional(),
     active: z.boolean().optional(),
 });
 

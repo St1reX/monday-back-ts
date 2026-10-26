@@ -5,11 +5,10 @@ export const metricsRegister = new client.Registry();
 
 client.collectDefaultMetrics({
     register: metricsRegister,
-    prefix: 'monday_',
 });
 
 const httpRequestDuration = new client.Histogram({
-    name: 'monday_http_request_duration_seconds',
+    name: 'http_request_duration_seconds',
     help: 'HTTP request duration in seconds',
     labelNames: ['method', 'route', 'status_code'],
     buckets: [0.05, 0.1, 0.3, 0.5, 1, 2, 5],

@@ -51,6 +51,7 @@ export type WarehouseDepartmentProgressResponse = {
         id: number;
         slug: string;
         name: string;
+        color: string | null;
     };
     status: StatusResponse | null;
     isReadyForWarehouse: boolean;

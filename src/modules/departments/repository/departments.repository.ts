@@ -90,6 +90,7 @@ export class DepartmentsRepository {
                 slug: data.slug,
                 name: data.name,
                 shortcut: data.shortcut || null,
+                color: data.color || null,
                 active: data.active === false ? 0 : 1,
             },
         });
@@ -102,6 +103,7 @@ export class DepartmentsRepository {
                 slug: data.slug,
                 name: data.name,
                 shortcut: data.shortcut,
+                color: data.color,
                 active: data.active === undefined ? undefined : data.active ? 1 : 0,
                 notificationRecipientUserId: data.notificationRecipientUserId,
                 defaultPrintClientId: data.defaultPrintClientId,

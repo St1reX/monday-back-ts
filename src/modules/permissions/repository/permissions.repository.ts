@@ -81,9 +81,9 @@ export class PermissionsRepository {
     async findUserById(id: number): Promise<PermissionUserWithAccess | null> { return prisma.appUser.findUnique({ where: { id }, include: userAccessInclude }); }
     async findUserByUsername(username: string): Promise<{ id: number } | null> { return prisma.appUser.findUnique({ where: { username }, select: { id: true } }); }
 
-    async findAccessOptions(): Promise<{ departments: { id: number; slug: string; name: string }[]; modules: AppModule[]; roles: AppRole[] }> {
+    async findAccessOptions(): Promise<{ departments: { id: number; slug: string; name: string; color: string | null }[]; modules: AppModule[]; roles: AppRole[] }> {
         const [departments, modules, roles] = await Promise.all([
-            prisma.department.findMany({ where: { active: 1 }, select: { id: true, slug: true, name: true }, orderBy: { name: 'asc' } }),
+            prisma.department.findMany({ where: { active: 1 }, select: { id: true, slug: true, name: true, color: true }, orderBy: { name: 'asc' } }),
             this.findModules({ active: true }),
             prisma.appRole.findMany({ orderBy: { name: 'asc' } }),
         ]);

@@ -3,6 +3,7 @@ export type ProductDepartmentResponse = {
     slug: string;
     name: string;
     shortcut: string | null;
+    color: string | null;
 };
 
 export type ProductAssigneeResponse = {

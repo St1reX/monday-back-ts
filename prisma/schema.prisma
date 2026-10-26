@@ -331,6 +331,7 @@ model Department {
   slug                            String        @unique
   name                            String
   shortcut                        String?
+  color                           String?
   active                          Int           @default(1)
   notificationRecipientUserId     Int?          @map("notification_recipient_user_id")
   defaultPrintClientId            Int?          @map("default_print_client_id")
