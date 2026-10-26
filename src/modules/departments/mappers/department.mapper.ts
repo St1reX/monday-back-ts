@@ -14,6 +14,7 @@ export function toDepartmentResponse(
         shortcut: department.shortcut,
         color: department.color,
         active: department.active === 1,
+        autoCreatePrintJobForShortage: department.autoCreatePrintJobForShortage,
         createdAt: moment(department.createdAt).toISOString(),
         updatedAt: moment(department.updatedAt).toISOString(),
     };

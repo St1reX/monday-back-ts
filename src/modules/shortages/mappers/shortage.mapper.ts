@@ -5,14 +5,10 @@ import {
     type ShortageSourceCode,
 } from '../constants/shortages.const.js';
 import type { ShortageWithDetails } from '../repository/shortages.repository.js';
-import type {
-    PrintJobSkippedReason,
-    ShortageResponse,
-} from '../types/responses/shortages.response.types.js';
+import type { ShortageResponse } from '../types/responses/shortages.response.types.js';
 
 export function toShortageResponse(
     shortage: ShortageWithDetails,
-    printJobSkippedReason: PrintJobSkippedReason | null = null,
 ): ShortageResponse {
     return {
         id: shortage.id,
@@ -45,7 +41,6 @@ export function toShortageResponse(
             ? moment(shortage.archivedAt).toISOString()
             : null,
         updatedAt: moment(shortage.updatedAt).toISOString(),
-        printJobSkippedReason,
     };
 }
 

@@ -91,6 +91,7 @@ export class ShortagesService {
             department: department.slug,
             level: accessLevels.write,
         });
+        this.ensureManualShortageCanBeCreated(department.autoCreatePrintJobForShortage, product);
         let status: WorkflowStatus;
         if (input.status) {
             status = await this.ensureStatusExists(input.status);
@@ -120,9 +121,6 @@ export class ShortagesService {
         const quantity = department.overrideShortageQuantityWithMoq && product?.moq && product.moq > 0
             ? product.moq
             : input.quantity;
-        const printJobSkippedReason = department.autoCreatePrintJobForShortage && !product
-            ? 'missing_catalog_product' as const
-            : null;
         const defaultPrintClientId = department.autoCreatePrintJobForShortage && product
             ? this.ensureDefaultPrintClientIsConfigured(department.defaultPrintClientId)
             : null;
@@ -158,7 +156,7 @@ export class ShortagesService {
             type: 'warning',
         });
 
-        return toShortageResponse(shortage, printJobSkippedReason);
+        return toShortageResponse(shortage);
     }
 
     /**
@@ -461,6 +459,21 @@ export class ShortagesService {
             ErrorNames.BAD_REQUEST,
             400,
             'Automatyczne tworzenie zadań druku wymaga domyślnej drukarki działu.',
+        );
+    }
+
+    private ensureManualShortageCanBeCreated(
+        autoCreatePrintJobForShortage: boolean,
+        product: ShortageProduct | null,
+    ): void {
+        if (!autoCreatePrintJobForShortage || product) return;
+
+        throw new AppError(
+            ErrorNames.VALIDATION_ERROR,
+            422,
+            'Nie można dodać ręcznego braku w dziale z włączonym automatycznym drukiem etykiet. Poproś administratora o zmianę konfiguracji działu.',
+            true,
+            { reason: 'manual_shortage_printing_enabled' },
         );
     }
 }
