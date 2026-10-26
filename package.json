@@ -10,7 +10,7 @@
         "prisma:generate": "prisma generate",
         "prisma:migrate": "prisma migrate deploy",
         "prisma:full": "prisma migrate deploy && prisma generate",
-        "seed:manage-user": "tsx scripts/seed-manage-user.ts",
+        "seed:manage-role": "tsx scripts/seed-manage-role.ts",
         "maintenance:sync-product-files": "tsx scripts/maintenance/sync-product-files.ts",
         "maintenance:sync-product-files:apply": "tsx scripts/maintenance/sync-product-files.ts --apply"
     },
