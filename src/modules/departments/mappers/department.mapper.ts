@@ -35,6 +35,8 @@ export function toDepartmentSettingsResponse(
         defaultPrintClient: department.defaultPrintClient,
         overrideShortageQuantityWithMoq: department.overrideShortageQuantityWithMoq,
         autoCreatePrintJobForShortage: department.autoCreatePrintJobForShortage,
+        cuttingPalletStatusId: department.cuttingPalletStatusId,
+        cuttingPalletStatus: department.cuttingPalletStatus,
         updatedAt: moment(department.updatedAt).toISOString(),
     };
 }

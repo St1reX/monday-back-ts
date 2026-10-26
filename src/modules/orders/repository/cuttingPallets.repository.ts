@@ -36,6 +36,7 @@ export type CuttingPalletOrderContext = {
     name: string | null;
     department: {
         slug: string;
+        cuttingPalletStatus: WorkflowStatus | null;
     };
     workflowStatus: {
         code: string;
@@ -63,7 +64,7 @@ export class CuttingPalletsRepository {
                 departmentId: true,
                 isArchived: true,
                 name: true,
-                department: { select: { slug: true } },
+                department: { select: { slug: true, cuttingPalletStatus: true } },
                 workflowStatus: { select: { code: true } },
             },
         });
@@ -241,15 +242,4 @@ export class CuttingPalletsRepository {
         });
     }
 
-    async findCuttingStatus(code: string, departmentId: number): Promise<WorkflowStatus | null> {
-        const departmentStatus = await prisma.workflowStatus.findFirst({
-            where: { scope: orderItemStatusScope, code, departmentId, active: true },
-        });
-
-        if (departmentStatus) return departmentStatus;
-
-        return prisma.workflowStatus.findFirst({
-            where: { scope: orderItemStatusScope, code, departmentId: null, active: true },
-        });
-    }
 }

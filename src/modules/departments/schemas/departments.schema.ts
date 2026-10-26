@@ -33,6 +33,7 @@ const departmentSettingsSchema = z.object({
     defaultPrintClientId: z.number().int().positive().nullable().optional(),
     overrideShortageQuantityWithMoq: z.boolean().optional(),
     autoCreatePrintJobForShortage: z.boolean().optional(),
+    cuttingPalletStatusId: z.number().int().positive().nullable().optional(),
 });
 
 export const patchDepartmentSchema = nonEmptyPatchSchema(

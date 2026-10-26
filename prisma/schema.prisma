@@ -337,10 +337,12 @@ model Department {
   defaultPrintClientId            Int?          @map("default_print_client_id")
   overrideShortageQuantityWithMoq Boolean       @default(false) @map("override_shortage_quantity_with_moq")
   autoCreatePrintJobForShortage   Boolean       @default(false) @map("auto_create_print_job_for_shortage")
+  cuttingPalletStatusId           Int?          @map("cutting_pallet_status_id")
   createdAt                       DateTime      @default(now()) @map("created_at")
   updatedAt                       DateTime      @default(now()) @updatedAt @map("updated_at")
   notificationRecipient           AppUser?      @relation("DepartmentNotificationRecipient", fields: [notificationRecipientUserId], references: [id], onDelete: SetNull)
   defaultPrintClient              PrintClient?  @relation("DepartmentDefaultPrintClient", fields: [defaultPrintClientId], references: [id], onDelete: SetNull)
+  cuttingPalletStatus             WorkflowStatus? @relation("DepartmentCuttingPalletStatus", fields: [cuttingPalletStatusId], references: [id], onDelete: SetNull)
   products                        Product[]
   orders                          Order[]
   brakiShortages                  BrakiShortage[]
@@ -348,11 +350,12 @@ model Department {
   cuttingPallets                  CuttingPallet[]
   productionScheduleEntries       ProductionScheduleEntry[]
   userAccesses                    UserDepartmentAccess[]
-  workflowStatuses                WorkflowStatus[]
+  workflowStatuses                WorkflowStatus[] @relation("DepartmentWorkflowStatuses")
   tickets                         Ticket[]
 
   @@index([notificationRecipientUserId])
   @@index([defaultPrintClientId])
+  @@index([cuttingPalletStatusId])
   @@map("departments")
 }
 
@@ -436,7 +439,8 @@ model WorkflowStatus {
   departmentId           Int?                    @map("department_id")
   createdAt              DateTime                @default(now()) @map("created_at")
   updatedAt              DateTime                @default(now()) @updatedAt @map("updated_at")
-  department             Department?             @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+  department             Department?             @relation("DepartmentWorkflowStatuses", fields: [departmentId], references: [id], onDelete: Cascade)
+  cuttingPalletDefaultForDepartments Department[] @relation("DepartmentCuttingPalletStatus")
   orderItems             OrderItem[]             @relation("OrderItemWorkflowStatus")
   laserOrderItems        OrderItem[]             @relation("OrderItemLaserWorkflowStatus")
   departmentOrders       Order[]                 @relation("DepartmentOrderWorkflowStatus")

@@ -20,10 +20,3 @@ export const laserStatusCodes = {
     waiting: 'LASER_WAITING',
     cut: 'LASER_CUT',
 } as const;
-
-export const cuttingPalletStatusByDepartment: Record<string, string> = {
-    progi: 'CUT',
-    blotniki: 'LASER_CUT',
-    opaski: 'IN_PROGRESS',
-    ss: 'LASER_CUT',
-};

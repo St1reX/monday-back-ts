@@ -22,6 +22,8 @@ export type DepartmentSettingsResponse = {
     defaultPrintClient: { id: number; name: string } | null;
     overrideShortageQuantityWithMoq: boolean;
     autoCreatePrintJobForShortage: boolean;
+    cuttingPalletStatusId: number | null;
+    cuttingPalletStatus: { id: number; code: string; label: string } | null;
     updatedAt: string;
 };
 
@@ -29,6 +31,7 @@ export type DepartmentSettingsOptionsResponse = {
     departments: DepartmentSettingsResponse[];
     notificationRecipients: Array<{ id: number; username: string }>;
     printClients: Array<{ id: number; name: string }>;
+    cuttingPalletStatuses: Array<{ id: number; departmentId: number; code: string; label: string }>;
 };
 
 export type DeleteDepartmentResponse = {

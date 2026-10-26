@@ -4,8 +4,6 @@ import { assertDepartmentAccess } from '../../../shared/access/access.service.js
 import { accessLevels } from '../../../shared/constants/accessLevels.js';
 import type { AppUser } from '../../../types/appUser.types.js';
 import {
-    cuttingPalletStatusByDepartment,
-    orderItemStatusCodes,
     orderStatusCodes,
 } from '../constants/orders.const.js';
 import { toCuttingPalletResponse } from '../mappers/cuttingPallet.mapper.js';
@@ -95,7 +93,7 @@ export class CuttingPalletsService {
 
         const existingAssignment = await cuttingPalletsRepository.findItemAssignment(orderId, itemId);
         const appliedStatus = input.cuttingPalletId && !existingAssignment
-            ? await this.ensureCuttingStatus(order.departmentId, order.department.slug)
+            ? this.ensureCuttingStatus(order)
             : null;
         const result = await cuttingPalletsRepository.assignItem({
             orderId,
@@ -140,12 +138,13 @@ export class CuttingPalletsService {
         throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Paleta cięcia nie istnieje.');
     }
 
-    private async ensureCuttingStatus(departmentId: number, departmentSlug: string) {
-        const statusCode = cuttingPalletStatusByDepartment[departmentSlug] ?? orderItemStatusCodes.cut;
-        const status = await cuttingPalletsRepository.findCuttingStatus(statusCode, departmentId);
-        if (status) return status;
+    private ensureCuttingStatus(order: CuttingPalletOrderContext) {
+        const status = order.department.cuttingPalletStatus;
+        if (status?.active && status.scope === 'department_item' && status.departmentId === order.departmentId) {
+            return status;
+        }
 
-        throw new AppError(ErrorNames.CONFLICT, 409, 'Brakuje statusu docelowego dla palety cięcia.');
+        throw new AppError(ErrorNames.CONFLICT, 409, 'Dział nie ma skonfigurowanego statusu docelowego dla palety cięcia.');
     }
 
     private ensureOrderMutable(order: CuttingPalletOrderContext): void {
