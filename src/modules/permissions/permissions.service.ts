@@ -28,6 +28,7 @@ import type {
 } from './types/responses/permissions.response.types.js';
 
 const permissionsRepository = new PermissionsRepository();
+const administratorRoleSlug = 'administrator';
 
 export class PermissionsService {
     async getModules(query: GetPermissionModulesQuery): Promise<PermissionModuleResponse[]> {
@@ -74,13 +75,15 @@ export class PermissionsService {
 
     async patchRole(id: number, input: PatchPermissionRoleRequest): Promise<PermissionRoleResponse> {
         const currentRole = await this.ensureRoleExists(id);
+        this.ensureRoleIsEditable(currentRole);
         if (input.slug && input.slug !== currentRole.slug) await this.ensureRoleSlugIsAvailable(input.slug);
         if (input.moduleAccesses) await this.ensureModuleAccessesExist(input.moduleAccesses);
         return toPermissionRoleResponse(await permissionsRepository.updateRole(id, input));
     }
 
     async deleteRole(id: number): Promise<void> {
-        await this.ensureRoleExists(id);
+        const currentRole = await this.ensureRoleExists(id);
+        this.ensureRoleIsEditable(currentRole);
         if (await permissionsRepository.countUsersWithRole(id)) {
             throw new AppError(ErrorNames.CONFLICT, 409, 'Nie można usunąć roli przypisanej do użytkowników.');
         }
@@ -145,6 +148,11 @@ export class PermissionsService {
     private async ensureRoleSlugIsAvailable(slug: string): Promise<void> {
         if (!await permissionsRepository.findRoleBySlug(slug)) return;
         throw new AppError(ErrorNames.CONFLICT, 409, 'Rola o takim slugu już istnieje.');
+    }
+
+    private ensureRoleIsEditable(role: PermissionRoleWithAccess): void {
+        if (role.slug !== administratorRoleSlug) return;
+        throw new AppError(ErrorNames.FORBIDDEN, 403, 'Rola Administrator jest chroniona i nie można jej edytować ani usunąć.');
     }
 
     private async ensureUserExists(id: number): Promise<PermissionUserWithAccess> {
