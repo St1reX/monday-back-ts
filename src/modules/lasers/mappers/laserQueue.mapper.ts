@@ -6,7 +6,7 @@ import type {
     LaserQueueItemResponse,
     LaserQueueProductResponse,
 } from '../types/responses/lasers.response.types.js';
-import moment from '../../../shared/utils/formatDate.js';
+import moment from '../../../shared/utils/date/formatDate.js';
 import { laserQueueItemSources } from '../constants/lasers.const.js';
 
 export function toLaserOrderItemQueueResponse(

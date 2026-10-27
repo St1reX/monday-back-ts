@@ -361,7 +361,6 @@ export class WarehouseOrdersService {
         const updatedOrder = await warehouseOrdersRepository.setReadyForCollection({
             orderId: id,
             statusId: status.id,
-            statusCode: status.code,
         });
 
 

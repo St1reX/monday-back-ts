@@ -1,5 +1,5 @@
 import type { OrderContractor } from '@prisma/client';
-import moment from '../../../shared/utils/formatDate.js';
+import moment from '../../../shared/utils/date/formatDate.js';
 import { contractorCourierLabels } from '../../contractors/constants/contractorCouriers.const.js';
 import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
 import type { OrderWithDetails } from '../repository/orders.repository.js';

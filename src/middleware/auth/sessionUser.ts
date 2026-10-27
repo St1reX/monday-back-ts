@@ -2,6 +2,7 @@ import type { Request } from 'express';
 import { prisma } from '../../config/prisma.js';
 import { AppError, ErrorNames } from '../../errors/errors.js';
 import type { AppUser } from '../../types/appUser.types.js';
+import { destroySession } from '../../shared/utils/http/session.js';
 
 export async function getCurrentSessionUser(req: Request): Promise<AppUser> {
     const sessionUser = req.session.user;
@@ -37,13 +38,4 @@ export async function hasCurrentSessionUser(req: Request): Promise<boolean> {
 
         throw error;
     }
-}
-
-function destroySession(req: Request): Promise<void> {
-    return new Promise((resolve, reject) => {
-        req.session.destroy((error) => {
-            if (error) reject(error);
-            else resolve();
-        });
-    });
 }

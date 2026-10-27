@@ -9,7 +9,7 @@ import type {
     AnnouncementResponse,
     AnnouncementStatsResponse,
 } from '../types/responses/announcements.response.types.js';
-import moment from '../../../shared/utils/formatDate.js';
+import moment from '../../../shared/utils/date/formatDate.js';
 
 export function toAnnouncementResponse(
     announcement: AnnouncementWithAuthor,

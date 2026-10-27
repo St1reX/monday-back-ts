@@ -1,5 +1,6 @@
 import { toUploadedFile } from '../../config/multer.js';
 import type { NextFunction, Request, Response } from 'express';
+import { saveSession } from '../../shared/utils/http/session.js';
 import { saveUserSettingSchema } from './schemas/userSettings.schema.js';
 import { UserSettingsService } from './userSettings.service.js';
 import type {
@@ -61,13 +62,4 @@ export class UserSettingsController {
             next(error);
         }
     }
-}
-
-function saveSession(req: Request): Promise<void> {
-    return new Promise<void>((resolve, reject) => {
-        req.session.save((error) => {
-            if (error) reject(error);
-            else resolve();
-        });
-    });
 }

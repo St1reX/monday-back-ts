@@ -1,5 +1,5 @@
 import type { ProductionSite, Warehouse } from '@prisma/client';
-import moment from '../../../shared/utils/formatDate.js';
+import moment from '../../../shared/utils/date/formatDate.js';
 import type { LocationResponse } from '../types/responses/locations.response.types.js';
 
 type Location = Warehouse | ProductionSite;

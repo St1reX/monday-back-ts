@@ -1,6 +1,6 @@
 import type { ChatOrderMessageWithDetails } from '../repository/chat.repository.js';
 import type { ChatOrderMessageResponse } from '../types/responses/chat.response.types.js';
-import moment from '../../../shared/utils/formatDate.js';
+import moment from '../../../shared/utils/date/formatDate.js';
 
 export function toChatOrderMessageResponse(
     message: ChatOrderMessageWithDetails,

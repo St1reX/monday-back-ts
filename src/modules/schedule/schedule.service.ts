@@ -1,6 +1,6 @@
 import type { AppUser } from '../../types/appUser.types.js';
 import { AppError, ErrorNames } from '../../errors/errors.js';
-import moment from '../../shared/utils/formatDate.js';
+import moment from '../../shared/utils/date/formatDate.js';
 import {
     assertDepartmentAccess,
     getAccessibleDepartmentSlugs,

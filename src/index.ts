@@ -5,7 +5,7 @@ import { appLogger } from './config/logger/appLogger.js';
 import { closeRedisClient } from './config/redisClient.js';
 import { prisma } from './config/prisma.js';
 import { startCrons, stopCrons } from './cron/index.js';
-import { setupGracefulShutdown } from './shared/utils/gracefulShutdown.js';
+import { setupGracefulShutdown } from './shared/utils/application/gracefulShutdown.js';
 import { SocketClient } from './sockets/SocketClient.js';
 import { setSocketClient } from './sockets/socketClientInstance.js';
 

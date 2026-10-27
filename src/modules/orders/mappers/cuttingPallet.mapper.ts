@@ -1,4 +1,4 @@
-import moment from '../../../shared/utils/formatDate.js';
+import moment from '../../../shared/utils/date/formatDate.js';
 import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
 import type { CuttingPalletWithDetails } from '../repository/cuttingPallets.repository.js';
 import type { CuttingPalletResponse } from '../types/responses/cuttingPallets.response.types.js';

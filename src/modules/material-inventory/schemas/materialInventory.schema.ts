@@ -4,7 +4,7 @@ import {
     idParamSchema,
     positiveIntSchema,
 } from '../../../shared/schemas/common.schema.js';
-import moment from '../../../shared/utils/formatDate.js';
+import moment from '../../../shared/utils/date/formatDate.js';
 import { materialRollMachineValues } from '../constants/materialInventory.constants.js';
 
 const requiredNumberSchema = z.preprocess((value) => {

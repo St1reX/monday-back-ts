@@ -4,7 +4,7 @@ import {
     warehouseOrderTypes,
     warehousePackageStatusCodes,
 } from '../constants/warehouse.const.js';
-import moment from '../../../shared/utils/formatDate.js';
+import moment from '../../../shared/utils/date/formatDate.js';
 import {
     getPalletConstructionWeight,
     palletStatusCodes,

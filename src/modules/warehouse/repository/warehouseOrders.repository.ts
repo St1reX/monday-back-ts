@@ -1024,7 +1024,6 @@ export class WarehouseOrdersRepository {
     async setReadyForCollection(input: {
         orderId: number;
         statusId: number;
-        statusCode: string;
     }): Promise<WarehouseOrderWithDetails> {
         return prisma.warehouseOrder.update({
             where: { id: input.orderId },

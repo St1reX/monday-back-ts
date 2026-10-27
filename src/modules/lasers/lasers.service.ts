@@ -1,6 +1,6 @@
 import type { Laser } from '@prisma/client';
 import { AppError, ErrorNames } from '../../errors/errors.js';
-import moment from '../../shared/utils/formatDate.js';
+import moment from '../../shared/utils/date/formatDate.js';
 import { toLaserResponse } from './mappers/laser.mapper.js';
 import {
     toLaserOrderItemQueueResponse,

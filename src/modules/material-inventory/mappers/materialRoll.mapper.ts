@@ -1,5 +1,5 @@
 import type { SheetRollWithLaser } from '../repository/materialInventory.repository.js';
-import moment from '../../../shared/utils/formatDate.js';
+import moment from '../../../shared/utils/date/formatDate.js';
 import type { MaterialRollResponse } from '../types/responses/materialInventory.response.types.js';
 
 export function toMaterialRollResponse(

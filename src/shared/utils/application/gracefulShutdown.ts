@@ -1,4 +1,4 @@
-import { appLogger } from '../../config/logger/appLogger.js';
+import { appLogger } from '../../../config/logger/appLogger.js';
 
 interface GracefulShutdownTask {
     name: string;

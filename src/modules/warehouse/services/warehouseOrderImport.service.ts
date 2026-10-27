@@ -3,7 +3,7 @@ import path from 'node:path';
 import * as XLSX from 'xlsx';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import { getUploadDirectory } from '../../../config/multer.js';
-import moment from '../../../shared/utils/formatDate.js';
+import moment from '../../../shared/utils/date/formatDate.js';
 import { warehouseOrderTypes } from '../constants/warehouse.const.js';
 import type {
     WarehouseOrderWithDetails,

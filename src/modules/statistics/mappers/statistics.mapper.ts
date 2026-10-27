@@ -4,7 +4,7 @@ import type {
     HistoricalStatisticsResponse,
     StatisticsCompanyResponse,
 } from '../types/responses/statistics.response.types.js';
-import moment from '../../../shared/utils/formatDate.js';
+import moment from '../../../shared/utils/date/formatDate.js';
 
 type HistoricalOrderItem = {
     quantity: number;

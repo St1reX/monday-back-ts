@@ -1,5 +1,5 @@
 import type { Department } from '@prisma/client';
-import moment from '../../../shared/utils/formatDate.js';
+import moment from '../../../shared/utils/date/formatDate.js';
 import type { DepartmentWithSettings } from '../repository/departments.repository.js';
 import type { DepartmentResponse } from '../types/responses/departments.response.types.js';
 import type { DepartmentSettingsResponse } from '../types/responses/departments.response.types.js';

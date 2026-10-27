@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
 import { sessionCookieName } from '../../config/session.js';
+import { destroySession, saveSession } from '../../shared/utils/http/session.js';
 import { authCredentialsSchema, changePasswordSchema } from './schemas/auth.schema.js';
 import { AuthService } from './auth.service.js';
 import type { AuthSuccessResponse, AuthUserResponse } from './types/auth.types.js';
@@ -69,22 +70,4 @@ export class AuthController {
             next(error);
         }
     }
-}
-
-function saveSession(req: Request): Promise<void> {
-    return new Promise<void>((resolve, reject) => {
-        req.session.save((error) => {
-            if (error) reject(error);
-            else resolve();
-        });
-    });
-}
-
-function destroySession(req: Request): Promise<void> {
-    return new Promise<void>((resolve, reject) => {
-        req.session.destroy((error) => {
-            if (error) reject(error);
-            else resolve();
-        });
-    });
 }

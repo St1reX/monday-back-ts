@@ -1,6 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
-import { getApiKeyFromRequest } from '../../../shared/utils/getApiKeyFromRequest.js';
+import { getApiKeyFromRequest } from '../../../shared/utils/http/getApiKeyFromRequest.js';
 import { PrintJobsRepository } from '../repository/printJobs.repository.js';
 
 const printJobsRepository = new PrintJobsRepository();

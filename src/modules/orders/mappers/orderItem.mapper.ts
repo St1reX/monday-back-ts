@@ -1,5 +1,5 @@
 import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
-import moment from '../../../shared/utils/formatDate.js';
+import moment from '../../../shared/utils/date/formatDate.js';
 import type { OrderItemWithDetails } from '../repository/orderItems.repository.js';
 import type { OrderItemResponse } from '../types/responses/orderItems.response.types.js';
 

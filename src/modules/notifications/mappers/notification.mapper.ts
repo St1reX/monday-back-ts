@@ -1,4 +1,4 @@
-import moment from '../../../shared/utils/formatDate.js';
+import moment from '../../../shared/utils/date/formatDate.js';
 import type { NotificationAssignmentWithNotification } from '../repository/notifications.repository.js';
 import type { NotificationResponse } from '../types/responses/notifications.response.types.js';
 

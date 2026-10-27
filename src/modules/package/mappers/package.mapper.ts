@@ -1,5 +1,5 @@
 import { warehousePackageStatusCodes } from '../../warehouse/constants/warehouse.const.js';
-import moment from '../../../shared/utils/formatDate.js';
+import moment from '../../../shared/utils/date/formatDate.js';
 import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
 import type {
     WarehousePackageItem,

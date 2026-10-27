@@ -1,5 +1,5 @@
 import type { WorkflowStatus } from '@prisma/client';
-import moment from '../../../shared/utils/formatDate.js';
+import moment from '../../../shared/utils/date/formatDate.js';
 import type { StatusResponse } from '../types/responses/statuses.response.types.js';
 
 export function toStatusResponse(status: WorkflowStatus): StatusResponse {

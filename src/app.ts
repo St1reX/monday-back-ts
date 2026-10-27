@@ -8,7 +8,7 @@ import { rateLimitMiddleware } from './middleware/rateLimit.js';
 import { metricsHandler, metricsMiddleware } from './middleware/metrics.js';
 import { trafficLog } from './middleware/trafficLog.js';
 import { errorHandler, notFound } from './errors/errors.js';
-import { loadRoutes } from './shared/utils/loadRoutes.js';
+import { loadRoutes } from './shared/utils/application/loadRoutes.js';
 import { uploadsPublicPath, uploadsStaticMiddleware } from './config/multer.js';
 import { allowedOrigins } from './config/cors.js';
 

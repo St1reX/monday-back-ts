@@ -6,7 +6,7 @@ import {
     type WorkflowStatus,
 } from '@prisma/client';
 import { prisma } from '../../../config/prisma.js';
-import moment from '../../../shared/utils/formatDate.js';
+import moment from '../../../shared/utils/date/formatDate.js';
 import {
     shortageSourceCodes,
     shortageStatusCodes,

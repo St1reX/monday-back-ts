@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import moment from '../../../shared/utils/formatDate.js';
+import moment from '../../../shared/utils/date/formatDate.js';
 import { nonEmptyStringSchema } from '../../../shared/schemas/common.schema.js';
 
 const dateQuerySchema = z

@@ -1,5 +1,5 @@
 import type { AppModule } from '@prisma/client';
-import moment from '../../../shared/utils/formatDate.js';
+import moment from '../../../shared/utils/date/formatDate.js';
 import type { PermissionModuleResponse } from '../types/responses/permissions.response.types.js';
 
 export function toPermissionModuleResponse(
