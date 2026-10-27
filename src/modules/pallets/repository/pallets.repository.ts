@@ -2,6 +2,7 @@ import type { Prisma, WarehouseOrderType, WorkflowStatus } from '@prisma/client'
 import { prisma } from '../../../config/prisma.js';
 import {
     warehouseItemStatusScope,
+    warehouseOrderAllocationLockNamespace,
     warehouseOrderStatusCodes,
     warehouseOrderStatusScope,
 } from '../../warehouse/constants/warehouse.const.js';
@@ -358,6 +359,8 @@ export class PalletsRepository {
         assignedById: number,
     ): Promise<PalletWithDetails> {
         return prisma.$transaction(async (transaction) => {
+            await transaction.$executeRaw`SELECT pg_advisory_xact_lock(${warehouseOrderAllocationLockNamespace}, ${order.sourceWarehouseOrderId ?? -order.id})`;
+
             const existingPallets = await transaction.pallet.findMany({
                 where: {
                     warehouseOrderId: order.sourceWarehouseOrderId,
@@ -407,6 +410,8 @@ export class PalletsRepository {
         ownerUserId: number | null,
     ): Promise<PalletWithDetails> {
         const pallet = await prisma.$transaction(async (transaction) => {
+            await transaction.$executeRaw`SELECT pg_advisory_xact_lock(${warehouseOrderAllocationLockNamespace}, ${orderId})`;
+
             const existingPallets = await transaction.pallet.findMany({
                 where: { warehouseOrderId: orderId },
                 select: { name: true },

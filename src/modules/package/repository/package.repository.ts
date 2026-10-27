@@ -3,6 +3,7 @@ import { prisma } from '../../../config/prisma.js';
 import { printJobStatusScope, printSizes } from '../../print-jobs/constants/printJobs.const.js';
 import {
     warehouseItemStatusScope,
+    warehouseOrderAllocationLockNamespace,
     warehouseOrderTypes,
     warehousePackageStatusScope,
 } from '../../warehouse/constants/warehouse.const.js';
@@ -133,50 +134,40 @@ export class PackageRepository {
         });
     }
 
-    async findNextPackageData(orderId: number): Promise<{ name: string; sortOrder: number }> {
-        const packages = await prisma.warehouseOrderPackage.findMany({
-            where: { warehouseOrderId: orderId },
-            select: {
-                name: true,
-                sortOrder: true,
-            },
-        });
-        const usedNumbers = new Set(
-            packages
-                .map((warehousePackage) => Number.parseInt(warehousePackage.name.replace(/^P/i, ''), 10))
-                .filter(Number.isFinite),
-        );
-        let sequence = 1;
-
-        while (usedNumbers.has(sequence)) sequence += 1;
-
-        return {
-            name: `P${String(sequence).padStart(2, '0')}`,
-            sortOrder: Math.max(-1, ...packages.map((warehousePackage) => warehousePackage.sortOrder ?? -1)) + 1,
-        };
-    }
-
     async createPackage(input: {
         orderId: number;
         statusId: number;
-        name: string;
+        name?: string;
         weightKg: number | null;
-        sortOrder: number;
-    }): Promise<WarehousePackageWithDetails> {
-        const warehousePackage = await prisma.warehouseOrderPackage.create({
-            data: {
-                warehouseOrderId: input.orderId,
-                statusId: input.statusId,
-                name: input.name,
-                weightKg: input.weightKg,
-                sortOrder: input.sortOrder,
-            },
-            select: { id: true },
-        });
+    }): Promise<WarehousePackageWithDetails | null> {
+        return prisma.$transaction(async (transaction) => {
+            await transaction.$executeRaw`SELECT pg_advisory_xact_lock(${warehouseOrderAllocationLockNamespace}, ${input.orderId})`;
 
-        return prisma.warehouseOrderPackage.findUniqueOrThrow({
-            where: { id: warehousePackage.id },
-            include: warehousePackageInclude,
+            const packages = await transaction.warehouseOrderPackage.findMany({
+                where: { warehouseOrderId: input.orderId },
+                select: { name: true, sortOrder: true },
+            });
+
+            if (input.name && packages.some((warehousePackage) => warehousePackage.name === input.name)) {
+                return null;
+            }
+
+            const nextPackage = getNextPackageData(packages);
+            const warehousePackage = await transaction.warehouseOrderPackage.create({
+                data: {
+                    warehouseOrderId: input.orderId,
+                    statusId: input.statusId,
+                    name: input.name ?? nextPackage.name,
+                    weightKg: input.weightKg,
+                    sortOrder: nextPackage.sortOrder,
+                },
+                select: { id: true },
+            });
+
+            return transaction.warehouseOrderPackage.findUniqueOrThrow({
+                where: { id: warehousePackage.id },
+                include: warehousePackageInclude,
+            });
         });
     }
 
@@ -446,4 +437,22 @@ export class PackageRepository {
             orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
         });
     }
+}
+
+function getNextPackageData(
+    packages: Array<{ name: string; sortOrder: number | null }>,
+): { name: string; sortOrder: number } {
+    const usedNumbers = new Set(
+        packages
+            .map((warehousePackage) => Number.parseInt(warehousePackage.name.replace(/^P/i, ''), 10))
+            .filter(Number.isFinite),
+    );
+    let sequence = 1;
+
+    while (usedNumbers.has(sequence)) sequence += 1;
+
+    return {
+        name: `P${String(sequence).padStart(2, '0')}`,
+        sortOrder: Math.max(-1, ...packages.map((warehousePackage) => warehousePackage.sortOrder ?? -1)) + 1,
+    };
 }

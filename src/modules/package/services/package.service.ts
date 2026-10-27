@@ -74,17 +74,18 @@ export class PackageService {
     ): Promise<WarehousePackageResponse> {
         const order = await this.ensureSmallOrderExists(orderId);
         this.ensurePackageManagementAllowed(order.workflowStatus.code);
-        const nextPackage = await packageRepository.findNextPackageData(orderId);
-        const name = input.name || nextPackage.name;
-        await this.ensurePackageNameAvailable(orderId, name);
         const notReadyStatus = await this.ensurePackageStatusExists(warehousePackageStatusCodes.notReady);
         const warehousePackage = await packageRepository.createPackage({
             orderId,
             statusId: notReadyStatus.id,
-            name,
+            name: input.name,
             weightKg: input.weightKg ?? null,
-            sortOrder: nextPackage.sortOrder,
         });
+
+        if (!warehousePackage) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Paczka o takiej nazwie już istnieje.');
+        }
+
         return toWarehousePackageResponse(warehousePackage);
     }
 

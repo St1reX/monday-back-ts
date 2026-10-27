@@ -1,6 +1,7 @@
 export const warehouseOrderStatusScope = 'warehouse_order';
 export const warehouseItemStatusScope = 'warehouse_item';
 export const warehousePackageStatusScope = 'warehouse_package';
+export const warehouseOrderAllocationLockNamespace = 4217;
 
 export const warehouseOrderStatusCodes = {
     new: 'NEW',
