@@ -9,7 +9,6 @@ import type {
 const departmentSettingsInclude = {
     notificationRecipient: { select: { id: true, username: true } },
     defaultPrintClient: { select: { id: true, name: true } },
-    cuttingPalletStatus: { select: { id: true, code: true, label: true } },
 } satisfies Prisma.DepartmentInclude;
 
 export type DepartmentWithSettings = Prisma.DepartmentGetPayload<{
@@ -66,24 +65,11 @@ export class DepartmentsRepository {
         });
     }
 
-    async findActiveDepartmentItemStatus(id: number, departmentId: number) {
-        return prisma.workflowStatus.findFirst({
-            where: {
-                id,
-                departmentId,
-                scope: 'department_item',
-                active: true,
-            },
-            select: { id: true },
-        });
-    }
-
     async findDepartmentSettingsOptions(): Promise<{
         notificationRecipients: Array<{ id: number; username: string }>;
         printClients: Array<{ id: number; name: string }>;
-        cuttingPalletStatuses: Array<{ id: number; departmentId: number; code: string; label: string }>;
     }> {
-        const [notificationRecipients, printClients, workflowStatuses] = await Promise.all([
+        const [notificationRecipients, printClients] = await Promise.all([
             prisma.appUser.findMany({
                 select: { id: true, username: true },
                 orderBy: { username: 'asc' },
@@ -93,26 +79,11 @@ export class DepartmentsRepository {
                 select: { id: true, name: true },
                 orderBy: { name: 'asc' },
             }),
-            prisma.workflowStatus.findMany({
-                where: { scope: 'department_item', active: true, departmentId: { not: null } },
-                select: { id: true, departmentId: true, code: true, label: true },
-                orderBy: [{ departmentId: 'asc' }, { sortOrder: 'asc' }, { id: 'asc' }],
-            }),
         ]);
-
-        const cuttingPalletStatuses = workflowStatuses
-            .filter((status): status is typeof status & { departmentId: number } => status.departmentId !== null)
-            .map((status) => ({
-                id: status.id,
-                departmentId: status.departmentId,
-                code: status.code,
-                label: status.label,
-            }));
 
         return {
             notificationRecipients,
             printClients,
-            cuttingPalletStatuses,
         };
     }
 
@@ -141,7 +112,6 @@ export class DepartmentsRepository {
                 defaultPrintClientId: data.defaultPrintClientId,
                 overrideShortageQuantityWithMoq: data.overrideShortageQuantityWithMoq,
                 autoCreatePrintJobForShortage: data.autoCreatePrintJobForShortage,
-                cuttingPalletStatusId: data.cuttingPalletStatusId,
             },
             include: departmentSettingsInclude,
         });

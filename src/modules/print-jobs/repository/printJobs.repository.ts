@@ -1,6 +1,5 @@
 import type { Prisma, PrintClient, WorkflowStatus } from '@prisma/client';
 import { prisma } from '../../../config/prisma.js';
-import { shortageStatusScope } from '../../shortages/constants/shortages.const.js';
 import { printJobStatusCodes, printJobStatusScope } from '../constants/printJobs.const.js';
 import type {
     CreatePrintClientRequest,
@@ -134,13 +133,14 @@ export class PrintJobsRepository {
         });
     }
 
-    async findShortageStatusByCode(code: string): Promise<WorkflowStatus | null> {
+    async findTerminalShortageStatus(): Promise<WorkflowStatus | null> {
         return prisma.workflowStatus.findFirst({
             where: {
-                scope: shortageStatusScope,
-                code,
+                scope: 'shortage',
                 active: true,
                 departmentId: null,
+                isTerminal: true,
+                isArchiveStatus: false,
             },
         });
     }

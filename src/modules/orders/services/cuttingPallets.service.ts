@@ -1,3 +1,4 @@
+import type { WorkflowStatus } from '@prisma/client';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import { toSocketActor } from '../../../sockets/socketActor.js';
 import { assertDepartmentAccess } from '../../../shared/access/access.service.js';
@@ -93,8 +94,14 @@ export class CuttingPalletsService {
 
         const existingAssignment = await cuttingPalletsRepository.findItemAssignment(orderId, itemId);
         const appliedStatus = input.cuttingPalletId && !existingAssignment
-            ? this.ensureCuttingStatus(order)
+            ? await this.ensureCuttingStatus(order)
             : null;
+        const laserCutStatus = appliedStatus && item.laserId && !item.cutAt
+            ? await cuttingPalletsRepository.findLaserCutStatus()
+            : null;
+        if (appliedStatus && item.laserId && !item.cutAt && !laserCutStatus) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Brakuje aktywnego statusu „wycięte” dla lasera.');
+        }
         const result = await cuttingPalletsRepository.assignItem({
             orderId,
             itemId,
@@ -103,6 +110,8 @@ export class CuttingPalletsService {
             previousStatus: item.workflowStatus?.code ?? null,
             appliedStatus: appliedStatus?.code ?? null,
             appliedStatusId: appliedStatus?.id ?? null,
+            laserStatusId: laserCutStatus?.id,
+            cutAt: appliedStatus && !item.cutAt ? new Date() : undefined,
         });
 
         if (result.statusChanged) {
@@ -138,13 +147,11 @@ export class CuttingPalletsService {
         throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Paleta cięcia nie istnieje.');
     }
 
-    private ensureCuttingStatus(order: CuttingPalletOrderContext) {
-        const status = order.department.cuttingPalletStatus;
-        if (status?.active && status.scope === 'department_item' && status.departmentId === order.departmentId) {
-            return status;
-        }
+    private async ensureCuttingStatus(order: CuttingPalletOrderContext): Promise<WorkflowStatus> {
+        const status = await cuttingPalletsRepository.findCutStatus(order.departmentId);
+        if (status) return status;
 
-        throw new AppError(ErrorNames.CONFLICT, 409, 'Dział nie ma skonfigurowanego statusu docelowego dla palety cięcia.');
+        throw new AppError(ErrorNames.CONFLICT, 409, 'Dział nie ma aktywnego statusu „wycięte”.');
     }
 
     private ensureOrderMutable(order: CuttingPalletOrderContext): void {

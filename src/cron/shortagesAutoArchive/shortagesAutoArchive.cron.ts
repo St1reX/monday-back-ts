@@ -1,5 +1,4 @@
 import { appLogger } from '../../config/logger/appLogger.js';
-import { shortageStatusCodes } from '../../modules/shortages/constants/shortages.const.js';
 import { ShortagesRepository } from '../../modules/shortages/repository/shortages.repository.js';
 import { broadcastShortageArchived } from '../../modules/shortages/sockets/shortageSockets.js';
 import { shortagesAutoArchiveConfig } from './shortagesAutoArchive.config.js';
@@ -18,12 +17,12 @@ async function runShortagesAutoArchive(): Promise<void> {
         Date.now() - shortagesAutoArchiveConfig.archiveAfterHours * 60 * 60 * 1000,
     );
     const [shortages, archivedStatus] = await Promise.all([
-        shortagesRepository.findDoneShortagesForAutoArchive(cutoff),
-        shortagesRepository.findStatusByCode(shortageStatusCodes.archived),
+        shortagesRepository.findTerminalShortagesForAutoArchive(cutoff),
+        shortagesRepository.findArchiveStatus(),
     ]);
 
     if (!archivedStatus) {
-        throw new Error('Brakuje statusu ARCHIVED dla braków.');
+        throw new Error('Brakuje aktywnego statusu archiwalnego dla braków.');
     }
 
     let archivedCount = 0;

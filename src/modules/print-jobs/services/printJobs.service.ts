@@ -1,7 +1,6 @@
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
 import { printJobStatusCodes } from '../constants/printJobs.const.js';
-import { shortageStatusCodes } from '../../shortages/constants/shortages.const.js';
 import { broadcastShortageUpdated } from '../../shortages/sockets/shortageSockets.js';
 import {
     toPrintProductionSiteResponse,
@@ -115,7 +114,7 @@ export class PrintJobsService {
             !linkedShortage.isArchived &&
             !linkedShortage.workflowStatus.isTerminal;
         const shortageStatus = completesLinkedShortage
-            ? await this.ensureShortageStatusExists(shortageStatusCodes.done)
+            ? await this.ensureTerminalShortageStatusExists()
             : null;
         const result = await printJobsRepository.updateJobStatus({
             jobId,
@@ -234,11 +233,11 @@ export class PrintJobsService {
         );
     }
 
-    private async ensureShortageStatusExists(code: string) {
-        const status = await printJobsRepository.findShortageStatusByCode(code);
+    private async ensureTerminalShortageStatusExists() {
+        const status = await printJobsRepository.findTerminalShortageStatus();
         if (status) return status;
 
-        throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Status braku nie istnieje.');
+        throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Brakuje aktywnego terminalnego statusu braków.');
     }
 
 }

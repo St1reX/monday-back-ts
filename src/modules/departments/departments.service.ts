@@ -57,10 +57,6 @@ export class DepartmentsService {
             await this.ensureActivePrintClientExists(input.defaultPrintClientId);
         }
 
-        if (input.cuttingPalletStatusId !== undefined && input.cuttingPalletStatusId !== null) {
-            await this.ensureCuttingPalletStatusBelongsToDepartment(input.cuttingPalletStatusId, id);
-        }
-
         if (autoCreatePrintJobForShortage && !defaultPrintClientId) {
             throw new AppError(
                 ErrorNames.VALIDATION_ERROR,
@@ -89,7 +85,6 @@ export class DepartmentsService {
             departments: departments.map(toDepartmentSettingsResponse),
             notificationRecipients: options.notificationRecipients,
             printClients: options.printClients,
-            cuttingPalletStatuses: options.cuttingPalletStatuses,
         };
     }
 
@@ -134,13 +129,4 @@ export class DepartmentsService {
         throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Wybrana drukarka nie istnieje lub jest nieaktywna.');
     }
 
-    private async ensureCuttingPalletStatusBelongsToDepartment(statusId: number, departmentId: number): Promise<void> {
-        if (await departmentsRepository.findActiveDepartmentItemStatus(statusId, departmentId)) return;
-
-        throw new AppError(
-            ErrorNames.VALIDATION_ERROR,
-            422,
-            'Wybrany status palety cięcia nie należy do tego działu lub jest nieaktywny.',
-        );
-    }
 }

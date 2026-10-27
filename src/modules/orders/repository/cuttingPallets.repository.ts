@@ -36,7 +36,6 @@ export type CuttingPalletOrderContext = {
     name: string | null;
     department: {
         slug: string;
-        cuttingPalletStatus: WorkflowStatus | null;
     };
     workflowStatus: {
         code: string;
@@ -50,6 +49,8 @@ type CuttingPalletItemContext = Prisma.CuttingPalletItemGetPayload<{
 export type CuttingPalletOrderItemContext = {
     id: number;
     updatedAt: Date;
+    laserId: number | null;
+    cutAt: Date | null;
     workflowStatus: {
         code: string;
     } | null;
@@ -64,7 +65,7 @@ export class CuttingPalletsRepository {
                 departmentId: true,
                 isArchived: true,
                 name: true,
-                department: { select: { slug: true, cuttingPalletStatus: true } },
+                department: { select: { slug: true } },
                 workflowStatus: { select: { code: true } },
             },
         });
@@ -75,6 +76,28 @@ export class CuttingPalletsRepository {
             where: { orderId },
             include: cuttingPalletInclude,
             orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+        });
+    }
+
+    async findCutStatus(departmentId: number): Promise<WorkflowStatus | null> {
+        return prisma.workflowStatus.findFirst({
+            where: {
+                scope: orderItemStatusScope,
+                departmentId,
+                active: true,
+                isCutStatus: true,
+            },
+        });
+    }
+
+    async findLaserCutStatus(): Promise<WorkflowStatus | null> {
+        return prisma.workflowStatus.findFirst({
+            where: {
+                scope: 'laser',
+                code: 'LASER_CUT',
+                active: true,
+                departmentId: null,
+            },
         });
     }
 
@@ -132,6 +155,8 @@ export class CuttingPalletsRepository {
             select: {
                 id: true,
                 updatedAt: true,
+                laserId: true,
+                cutAt: true,
                 workflowStatus: { select: { code: true } },
             },
         });
@@ -158,6 +183,8 @@ export class CuttingPalletsRepository {
         previousStatus: string | null;
         appliedStatus: string | null;
         appliedStatusId: number | null;
+        laserStatusId?: number;
+        cutAt?: Date;
     }): Promise<{ affectedPalletIds: number[]; statusChanged: boolean }> {
         return prisma.$transaction(async (transaction) => {
             const assignment = await transaction.cuttingPalletItem.findFirst({
@@ -197,7 +224,11 @@ export class CuttingPalletsRepository {
                 });
                 await transaction.orderItem.update({
                     where: { id: input.itemId, orderId: input.orderId },
-                    data: { statusId: input.appliedStatusId },
+                    data: {
+                        statusId: input.appliedStatusId,
+                        laserStatusId: input.laserStatusId,
+                        cutAt: input.cutAt,
+                    },
                 });
 
                 return { affectedPalletIds: [input.cuttingPalletId], statusChanged: true };

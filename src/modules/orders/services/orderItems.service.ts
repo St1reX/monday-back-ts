@@ -8,7 +8,6 @@ import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
 import type { StatusResponse } from '../../statuses/types/responses/statuses.response.types.js';
 import {
     laserStatusCodes,
-    orderItemStatusCodes,
     orderStatusCodes,
 } from '../constants/orders.const.js';
 import { warehouseItemStatusCodes } from '../../warehouse/constants/warehouse.const.js';
@@ -387,7 +386,7 @@ export class OrderItemsService {
                 ? await this.ensureLaserStatusExists(laserStatusCodes.cut)
                 : null;
         const cutAt =
-            status.code === orderItemStatusCodes.cut || laserCutStatus ? new Date() : undefined;
+            status.isCutStatus || laserCutStatus ? new Date() : undefined;
         const isFinished = status.isTerminal;
 
         return {

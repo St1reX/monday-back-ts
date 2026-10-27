@@ -9,7 +9,6 @@ import { prisma } from '../../../config/prisma.js';
 import moment from '../../../shared/utils/date/formatDate.js';
 import {
     shortageSourceCodes,
-    shortageStatusCodes,
     shortageStatusScope,
 } from '../constants/shortages.const.js';
 import type {
@@ -128,7 +127,7 @@ export class ShortagesRepository {
                 scope: shortageStatusScope,
                 active: true,
                 departmentId: null,
-                code: { not: shortageStatusCodes.archived },
+                isArchiveStatus: false,
             },
             orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
         });
@@ -145,13 +144,25 @@ export class ShortagesRepository {
         });
     }
 
-    async findDoneShortagesForAutoArchive(cutoff: Date): Promise<ShortageWithDetails[]> {
+    async findArchiveStatus(): Promise<WorkflowStatus | null> {
+        return prisma.workflowStatus.findFirst({
+            where: {
+                scope: shortageStatusScope,
+                active: true,
+                departmentId: null,
+                isArchiveStatus: true,
+            },
+        });
+    }
+
+    async findTerminalShortagesForAutoArchive(cutoff: Date): Promise<ShortageWithDetails[]> {
         return prisma.brakiShortage.findMany({
             where: {
                 isArchived: false,
                 workflowStatus: {
                     scope: shortageStatusScope,
-                    code: shortageStatusCodes.done,
+                    isTerminal: true,
+                    isArchiveStatus: false,
                 },
                 OR: [
                     { finishedAt: { lte: cutoff } },
@@ -177,7 +188,7 @@ export class ShortagesRepository {
                 active: true,
                 departmentId: null,
                 isDefault: true,
-                code: { not: shortageStatusCodes.archived },
+                isArchiveStatus: false,
             },
             take: 2,
         });

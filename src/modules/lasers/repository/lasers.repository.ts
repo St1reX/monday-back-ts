@@ -149,9 +149,9 @@ export class LasersRepository {
                 workflowStatus: {
                     active: true,
                     scope: shortageStatusScope,
-                    code: {
-                        notIn: ['CUT', 'DONE', 'ARCHIVED'],
-                    },
+                    isCutStatus: false,
+                    isTerminal: false,
+                    isArchiveStatus: false,
                 },
             },
             include: laserShortageInclude,

@@ -10,7 +10,6 @@ import { toStatusResponse } from '../statuses/mappers/status.mapper.js';
 import type { StatusResponse } from '../statuses/types/responses/statuses.response.types.js';
 import {
     recentShortageDuplicateWindowMs,
-    shortageStatusCodes,
 } from './constants/shortages.const.js';
 import { toShortageResponse } from './mappers/shortage.mapper.js';
 import {
@@ -131,7 +130,7 @@ export class ShortagesService {
             statusId: status.id,
             createdBy: user?.id ?? null,
             finishedById: status.isTerminal ? user.id : null,
-            cutAt: status.code === shortageStatusCodes.cut ? new Date() : null,
+            cutAt: status.isCutStatus ? new Date() : null,
             finishedAt: status.isTerminal ? new Date() : null,
         });
 
@@ -244,7 +243,7 @@ export class ShortagesService {
             product: catalogProduct,
             imagePath: catalogProduct ? undefined : input.imagePath,
             statusId: status?.id,
-            cutAt: statusChanged && status.code === shortageStatusCodes.cut && !shortage.cutAt
+            cutAt: statusChanged && status.isCutStatus && !shortage.cutAt
                 ? new Date()
                 : undefined,
             finishedAt: entersTerminalStatus
@@ -303,7 +302,7 @@ export class ShortagesService {
         });
         if (shortage.isArchived) return toShortageResponse(shortage);
 
-        const archivedStatus = await this.ensureStatusExists(shortageStatusCodes.archived);
+        const archivedStatus = await this.ensureArchiveStatusExists();
         const archivedShortage = await shortagesRepository.archiveShortage({
             shortage,
             archivedStatusId: archivedStatus.id,
@@ -394,8 +393,15 @@ export class ShortagesService {
         throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Status braku nie istnieje.');
     }
 
+    private async ensureArchiveStatusExists(): Promise<WorkflowStatus> {
+        const status = await shortagesRepository.findArchiveStatus();
+        if (status) return status;
+
+        throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Brakuje aktywnego statusu archiwalnego dla braków.');
+    }
+
     private ensureStatusCanBeSetManually(status: WorkflowStatus): void {
-        if (status.code !== shortageStatusCodes.archived) return;
+        if (!status.isArchiveStatus) return;
 
         throw new AppError(
             ErrorNames.BAD_REQUEST,
