@@ -1,6 +1,5 @@
 import type { Department, Prisma, Product, WorkflowStatus } from '@prisma/client';
 import { prisma } from '../../../config/prisma.js';
-import { AppError, ErrorNames } from '../../../errors/errors.js';
 import {
     warehouseItemStatusScope,
     warehouseItemStatusCodes,
@@ -9,7 +8,7 @@ import {
     warehouseOrderStatusScope,
 } from '../constants/warehouse.const.js';
 import { palletStatusScope } from '../../pallets/constants/pallets.const.js';
-import { printJobStatusCodes, printJobStatusScope, printSizes } from '../../print-jobs/constants/printJobs.const.js';
+import { printSizes } from '../../print-jobs/constants/printJobs.const.js';
 import type {
     CreateWarehouseOrderRequest,
     GetWarehouseOrdersQuery,
@@ -148,6 +147,15 @@ export type AddWarehouseOrderItemResult = {
     changedDepartmentOrderItems: Array<{ orderId: number; itemId: number }>;
 };
 
+export type SmallOrderTransportResult =
+    | { reason: 'missing_package_weights' }
+    | { reason: 'unassigned_collected_items' }
+    | { reason: 'pending_department_orders' }
+    | { reason: 'incomplete_packages' }
+    | { reason: 'inactive_print_client' }
+    | { reason: 'existing_print_jobs' }
+    | { order: WarehouseOrderWithDetails };
+
 export type WarehouseOrderProduct = Pick<Product, 'id' | 'skuCode' | 'model'> & {
     department: Pick<Department, 'id' | 'slug'>;
 };
@@ -206,6 +214,28 @@ export class WarehouseOrdersRepository {
         return prisma.workflowStatus.findFirst({
             where: {
                 scope: warehouseItemStatusScope,
+                code,
+                active: true,
+                departmentId: null,
+            },
+        });
+    }
+
+    async findPackageStatusByCode(code: string): Promise<WorkflowStatus | null> {
+        return prisma.workflowStatus.findFirst({
+            where: {
+                scope: 'warehouse_package',
+                code,
+                active: true,
+                departmentId: null,
+            },
+        });
+    }
+
+    async findPrintJobStatusByCode(code: string): Promise<WorkflowStatus | null> {
+        return prisma.workflowStatus.findFirst({
+            where: {
+                scope: 'print_job',
                 code,
                 active: true,
                 departmentId: null,
@@ -448,14 +478,6 @@ export class WarehouseOrdersRepository {
             });
 
             if (input.orderType === warehouseOrderTypes.internal) {
-                if (!input.departmentOrderStatusId || !input.laserStatusId) {
-                    throw new AppError(
-                        ErrorNames.BAD_REQUEST,
-                        400,
-                        'Brakuje statusów wymaganych do utworzenia zamówienia wewnętrznego.',
-                    );
-                }
-
                 const warehouseItems = await transaction.warehouseOrderItem.findMany({
                     where: { warehouseOrderId: order.id },
                     select: {
@@ -479,7 +501,7 @@ export class WarehouseOrdersRepository {
                         data: {
                             departmentId,
                             sourceWarehouseOrderId: order.id,
-                            statusId: input.departmentOrderStatusId,
+                            statusId: input.departmentOrderStatusId!,
                             type: 'standard',
                             name: `${input.orderNumber}-${items[0]!.product.department.slug}`,
                             company: input.company,
@@ -866,7 +888,7 @@ export class WarehouseOrdersRepository {
         orderId: number;
         userId: number | null;
         force: boolean;
-    }): Promise<{ order: WarehouseOrderWithDetails; pendingSessions: number }> {
+    }): Promise<{ order: WarehouseOrderWithDetails; pendingSessions: number } | null> {
         return prisma.$transaction(async (transaction) => {
             if (input.force) {
                 await transaction.warehouseOrderPackingSession.updateMany({
@@ -878,13 +900,7 @@ export class WarehouseOrdersRepository {
                     where: { warehouseOrderId: input.orderId, userId: input.userId!, endedAt: null },
                     select: { id: true },
                 });
-                if (!session) {
-                    throw new AppError(
-                        ErrorNames.CONFLICT,
-                        409,
-                        'Nie masz aktywnej sesji zbierania dla tego zamówienia.',
-                    );
-                }
+                if (!session) return null;
                 await transaction.warehouseOrderPackingSession.update({ where: { id: session.id }, data: { endedAt: new Date() } });
             }
             const pendingSessions = await transaction.warehouseOrderPackingSession.count({ where: { warehouseOrderId: input.orderId, endedAt: null } });
@@ -899,45 +915,40 @@ export class WarehouseOrdersRepository {
         warehouseItemStatusId: number;
         departmentOrderStatusId: number;
         laserStatusId: number;
+        company: string | null;
+        dateTo: Date | null;
+        departmentOrders: Array<{
+            departmentId: number;
+            name: string;
+            items: Array<{
+                warehouseItemId: number;
+                productId: number;
+                quantity: number;
+                sortOrder: number | null;
+            }>;
+        }>;
     }): Promise<WarehouseOrderWithDetails> {
         return prisma.$transaction(async (transaction) => {
-            const order = await transaction.warehouseOrder.findUniqueOrThrow({
-                where: { id: input.orderId },
-                include: {
-                    items: { include: { workflowStatus: true, product: { include: { department: true } } }, orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] },
-                },
-            });
-            const missingItems = order.items.filter(
-                (item) => item.workflowStatus.code === warehouseItemStatusCodes.notCollected,
-            );
-            const itemsByDepartment = new Map<number, typeof missingItems>();
-            for (const item of missingItems) {
-                const group = itemsByDepartment.get(item.product.departmentId) ?? [];
-                group.push(item);
-                itemsByDepartment.set(item.product.departmentId, group);
-            }
-            for (const [departmentId, items] of itemsByDepartment) {
-                const department = items[0]!.product.department;
-                const name = `${order.orderNumber}-${department.slug}`;
+            for (const departmentOrder of input.departmentOrders) {
                 await transaction.order.upsert({
-                    where: { id: (await transaction.order.findFirst({ where: { sourceWarehouseOrderId: order.id, departmentId, isArchived: false }, select: { id: true } }))?.id ?? -1 },
+                    where: { id: (await transaction.order.findFirst({ where: { sourceWarehouseOrderId: input.orderId, departmentId: departmentOrder.departmentId, isArchived: false }, select: { id: true } }))?.id ?? -1 },
                     create: {
-                        departmentId, sourceWarehouseOrderId: order.id, statusId: input.departmentOrderStatusId,
-                        type: 'standard', name, company: order.company, dateTo: order.dateTo,
-                        items: { create: items.map((item) => ({ productId: item.productId, sourceWarehouseOrderItemId: item.id, quantity: item.quantity, laserStatusId: input.laserStatusId, sortOrder: item.sortOrder })) },
+                        departmentId: departmentOrder.departmentId, sourceWarehouseOrderId: input.orderId, statusId: input.departmentOrderStatusId,
+                        type: 'standard', name: departmentOrder.name, company: input.company, dateTo: input.dateTo,
+                        items: { create: departmentOrder.items.map((item) => ({ productId: item.productId, sourceWarehouseOrderItemId: item.warehouseItemId, quantity: item.quantity, laserStatusId: input.laserStatusId, sortOrder: item.sortOrder })) },
                     },
                     update: {},
                 });
             }
             await transaction.warehouseOrderItem.updateMany({
                 where: {
-                    warehouseOrderId: order.id,
+                    warehouseOrderId: input.orderId,
                     workflowStatus: { code: warehouseItemStatusCodes.notCollected },
                 },
                 data: { statusId: input.warehouseItemStatusId },
             });
-            await transaction.warehouseOrder.update({ where: { id: order.id }, data: { statusId: input.orderStatusId, distributedAt: new Date() } });
-            return transaction.warehouseOrder.findUniqueOrThrow({ where: { id: order.id }, include: warehouseOrderInclude });
+            await transaction.warehouseOrder.update({ where: { id: input.orderId }, data: { statusId: input.orderStatusId, distributedAt: new Date() } });
+            return transaction.warehouseOrder.findUniqueOrThrow({ where: { id: input.orderId }, include: warehouseOrderInclude });
         });
     }
 
@@ -945,18 +956,10 @@ export class WarehouseOrdersRepository {
         orderId: number;
         packages: Array<{ packageId: number; manualWeightKg: number }>;
         printClientId: number;
-    }): Promise<WarehouseOrderWithDetails> {
-        const waitingStatus = await this.findOrderStatusByCode(warehouseOrderStatusCodes.waitingForTransport);
-        if (!waitingStatus) throw new Error('WAITING_FOR_TRANSPORT_STATUS_NOT_FOUND');
-        const packageReadyStatus = await prisma.workflowStatus.findFirst({
-            where: { scope: 'warehouse_package', code: 'READY', active: true, departmentId: null },
-        });
-        if (!packageReadyStatus) throw new Error('WAREHOUSE_PACKAGE_READY_STATUS_NOT_FOUND');
-        const pendingPrintStatus = await prisma.workflowStatus.findFirst({
-            where: { scope: printJobStatusScope, code: printJobStatusCodes.pending, active: true, departmentId: null },
-        });
-        if (!pendingPrintStatus) throw new Error('PRINT_JOB_PENDING_STATUS_NOT_FOUND');
-
+        waitingOrderStatusId: number;
+        readyPackageStatusId: number;
+        pendingPrintStatusId: number;
+    }): Promise<SmallOrderTransportResult> {
         return prisma.$transaction(async (transaction) => {
             const order = await transaction.warehouseOrder.findUniqueOrThrow({
                 where: { id: input.orderId },
@@ -964,12 +967,12 @@ export class WarehouseOrdersRepository {
             });
             const submittedWeights = new Map(input.packages.map((warehousePackage) => [warehousePackage.packageId, warehousePackage.manualWeightKg]));
             if (!order.packages.length || submittedWeights.size !== order.packages.length || order.packages.some((warehousePackage) => !submittedWeights.has(warehousePackage.id))) {
-                throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Podaj ręczną wagę każdej paczki zamówienia.');
+                return { reason: 'missing_package_weights' };
             }
             if (order.items.some(
                 (item) => item.workflowStatus.code === warehouseItemStatusCodes.collected && !item.packageId,
             )) {
-                throw new AppError(ErrorNames.CONFLICT, 409, 'Wszystkie zebrane pozycje muszą być przypisane do paczek.');
+                return { reason: 'unassigned_collected_items' };
             }
             const pendingDepartmentOrders = await transaction.order.count({
                 where: {
@@ -979,24 +982,24 @@ export class WarehouseOrdersRepository {
                 },
             });
             if (pendingDepartmentOrders) {
-                throw new AppError(ErrorNames.CONFLICT, 409, 'Wszystkie zamówienia działowe muszą osiągnąć status terminalny.');
+                return { reason: 'pending_department_orders' };
             }
             if (order.packages.some((warehousePackage) => !warehousePackage.items.length || !warehousePackage.labelPath)) {
-                throw new AppError(ErrorNames.CONFLICT, 409, 'Każda paczka musi zawierać pozycje i mieć wygenerowaną etykietę.');
+                return { reason: 'incomplete_packages' };
             }
             const printClient = await transaction.printClient.findFirst({
                 where: { id: input.printClientId, warehouseId: { not: null }, active: 1 },
                 select: { id: true },
             });
             if (!printClient) {
-                throw new AppError(ErrorNames.CONFLICT, 409, 'Wybrany klient druku nie jest aktywnym klientem magazynu.');
+                return { reason: 'inactive_print_client' };
             }
             if (order.packages.some((warehousePackage) => warehousePackage.printJobId)) {
-                throw new AppError(ErrorNames.CONFLICT, 409, 'Co najmniej jedna paczka ma już przypisane zadanie druku.');
+                return { reason: 'existing_print_jobs' };
             }
             await Promise.all(order.packages.map((warehousePackage) => transaction.warehouseOrderPackage.update({
                 where: { id: warehousePackage.id },
-                data: { weightKg: submittedWeights.get(warehousePackage.id)!, statusId: packageReadyStatus.id },
+                data: { weightKg: submittedWeights.get(warehousePackage.id)!, statusId: input.readyPackageStatusId },
             })));
             for (const warehousePackage of order.packages) {
                 const printJob = await transaction.printJob.create({
@@ -1007,7 +1010,7 @@ export class WarehouseOrdersRepository {
                         quantity: 1,
                         isColor: 0,
                         printSize: printSizes.medium,
-                        statusId: pendingPrintStatus.id,
+                        statusId: input.pendingPrintStatusId,
                     },
                     select: { id: true },
                 });
@@ -1016,8 +1019,8 @@ export class WarehouseOrdersRepository {
                     data: { printJobId: printJob.id },
                 });
             }
-            await transaction.warehouseOrder.update({ where: { id: input.orderId }, data: { statusId: waitingStatus.id, readyAt: new Date() } });
-            return transaction.warehouseOrder.findUniqueOrThrow({ where: { id: input.orderId }, include: warehouseOrderInclude });
+            await transaction.warehouseOrder.update({ where: { id: input.orderId }, data: { statusId: input.waitingOrderStatusId, readyAt: new Date() } });
+            return { order: await transaction.warehouseOrder.findUniqueOrThrow({ where: { id: input.orderId }, include: warehouseOrderInclude }) };
         });
     }
 

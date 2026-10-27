@@ -9,12 +9,15 @@ import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
 import type { StatusResponse } from '../../statuses/types/responses/statuses.response.types.js';
 import {
     warehouseItemStatusCodes,
+    warehousePackageStatusCodes,
     warehouseOrderStatusCodes,
     warehouseOrderTypes,
 } from '../constants/warehouse.const.js';
+import { printJobStatusCodes } from '../../print-jobs/constants/printJobs.const.js';
 import { toWarehouseOrderResponse } from '../mappers/warehouseOrder.mapper.js';
 import {
     WarehouseOrdersRepository,
+    type SmallOrderTransportResult,
     type WarehouseOrderProduct,
     type WarehouseOrderWithDetails,
 } from '../repository/warehouseOrders.repository.js';
@@ -472,6 +475,9 @@ export class WarehouseOrdersService {
         this.ensureStatus(order.workflowStatus.code, warehouseOrderStatusCodes.collecting);
         if (!input.force && !user) throw new AppError(ErrorNames.UNAUTHORIZED, 401, 'Zakończenie sesji wymaga zalogowanego użytkownika.');
         const sessionResult = await warehouseOrdersRepository.finishCollectionSession({ orderId: id, userId: user?.id ?? null, force: input.force });
+        if (!sessionResult) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Nie masz aktywnej sesji zbierania dla tego zamówienia.');
+        }
         if (sessionResult.pendingSessions > 0) return toWarehouseOrderResponse(sessionResult.order, true);
 
         const latestOrder = await this.ensureOrderExists(id);
@@ -486,12 +492,16 @@ export class WarehouseOrdersService {
         if (!departmentStatus || !laserStatus) {
             throw new AppError(ErrorNames.INTERNAL_SERVER_ERROR, 500, 'Brakuje statusów wymaganych do przekazania pozycji do produkcji.');
         }
+        const departmentOrders = this.getUncollectedItemDistribution(latestOrder);
         const updatedOrder = await warehouseOrdersRepository.distributeUncollectedItems({
             orderId: id,
             orderStatusId: orderStatus.id,
             warehouseItemStatusId: itemStatus.id,
             departmentOrderStatusId: departmentStatus.id,
             laserStatusId: laserStatus.id,
+            company: latestOrder.company,
+            dateTo: latestOrder.dateTo,
+            departmentOrders,
         });
         broadcastWarehouseDepartmentOrdersChange({
             eventName: 'department_orders_changed',
@@ -542,11 +552,21 @@ export class WarehouseOrdersService {
                 throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Wybierz klienta druku dla etykiet paczek.');
             }
             await packageService.prepareMissingLabelsForTransport(id, input.packages, user);
-            const updatedOrder = await warehouseOrdersRepository.markSmallOrderReadyForTransport({
+            const [waitingOrderStatus, readyPackageStatus, pendingPrintStatus] = await Promise.all([
+                this.ensureOrderStatusExists(warehouseOrderStatusCodes.waitingForTransport),
+                this.ensurePackageStatusExists(warehousePackageStatusCodes.ready),
+                this.ensurePrintJobStatusExists(printJobStatusCodes.pending),
+            ]);
+            const result = await warehouseOrdersRepository.markSmallOrderReadyForTransport({
                 orderId: id,
                 packages: input.packages,
                 printClientId: input.printClientId,
+                waitingOrderStatusId: waitingOrderStatus.id,
+                readyPackageStatusId: readyPackageStatus.id,
+                pendingPrintStatusId: pendingPrintStatus.id,
             });
+            const updatedOrder = this.getSmallOrderTransportResult(result);
+
             return toWarehouseOrderResponse(updatedOrder, true);
         }
         if (input.pallets.length === 0) {
@@ -735,6 +755,80 @@ export class WarehouseOrdersService {
             400,
             'Status pozycji magazynowej nie istnieje.',
         );
+    }
+
+    private async ensurePackageStatusExists(code: string): Promise<WorkflowStatus> {
+        const status = await warehouseOrdersRepository.findPackageStatusByCode(code);
+        if (status) return status;
+
+        throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Status paczki magazynowej nie istnieje.');
+    }
+
+    private async ensurePrintJobStatusExists(code: string): Promise<WorkflowStatus> {
+        const status = await warehouseOrdersRepository.findPrintJobStatusByCode(code);
+        if (status) return status;
+
+        throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Status zadania druku nie istnieje.');
+    }
+
+    private getUncollectedItemDistribution(order: WarehouseOrderWithDetails): Array<{
+        departmentId: number;
+        name: string;
+        items: Array<{
+            warehouseItemId: number;
+            productId: number;
+            quantity: number;
+            sortOrder: number | null;
+        }>;
+    }> {
+        const itemsByDepartment = new Map<number, {
+            slug: string;
+            items: Array<{
+                warehouseItemId: number;
+                productId: number;
+                quantity: number;
+                sortOrder: number | null;
+            }>;
+        }>();
+
+        for (const item of order.items) {
+            if (item.workflowStatus.code !== warehouseItemStatusCodes.notCollected) continue;
+
+            const departmentId = item.product.department.id;
+            const group = itemsByDepartment.get(departmentId) ?? {
+                slug: item.product.department.slug,
+                items: [],
+            };
+            group.items.push({
+                warehouseItemId: item.id,
+                productId: item.product.id,
+                quantity: item.quantity,
+                sortOrder: item.sortOrder,
+            });
+            itemsByDepartment.set(departmentId, group);
+        }
+
+        return [...itemsByDepartment].map(([departmentId, group]) => ({
+            departmentId,
+            name: `${order.orderNumber}-${group.slug}`,
+            items: group.items,
+        }));
+    }
+
+    private getSmallOrderTransportResult(result: SmallOrderTransportResult): WarehouseOrderWithDetails {
+        if ('order' in result) return result.order;
+
+        const errors = {
+            missing_package_weights: [ErrorNames.VALIDATION_ERROR, 422, 'Podaj ręczną wagę każdej paczki zamówienia.'],
+            unassigned_collected_items: [ErrorNames.CONFLICT, 409, 'Wszystkie zebrane pozycje muszą być przypisane do paczek.'],
+            pending_department_orders: [ErrorNames.CONFLICT, 409, 'Wszystkie zamówienia działowe muszą osiągnąć status terminalny.'],
+            incomplete_packages: [ErrorNames.CONFLICT, 409, 'Każda paczka musi zawierać pozycje i mieć wygenerowaną etykietę.'],
+            inactive_print_client: [ErrorNames.CONFLICT, 409, 'Wybrany klient druku nie jest aktywnym klientem magazynu.'],
+            existing_print_jobs: [ErrorNames.CONFLICT, 409, 'Co najmniej jedna paczka ma już przypisane zadanie druku.'],
+        } as const;
+        const [name, status, message] = errors[result.reason];
+
+        throw new AppError(name, status, message);
     }
 
     private async resolveProducts(

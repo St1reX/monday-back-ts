@@ -70,6 +70,17 @@ export class WarehouseOrderImportService {
             );
         }
 
+        if (
+            input.request.orderType === warehouseOrderTypes.internal &&
+            (!input.departmentOrderStatusId || !input.laserStatusId)
+        ) {
+            throw new AppError(
+                ErrorNames.INTERNAL_SERVER_ERROR,
+                500,
+                'Brakuje statusów wymaganych do utworzenia zamówienia wewnętrznego.',
+            );
+        }
+
         const contractor = input.request.orderType === warehouseOrderTypes.internal
             ? null
             : await this.repository.findContractorById(input.request.contractorId!);
