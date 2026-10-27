@@ -434,7 +434,9 @@ model WorkflowStatus {
   icon                   String?
   sortOrder              Int                     @default(0) @map("sort_order")
   isDefault              Boolean                 @default(false) @map("is_default")
+  isCutStatus            Boolean                 @default(false) @map("is_cut_status")
   isTerminal             Boolean                 @default(false) @map("is_terminal")
+  isArchiveStatus        Boolean                 @default(false) @map("is_archive_status")
   active                 Boolean                 @default(true)
   departmentId           Int?                    @map("department_id")
   createdAt              DateTime                @default(now()) @map("created_at")
