@@ -95,17 +95,16 @@ export class ShortagesService {
         if (input.status) {
             status = await this.ensureStatusExists(input.status);
         } else {
-            const defaultStatuses = await shortagesRepository.findDefaultStatuses();
-            const defaultStatus = defaultStatuses[0];
-            if (!defaultStatus || defaultStatuses.length !== 1) {
+            const initialStatus = await shortagesRepository.findInitialStatus();
+            if (!initialStatus) {
                 throw new AppError(
                     ErrorNames.INTERNAL_SERVER_ERROR,
                     500,
-                    'Konfiguracja braków musi zawierać dokładnie jeden aktywny status domyślny.',
+                    'Konfiguracja braków musi zawierać aktywny status początkowy.',
                 );
             }
 
-            status = defaultStatus;
+            status = initialStatus;
         }
 
         this.ensureStatusCanBeSetManually(status);

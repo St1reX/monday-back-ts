@@ -1,9 +1,11 @@
 import type { z } from 'zod';
 import type {
+    createEditableStatusSchema,
     getStatusesQuerySchema,
-    patchStatusColorSchema,
+    patchEditableStatusSchema,
 } from '../../schemas/statuses.schema.js';
 
-export type PatchStatusColorRequest = z.infer<typeof patchStatusColorSchema>;
+export type CreateEditableStatusRequest = z.infer<typeof createEditableStatusSchema>;
+export type PatchEditableStatusRequest = z.infer<typeof patchEditableStatusSchema>;
 
 export type GetStatusesQuery = z.infer<typeof getStatusesQuerySchema>;

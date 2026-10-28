@@ -105,11 +105,9 @@ export class OrderItemsRepository {
             where: {
                 scope: orderItemStatusScope,
                 active: true,
-                OR: query.departmentId
-                    ? [{ departmentId: query.departmentId }, { departmentId: null }]
-                    : [{ departmentId: null }],
+                departmentId: query.departmentId,
             },
-            orderBy: [{ departmentId: 'asc' }, { sortOrder: 'asc' }, { id: 'asc' }],
+            orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
         });
     }
 

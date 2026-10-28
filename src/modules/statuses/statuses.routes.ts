@@ -14,7 +14,9 @@ const canManageStatuses = requireModule([
 ]);
 
 statusesRouter.get('/', canReadStatuses, statusesController.getStatuses);
+statusesRouter.post('/', canManageStatuses, statusesController.createStatus);
 statusesRouter.get('/:id', canReadStatuses, statusesController.getStatus);
-statusesRouter.patch('/:id', canManageStatuses, statusesController.patchStatusColor);
+statusesRouter.patch('/:id', canManageStatuses, statusesController.patchStatus);
+statusesRouter.delete('/:id', canManageStatuses, statusesController.deleteStatus);
 
 export default statusesRouter;

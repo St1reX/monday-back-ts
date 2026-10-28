@@ -1,7 +1,8 @@
 import type { NextFunction, Request, Response } from 'express';
 import {
+    createEditableStatusSchema,
     getStatusesQuerySchema,
-    patchStatusColorSchema,
+    patchEditableStatusSchema,
     statusIdSchema,
 } from './schemas/statuses.schema.js';
 import { StatusesService } from './statuses.service.js';
@@ -32,13 +33,35 @@ export class StatusesController {
         }
     }
 
-    async patchStatusColor(req: Request, res: Response<StatusResponse>, next: NextFunction): Promise<void> {
+    async createStatus(req: Request, res: Response<StatusResponse>, next: NextFunction): Promise<void> {
+        try {
+            const input = createEditableStatusSchema.parse(req.body);
+            const status = await statusesService.createStatus(input);
+
+            res.status(201).json(status);
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async patchStatus(req: Request, res: Response<StatusResponse>, next: NextFunction): Promise<void> {
         try {
             const params = statusIdSchema.parse(req.params);
-            const input = patchStatusColorSchema.parse(req.body);
-            const status = await statusesService.patchStatusColor(params.id, input);
+            const input = patchEditableStatusSchema.parse(req.body);
+            const status = await statusesService.patchStatus(params.id, input);
 
             res.json(status);
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async deleteStatus(req: Request, res: Response<void>, next: NextFunction): Promise<void> {
+        try {
+            const params = statusIdSchema.parse(req.params);
+            await statusesService.deleteStatus(params.id);
+
+            res.status(204).send();
         } catch (error) {
             next(error);
         }

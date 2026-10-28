@@ -28,7 +28,7 @@ export const orderItemsBatchQuerySchema = z.object({
 });
 
 export const getOrderItemStatusesQuerySchema = z.object({
-    departmentId: positiveIntSchema.optional(),
+    departmentId: positiveIntSchema,
 });
 
 export const patchOrderItemSchema = nonEmptyPatchSchema(z.object({
