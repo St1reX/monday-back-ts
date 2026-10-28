@@ -1,10 +1,14 @@
 import 'dotenv/config';
 import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 import { PrismaClient, Prisma } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 
 const databaseUrl = process.env.DATABASE_URL;
 const blockingMigration = '20261027120000_add_workflow_status_business_roles';
+const require = createRequire(import.meta.url);
+const prismaCliPath = join(dirname(require.resolve('prisma/package.json')), 'build', 'index.js');
 
 if (!databaseUrl) {
     throw new Error('Brakuje zmiennej środowiskowej DATABASE_URL.');
@@ -70,15 +74,30 @@ const departmentStatuses: readonly DepartmentStatusSeed[] = [
 ];
 
 function runPrisma(...args: string[]): boolean {
-    const command = process.platform === 'win32' ? 'npx.cmd' : 'npx';
-    const result = spawnSync(command, ['prisma', ...args], { stdio: 'inherit' });
+    const result = spawnSync(process.execPath, [prismaCliPath, ...args], { stdio: 'inherit' });
+    if (result.error) {
+        throw new Error(`Nie udało się uruchomić Prisma: ${result.error.message}`);
+    }
+    if (result.signal) {
+        throw new Error(`Prisma została przerwana sygnałem ${result.signal}.`);
+    }
 
     return result.status === 0;
 }
 
 function runNpm(...args: string[]): void {
-    const command = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-    const result = spawnSync(command, args, { stdio: 'inherit' });
+    const npmCliPath = process.env.npm_execpath;
+    if (!npmCliPath) {
+        throw new Error('Uruchom bootstrap poleceniem npm run bootstrap:fresh.');
+    }
+
+    const result = spawnSync(process.execPath, [npmCliPath, ...args], { stdio: 'inherit' });
+    if (result.error) {
+        throw new Error(`Nie udało się uruchomić npm: ${result.error.message}`);
+    }
+    if (result.signal) {
+        throw new Error(`npm został przerwany sygnałem ${result.signal}.`);
+    }
     if (result.status === 0) return;
 
     throw new Error(`Nie udało się wykonać: npm ${args.join(' ')}`);
@@ -186,8 +205,9 @@ async function main(): Promise<void> {
         throw new Error('Nie udało się wygenerować klienta Prisma.');
     }
 
-    runNpm('run', 'seed:workflow-statuses');
-    runNpm('run', 'seed');
+    runNpm('exec', '--', 'tsx', 'scripts/seeders/seed-workflow-statuses.ts');
+    runNpm('exec', '--', 'tsx', 'scripts/seeders/seed-roles-privileges.ts');
+    runNpm('run', 'seed:user');
 }
 
 main()

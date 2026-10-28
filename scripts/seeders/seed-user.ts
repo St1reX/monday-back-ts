@@ -25,7 +25,7 @@ async function main(): Promise<void> {
     ]);
 
     if (!role) {
-        throw new Error('Nie znaleziono roli Administrator. Najpierw uruchom seed:roles:privileges.');
+        throw new Error('Nie znaleziono roli Administrator. Seeder użytkownika wymaga wcześniej skonfigurowanych ról i uprawnień.');
     }
 
     const grantsAllDepartments = role.slug === administratorRoleSlug;
@@ -51,7 +51,6 @@ async function main(): Promise<void> {
         });
         const departmentAccesses = currentRole.slug === administratorRoleSlug
             ? {
-                deleteMany: {},
                 create: (await transaction.department.findMany({
                     where: { active: 1 },
                     select: { id: true },
@@ -66,7 +65,7 @@ async function main(): Promise<void> {
                     roleId: currentRole.id,
                     passwordHash,
                     accessVersion: { increment: 1 },
-                    ...(departmentAccesses ? { departmentAccesses } : {}),
+                    ...(departmentAccesses ? { departmentAccesses: { deleteMany: {}, ...departmentAccesses } } : {}),
                 },
             });
             return;
@@ -77,7 +76,7 @@ async function main(): Promise<void> {
                 username,
                 passwordHash,
                 roleId: currentRole.id,
-                departmentAccesses: departmentAccesses ?? undefined,
+                departmentAccesses,
             },
         });
     });
@@ -104,7 +103,7 @@ async function getPasswordHash(): Promise<string> {
 
 async function promptForPassword(): Promise<string> {
     if (!process.stdin.isTTY || !process.stdout.isTTY) {
-        throw new Error('Dla nieinteraktywnego uruchomienia ustaw zmienną SEED_USER_PASSWORD.');
+        throw new Error('Seeder użytkownika wymaga interaktywnej konsoli.');
     }
 
     process.stdout.write('Hasło: ');
@@ -116,6 +115,7 @@ async function promptForPassword(): Promise<string> {
         const cleanup = () => {
             process.stdin.setRawMode(false);
             process.stdin.off('keypress', onKeypress);
+            process.stdin.pause();
         };
         const onKeypress = (character: string, key: readline.Key) => {
             if (key.name === 'return') {
@@ -136,6 +136,7 @@ async function promptForPassword(): Promise<string> {
             if (character && !key.ctrl && !key.meta) password += character;
         };
         process.stdin.on('keypress', onKeypress);
+        process.stdin.resume();
     });
 }
 
