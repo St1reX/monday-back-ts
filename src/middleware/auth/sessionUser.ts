@@ -4,7 +4,7 @@ import { AppError, ErrorNames } from '../../errors/errors.js';
 import type { AppUser } from '../../types/appUser.types.js';
 import { destroySession } from '../../shared/utils/http/session.js';
 
-export async function getCurrentSessionUser(req: Request): Promise<AppUser> {
+export async function getCurrentSessionUser(req: Pick<Request, 'session'>): Promise<AppUser> {
     const sessionUser = req.session.user;
     if (!sessionUser) {
         throw new AppError(ErrorNames.UNAUTHORIZED, 401, 'Zaloguj się, aby kontynuować.');
@@ -20,7 +20,7 @@ export async function getCurrentSessionUser(req: Request): Promise<AppUser> {
         throw new AppError(
             ErrorNames.UNAUTHORIZED,
             401,
-            'Twoje uprawnienia zostały zmienione. Zaloguj się ponownie.',
+            'Sesja jest nieaktualna. Zaloguj się ponownie.',
         );
     }
 

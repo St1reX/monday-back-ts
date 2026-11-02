@@ -11,6 +11,7 @@ import type {
 import { appLogger } from '../config/logger/appLogger.js';
 import { allowedOrigins } from '../config/cors.js';
 import { AppError, ErrorNames } from '../errors/errors.js';
+import { getCurrentSessionUser } from '../middleware/auth/sessionUser.js';
 import { normalizeRooms } from './helpers/normalizeRooms.js';
 import { runSocketMiddleware } from './helpers/runSocketMiddleware.js';
 import { presenceActions } from './socket.constants.js';
@@ -40,8 +41,7 @@ export class SocketClient {
                 await runSocketMiddleware(sessionMiddleware, socket.request);
 
                 const request = socket.request as SocketRequest;
-                const sessionUser = request.session?.user;
-                if (!sessionUser) {
+                if (!request.session?.user) {
                     next(new AppError(
                         ErrorNames.UNAUTHORIZED,
                         401,
@@ -50,7 +50,7 @@ export class SocketClient {
                     return;
                 }
 
-                socket.data.user = sessionUser;
+                socket.data.user = await getCurrentSessionUser({ session: request.session });
                 next();
             } catch (error) {
                 next(error instanceof Error ? error : new Error(String(error)));

@@ -39,6 +39,12 @@ export type UserWithAccess = Prisma.AppUserGetPayload<{
 }>;
 
 export class AuthRepository {
+    async invalidateAllSessions(): Promise<void> {
+        await prisma.appUser.updateMany({
+            data: { accessVersion: { increment: 1 } },
+        });
+    }
+
     async findUserByUsername(username: string): Promise<UserWithAccess | null> {
         return prisma.appUser.findUnique({
             where: { username },

@@ -75,6 +75,25 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/SuccessResponse'
                 '401': { $ref: '#/components/responses/Unauthorized' }
+    /auth/logout-all:
+        post:
+            tags: [Authentication]
+            summary: Log out all users, including the administrator making the request
+            description: Requires `administration:manage` access. Invalidates all existing sessions and disconnects active sockets. Clients receive the `auth:logout` socket event.
+            security: [{ sessionCookie: [] }]
+            responses:
+                '200':
+                    description: All existing sessions invalidated
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/SuccessResponse'
+                '401': { $ref: '#/components/responses/Unauthorized' }
+                '403':
+                    description: Requires administration management access
+                    content:
+                        application/json:
+                            schema: { $ref: '#/components/schemas/AppError' }
     /auth/change-password:
         post:
             tags: [Authentication]

@@ -8,6 +8,18 @@ import type { AuthSuccessResponse, AuthUserResponse } from './types/auth.types.j
 const authService = new AuthService();
 
 export class AuthController {
+    async logoutAll(req: Request, res: Response<AuthSuccessResponse>, next: NextFunction): Promise<void> {
+        try {
+            await authService.logoutAll(req.session.user!.id);
+            await destroySession(req);
+
+            res.clearCookie(sessionCookieName);
+            res.json({ success: true });
+        } catch (error) {
+            next(error);
+        }
+    }
+
     async register(req: Request, res: Response<AuthUserResponse>, next: NextFunction): Promise<void> {
         try {
             const input = authCredentialsSchema.parse(req.body);
@@ -49,7 +61,8 @@ export class AuthController {
 
     async me(req: Request, res: Response<AuthUserResponse | { user: null }>, next: NextFunction): Promise<void> {
         try {
-            const user = await authService.getCurrentUser(req.session.user!.id);
+            const sessionUser = req.session.user!;
+            const user = await authService.getCurrentUser(sessionUser.id, sessionUser.accessVersion);
             req.session.user = user;
             await saveSession(req);
 

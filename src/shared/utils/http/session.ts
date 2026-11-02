@@ -9,7 +9,7 @@ export function saveSession(req: Request): Promise<void> {
     });
 }
 
-export function destroySession(req: Request): Promise<void> {
+export function destroySession(req: Pick<Request, 'session'>): Promise<void> {
     return new Promise<void>((resolve, reject) => {
         req.session.destroy((error) => {
             if (error) reject(error);

@@ -1,4 +1,6 @@
 import bcrypt from 'bcrypt';
+import { socketClient } from '../../sockets/socketClientInstance.js';
+import { appLogger } from '../../config/logger/appLogger.js';
 import { AppError, ErrorNames } from '../../errors/errors.js';
 import { toAppUser } from './mappers/appUser.mapper.js';
 import { AuthRepository } from './repository/auth.repository.js';
@@ -9,6 +11,13 @@ const passwordSaltRounds = 10;
 const authRepository = new AuthRepository();
 
 export class AuthService {
+    async logoutAll(actorId: number): Promise<void> {
+        await authRepository.invalidateAllSessions();
+        appLogger.info('Administrator invalidated all user sessions', { actorId });
+        socketClient?.broadcastToAll('auth:logout');
+        socketClient?.getServer().disconnectSockets(true);
+    }
+
     async register(input: RegisterInput): Promise<AppUser> {
         const existingUser = await authRepository.findUserIdByUsername(input.username);
 
@@ -52,10 +61,10 @@ export class AuthService {
         return toAppUser(user);
     }
 
-    async getCurrentUser(userId: number): Promise<AppUser> {
+    async getCurrentUser(userId: number, accessVersion: number): Promise<AppUser> {
         const user = await authRepository.findUserById(userId);
 
-        if (!user) {
+        if (!user || user.accessVersion !== accessVersion) {
             throw new AppError(
                 ErrorNames.UNAUTHORIZED,
                 401,
