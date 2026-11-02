@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../../../config/prisma.js';
 import type { CreateUserData } from '../types/auth.types.js';
+import type { AppUser } from '../../../types/appUser.types.js';
 
 const userAccessInclude = {
     departmentAccesses: {
@@ -39,6 +40,21 @@ export type UserWithAccess = Prisma.AppUserGetPayload<{
 }>;
 
 export class AuthRepository {
+    async invalidateUserSessions(userId: number): Promise<boolean> {
+        const { count } = await prisma.appUser.updateMany({
+            where: { id: userId },
+            data: { accessVersion: { increment: 1 } },
+        });
+        return count > 0;
+    }
+
+    async findSessionUsersByIds(ids: number[]): Promise<Pick<AppUser, 'id' | 'username' | 'accessVersion'>[]> {
+        return prisma.appUser.findMany({
+            where: { id: { in: ids } },
+            select: { id: true, username: true, accessVersion: true },
+        });
+    }
+
     async invalidateAllSessions(): Promise<void> {
         await prisma.appUser.updateMany({
             data: { accessVersion: { increment: 1 } },

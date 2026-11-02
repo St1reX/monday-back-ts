@@ -1,13 +1,41 @@
 import type { NextFunction, Request, Response } from 'express';
 import { sessionCookieName } from '../../config/session.js';
 import { destroySession, saveSession } from '../../shared/utils/http/session.js';
-import { authCredentialsSchema, changePasswordSchema } from './schemas/auth.schema.js';
+import { authCredentialsSchema, changePasswordSchema, logoutUserParamsSchema } from './schemas/auth.schema.js';
 import { AuthService } from './auth.service.js';
 import type { AuthSuccessResponse, AuthUserResponse } from './types/auth.types.js';
+import type { OnlineUserResponse } from './types/auth.response.types.js';
 
 const authService = new AuthService();
 
 export class AuthController {
+    async logoutUser(req: Request, res: Response<AuthSuccessResponse>, next: NextFunction): Promise<void> {
+        try {
+            const { id } = logoutUserParamsSchema.parse(req.params);
+            const actorId = req.session.user!.id;
+            await authService.logoutUser(id, actorId);
+
+            if (id === actorId) {
+                await destroySession(req);
+                res.clearCookie(sessionCookieName);
+            }
+
+            res.json({ success: true });
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async getOnlineUsers(_req: Request, res: Response<OnlineUserResponse[]>, next: NextFunction): Promise<void> {
+        try {
+            const users = await authService.getOnlineUsers();
+            res.setHeader('Cache-Control', 'no-store');
+            res.json(users);
+        } catch (error) {
+            next(error);
+        }
+    }
+
     async logoutAll(req: Request, res: Response<AuthSuccessResponse>, next: NextFunction): Promise<void> {
         try {
             await authService.logoutAll(req.session.user!.id);

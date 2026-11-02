@@ -6,11 +6,57 @@ import { toAppUser } from './mappers/appUser.mapper.js';
 import { AuthRepository } from './repository/auth.repository.js';
 import type { AppUser } from '../../types/appUser.types.js';
 import type { ChangePasswordInput, LoginInput, RegisterInput } from './types/auth.types.js';
+import type { OnlineUserResponse } from './types/auth.response.types.js';
+import type { SocketData } from '../../sockets/types/socket.types.js';
+import { userRoom } from '../../sockets/socketRooms.js';
 
 const passwordSaltRounds = 10;
 const authRepository = new AuthRepository();
 
 export class AuthService {
+    async logoutUser(userId: number, actorId: number): Promise<void> {
+        const userExists = await authRepository.invalidateUserSessions(userId);
+        if (!userExists) {
+            throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Użytkownik nie istnieje.');
+        }
+
+        appLogger.info('Administrator invalidated user sessions', { actorId, userId });
+        const room = userRoom(userId);
+        socketClient?.broadcastToRooms(room, 'auth:logout');
+        socketClient?.getServer().in(room).disconnectSockets(true);
+    }
+
+    async getOnlineUsers(): Promise<OnlineUserResponse[]> {
+        if (!socketClient) {
+            throw new AppError(ErrorNames.INTERNAL_SERVER_ERROR, 503, 'Lista użytkowników online jest niedostępna.');
+        }
+
+        const sockets = await socketClient.getServer().fetchSockets();
+        const sessionUsers = sockets.flatMap((socket) => {
+            const user = (socket.data as SocketData).user;
+            return user ? [user] : [];
+        });
+        if (sessionUsers.length === 0) return [];
+
+        const users = await authRepository.findSessionUsersByIds([...new Set(sessionUsers.map((user) => user.id))]);
+        const currentUsers = new Map(users.map((user) => [user.id, user]));
+        const onlineUsers = new Map<number, OnlineUserResponse>();
+
+        for (const sessionUser of sessionUsers) {
+            const user = currentUsers.get(sessionUser.id);
+            if (!user || user.accessVersion !== sessionUser.accessVersion) continue;
+
+            const onlineUser = onlineUsers.get(user.id);
+            if (onlineUser) {
+                onlineUser.connectionsCount += 1;
+            } else {
+                onlineUsers.set(user.id, { id: user.id, username: user.username, connectionsCount: 1 });
+            }
+        }
+
+        return [...onlineUsers.values()].sort((first, second) => first.username.localeCompare(second.username, 'pl'));
+    }
+
     async logoutAll(actorId: number): Promise<void> {
         await authRepository.invalidateAllSessions();
         appLogger.info('Administrator invalidated all user sessions', { actorId });

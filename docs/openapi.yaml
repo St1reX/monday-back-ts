@@ -94,6 +94,62 @@ paths:
                     content:
                         application/json:
                             schema: { $ref: '#/components/schemas/AppError' }
+    /auth/logout-user/{id}:
+        post:
+            tags: [Authentication]
+            summary: Log out one user on all devices
+            description: Requires `administration:manage` access. Invalidates all existing sessions for the user and sends `auth:logout` to their sockets before disconnecting them. Administrators may target their own account.
+            security: [{ sessionCookie: [] }]
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema: { type: integer, minimum: 1, maximum: 2147483647 }
+            responses:
+                '200':
+                    description: All existing sessions for the selected user invalidated
+                    content:
+                        application/json:
+                            schema: { $ref: '#/components/schemas/SuccessResponse' }
+                '401': { $ref: '#/components/responses/Unauthorized' }
+                '403':
+                    description: Requires administration management access
+                    content:
+                        application/json:
+                            schema: { $ref: '#/components/schemas/AppError' }
+                '404': { $ref: '#/components/responses/NotFound' }
+                '422': { $ref: '#/components/responses/ValidationError' }
+    /auth/users-online:
+        get:
+            tags: [Authentication]
+            summary: List users with active Socket.IO connections
+            description: Requires `administration:manage` access. Groups connections by user and excludes users with an outdated access version. Online means connected, not recent keyboard or mouse activity.
+            security: [{ sessionCookie: [] }]
+            responses:
+                '200':
+                    description: Online users sorted by username. An empty list means no matching connections.
+                    content:
+                        application/json:
+                            schema:
+                                type: array
+                                items:
+                                    type: object
+                                    required: [id, username, connectionsCount]
+                                    properties:
+                                        id: { type: integer }
+                                        username: { type: string }
+                                        connectionsCount: { type: integer, minimum: 1 }
+                '401': { $ref: '#/components/responses/Unauthorized' }
+                '403':
+                    description: Requires administration management access
+                    content:
+                        application/json:
+                            schema: { $ref: '#/components/schemas/AppError' }
+                '503':
+                    description: Socket.IO is unavailable
+                    content:
+                        application/json:
+                            schema: { $ref: '#/components/schemas/AppError' }
     /auth/change-password:
         post:
             tags: [Authentication]
