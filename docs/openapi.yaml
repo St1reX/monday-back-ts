@@ -433,6 +433,37 @@ paths:
                     content:
                         application/json:
                             schema: { $ref: '#/components/schemas/Shortage' }
+    /health/status:
+        get:
+            tags: [Health]
+            summary: Get the administrative health report
+            description: Requires `administration:manage` access. Reuses database and Redis readiness checks. Socket.IO reports whether its engine is initialized and its HTTP server is listening; it is not an end-to-end connection test. A completed report returns HTTP 200 even when a component has an error. Authentication itself requires working sessions and database access.
+            security: [{ sessionCookie: [] }]
+            responses:
+                '200':
+                    description: Current health report
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                required: [status, components, uptimeSeconds, checkedAt]
+                                properties:
+                                    status: { type: string, enum: [ok, error] }
+                                    components:
+                                        type: object
+                                        required: [database, redis, socketIo]
+                                        properties:
+                                            database: { type: string, enum: [ok, error] }
+                                            redis: { type: string, enum: [ok, error] }
+                                            socketIo: { type: string, enum: [ok, error] }
+                                    uptimeSeconds: { type: integer, minimum: 0 }
+                                    checkedAt: { type: string, format: date-time }
+                '401': { $ref: '#/components/responses/Unauthorized' }
+                '403':
+                    description: Requires administration management access
+                    content:
+                        application/json:
+                            schema: { $ref: '#/components/schemas/AppError' }
     /health/live:
         get:
             tags: [Health]
