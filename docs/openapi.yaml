@@ -12,6 +12,7 @@ tags:
     - name: Locations
     - name: Shortages
     - name: Health
+    - name: Daily memes
     - name: Orders
     - name: Products
     - name: Warehouse
@@ -23,6 +24,38 @@ tags:
     - name: Departments
     - name: Contractors
 paths:
+    /daily-memes:
+        post:
+            tags: [Daily memes]
+            summary: Add an image to the daily meme pool
+            description: Requires `administration:manage`. Accepts a PNG, JPEG or GIF up to 20 MB and verifies its signature against the extension. Files accumulate in the configured uploads directory under `daily-memes`. At 20:10 Europe/Warsaw the server chooses one image and emits a volatile `daily_meme` event with `{ date, filePath }` to currently connected clients. There is no replay or endpoint for a past broadcast.
+            security: [{ sessionCookie: [] }]
+            requestBody:
+                required: true
+                content:
+                    multipart/form-data:
+                        schema:
+                            type: object
+                            required: [image]
+                            properties:
+                                image: { type: string, format: binary }
+            responses:
+                '201':
+                    description: Image added to the pool; uploading does not trigger the overlay
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                required: [filePath]
+                                properties:
+                                    filePath: { type: string }
+                '401': { $ref: '#/components/responses/Unauthorized' }
+                '403':
+                    description: Requires administration management access
+                    content:
+                        application/json:
+                            schema: { $ref: '#/components/schemas/AppError' }
+                '422': { $ref: '#/components/responses/ValidationError' }
     /auth/register:
         post:
             tags: [Authentication]
@@ -111,6 +144,31 @@ paths:
                     content:
                         application/json:
                             schema: { $ref: '#/components/schemas/SuccessResponse' }
+                '401': { $ref: '#/components/responses/Unauthorized' }
+                '403':
+                    description: Requires administration management access
+                    content:
+                        application/json:
+                            schema: { $ref: '#/components/schemas/AppError' }
+                '404': { $ref: '#/components/responses/NotFound' }
+                '422': { $ref: '#/components/responses/ValidationError' }
+    /auth/users/{id}:
+        get:
+            tags: [Authentication]
+            summary: Get a user with their role and effective access
+            description: Requires `administration:manage` access. Returns the same user object as `/auth/me`, without the outer `user` property. Module access includes only active modules. Password hashes are never returned.
+            security: [{ sessionCookie: [] }]
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema: { type: integer, minimum: 1, maximum: 2147483647 }
+            responses:
+                '200':
+                    description: User with role, department access and module access
+                    content:
+                        application/json:
+                            schema: { $ref: '#/components/schemas/AuthUser/properties/user' }
                 '401': { $ref: '#/components/responses/Unauthorized' }
                 '403':
                     description: Requires administration management access

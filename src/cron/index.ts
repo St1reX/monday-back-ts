@@ -15,7 +15,10 @@ import {
     stopDataDumpCron,
 } from './dataDump/dataDump.cron.js';
 
+import { startDailyMemeCron, stopDailyMemeCron } from './dailyMeme/dailyMeme.cron.js';
+
 const cronJobs = [
+    { start: startDailyMemeCron, stop: stopDailyMemeCron },
     {
         start: startExternalProductsSyncCron,
         stop: stopExternalProductsSyncCron,

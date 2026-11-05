@@ -14,6 +14,15 @@ const passwordSaltRounds = 10;
 const authRepository = new AuthRepository();
 
 export class AuthService {
+    async getUser(userId: number): Promise<AppUser> {
+        const user = await authRepository.findUserById(userId);
+        if (!user) {
+            throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Użytkownik nie istnieje.');
+        }
+
+        return toAppUser(user);
+    }
+
     async logoutUser(userId: number, actorId: number): Promise<void> {
         const userExists = await authRepository.invalidateUserSessions(userId);
         if (!userExists) {

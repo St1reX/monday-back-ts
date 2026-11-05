@@ -20,5 +20,6 @@ authRouter.post('/logout-user/:id', isAdmin, authController.logoutUser);
 authRouter.post('/change-password', requireAuth, authController.changePassword);
 authRouter.get('/me', requireAuth, authController.me);
 authRouter.get('/users-online', isAdmin, authController.getOnlineUsers);
+authRouter.get('/users/:id', isAdmin, authController.getUser);
 
 export default authRouter;

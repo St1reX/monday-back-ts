@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { passwordSchema, positiveIntSchema } from '../../../shared/schemas/common.schema.js';
 
-export const logoutUserParamsSchema = z.object({
+export const authUserIdParamsSchema = z.object({
     id: positiveIntSchema.max(2147483647),
 });
 

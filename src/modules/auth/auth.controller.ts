@@ -1,17 +1,29 @@
 import type { NextFunction, Request, Response } from 'express';
 import { sessionCookieName } from '../../config/session.js';
 import { destroySession, saveSession } from '../../shared/utils/http/session.js';
-import { authCredentialsSchema, changePasswordSchema, logoutUserParamsSchema } from './schemas/auth.schema.js';
+import { authCredentialsSchema, changePasswordSchema, authUserIdParamsSchema } from './schemas/auth.schema.js';
 import { AuthService } from './auth.service.js';
 import type { AuthSuccessResponse, AuthUserResponse } from './types/auth.types.js';
 import type { OnlineUserResponse } from './types/auth.response.types.js';
+import type { AppUser } from '../../types/appUser.types.js';
 
 const authService = new AuthService();
 
 export class AuthController {
+    async getUser(req: Request, res: Response<AppUser>, next: NextFunction): Promise<void> {
+        try {
+            const { id } = authUserIdParamsSchema.parse(req.params);
+            const user = await authService.getUser(id);
+            res.setHeader('Cache-Control', 'no-store');
+            res.json(user);
+        } catch (error) {
+            next(error);
+        }
+    }
+
     async logoutUser(req: Request, res: Response<AuthSuccessResponse>, next: NextFunction): Promise<void> {
         try {
-            const { id } = logoutUserParamsSchema.parse(req.params);
+            const { id } = authUserIdParamsSchema.parse(req.params);
             const actorId = req.session.user!.id;
             await authService.logoutUser(id, actorId);
 
