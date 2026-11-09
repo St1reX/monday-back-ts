@@ -47,6 +47,13 @@ enum PrintSize {
   large
 }
 
+enum DriverTransportSource {
+  manual
+  automatic
+
+  @@map("driver_transport_source")
+}
+
 enum WarehouseOrderType {
   BULK
   SMALL
@@ -182,6 +189,9 @@ model AppUser {
   pickedUpPallets             Pallet[]                       @relation("PalletPickedUpBy")
   deliveredPallets            Pallet[]                       @relation("PalletDeliveredBy")
   notificationRecipientDepartments Department[]               @relation("DepartmentNotificationRecipient")
+
+  createdDriverTransports  DriverTransport[] @relation("DriverTransportCreator")
+  assignedDriverTransports DriverTransport[] @relation("DriverTransportDriver")
 
   @@map("app_users")
 }
@@ -350,6 +360,8 @@ model Department {
   userAccesses                    UserDepartmentAccess[]
   workflowStatuses                WorkflowStatus[] @relation("DepartmentWorkflowStatuses")
   tickets                         Ticket[]
+  driverTriggers                  DriverTrigger[]
+  driverTransports                DriverTransport[]
 
   @@index([notificationRecipientUserId])
   @@index([defaultPrintClientId])
@@ -400,6 +412,11 @@ model Warehouse {
   updatedAt      DateTime      @default(now()) @updatedAt @map("updated_at")
   printClients   PrintClient[]
 
+  pickupDriverTriggers     DriverTrigger[]   @relation("DriverTriggerPickupWarehouse")
+  deliveryDriverTriggers   DriverTrigger[]   @relation("DriverTriggerDeliveryWarehouse")
+  pickupDriverTransports   DriverTransport[] @relation("DriverTransportPickupWarehouse")
+  deliveryDriverTransports DriverTransport[] @relation("DriverTransportDeliveryWarehouse")
+
   @@map("warehouses")
 }
 
@@ -418,6 +435,11 @@ model ProductionSite {
   createdAt      DateTime      @default(now()) @map("created_at")
   updatedAt      DateTime      @default(now()) @updatedAt @map("updated_at")
   printClients   PrintClient[]
+
+  pickupDriverTriggers     DriverTrigger[]   @relation("DriverTriggerPickupProductionSite")
+  deliveryDriverTriggers   DriverTrigger[]   @relation("DriverTriggerDeliveryProductionSite")
+  pickupDriverTransports   DriverTransport[] @relation("DriverTransportPickupProductionSite")
+  deliveryDriverTransports DriverTransport[] @relation("DriverTransportDeliveryProductionSite")
 
   @@map("production_sites")
 }
@@ -450,6 +472,7 @@ model WorkflowStatus {
   pallets                Pallet[]                @relation("PalletWorkflowStatus")
   tickets                Ticket[]                @relation("TicketWorkflowStatus")
   projects               Project[]               @relation("ProjectWorkflowStatus")
+  driverTransports       DriverTransport[]       @relation("DriverTransportWorkflowStatus")
 
   @@index([scope, active, sortOrder])
   @@index([departmentId])
@@ -475,6 +498,7 @@ model OrderContractor {
   createdAt        DateTime @default(now()) @map("created_at")
   updatedAt        DateTime @default(now()) @updatedAt @map("updated_at")
   orders           Order[]
+  driverTriggers   DriverTrigger[]
 
   @@unique([name])
   @@index([active, sortOrder], map: "idx_order_contractors_active_sort")
@@ -966,6 +990,7 @@ model Pallet {
   assignments         PalletOrderAssignment[]
   items               OrderItem[]
   warehouseItems      WarehouseOrderItem[]
+  driverTransportPallet DriverTransportPallet?
 
   @@index([warehouseOrderId])
   @@index([ownerDepartmentId])
@@ -1042,4 +1067,91 @@ model ProductionScheduleEntry {
   @@index([departmentId, workDate])
   @@index([machineName])
   @@map("production_schedule_entries")
+}
+
+// Route endpoints use the existing warehouse and production site tables.
+// SQL CHECK constraints require exactly one location per endpoint.
+model DriverTrigger {
+  id                       Int               @id @default(autoincrement())
+  name                     String
+  active                   Boolean           @default(true)
+  priority                 Int               @default(0)
+  departmentId             Int               @map("department_id")
+  contractorId             Int?              @map("contractor_id")
+  pickupWarehouseId        Int?              @map("pickup_warehouse_id")
+  pickupProductionSiteId   Int?              @map("pickup_production_site_id")
+  deliveryWarehouseId      Int?              @map("delivery_warehouse_id")
+  deliveryProductionSiteId Int?              @map("delivery_production_site_id")
+  maxPallets               Int?              @map("max_pallets")
+  maxWeightKg              Float?            @map("max_weight_kg")
+  createdAt                DateTime          @default(now()) @map("created_at")
+  updatedAt                DateTime          @default(now()) @updatedAt @map("updated_at")
+  department               Department        @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  contractor               OrderContractor?  @relation(fields: [contractorId], references: [id], onDelete: Restrict)
+  pickupWarehouse          Warehouse?        @relation("DriverTriggerPickupWarehouse", fields: [pickupWarehouseId], references: [id], onDelete: Restrict)
+  pickupProductionSite     ProductionSite?   @relation("DriverTriggerPickupProductionSite", fields: [pickupProductionSiteId], references: [id], onDelete: Restrict)
+  deliveryWarehouse        Warehouse?        @relation("DriverTriggerDeliveryWarehouse", fields: [deliveryWarehouseId], references: [id], onDelete: Restrict)
+  deliveryProductionSite   ProductionSite?   @relation("DriverTriggerDeliveryProductionSite", fields: [deliveryProductionSiteId], references: [id], onDelete: Restrict)
+  transports               DriverTransport[]
+
+  @@index([departmentId, active, priority, id])
+  @@index([contractorId])
+  @@index([pickupWarehouseId])
+  @@index([pickupProductionSiteId])
+  @@index([deliveryWarehouseId])
+  @@index([deliveryProductionSiteId])
+  @@map("driver_triggers")
+}
+
+model DriverTransport {
+  id                       Int                     @id @default(autoincrement())
+  source                   DriverTransportSource
+  departmentId             Int                     @map("department_id")
+  triggerId                Int?                    @map("trigger_id")
+  statusId                 Int                     @map("status_id")
+  createdById              Int?                    @map("created_by_id")
+  driverId                 Int?                    @map("driver_id")
+  pickupWarehouseId        Int?                    @map("pickup_warehouse_id")
+  pickupProductionSiteId   Int?                    @map("pickup_production_site_id")
+  deliveryWarehouseId      Int?                    @map("delivery_warehouse_id")
+  deliveryProductionSiteId Int?                    @map("delivery_production_site_id")
+  notes                    String?
+  weightKg                 Float?                  @map("weight_kg")
+  acceptedAt               DateTime?               @map("accepted_at")
+  pickedUpAt               DateTime?               @map("picked_up_at")
+  deliveredAt              DateTime?               @map("delivered_at")
+  createdAt                DateTime                @default(now()) @map("created_at")
+  updatedAt                DateTime                @default(now()) @updatedAt @map("updated_at")
+  department               Department              @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  trigger                  DriverTrigger?          @relation(fields: [triggerId], references: [id], onDelete: Restrict)
+  workflowStatus           WorkflowStatus          @relation("DriverTransportWorkflowStatus", fields: [statusId], references: [id], onDelete: Restrict)
+  creator                  AppUser?                @relation("DriverTransportCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  driver                   AppUser?                @relation("DriverTransportDriver", fields: [driverId], references: [id], onDelete: Restrict)
+  pickupWarehouse          Warehouse?              @relation("DriverTransportPickupWarehouse", fields: [pickupWarehouseId], references: [id], onDelete: Restrict)
+  pickupProductionSite     ProductionSite?         @relation("DriverTransportPickupProductionSite", fields: [pickupProductionSiteId], references: [id], onDelete: Restrict)
+  deliveryWarehouse        Warehouse?              @relation("DriverTransportDeliveryWarehouse", fields: [deliveryWarehouseId], references: [id], onDelete: Restrict)
+  deliveryProductionSite   ProductionSite?         @relation("DriverTransportDeliveryProductionSite", fields: [deliveryProductionSiteId], references: [id], onDelete: Restrict)
+  pallets                  DriverTransportPallet[]
+
+  @@index([statusId, createdAt])
+  @@index([driverId, statusId])
+  @@index([departmentId])
+  @@index([triggerId])
+  @@index([createdById])
+  @@index([pickupWarehouseId])
+  @@index([pickupProductionSiteId])
+  @@index([deliveryWarehouseId])
+  @@index([deliveryProductionSiteId])
+  @@map("driver_transports")
+}
+
+model DriverTransportPallet {
+  transportId Int             @map("transport_id")
+  palletId    Int             @unique @map("pallet_id")
+  weightKg    Float?          @map("weight_kg")
+  transport   DriverTransport @relation(fields: [transportId], references: [id], onDelete: Restrict)
+  pallet      Pallet          @relation(fields: [palletId], references: [id], onDelete: Restrict)
+
+  @@id([transportId, palletId])
+  @@map("driver_transport_pallets")
 }

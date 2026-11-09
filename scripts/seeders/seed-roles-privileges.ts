@@ -2,12 +2,18 @@ import 'dotenv/config';
 import readline from 'node:readline';
 import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
-import { moduleDefinitions } from '../../src/shared/constants/modules.js';
+import { moduleDefinitions, modules as moduleSlugs } from '../../src/shared/constants/modules.js';
 
 const administratorRole = {
     slug: 'administrator',
     name: 'Administrator',
     description: 'Pełny dostęp do systemu.',
+};
+
+const driverRole = {
+    slug: 'driver',
+    name: 'Kierowca',
+    description: 'Przyjmowanie, odbiór i dostawa transportów.',
 };
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -20,7 +26,7 @@ const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: data
 
 async function main(): Promise<void> {
     const moduleCount = Object.keys(moduleDefinitions).length;
-    console.log(`Zostanie zsynchronizowanych ${moduleCount} modułów oraz pełny dostęp roli Administrator.`);
+    console.log(`Zostanie zsynchronizowanych ${moduleCount} modułów, pełny dostęp roli Administrator oraz dostęp Kierowcy do transportów.`);
 
     if (!await confirm()) {
         console.log('Anulowano. Nie wprowadzono żadnych zmian.');
@@ -28,14 +34,14 @@ async function main(): Promise<void> {
     }
 
     const result = await prisma.$transaction(async (transaction) => {
-        const modules: { id: number }[] = [];
+        const modules: { id: number; slug: string }[] = [];
         for (const definition of Object.values(moduleDefinitions)) {
             const module = await transaction.appModule.upsert({
                 where: { slug: definition.slug },
                 create: { ...definition, active: true },
                 update: { ...definition, active: true },
             });
-            modules.push({ id: module.id });
+            modules.push({ id: module.id, slug: module.slug });
         }
         const role = await transaction.appRole.upsert({
             where: { slug: administratorRole.slug },
@@ -56,10 +62,29 @@ async function main(): Promise<void> {
             data: { accessVersion: { increment: 1 } },
         });
 
+        const driverModule = modules.find((module) => module.slug === moduleSlugs.drivers);
+        if (!driverModule) throw new Error('Brakuje modułu drivers.');
+
+        const driver = await transaction.appRole.upsert({
+            where: { slug: driverRole.slug },
+            create: driverRole,
+            update: {},
+        });
+        await transaction.roleModuleAccess.upsert({
+            where: { roleId_moduleId: { roleId: driver.id, moduleId: driverModule.id } },
+            create: { roleId: driver.id, moduleId: driverModule.id, accessLevel: 'write' },
+            update: { accessLevel: 'write' },
+        });
+        await transaction.appUser.updateMany({
+            where: { roleId: driver.id },
+            data: { accessVersion: { increment: 1 } },
+        });
+
         return { roleName: role.name, moduleCount: modules.length };
     });
 
     console.log(`Gotowe. Rola ${result.roleName} ma manage w ${result.moduleCount} modułach.`);
+    console.log('Rola Kierowca ma write w module drivers. Zarządzanie triggerami wymaga manage.');
 }
 
 async function confirm(): Promise<boolean> {

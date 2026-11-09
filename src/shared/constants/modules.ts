@@ -89,6 +89,12 @@ export const moduleDefinitions = {
         description: 'Magazyny i zakłady produkcyjne',
         sortOrder: 150,
     },
+    drivers: {
+        slug: 'drivers',
+        name: 'Kierowcy',
+        description: 'Zlecenia transportowe i wyzwalacze',
+        sortOrder: 160,
+    },
 } as const;
 
 export const modules = Object.fromEntries(
