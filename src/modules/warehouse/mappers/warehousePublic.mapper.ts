@@ -5,10 +5,7 @@ import {
     warehousePackageStatusCodes,
 } from '../constants/warehouse.const.js';
 import moment from '../../../shared/utils/date/formatDate.js';
-import {
-    getPalletConstructionWeight,
-    palletStatusCodes,
-} from '../../pallets/constants/pallets.const.js';
+import { getPalletConstructionWeight } from '../../pallets/constants/pallets.const.js';
 import type { PublicWarehouseOrder } from '../repository/warehousePublic.repository.js';
 import type { PublicWarehouseOrderResponse } from '../types/responses/warehousePublic.response.types.js';
 
@@ -47,11 +44,7 @@ export function toPublicWarehouseOrderResponse(
         },
         summary: {
             palletCount: order.pallets.length,
-            readyPalletCount: order.pallets.filter(
-                (pallet) =>
-                    pallet.workflowStatus.code ===
-                    palletStatusCodes.deliveredByDriver,
-            ).length,
+            readyPalletCount: order.pallets.filter((pallet) => pallet.ready).length,
             packageCount: order.packages.length,
             readyPackageCount: order.packages.filter(
                 (warehousePackage) =>
@@ -75,9 +68,7 @@ export function toPublicWarehouseOrderResponse(
             name: pallet.name,
             status: pallet.workflowStatus.code,
             statusLabel: pallet.workflowStatus.label,
-            ready:
-                pallet.workflowStatus.code ===
-                palletStatusCodes.deliveredByDriver,
+            ready: pallet.ready,
             totalWeightKg:
                 pallet.manualWeightKg ??
                 [...pallet.warehouseItems, ...pallet.items].reduce(

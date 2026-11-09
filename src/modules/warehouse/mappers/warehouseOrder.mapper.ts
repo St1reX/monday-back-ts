@@ -3,7 +3,6 @@ import {
     warehousePackageStatusCodes,
     warehouseOrderTypes,
 } from '../constants/warehouse.const.js';
-import { palletStatusCodes } from '../../pallets/constants/pallets.const.js';
 import moment from '../../../shared/utils/date/formatDate.js';
 import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
 import type { WarehouseOrderWithDetails } from '../repository/warehouseOrders.repository.js';
@@ -115,11 +114,7 @@ export function toWarehouseOrderResponse(
         departmentProgress: toDepartmentProgress(order),
         palletProgress: {
             total: order.pallets.length,
-            ready: order.pallets.filter(
-                (pallet) =>
-                    pallet.workflowStatus.code ===
-                    palletStatusCodes.deliveredByDriver,
-            ).length,
+            ready: order.pallets.filter((pallet) => pallet.ready).length,
         },
         packageProgress: {
             total: order.packages.length,

@@ -3,7 +3,8 @@ import { prisma } from '../../../config/prisma.js';
 import {
     orderStatusScope,
 } from '../constants/orders.const.js';
-import { warehouseItemStatusScope } from '../../warehouse/constants/warehouse.const.js';
+import { warehouseItemStatusScope, warehouseOrderAllocationLockNamespace } from '../../warehouse/constants/warehouse.const.js';
+import { getNextPalletName } from '../../pallets/utils/palletNaming.js';
 import { palletStatusScope } from '../../pallets/constants/pallets.const.js';
 import type { GetOrdersQuery, PatchOrderMenuRequest } from '../types/requests/orders.request.types.js';
 
@@ -267,28 +268,37 @@ export class OrdersRepository {
         departmentPalletPrefix: string;
         sourceWarehouseOrderId: number;
         palletInProgressStatusId: number;
-        palletReadyStatusId: number;
+        palletWaitingForPickupStatusId: number;
         orderStatusId: number;
         warehouseItemStatusId: number | null;
         sourceWarehouseOrderItemIds: number[];
     }): Promise<OrderWithDetails> {
         return prisma.$transaction(async (transaction) => {
+            await transaction.$executeRaw`SELECT pg_advisory_xact_lock(${warehouseOrderAllocationLockNamespace}, ${input.sourceWarehouseOrderId})`;
             let pallet = await transaction.pallet.findFirst({
                 where: {
                     warehouseOrderId: input.sourceWarehouseOrderId,
                     ownerDepartmentId: input.departmentId,
+                    statusId: input.palletInProgressStatusId,
                 },
                 select: { id: true },
                 orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
             });
 
             if (!pallet) {
+                const existingPallets = await transaction.pallet.findMany({
+                    where: {
+                        warehouseOrderId: input.sourceWarehouseOrderId,
+                        ownerDepartmentId: input.departmentId,
+                    },
+                    select: { name: true },
+                });
                 pallet = await transaction.pallet.create({
                     data: {
                         warehouseOrderId: input.sourceWarehouseOrderId,
                         ownerDepartmentId: input.departmentId,
                         statusId: input.palletInProgressStatusId,
-                        name: `${input.departmentPalletPrefix.toUpperCase()}01`,
+                        name: getNextPalletName(input.departmentPalletPrefix, existingPallets.map((pallet) => pallet.name)),
                         ready: false,
                     },
                     select: { id: true },
@@ -303,6 +313,7 @@ export class OrdersRepository {
                 where: { orderId: input.orderId, palletId: null },
                 data: { palletId: pallet.id },
             });
+            const now = new Date();
             await transaction.pallet.updateMany({
                 where: {
                     warehouseOrderId: input.sourceWarehouseOrderId,
@@ -311,10 +322,10 @@ export class OrdersRepository {
                     assignments: { some: { orderId: input.orderId } },
                 },
                 data: {
-                    statusId: input.palletReadyStatusId,
+                    statusId: input.palletWaitingForPickupStatusId,
                     ready: true,
-                    readyForTransportAt: null,
-                    finishedAt: new Date(),
+                    readyForTransportAt: now,
+                    finishedAt: now,
                 },
             });
 

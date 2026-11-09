@@ -7,6 +7,7 @@ import {
     warehouseOrderStatusScope,
 } from '../../warehouse/constants/warehouse.const.js';
 import { palletStatusCodes, palletStatusScope } from '../constants/pallets.const.js';
+import { getNextPalletName } from '../utils/palletNaming.js';
 import type {
     CreateOrderPalletRequest,
     CreatePalletRequest,
@@ -146,10 +147,6 @@ type PatchPalletData = PatchPalletRequest & {
     statusId?: number;
     ready?: boolean;
     readyForTransportAt?: Date | null;
-    pickedUpAt?: Date | null;
-    pickedUpById?: number | null;
-    deliveredAt?: Date | null;
-    deliveredById?: number | null;
     finishedAt?: Date | null;
 };
 
@@ -539,19 +536,16 @@ export class PalletsRepository {
                 where: { warehouseOrderId: input.orderId },
                 data: { palletId: null },
             });
-            await transaction.orderItem.updateMany({
-                where: { order: { sourceWarehouseOrderId: input.orderId } },
-                data: { palletId: null },
-            });
             const pallets = await transaction.pallet.findMany({
-                where: { warehouseOrderId: input.orderId },
+                // Department pallets retain their identity and driver lifecycle.
+                where: { warehouseOrderId: input.orderId, ownerDepartmentId: null },
                 select: { id: true },
             });
             await transaction.palletOrderAssignment.deleteMany({
                 where: { palletId: { in: pallets.map((pallet) => pallet.id) } },
             });
             await transaction.pallet.deleteMany({
-                where: { warehouseOrderId: input.orderId },
+                where: { id: { in: pallets.map((pallet) => pallet.id) } },
             });
 
             const createdPallets = [];
@@ -938,19 +932,4 @@ export class PalletsRepository {
             ],
         };
     }
-}
-
-function getNextPalletName(prefix: string, existingNames: string[]): string {
-    const normalizedPrefix = prefix.trim().toUpperCase();
-    const namePattern = new RegExp(`^${escapeRegExp(normalizedPrefix)}(\\d+)$`, 'i');
-    const largestNumber = existingNames.reduce((largest, name) => {
-        const match = namePattern.exec(name);
-        return match?.[1] ? Math.max(largest, Number.parseInt(match[1], 10)) : largest;
-    }, 0);
-
-    return `${normalizedPrefix}${String(largestNumber + 1).padStart(2, '0')}`;
-}
-
-function escapeRegExp(value: string): string {
-    return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }

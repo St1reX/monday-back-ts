@@ -1,8 +1,8 @@
 import { PalletType } from '@prisma/client';
 import { z } from 'zod';
+import { palletStatusCodes } from '../constants/pallets.const.js';
 import {
     nonEmptyPatchSchema,
-    nonEmptyStringSchema,
     expectedUpdatedAtSchema,
     idParamSchema,
     nonNegativeNumberSchema,
@@ -61,7 +61,7 @@ export const createPalletSchema = palletDataSchema;
 export const patchPalletSchema = nonEmptyPatchSchema(palletDataSchema);
 
 export const patchPalletStatusSchema = z.object({
-    status: nonEmptyStringSchema,
+    status: z.literal(palletStatusCodes.waitingForDriverPickup),
 });
 
 export const assignOrderItemPalletSchema = z.object({

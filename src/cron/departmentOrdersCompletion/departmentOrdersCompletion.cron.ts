@@ -6,6 +6,8 @@ import { palletStatusCodes, palletStatusScope } from '../../modules/pallets/cons
 import {
     warehouseOrderStatusCodes,
 } from '../../modules/warehouse/constants/warehouse.const.js';
+import { broadcastWarehouseChange } from '../../modules/warehouse/sockets/warehouseSockets.js';
+import { broadcastOrderReadyForWarehouse } from '../../modules/orders/sockets/orderSockets.js';
 import { departmentOrdersCompletionConfig } from './departmentOrdersCompletion.config.js';
 
 const CRON_PALLET_PREFIX = 'CRON';
@@ -95,7 +97,7 @@ async function findStatusIds(): Promise<{
             select: { id: true },
         }),
         prisma.workflowStatus.findFirst({
-            where: { scope: palletStatusScope, code: palletStatusCodes.deliveredByDriver, active: true, departmentId: null },
+            where: { scope: palletStatusScope, code: palletStatusCodes.waitingForDriverPickup, active: true, departmentId: null },
             select: { id: true },
         }),
     ]);
@@ -120,6 +122,7 @@ async function completeOrder(order: DepartmentOrderCandidate, statusIds: Awaited
                 },
                 select: { name: true },
             });
+            const now = new Date();
             const pallet = await transaction.pallet.create({
                 data: {
                     warehouseOrderId: order.sourceWarehouseOrder.id,
@@ -127,7 +130,8 @@ async function completeOrder(order: DepartmentOrderCandidate, statusIds: Awaited
                     statusId: statusIds.palletStatusId,
                     name: getNextCronPalletName(existingNames.map(({ name }) => name)),
                     ready: true,
-                    finishedAt: new Date(),
+                    readyForTransportAt: now,
+                    finishedAt: now,
                 },
                 select: { id: true },
             });
@@ -145,6 +149,13 @@ async function completeOrder(order: DepartmentOrderCandidate, statusIds: Awaited
             where: { id: order.id },
             data: { statusId: statusIds.orderStatusId },
         });
+    });
+    broadcastOrderReadyForWarehouse(order.id, null);
+    broadcastWarehouseChange({
+        eventName: 'department_orders_changed',
+        warehouseOrderId: order.sourceWarehouseOrder.id,
+        departmentOrderIds: [order.id],
+        actor: null,
     });
 }
 

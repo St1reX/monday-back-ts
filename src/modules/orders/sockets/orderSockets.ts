@@ -29,7 +29,7 @@ export function broadcastOrderUpdated(
     );
 }
 
-export function broadcastOrderReadyForWarehouse(orderId: number, actor: SocketActor, sourceClientId?: string): void {
+export function broadcastOrderReadyForWarehouse(orderId: number, actor: SocketActor | null, sourceClientId?: string): void {
     socketClient?.broadcastToView(
         orderDetailsSocketPage,
         String(orderId),
@@ -46,6 +46,6 @@ export function broadcastOrderReadyForWarehouse(orderId: number, actor: SocketAc
     );
 }
 
-function createOrderSocketEvent(orderId: number, actor: SocketActor): OrderSocketEvent {
+function createOrderSocketEvent(orderId: number, actor: SocketActor | null): OrderSocketEvent {
     return { orderId, actor };
 }

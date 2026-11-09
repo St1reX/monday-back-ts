@@ -6,6 +6,7 @@ import { AppError, ErrorNames } from '../../../errors/errors.js';
 import { toSocketActor } from '../../../sockets/socketActor.js';
 import type { AppUser } from '../../../types/appUser.types.js';
 import { palletStatusCodes } from '../../pallets/constants/pallets.const.js';
+import { broadcastWarehouseChange } from '../../warehouse/sockets/warehouseSockets.js';
 import { EmailService } from '../../email/services/email.service.js';
 import {
     assertDepartmentAccess,
@@ -142,7 +143,7 @@ export class OrdersService {
      * - Zamówienie nie jest archiwalne ani wcześniej wysłane na magazyn.
      *
      * - Przy `noPallets` każda pozycja musi być ukończona; brakujące przypisania są
-     *   automatycznie uzupełniane pierwszą paletą działu. W pozostałych przypadkach
+     *   automatycznie uzupełniane edytowalną lub nową paletą działu. W pozostałych przypadkach
      *   każda pozycja musi być przypisana do gotowej palety.
      *
      * Side effects:
@@ -174,15 +175,15 @@ export class OrdersService {
             warehouseItemStatusCodes.productionReady,
         );
         const automaticallyAssignPallet = order.sourceWarehouseOrder?.noPallets === true;
-        const [palletInProgressStatus, palletReadyStatus] = automaticallyAssignPallet
+        const [palletInProgressStatus, palletWaitingForPickupStatus] = automaticallyAssignPallet
             ? await Promise.all([
                 ordersRepository.findPalletStatusByCode(palletStatusCodes.inProgress),
-                ordersRepository.findPalletStatusByCode(palletStatusCodes.deliveredByDriver),
+                ordersRepository.findPalletStatusByCode(palletStatusCodes.waitingForDriverPickup),
             ])
             : [null, null];
         if (
             automaticallyAssignPallet &&
-            (!order.sourceWarehouseOrderId || !palletInProgressStatus || !palletReadyStatus)
+            (!order.sourceWarehouseOrderId || !palletInProgressStatus || !palletWaitingForPickupStatus)
         ) {
             throw new AppError(
                 ErrorNames.BAD_REQUEST,
@@ -206,11 +207,20 @@ export class OrdersService {
                 departmentPalletPrefix: order.department.shortcut || order.department.slug,
                 sourceWarehouseOrderId: order.sourceWarehouseOrderId!,
                 palletInProgressStatusId: palletInProgressStatus!.id,
-                palletReadyStatusId: palletReadyStatus!.id,
+                palletWaitingForPickupStatusId: palletWaitingForPickupStatus!.id,
             })
             : await ordersRepository.markReadyForWarehouse(readyForWarehouseInput);
 
         broadcastOrderReadyForWarehouse(order.id, toSocketActor(user), sourceClientId);
+        if (updatedOrder.sourceWarehouseOrderId) {
+            broadcastWarehouseChange({
+                eventName: 'department_orders_changed',
+                warehouseOrderId: updatedOrder.sourceWarehouseOrderId,
+                departmentOrderIds: [order.id],
+                actor: toSocketActor(user),
+                sourceClientId,
+            });
+        }
         if (
             !frontendUrl ||
             !updatedOrder.sourceWarehouseOrderId ||

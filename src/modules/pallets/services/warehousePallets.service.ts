@@ -80,16 +80,18 @@ export class WarehousePalletsService {
     ): Promise<PalletResponse> {
         this.ensureWarehousePalletManagementAllowed(await this.ensureWarehouseOrderCanUsePallets(orderId));
         const pallet = await this.ensurePalletExists(orderId, palletId);
+        this.ensurePalletUnlocked(pallet.workflowStatus);
+        const items = [...pallet.items, ...pallet.warehouseItems];
+        if (items.length === 0 || items.some((item) => !item.workflowStatus?.isTerminal)) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Paleta musi zawierać wyłącznie ukończone pozycje przed zgłoszeniem do odbioru.');
+        }
         const status = await this.ensureStatusExists(input.status);
+        const now = new Date();
         const updatedPallet = await palletsRepository.updatePallet(palletId, {
             statusId: status.id,
-            ready: status.code !== palletStatusCodes.inProgress,
-            readyForTransportAt: status.code === palletStatusCodes.waitingForDriverPickup ? new Date() : pallet.readyForTransportAt,
-            pickedUpAt: status.code === palletStatusCodes.pickedUpByDriver ? new Date() : pallet.pickedUpAt,
-            pickedUpById: status.code === palletStatusCodes.pickedUpByDriver ? user?.id ?? null : pallet.pickedUpById,
-            deliveredAt: status.code === palletStatusCodes.deliveredByDriver ? new Date() : pallet.deliveredAt,
-            deliveredById: status.code === palletStatusCodes.deliveredByDriver ? user?.id ?? null : pallet.deliveredById,
-            finishedAt: status.code !== palletStatusCodes.inProgress ? new Date() : null,
+            ready: true,
+            readyForTransportAt: now,
+            finishedAt: pallet.finishedAt ?? now,
         });
         broadcastWarehouseChange({ eventName: 'pallets_changed', warehouseOrderId: orderId, palletId, actor: toSocketActor(user), sourceClientId, departmentOrderIds: pallet.assignments.map((assignment) => assignment.orderId) });
 
@@ -400,7 +402,7 @@ export class WarehousePalletsService {
      *
      * Side effects:
      *
-     * - Zapisuje wagi palet, kończy ich workflow i zmienia status zamówienia na oczekujące na transport.
+     * - Zapisuje wagi i zmienia status zamówienia magazynowego, bez zgłaszania przewozu kierowcy.
      *
      * Touches:
      *
@@ -426,8 +428,14 @@ export class WarehousePalletsService {
             waitingForTransportStatusId: waitingForTransportStatus.id,
         });
 
-
-        return toWarehouseOrderResponse(await this.getUpdatedWarehouseOrder(orderId), true);
+        const updatedOrder = await this.getUpdatedWarehouseOrder(orderId);
+        broadcastWarehouseChange({
+            eventName: 'pallets_changed',
+            warehouseOrderId: orderId,
+            departmentOrderIds: updatedOrder.departmentOrders.map((departmentOrder) => departmentOrder.id),
+            actor: toSocketActor(user),
+        });
+        return toWarehouseOrderResponse(updatedOrder, true);
     }
 
     /**
@@ -466,8 +474,14 @@ export class WarehousePalletsService {
             waitingForTransportStatusId: waitingForTransportStatus.id,
         });
 
-
-        return toWarehouseOrderResponse(await this.getUpdatedWarehouseOrder(orderId), true);
+        const updatedOrder = await this.getUpdatedWarehouseOrder(orderId);
+        broadcastWarehouseChange({
+            eventName: 'pallets_changed',
+            warehouseOrderId: orderId,
+            departmentOrderIds: updatedOrder.departmentOrders.map((departmentOrder) => departmentOrder.id),
+            actor: toSocketActor(user),
+        });
+        return toWarehouseOrderResponse(updatedOrder, true);
     }
 
     private async ensureWarehouseOrderCanUsePallets(orderId: number): Promise<WarehousePalletContext> {

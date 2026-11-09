@@ -137,7 +137,7 @@ export class OrderPalletsService {
      *
      * Side effects:
      *
-     * - Oznacza paletę jako gotową i zapisuje datę zakończenia.
+     * - Oznacza zakończenie produkcji i oczekiwanie na odbiór kierowcy, bez potwierdzania dostawy.
      *
      * - Wysyła sockety do widoku zamówienia działowego i powiązanego magazynu.
      *
@@ -167,12 +167,13 @@ export class OrderPalletsService {
         this.ensurePalletNotEmpty(pallet);
         this.ensurePalletItemsReady(pallet);
 
-        const status = await this.ensureStatusExists(palletStatusCodes.deliveredByDriver);
+        const status = await this.ensureStatusExists(palletStatusCodes.waitingForDriverPickup);
+        const now = new Date();
         const updatedPallet = await palletsRepository.updatePallet(pallet.id, {
             statusId: status.id,
             ready: true,
-            readyForTransportAt: null,
-            finishedAt: pallet.finishedAt || new Date(),
+            readyForTransportAt: now,
+            finishedAt: pallet.finishedAt ?? now,
         });
 
         broadcastOrderPalletReady(orderId, updatedPallet.id, toSocketActor(user), sourceClientId);
@@ -435,7 +436,7 @@ export class OrderPalletsService {
     private ensurePalletUnlocked(status: WorkflowStatus): void {
         if (status.code === palletStatusCodes.inProgress) return;
 
-        throw new AppError(ErrorNames.CONFLICT, 409, 'Paleta jest już ukończona i nie można jej edytować.');
+        throw new AppError(ErrorNames.CONFLICT, 409, 'Paleta jest już zatwierdzona i nie można jej edytować.');
     }
 
     private ensureOrderOwnsPallet(order: OrderPalletContext, pallet: PalletWithDetails): void {

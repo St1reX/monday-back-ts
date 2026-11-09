@@ -110,13 +110,7 @@ const warehouseOrderInclude = {
         },
     },
     pallets: {
-        select: {
-            workflowStatus: {
-                select: {
-                    code: true,
-                },
-            },
-        },
+        select: { ready: true },
     },
     packages: {
         select: {
