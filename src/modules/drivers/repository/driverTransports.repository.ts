@@ -62,6 +62,21 @@ type TransportPalletStateUpdate = {
 };
 
 export class DriverTransportsRepository {
+    async findStatuses() {
+        return prisma.workflowStatus.findMany({
+            where: { scope: driverTransportStatusScope, departmentId: null, active: true },
+            orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+        });
+    }
+
+    async findDrivers() {
+        return prisma.appUser.findMany({
+            where: { role: { slug: 'driver' } },
+            select: { id: true, username: true },
+            orderBy: { username: 'asc' },
+        });
+    }
+
     async findTransports(query: GetDriverTransportsQuery, userId: number): Promise<DriverTransportWithDetails[]> {
         return prisma.driverTransport.findMany({
             where: {

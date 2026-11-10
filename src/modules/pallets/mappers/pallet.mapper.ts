@@ -1,11 +1,11 @@
 import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
 import moment from '../../../shared/utils/date/formatDate.js';
 import {
-    getPalletConstructionWeight,
     palletItemSourceTypes,
     palletStatusCodes,
     type PalletItemSourceType,
 } from '../constants/pallets.const.js';
+import { getPalletTotalWeightKg } from '../utils/palletWeight.js';
 import type {
     PalletOrderItem,
     PalletWarehouseItem,
@@ -75,9 +75,7 @@ export function toPalletResponse(pallet: PalletWithDetails): PalletResponse {
         0,
     );
     const manualWeightKg = pallet.manualWeightKg;
-    const totalWeightKg =
-        manualWeightKg ??
-        productsWeightKg + getPalletConstructionWeight(pallet.type) + (pallet.extraWeight ?? 0);
+    const totalWeightKg = getPalletTotalWeightKg(pallet, productsWeightKg);
 
     return {
         id: pallet.id,

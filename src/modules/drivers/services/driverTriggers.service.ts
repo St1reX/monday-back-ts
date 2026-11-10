@@ -1,3 +1,4 @@
+import { validateDriverRoute } from './driverRouteValidation.js';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import { toDriverTriggerResponse } from '../mappers/driverTrigger.mapper.js';
 import { DriverTriggersRepository } from '../repository/driverTriggers.repository.js';
@@ -42,18 +43,7 @@ export class DriverTriggersService {
     }
 
     private async ensureTriggerIsValid(input: AddDriverTriggerRequest): Promise<void> {
-        if ((input.pickupWarehouseId === null) === (input.pickupProductionSiteId === null)) {
-            throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Wybierz dokładnie jedną lokalizację odbioru.');
-        }
-        if ((input.deliveryWarehouseId === null) === (input.deliveryProductionSiteId === null)) {
-            throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Wybierz dokładnie jedną lokalizację dostawy.');
-        }
-        if (
-            (input.pickupWarehouseId !== null && input.pickupWarehouseId === input.deliveryWarehouseId) ||
-            (input.pickupProductionSiteId !== null && input.pickupProductionSiteId === input.deliveryProductionSiteId)
-        ) {
-            throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Lokalizacje odbioru i dostawy muszą być różne.');
-        }
+        validateDriverRoute(input);
         if (input.maxPallets === null && input.maxWeightKg === null) {
             throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Podaj limit liczby palet lub wagi.');
         }

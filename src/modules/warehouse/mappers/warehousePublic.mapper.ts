@@ -5,7 +5,7 @@ import {
     warehousePackageStatusCodes,
 } from '../constants/warehouse.const.js';
 import moment from '../../../shared/utils/date/formatDate.js';
-import { getPalletConstructionWeight } from '../../pallets/constants/pallets.const.js';
+import { getPalletTotalWeightKg } from '../../pallets/utils/palletWeight.js';
 import type { PublicWarehouseOrder } from '../repository/warehousePublic.repository.js';
 import type { PublicWarehouseOrderResponse } from '../types/responses/warehousePublic.response.types.js';
 
@@ -69,13 +69,14 @@ export function toPublicWarehouseOrderResponse(
             status: pallet.workflowStatus.code,
             statusLabel: pallet.workflowStatus.label,
             ready: pallet.ready,
-            totalWeightKg:
-                pallet.manualWeightKg ??
+            totalWeightKg: getPalletTotalWeightKg(
+                pallet,
                 [...pallet.warehouseItems, ...pallet.items].reduce(
                     (sum, item) =>
                         sum + (item.product.weightKg ?? 0) * item.quantity,
                     0,
-                ) + getPalletConstructionWeight(pallet.type) + (pallet.extraWeight ?? 0),
+                ),
+            ),
         })),
         packages: order.packages.map((warehousePackage) => ({
             name: warehousePackage.name,

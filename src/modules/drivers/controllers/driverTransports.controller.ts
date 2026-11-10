@@ -6,11 +6,28 @@ import {
     getDriverTransportsQuerySchema,
 } from '../schemas/driverTransports.schema.js';
 import { DriverTransportsService } from '../services/driverTransports.service.js';
-import type { DriverTransportResponse } from '../types/responses/driverTransports.response.types.js';
+import type { DriverTransportResponse, DriverTransportUserResponse } from '../types/responses/driverTransports.response.types.js';
+import type { StatusResponse } from '../../statuses/types/responses/statuses.response.types.js';
 
 const driverTransportsService = new DriverTransportsService();
 
 export class DriverTransportsController {
+    async getStatuses(_req: Request, res: Response<StatusResponse[]>, next: NextFunction): Promise<void> {
+        try {
+            res.json(await driverTransportsService.getStatuses());
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async getDrivers(_req: Request, res: Response<DriverTransportUserResponse[]>, next: NextFunction): Promise<void> {
+        try {
+            res.json(await driverTransportsService.getDrivers());
+        } catch (error) {
+            next(error);
+        }
+    }
+
     async getTransports(req: Request, res: Response<DriverTransportResponse[]>, next: NextFunction): Promise<void> {
         try {
             const query = getDriverTransportsQuerySchema.parse(req.query);

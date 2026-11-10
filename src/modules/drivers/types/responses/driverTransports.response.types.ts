@@ -2,7 +2,7 @@ import type { DriverTransportSource, PalletType } from '@prisma/client';
 import type { LocationResponse } from '../../../locations/types/responses/locations.response.types.js';
 import type { StatusResponse } from '../../../statuses/types/responses/statuses.response.types.js';
 
-type DriverTransportUserResponse = { id: number; username: string };
+export type DriverTransportUserResponse = { id: number; username: string };
 
 export type DriverTransportResponse = {
     id: number;

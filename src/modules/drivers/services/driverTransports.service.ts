@@ -1,4 +1,7 @@
 import type { Prisma } from '@prisma/client';
+import { validateDriverRoute } from './driverRouteValidation.js';
+import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
+import type { StatusResponse } from '../../statuses/types/responses/statuses.response.types.js';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import { assertDepartmentAccess, hasModuleAccess } from '../../../shared/access/access.service.js';
 import { accessLevels } from '../../../shared/constants/accessLevels.js';
@@ -15,11 +18,19 @@ import type {
     AddManualDriverTransportRequest,
     GetDriverTransportsQuery,
 } from '../types/requests/driverTransports.request.types.js';
-import type { DriverTransportResponse } from '../types/responses/driverTransports.response.types.js';
+import type { DriverTransportResponse, DriverTransportUserResponse } from '../types/responses/driverTransports.response.types.js';
 
 const driverTransportsRepository = new DriverTransportsRepository();
 
 export class DriverTransportsService {
+    async getStatuses(): Promise<StatusResponse[]> {
+        return (await driverTransportsRepository.findStatuses()).map(toStatusResponse);
+    }
+
+    async getDrivers(): Promise<DriverTransportUserResponse[]> {
+        return driverTransportsRepository.findDrivers();
+    }
+
     async getTransports(query: GetDriverTransportsQuery, user: AppUser): Promise<DriverTransportResponse[]> {
         return (await driverTransportsRepository.findTransports(query, user.id)).map(toDriverTransportResponse);
     }
@@ -29,14 +40,7 @@ export class DriverTransportsService {
     }
 
     async addManualTransport(input: AddManualDriverTransportRequest, user: AppUser): Promise<DriverTransportResponse> {
-        if ((input.pickupWarehouseId === null) === (input.pickupProductionSiteId === null) ||
-            (input.deliveryWarehouseId === null) === (input.deliveryProductionSiteId === null)) {
-            throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Wybierz dokładnie jedną lokalizację odbioru i jedną lokalizację dostawy.');
-        }
-        if ((input.pickupWarehouseId !== null && input.pickupWarehouseId === input.deliveryWarehouseId) ||
-            (input.pickupProductionSiteId !== null && input.pickupProductionSiteId === input.deliveryProductionSiteId)) {
-            throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Lokalizacje odbioru i dostawy muszą być różne.');
-        }
+        validateDriverRoute(input);
         const { department, warehouses, productionSites } = await driverTransportsRepository.findManualTransportReferences(input);
         if (!department) throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Dział nie istnieje.');
         if (!hasModuleAccess(user, { module: modules.drivers, level: accessLevels.manage })) {

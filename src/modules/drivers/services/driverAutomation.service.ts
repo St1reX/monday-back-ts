@@ -1,7 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import type { DriverTransportSocketData } from '../repository/driverTransports.repository.js';
-import { getPalletConstructionWeight } from '../../pallets/constants/pallets.const.js';
+import { getPalletTotalWeightKg } from '../../pallets/utils/palletWeight.js';
 import {
     DriverAutomationRepository,
     type AutomaticTransportPallet,
@@ -91,9 +91,9 @@ export class DriverAutomationService {
     }
 
     private getPalletWeightKg(pallet: PendingDriverPallet): number {
-        const weightKg = pallet.manualWeightKg ?? (
-            [...pallet.items, ...pallet.warehouseItems].reduce((sum, item) => sum + (item.product.weightKg ?? 0) * item.quantity, 0)
-            + getPalletConstructionWeight(pallet.type) + (pallet.extraWeight ?? 0)
+        const weightKg = getPalletTotalWeightKg(
+            pallet,
+            [...pallet.items, ...pallet.warehouseItems].reduce((sum, item) => sum + (item.product.weightKg ?? 0) * item.quantity, 0),
         );
         if (!Number.isFinite(weightKg) || weightKg < 0) {
             throw new AppError(ErrorNames.CONFLICT, 409, `Paleta ${pallet.id} ma nieprawidłową wagę.`);

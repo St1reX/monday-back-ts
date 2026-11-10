@@ -5,28 +5,28 @@ import {
     nonEmptyStringSchema,
     queryBooleanSchema,
 } from '../../../shared/schemas/common.schema.js';
+import { databaseIdSchema, queryDatabaseIdSchema } from './drivers.schema.js';
 
-const positiveDatabaseIntSchema = z.number().int().positive().max(2_147_483_647);
 const triggerFieldsSchema = z.object({
     name: nonEmptyStringSchema.max(120),
     active: z.boolean(),
     priority: z.number().int().min(0).max(2_147_483_647),
-    departmentId: positiveDatabaseIntSchema,
-    contractorId: positiveDatabaseIntSchema.nullable(),
-    pickupWarehouseId: positiveDatabaseIntSchema.nullable(),
-    pickupProductionSiteId: positiveDatabaseIntSchema.nullable(),
-    deliveryWarehouseId: positiveDatabaseIntSchema.nullable(),
-    deliveryProductionSiteId: positiveDatabaseIntSchema.nullable(),
-    maxPallets: positiveDatabaseIntSchema.nullable(),
+    departmentId: databaseIdSchema,
+    contractorId: databaseIdSchema.nullable(),
+    pickupWarehouseId: databaseIdSchema.nullable(),
+    pickupProductionSiteId: databaseIdSchema.nullable(),
+    deliveryWarehouseId: databaseIdSchema.nullable(),
+    deliveryProductionSiteId: databaseIdSchema.nullable(),
+    maxPallets: databaseIdSchema.nullable(),
     maxWeightKg: z.number().finite().positive().nullable(),
 }).strict();
 
-export const driverTriggerIdSchema = idParamSchema;
+export const driverTriggerIdSchema = idParamSchema.extend({ id: queryDatabaseIdSchema });
 
 export const getDriverTriggersQuerySchema = z.object({
     active: queryBooleanSchema,
-    departmentId: z.coerce.number().int().positive().max(2_147_483_647).optional(),
-    contractorId: z.coerce.number().int().positive().max(2_147_483_647).optional(),
+    departmentId: queryDatabaseIdSchema.optional(),
+    contractorId: queryDatabaseIdSchema.optional(),
     search: nonEmptyStringSchema.max(120).optional(),
 }).strict();
 

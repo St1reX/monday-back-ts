@@ -1,20 +1,18 @@
 import { z } from 'zod';
 import { idParamSchema, nonEmptyStringSchema, queryBooleanSchema } from '../../../shared/schemas/common.schema.js';
 import { driverTransportStatusCodes } from '../constants/drivers.const.js';
+import { databaseIdSchema, queryDatabaseIdSchema } from './drivers.schema.js';
 
-const databaseIdSchema = z.number().int().positive().max(2_147_483_647);
-const queryIdSchema = z.coerce.number().int().positive().max(2_147_483_647);
-
-export const driverTransportIdSchema = idParamSchema.extend({ id: queryIdSchema });
+export const driverTransportIdSchema = idParamSchema.extend({ id: queryDatabaseIdSchema });
 export const driverTransportActionBodySchema = z.object({}).strict();
 
 export const getDriverTransportsQuerySchema = z.object({
     status: z.enum(driverTransportStatusCodes).optional(),
     source: z.enum(['manual', 'automatic']).optional(),
-    departmentId: queryIdSchema.optional(),
-    driverId: queryIdSchema.optional(),
+    departmentId: queryDatabaseIdSchema.optional(),
+    driverId: queryDatabaseIdSchema.optional(),
     mine: queryBooleanSchema,
-    beforeId: queryIdSchema.optional(),
+    beforeId: queryDatabaseIdSchema.optional(),
     limit: z.coerce.number().int().min(1).max(200).default(100),
 }).strict().refine((input) => !input.mine || input.driverId === undefined, {
     message: 'Wybierz filtr mine albo driverId.',

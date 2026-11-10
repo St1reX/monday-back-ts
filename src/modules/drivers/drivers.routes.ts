@@ -23,6 +23,8 @@ driversRouter.patch('/triggers/:id', canManageDrivers, driverTriggersController.
 driversRouter.delete('/triggers/:id', canManageDrivers, driverTriggersController.deleteTrigger);
 
 driversRouter.get('/transports', canReadDrivers, driverTransportsController.getTransports);
+driversRouter.get('/statuses', canReadDrivers, driverTransportsController.getStatuses);
+driversRouter.get('/users', canReadDrivers, driverTransportsController.getDrivers);
 driversRouter.get('/transports/:id', canReadDrivers, driverTransportsController.getTransport);
 driversRouter.post('/transports', canWriteDrivers, driverTransportsController.addManualTransport);
 driversRouter.post('/transports/:id/accept', canWriteDrivers, driverTransportsController.acceptTransport);
