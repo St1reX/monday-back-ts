@@ -1,16 +1,16 @@
-import { AppError, ErrorNames } from '../../errors/errors.js';
-import { toDriverTriggerResponse } from './mappers/driverTrigger.mapper.js';
-import { DriverTriggersRepository } from './repository/driverTriggers.repository.js';
+import { AppError, ErrorNames } from '../../../errors/errors.js';
+import { toDriverTriggerResponse } from '../mappers/driverTrigger.mapper.js';
+import { DriverTriggersRepository } from '../repository/driverTriggers.repository.js';
 import type {
     AddDriverTriggerRequest,
     GetDriverTriggersQuery,
     PatchDriverTriggerRequest,
-} from './types/requests/driverTriggers.request.types.js';
-import type { DriverTriggerResponse } from './types/responses/driverTriggers.response.types.js';
+} from '../types/requests/driverTriggers.request.types.js';
+import type { DriverTriggerResponse } from '../types/responses/driverTriggers.response.types.js';
 
 const driverTriggersRepository = new DriverTriggersRepository();
 
-export class DriversService {
+export class DriverTriggersService {
     async getTriggers(query: GetDriverTriggersQuery): Promise<DriverTriggerResponse[]> {
         return (await driverTriggersRepository.findTriggers(query)).map(toDriverTriggerResponse);
     }

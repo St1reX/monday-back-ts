@@ -80,6 +80,9 @@ export class WarehousePalletsService {
     ): Promise<PalletResponse> {
         this.ensureWarehousePalletManagementAllowed(await this.ensureWarehouseOrderCanUsePallets(orderId));
         const pallet = await this.ensurePalletExists(orderId, palletId);
+        if (pallet.ownerDepartmentId !== null) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Palety działowe należy zatwierdzać na dziale.');
+        }
         this.ensurePalletUnlocked(pallet.workflowStatus);
         const items = [...pallet.items, ...pallet.warehouseItems];
         if (items.length === 0 || items.some((item) => !item.workflowStatus?.isTerminal)) {

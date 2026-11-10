@@ -8,9 +8,14 @@ import {
 } from '../../modules/warehouse/constants/warehouse.const.js';
 import { broadcastWarehouseChange } from '../../modules/warehouse/sockets/warehouseSockets.js';
 import { broadcastOrderReadyForWarehouse } from '../../modules/orders/sockets/orderSockets.js';
+import { DriverAutomationRepository } from '../../modules/drivers/repository/driverAutomation.repository.js';
+import { DriverAutomationService } from '../../modules/drivers/services/driverAutomation.service.js';
+import { OrdersRepository } from '../../modules/orders/repository/orders.repository.js';
 import { departmentOrdersCompletionConfig } from './departmentOrdersCompletion.config.js';
 
-const CRON_PALLET_PREFIX = 'CRON';
+const driverAutomationRepository = new DriverAutomationRepository();
+const driverAutomationService = new DriverAutomationService();
+const ordersRepository = new OrdersRepository();
 const URGENT_ACTION_TITLE = 'Wymagana pilna akcja';
 
 type DepartmentOrderCandidate = {
@@ -18,7 +23,6 @@ type DepartmentOrderCandidate = {
     name: string | null;
     departmentId: number;
     department: { name: string; notificationRecipientUserId: number | null };
-    items: Array<{ id: number }>;
     sourceWarehouseOrder: {
         id: number;
         orderNumber: string;
@@ -46,15 +50,6 @@ function requiresAutomaticPallet(order: DepartmentOrderCandidate): boolean {
     return order.sourceWarehouseOrder.orderType === WarehouseOrderType.BULK && order.sourceWarehouseOrder.noPallets;
 }
 
-function getNextCronPalletName(existingNames: string[]): string {
-    const largestNumber = existingNames.reduce((largest, name) => {
-        const match = new RegExp(`^${CRON_PALLET_PREFIX}(\\d+)$`).exec(name);
-        return match?.[1] ? Math.max(largest, Number.parseInt(match[1], 10)) : largest;
-    }, 0);
-
-    return `${CRON_PALLET_PREFIX}${String(largestNumber + 1).padStart(2, '0')}`;
-}
-
 async function findCandidates(): Promise<DepartmentOrderCandidate[]> {
     return prisma.order.findMany({
         where: {
@@ -73,7 +68,6 @@ async function findCandidates(): Promise<DepartmentOrderCandidate[]> {
             name: true,
             departmentId: true,
             department: { select: { name: true, notificationRecipientUserId: true } },
-            items: { select: { id: true } },
             sourceWarehouseOrder: {
                 select: {
                     id: true,
@@ -90,8 +84,9 @@ async function findCandidates(): Promise<DepartmentOrderCandidate[]> {
 async function findStatusIds(): Promise<{
     orderStatusId: number;
     palletStatusId: number;
+    palletInProgressStatusId: number;
 }> {
-    const [orderStatus, palletStatus] = await Promise.all([
+    const [orderStatus, palletStatus, palletInProgressStatus] = await Promise.all([
         prisma.workflowStatus.findFirst({
             where: { scope: orderStatusScope, code: orderStatusCodes.sentToWarehouse, active: true, departmentId: null },
             select: { id: true },
@@ -100,56 +95,64 @@ async function findStatusIds(): Promise<{
             where: { scope: palletStatusScope, code: palletStatusCodes.waitingForDriverPickup, active: true, departmentId: null },
             select: { id: true },
         }),
+        prisma.workflowStatus.findFirst({
+            where: { scope: palletStatusScope, code: palletStatusCodes.inProgress, active: true, departmentId: null },
+            select: { id: true },
+        }),
     ]);
 
-    if (!orderStatus || !palletStatus) {
+    if (!orderStatus || !palletStatus || !palletInProgressStatus) {
         throw new Error('Brakuje statusu wymaganego przez cron automatycznego kończenia zamówień działowych.');
     }
 
     return {
         orderStatusId: orderStatus.id,
         palletStatusId: palletStatus.id,
+        palletInProgressStatusId: palletInProgressStatus.id,
     };
 }
 
-async function completeOrder(order: DepartmentOrderCandidate, statusIds: Awaited<ReturnType<typeof findStatusIds>>): Promise<void> {
-    await prisma.$transaction(async (transaction) => {
-        if (requiresAutomaticPallet(order)) {
-            const existingNames = await transaction.pallet.findMany({
-                where: {
-                    warehouseOrderId: order.sourceWarehouseOrder.id,
-                    ownerDepartmentId: order.departmentId,
-                },
-                select: { name: true },
-            });
-            const now = new Date();
-            const pallet = await transaction.pallet.create({
-                data: {
-                    warehouseOrderId: order.sourceWarehouseOrder.id,
-                    ownerDepartmentId: order.departmentId,
-                    statusId: statusIds.palletStatusId,
-                    name: getNextCronPalletName(existingNames.map(({ name }) => name)),
-                    ready: true,
-                    readyForTransportAt: now,
-                    finishedAt: now,
-                },
-                select: { id: true },
-            });
-
-            await transaction.palletOrderAssignment.create({
-                data: { palletId: pallet.id, orderId: order.id },
-            });
-            await transaction.orderItem.updateMany({
-                where: { id: { in: order.items.map((item) => item.id) } },
-                data: { palletId: pallet.id },
-            });
-        }
-
-        await transaction.order.update({
-            where: { id: order.id },
-            data: { statusId: statusIds.orderStatusId },
+async function completeOrder(order: DepartmentOrderCandidate, statusIds: Awaited<ReturnType<typeof findStatusIds>>): Promise<boolean> {
+    const completed = await driverAutomationRepository.withDepartmentTransaction(order.departmentId, async (transaction) => {
+        const currentOrder = await transaction.order.findFirst({
+            where: {
+                id: order.id,
+                departmentId: order.departmentId,
+                isArchived: false,
+                workflowStatus: { isTerminal: false },
+                sourceWarehouseOrder: { workflowStatus: { code: warehouseOrderStatusCodes.inProductionShortages } },
+                items: { some: {}, every: { workflowStatus: { isTerminal: true } } },
+            },
+            select: { id: true },
         });
+        if (!currentOrder) return false;
+
+        const confirmationInput = {
+            orderId: order.id,
+            orderStatusId: statusIds.orderStatusId,
+            warehouseItemStatusId: null,
+            sourceWarehouseOrderItemIds: [],
+        };
+        if (requiresAutomaticPallet(order)) {
+            await ordersRepository.markReadyForWarehouseWithoutPallets({
+                ...confirmationInput,
+                departmentId: order.departmentId,
+                departmentPalletPrefix: 'CRON',
+                sourceWarehouseOrderId: order.sourceWarehouseOrder.id,
+                palletInProgressStatusId: statusIds.palletInProgressStatusId,
+                palletWaitingForPickupStatusId: statusIds.palletStatusId,
+            }, transaction);
+        } else {
+            await ordersRepository.markReadyForWarehouse(confirmationInput, transaction);
+        }
+        await driverAutomationService.createTransports(transaction, {
+            departmentId: order.departmentId,
+            createdById: null,
+            flushOrderId: order.id,
+        });
+        return true;
     });
+    if (!completed) return false;
     broadcastOrderReadyForWarehouse(order.id, null);
     broadcastWarehouseChange({
         eventName: 'department_orders_changed',
@@ -157,6 +160,7 @@ async function completeOrder(order: DepartmentOrderCandidate, statusIds: Awaited
         departmentOrderIds: [order.id],
         actor: null,
     });
+    return true;
 }
 
 async function createManualConfirmationAnnouncements(orders: DepartmentOrderCandidate[]): Promise<number> {
@@ -214,12 +218,13 @@ async function runDepartmentOrdersCompletionCron(): Promise<void> {
     const announcementsCreated = await createManualConfirmationAnnouncements(manualConfirmationOrders);
     const statusIds = await findStatusIds();
 
+    let completedCount = 0;
     for (const order of automaticOrders) {
-        await completeOrder(order, statusIds);
+        if (await completeOrder(order, statusIds)) completedCount += 1;
     }
 
     appLogger.info(
-        `[department-orders-completion-cron] Completed ${automaticOrders.length} orders and created ${announcementsCreated} announcements.`,
+        `[department-orders-completion-cron] Completed ${completedCount} orders and created ${announcementsCreated} announcements.`,
     );
 }
 

@@ -5,19 +5,19 @@ import {
     getDriverTriggersQuerySchema,
     patchDriverTriggerSchema,
 } from './schemas/driverTriggers.schema.js';
-import { DriversService } from './drivers.service.js';
+import { DriverTriggersService } from './services/driverTriggers.service.js';
 import type {
     DeleteDriverTriggerResponse,
     DriverTriggerResponse,
 } from './types/responses/driverTriggers.response.types.js';
 
-const driversService = new DriversService();
+const driverTriggersService = new DriverTriggersService();
 
 export class DriversController {
     async getTriggers(req: Request, res: Response<DriverTriggerResponse[]>, next: NextFunction): Promise<void> {
         try {
             const query = getDriverTriggersQuerySchema.parse(req.query);
-            res.json(await driversService.getTriggers(query));
+            res.json(await driverTriggersService.getTriggers(query));
         } catch (error) {
             next(error);
         }
@@ -26,7 +26,7 @@ export class DriversController {
     async getTrigger(req: Request, res: Response<DriverTriggerResponse>, next: NextFunction): Promise<void> {
         try {
             const { id } = driverTriggerIdSchema.parse(req.params);
-            res.json(await driversService.getTrigger(id));
+            res.json(await driverTriggersService.getTrigger(id));
         } catch (error) {
             next(error);
         }
@@ -35,7 +35,7 @@ export class DriversController {
     async addTrigger(req: Request, res: Response<DriverTriggerResponse>, next: NextFunction): Promise<void> {
         try {
             const input = addDriverTriggerSchema.parse(req.body);
-            res.status(201).json(await driversService.addTrigger(input));
+            res.status(201).json(await driverTriggersService.addTrigger(input));
         } catch (error) {
             next(error);
         }
@@ -45,7 +45,7 @@ export class DriversController {
         try {
             const { id } = driverTriggerIdSchema.parse(req.params);
             const input = patchDriverTriggerSchema.parse(req.body);
-            res.json(await driversService.patchTrigger(id, input));
+            res.json(await driverTriggersService.patchTrigger(id, input));
         } catch (error) {
             next(error);
         }
@@ -54,7 +54,7 @@ export class DriversController {
     async deleteTrigger(req: Request, res: Response<DeleteDriverTriggerResponse>, next: NextFunction): Promise<void> {
         try {
             const { id } = driverTriggerIdSchema.parse(req.params);
-            await driversService.deleteTrigger(id);
+            await driverTriggersService.deleteTrigger(id);
             res.json({ message: 'Trigger został dezaktywowany.' });
         } catch (error) {
             next(error);

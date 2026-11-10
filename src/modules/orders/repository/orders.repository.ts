@@ -155,8 +155,8 @@ export class OrdersRepository {
         });
     }
 
-    async findOrderReadySummary(id: number): Promise<OrderReadySummary | null> {
-        return prisma.order.findUnique({
+    async findOrderReadySummary(id: number, transaction: Prisma.TransactionClient = prisma): Promise<OrderReadySummary | null> {
+        return transaction.order.findUnique({
             where: { id },
             include: orderReadyInclude,
         });
@@ -213,7 +213,7 @@ export class OrdersRepository {
         });
     }
 
-    async findVisiblePallets(order: Pick<OrderReadySummary, 'id' | 'departmentId' | 'sourceWarehouseOrderId'>) {
+    async findVisiblePallets(order: Pick<OrderReadySummary, 'id' | 'departmentId' | 'sourceWarehouseOrderId'>, transaction: Prisma.TransactionClient = prisma) {
         const filters: Prisma.PalletWhereInput[] = [
             { assignments: { some: { orderId: order.id } } },
         ];
@@ -225,7 +225,7 @@ export class OrdersRepository {
             });
         }
 
-        return prisma.pallet.findMany({
+        return transaction.pallet.findMany({
             where: { OR: filters },
             include: {
                 workflowStatus: true,
@@ -251,17 +251,6 @@ export class OrdersRepository {
         });
     }
 
-    async markReadyForWarehouse(input: {
-        orderId: number;
-        orderStatusId: number;
-        warehouseItemStatusId: number | null;
-        sourceWarehouseOrderItemIds: number[];
-    }): Promise<OrderWithDetails> {
-        return prisma.$transaction(async (transaction) => {
-            return this.finishMarkingReadyForWarehouse(transaction, input);
-        });
-    }
-
     async markReadyForWarehouseWithoutPallets(input: {
         orderId: number;
         departmentId: number;
@@ -272,25 +261,25 @@ export class OrdersRepository {
         orderStatusId: number;
         warehouseItemStatusId: number | null;
         sourceWarehouseOrderItemIds: number[];
-    }): Promise<OrderWithDetails> {
-        return prisma.$transaction(async (transaction) => {
-            await transaction.$executeRaw`SELECT pg_advisory_xact_lock(${warehouseOrderAllocationLockNamespace}, ${input.sourceWarehouseOrderId})`;
+    }, transaction: Prisma.TransactionClient): Promise<OrderWithDetails> {
+        await transaction.$executeRaw`SELECT pg_advisory_xact_lock(${warehouseOrderAllocationLockNamespace}, ${input.sourceWarehouseOrderId})`;
+        const unassignedItems = await transaction.orderItem.count({ where: { orderId: input.orderId, palletId: null } });
+        if (unassignedItems > 0) {
             let pallet = await transaction.pallet.findFirst({
                 where: {
                     warehouseOrderId: input.sourceWarehouseOrderId,
                     ownerDepartmentId: input.departmentId,
                     statusId: input.palletInProgressStatusId,
+                    assignments: { every: { orderId: input.orderId } },
+                    items: { every: { orderId: input.orderId } },
+                    warehouseItems: { none: {} },
                 },
                 select: { id: true },
                 orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
             });
-
             if (!pallet) {
                 const existingPallets = await transaction.pallet.findMany({
-                    where: {
-                        warehouseOrderId: input.sourceWarehouseOrderId,
-                        ownerDepartmentId: input.departmentId,
-                    },
+                    where: { warehouseOrderId: input.sourceWarehouseOrderId, ownerDepartmentId: input.departmentId },
                     select: { name: true },
                 });
                 pallet = await transaction.pallet.create({
@@ -304,7 +293,6 @@ export class OrdersRepository {
                     select: { id: true },
                 });
             }
-
             await transaction.palletOrderAssignment.createMany({
                 data: [{ palletId: pallet.id, orderId: input.orderId }],
                 skipDuplicates: true,
@@ -313,34 +301,35 @@ export class OrdersRepository {
                 where: { orderId: input.orderId, palletId: null },
                 data: { palletId: pallet.id },
             });
-            const now = new Date();
-            await transaction.pallet.updateMany({
-                where: {
-                    warehouseOrderId: input.sourceWarehouseOrderId,
-                    ownerDepartmentId: input.departmentId,
-                    statusId: input.palletInProgressStatusId,
-                    assignments: { some: { orderId: input.orderId } },
-                },
-                data: {
-                    statusId: input.palletWaitingForPickupStatusId,
-                    ready: true,
-                    readyForTransportAt: now,
-                    finishedAt: now,
-                },
-            });
-
-            return this.finishMarkingReadyForWarehouse(transaction, input);
+        }
+        const now = new Date();
+        await transaction.pallet.updateMany({
+            where: {
+                warehouseOrderId: input.sourceWarehouseOrderId,
+                ownerDepartmentId: input.departmentId,
+                statusId: input.palletInProgressStatusId,
+                assignments: { some: { orderId: input.orderId } },
+                items: { every: { workflowStatus: { isTerminal: true } } },
+                warehouseItems: { every: { workflowStatus: { isTerminal: true } } },
+            },
+            data: {
+                statusId: input.palletWaitingForPickupStatusId,
+                ready: true,
+                readyForTransportAt: now,
+                finishedAt: now,
+            },
         });
+        return this.markReadyForWarehouse(input, transaction);
     }
 
-    private async finishMarkingReadyForWarehouse(
-        transaction: Prisma.TransactionClient,
+    async markReadyForWarehouse(
         input: {
             orderId: number;
             orderStatusId: number;
             warehouseItemStatusId: number | null;
             sourceWarehouseOrderItemIds: number[];
         },
+        transaction: Prisma.TransactionClient,
     ): Promise<OrderWithDetails> {
         await transaction.order.update({
             where: { id: input.orderId },

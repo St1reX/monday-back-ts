@@ -4,6 +4,8 @@ import { toSocketActor } from '../../../sockets/socketActor.js';
 import { assertDepartmentAccess } from '../../../shared/access/access.service.js';
 import { accessLevels } from '../../../shared/constants/accessLevels.js';
 import type { AppUser } from '../../../types/appUser.types.js';
+import { DriverAutomationRepository } from '../../drivers/repository/driverAutomation.repository.js';
+import { DriverAutomationService } from '../../drivers/services/driverAutomation.service.js';
 import { orderStatusCodes } from '../../orders/constants/orders.const.js';
 import {
     warehouseOrderStatusCodes,
@@ -38,6 +40,8 @@ import type {
 } from '../types/responses/pallets.response.types.js';
 
 const palletsRepository = new PalletsRepository();
+const driverAutomationRepository = new DriverAutomationRepository();
+const driverAutomationService = new DriverAutomationService();
 
 export class OrderPalletsService {
     async getPallets(orderId: number, user: AppUser): Promise<PalletResponse[]> {
@@ -168,12 +172,30 @@ export class OrderPalletsService {
         this.ensurePalletItemsReady(pallet);
 
         const status = await this.ensureStatusExists(palletStatusCodes.waitingForDriverPickup);
-        const now = new Date();
-        const updatedPallet = await palletsRepository.updatePallet(pallet.id, {
-            statusId: status.id,
-            ready: true,
-            readyForTransportAt: now,
-            finishedAt: pallet.finishedAt ?? now,
+        const updatedPallet = await driverAutomationRepository.withDepartmentTransaction(order.departmentId, async (transaction) => {
+            const currentOrder = await palletsRepository.findOrderContext(orderId, transaction);
+            if (!currentOrder) throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Zamówienie nie istnieje.');
+            this.ensureOrderPalletManagementAllowed(currentOrder);
+            const currentPallet = await palletsRepository.findPalletById(pallet.id, transaction);
+            if (!currentPallet || !currentPallet.assignments.some((assignment) => assignment.orderId === orderId)) {
+                throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Paleta nie istnieje w tym zamówieniu.');
+            }
+            this.ensurePalletUnlocked(currentPallet.workflowStatus);
+            this.ensureOrderOwnsPallet(order, currentPallet);
+            this.ensurePalletNotEmpty(currentPallet);
+            this.ensurePalletItemsReady(currentPallet);
+            const now = new Date();
+            const confirmedPallet = await palletsRepository.updatePallet(pallet.id, {
+                statusId: status.id,
+                ready: true,
+                readyForTransportAt: now,
+                finishedAt: currentPallet.finishedAt ?? now,
+            }, transaction);
+            await driverAutomationService.createTransports(transaction, {
+                departmentId: order.departmentId,
+                createdById: user.id,
+            });
+            return confirmedPallet;
         });
 
         broadcastOrderPalletReady(orderId, updatedPallet.id, toSocketActor(user), sourceClientId);

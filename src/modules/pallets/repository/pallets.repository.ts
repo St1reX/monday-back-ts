@@ -166,8 +166,8 @@ export class PalletsRepository {
         });
     }
 
-    async findOrderContext(orderId: number): Promise<OrderPalletContext | null> {
-        return prisma.order.findUnique({
+    async findOrderContext(orderId: number, transaction: Prisma.TransactionClient = prisma): Promise<OrderPalletContext | null> {
+        return transaction.order.findUnique({
             where: { id: orderId },
             select: {
                 id: true,
@@ -438,8 +438,12 @@ export class PalletsRepository {
         });
     }
 
-    async updatePallet(palletId: number, data: PatchPalletData): Promise<PalletWithDetails> {
-        return prisma.pallet.update({
+    async findPalletById(palletId: number, transaction: Prisma.TransactionClient): Promise<PalletWithDetails | null> {
+        return transaction.pallet.findUnique({ where: { id: palletId }, include: palletInclude });
+    }
+
+    async updatePallet(palletId: number, data: PatchPalletData, transaction: Prisma.TransactionClient = prisma): Promise<PalletWithDetails> {
+        return transaction.pallet.update({
             where: { id: palletId },
             data,
             include: palletInclude,

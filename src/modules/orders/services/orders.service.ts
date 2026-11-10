@@ -1,10 +1,12 @@
-import type { WorkflowStatus } from '@prisma/client';
+import type { Prisma, WorkflowStatus } from '@prisma/client';
 import path from 'node:path';
 import { env, frontendUrl } from '../../../config/env.js';
 import { appLogger } from '../../../config/logger/appLogger.js';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import { toSocketActor } from '../../../sockets/socketActor.js';
 import type { AppUser } from '../../../types/appUser.types.js';
+import { DriverAutomationRepository } from '../../drivers/repository/driverAutomation.repository.js';
+import { DriverAutomationService } from '../../drivers/services/driverAutomation.service.js';
 import { palletStatusCodes } from '../../pallets/constants/pallets.const.js';
 import { broadcastWarehouseChange } from '../../warehouse/sockets/warehouseSockets.js';
 import { EmailService } from '../../email/services/email.service.js';
@@ -34,6 +36,8 @@ import type { StatusResponse } from '../../statuses/types/responses/statuses.res
 import { getProductFilesArchive } from '../../products/uploads/products.upload.js';
 
 const ordersRepository = new OrdersRepository();
+const driverAutomationRepository = new DriverAutomationRepository();
+const driverAutomationService = new DriverAutomationService();
 const emailService = new EmailService();
 
 export class OrdersService {
@@ -191,25 +195,34 @@ export class OrdersService {
                 'Nie można automatycznie przypisać palety do tego zamówienia.',
             );
         }
-        const sourceWarehouseOrderItemIds = order.items
-            .map((item) => item.sourceWarehouseOrderItemId)
-            .filter((itemId): itemId is number => Number.isInteger(itemId));
-        const readyForWarehouseInput = {
-            orderId: order.id,
-            orderStatusId: readyOrderStatus.id,
-            warehouseItemStatusId: warehouseReadyStatus?.id || null,
-            sourceWarehouseOrderItemIds,
-        };
-        const updatedOrder = automaticallyAssignPallet
-            ? await ordersRepository.markReadyForWarehouseWithoutPallets({
-                ...readyForWarehouseInput,
+        const updatedOrder = await driverAutomationRepository.withDepartmentTransaction(order.departmentId, async (transaction) => {
+            // Recheck after acquiring the department lock, including repeated requests and cron races.
+            const currentOrder = await this.ensureOrderReadyForWarehouse(id, transaction);
+            const readyForWarehouseInput = {
+                orderId: currentOrder.id,
+                orderStatusId: readyOrderStatus.id,
+                warehouseItemStatusId: warehouseReadyStatus?.id ?? null,
+                sourceWarehouseOrderItemIds: currentOrder.items
+                    .map((item) => item.sourceWarehouseOrderItemId)
+                    .filter((itemId): itemId is number => Number.isInteger(itemId)),
+            };
+            const confirmedOrder = automaticallyAssignPallet
+                ? await ordersRepository.markReadyForWarehouseWithoutPallets({
+                    ...readyForWarehouseInput,
+                    departmentId: order.departmentId,
+                    departmentPalletPrefix: order.department.shortcut || order.department.slug,
+                    sourceWarehouseOrderId: order.sourceWarehouseOrderId!,
+                    palletInProgressStatusId: palletInProgressStatus!.id,
+                    palletWaitingForPickupStatusId: palletWaitingForPickupStatus!.id,
+                }, transaction)
+                : await ordersRepository.markReadyForWarehouse(readyForWarehouseInput, transaction);
+            await driverAutomationService.createTransports(transaction, {
                 departmentId: order.departmentId,
-                departmentPalletPrefix: order.department.shortcut || order.department.slug,
-                sourceWarehouseOrderId: order.sourceWarehouseOrderId!,
-                palletInProgressStatusId: palletInProgressStatus!.id,
-                palletWaitingForPickupStatusId: palletWaitingForPickupStatus!.id,
-            })
-            : await ordersRepository.markReadyForWarehouse(readyForWarehouseInput);
+                createdById: user.id,
+                flushOrderId: order.id,
+            });
+            return confirmedOrder;
+        });
 
         broadcastOrderReadyForWarehouse(order.id, toSocketActor(user), sourceClientId);
         if (updatedOrder.sourceWarehouseOrderId) {
@@ -282,8 +295,8 @@ export class OrdersService {
      *
      * - Sprawdzane są wyłącznie palety widoczne dla zamówienia, również te zaimportowane z magazynu.
      */
-    private async ensureOrderReadyForWarehouse(id: number) {
-        const order = await ordersRepository.findOrderReadySummary(id);
+    private async ensureOrderReadyForWarehouse(id: number, transaction?: Prisma.TransactionClient) {
+        const order = await ordersRepository.findOrderReadySummary(id, transaction);
         if (!order) {
             throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Zamówienie nie istnieje.');
         }
@@ -306,7 +319,7 @@ export class OrdersService {
             warehouseOrderUsesPallets(order.sourceWarehouseOrder.orderType)
         );
         const unassignedItems = usesPallets ? order.items.filter((item) => !item.palletId) : [];
-        const visiblePallets = usesPallets ? await ordersRepository.findVisiblePallets(order) : [];
+        const visiblePallets = usesPallets ? await ordersRepository.findVisiblePallets(order, transaction) : [];
         const notReadyPallets = visiblePallets.filter(
             (pallet) => pallet.workflowStatus.code === palletStatusCodes.inProgress,
         );
