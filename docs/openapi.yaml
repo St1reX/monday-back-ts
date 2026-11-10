@@ -8,6 +8,7 @@ servers:
     - url: http://localhost:3000
       description: Local development
 tags:
+    - name: Drivers
     - name: Authentication
     - name: Locations
     - name: Shortages
@@ -24,6 +25,570 @@ tags:
     - name: Departments
     - name: Contractors
 paths:
+    /drivers/transports:
+        get:
+            tags:
+                - Drivers
+            summary: List driver transports
+            description: Requires drivers:read. Returns an array ordered by id descending. Use the last id as beforeId for the next page. mine=true and
+                driverId are mutually exclusive.
+            security:
+                - sessionCookie: []
+            parameters:
+                - name: status
+                  in: query
+                  schema:
+                      type: string
+                      enum:
+                          - pending
+                          - accepted
+                          - picked_up
+                          - delivered
+                - name: source
+                  in: query
+                  schema:
+                      type: string
+                      enum:
+                          - manual
+                          - automatic
+                - name: departmentId
+                  in: query
+                  schema:
+                      type: integer
+                      minimum: 1
+                      maximum: 2147483647
+                - name: driverId
+                  in: query
+                  schema:
+                      type: integer
+                      minimum: 1
+                      maximum: 2147483647
+                - name: mine
+                  in: query
+                  schema:
+                      type: boolean
+                - name: beforeId
+                  in: query
+                  schema:
+                      type: integer
+                      minimum: 1
+                      maximum: 2147483647
+                - name: limit
+                  in: query
+                  schema:
+                      type: integer
+                      minimum: 1
+                      maximum: 200
+                      default: 100
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                type: array
+                                items:
+                                    $ref: "#/components/schemas/DriverTransport"
+                "401":
+                    $ref: "#/components/responses/Unauthorized"
+                "403":
+                    description: Insufficient module access, wrong driver role, missing department access or transport assigned to another driver.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/AppError"
+                "404":
+                    $ref: "#/components/responses/NotFound"
+                "409":
+                    $ref: "#/components/responses/Conflict"
+                "422":
+                    description: Invalid request fields or invalid route/limits.
+                    content:
+                        application/json:
+                            schema:
+                                oneOf:
+                                    - $ref: "#/components/schemas/ValidationError"
+                                    - $ref: "#/components/schemas/AppError"
+        post:
+            tags:
+                - Drivers
+            summary: Create a manual driver transport
+            description: Requires drivers:write and access to the selected department; drivers:manage bypasses the department restriction. Creates
+                pending transport with no pallets. This POST has no idempotency key; do not retry it blindly after a network timeout.
+            security:
+                - sessionCookie: []
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: "#/components/schemas/ManualDriverTransportRequest"
+            responses:
+                "201":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/DriverTransport"
+                "401":
+                    $ref: "#/components/responses/Unauthorized"
+                "403":
+                    description: Insufficient module access, wrong driver role, missing department access or transport assigned to another driver.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/AppError"
+                "404":
+                    $ref: "#/components/responses/NotFound"
+                "409":
+                    $ref: "#/components/responses/Conflict"
+                "422":
+                    description: Invalid request fields or invalid route/limits.
+                    content:
+                        application/json:
+                            schema:
+                                oneOf:
+                                    - $ref: "#/components/schemas/ValidationError"
+                                    - $ref: "#/components/schemas/AppError"
+    /drivers/transports/{id}:
+        get:
+            tags:
+                - Drivers
+            summary: Get driver transport
+            description: Requires drivers:read. HTTP is the authoritative state after a socket event or reconnect.
+            security:
+                - sessionCookie: []
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                      type: integer
+                      minimum: 1
+                      maximum: 2147483647
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/DriverTransport"
+                "401":
+                    $ref: "#/components/responses/Unauthorized"
+                "403":
+                    description: Insufficient module access, wrong driver role, missing department access or transport assigned to another driver.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/AppError"
+                "404":
+                    $ref: "#/components/responses/NotFound"
+                "409":
+                    $ref: "#/components/responses/Conflict"
+                "422":
+                    description: Invalid request fields or invalid route/limits.
+                    content:
+                        application/json:
+                            schema:
+                                oneOf:
+                                    - $ref: "#/components/schemas/ValidationError"
+                                    - $ref: "#/components/schemas/AppError"
+    /drivers/transports/{id}/accept:
+        post:
+            tags:
+                - Drivers
+            summary: Accept transport
+            description: "Requires drivers:write and role slug driver. Transition: pending -> accepted. Pickup/delivery require the assigned driver and
+                update all pallets atomically. Repeating an already completed action by the same driver returns the current transport without
+                changing timestamps or emitting another event. There is no cancellation or partial confirmation."
+            security:
+                - sessionCookie: []
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                      type: integer
+                      minimum: 1
+                      maximum: 2147483647
+            requestBody:
+                required: false
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/DriverTransport"
+                "401":
+                    $ref: "#/components/responses/Unauthorized"
+                "403":
+                    description: Insufficient module access, wrong driver role, missing department access or transport assigned to another driver.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/AppError"
+                "404":
+                    $ref: "#/components/responses/NotFound"
+                "409":
+                    $ref: "#/components/responses/Conflict"
+                "422":
+                    description: Invalid request fields or invalid route/limits.
+                    content:
+                        application/json:
+                            schema:
+                                oneOf:
+                                    - $ref: "#/components/schemas/ValidationError"
+                                    - $ref: "#/components/schemas/AppError"
+    /drivers/transports/{id}/pickup:
+        post:
+            tags:
+                - Drivers
+            summary: Confirm pickup
+            description: "Requires drivers:write and role slug driver. Transition: accepted -> picked_up. Pickup/delivery require the assigned driver
+                and update all pallets atomically. Repeating an already completed action by the same driver returns the current transport
+                without changing timestamps or emitting another event. There is no cancellation or partial confirmation."
+            security:
+                - sessionCookie: []
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                      type: integer
+                      minimum: 1
+                      maximum: 2147483647
+            requestBody:
+                required: false
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/DriverTransport"
+                "401":
+                    $ref: "#/components/responses/Unauthorized"
+                "403":
+                    description: Insufficient module access, wrong driver role, missing department access or transport assigned to another driver.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/AppError"
+                "404":
+                    $ref: "#/components/responses/NotFound"
+                "409":
+                    $ref: "#/components/responses/Conflict"
+                "422":
+                    description: Invalid request fields or invalid route/limits.
+                    content:
+                        application/json:
+                            schema:
+                                oneOf:
+                                    - $ref: "#/components/schemas/ValidationError"
+                                    - $ref: "#/components/schemas/AppError"
+    /drivers/transports/{id}/deliver:
+        post:
+            tags:
+                - Drivers
+            summary: Confirm delivery
+            description: "Requires drivers:write and role slug driver. Transition: picked_up -> delivered. Pickup/delivery require the assigned driver
+                and update all pallets atomically. Repeating an already completed action by the same driver returns the current transport
+                without changing timestamps or emitting another event. There is no cancellation or partial confirmation."
+            security:
+                - sessionCookie: []
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                      type: integer
+                      minimum: 1
+                      maximum: 2147483647
+            requestBody:
+                required: false
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/DriverTransport"
+                "401":
+                    $ref: "#/components/responses/Unauthorized"
+                "403":
+                    description: Insufficient module access, wrong driver role, missing department access or transport assigned to another driver.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/AppError"
+                "404":
+                    $ref: "#/components/responses/NotFound"
+                "409":
+                    $ref: "#/components/responses/Conflict"
+                "422":
+                    description: Invalid request fields or invalid route/limits.
+                    content:
+                        application/json:
+                            schema:
+                                oneOf:
+                                    - $ref: "#/components/schemas/ValidationError"
+                                    - $ref: "#/components/schemas/AppError"
+    /drivers/triggers:
+        get:
+            tags:
+                - Drivers
+            summary: List transport triggers
+            description: Requires drivers:manage. Ordered by priority descending, then id ascending.
+            security:
+                - sessionCookie: []
+            parameters:
+                - name: active
+                  in: query
+                  schema:
+                      type: boolean
+                - name: departmentId
+                  in: query
+                  schema:
+                      type: integer
+                      minimum: 1
+                      maximum: 2147483647
+                - name: contractorId
+                  in: query
+                  schema:
+                      type: integer
+                      minimum: 1
+                      maximum: 2147483647
+                - name: search
+                  in: query
+                  schema:
+                      type: string
+                      minLength: 1
+                      maxLength: 120
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                type: array
+                                items:
+                                    $ref: "#/components/schemas/DriverTrigger"
+                "401":
+                    $ref: "#/components/responses/Unauthorized"
+                "403":
+                    description: Insufficient module access, wrong driver role, missing department access or transport assigned to another driver.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/AppError"
+                "404":
+                    $ref: "#/components/responses/NotFound"
+                "409":
+                    $ref: "#/components/responses/Conflict"
+                "422":
+                    description: Invalid request fields or invalid route/limits.
+                    content:
+                        application/json:
+                            schema:
+                                oneOf:
+                                    - $ref: "#/components/schemas/ValidationError"
+                                    - $ref: "#/components/schemas/AppError"
+        post:
+            tags:
+                - Drivers
+            summary: Create transport trigger
+            description: Requires drivers:manage. Creating or modifying a trigger does not create transports. Automation runs only from department
+                confirmations.
+            security:
+                - sessionCookie: []
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: "#/components/schemas/DriverTriggerRequest"
+            responses:
+                "201":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/DriverTrigger"
+                "401":
+                    $ref: "#/components/responses/Unauthorized"
+                "403":
+                    description: Insufficient module access, wrong driver role, missing department access or transport assigned to another driver.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/AppError"
+                "404":
+                    $ref: "#/components/responses/NotFound"
+                "409":
+                    $ref: "#/components/responses/Conflict"
+                "422":
+                    description: Invalid request fields or invalid route/limits.
+                    content:
+                        application/json:
+                            schema:
+                                oneOf:
+                                    - $ref: "#/components/schemas/ValidationError"
+                                    - $ref: "#/components/schemas/AppError"
+    /drivers/triggers/{id}:
+        get:
+            tags:
+                - Drivers
+            summary: Get transport trigger
+            description: Requires drivers:manage.
+            security:
+                - sessionCookie: []
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                      type: integer
+                      minimum: 1
+                      maximum: 2147483647
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/DriverTrigger"
+                "401":
+                    $ref: "#/components/responses/Unauthorized"
+                "403":
+                    description: Insufficient module access, wrong driver role, missing department access or transport assigned to another driver.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/AppError"
+                "404":
+                    $ref: "#/components/responses/NotFound"
+                "409":
+                    $ref: "#/components/responses/Conflict"
+                "422":
+                    description: Invalid request fields or invalid route/limits.
+                    content:
+                        application/json:
+                            schema:
+                                oneOf:
+                                    - $ref: "#/components/schemas/ValidationError"
+                                    - $ref: "#/components/schemas/AppError"
+        patch:
+            tags:
+                - Drivers
+            summary: Update transport trigger
+            description: Requires drivers:manage. Validates the complete resulting configuration. To switch a location from warehouse to production
+                site, explicitly clear the old id with null. Existing transports retain their route and load.
+            security:
+                - sessionCookie: []
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                      type: integer
+                      minimum: 1
+                      maximum: 2147483647
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: "#/components/schemas/DriverTriggerPatchRequest"
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/DriverTrigger"
+                "401":
+                    $ref: "#/components/responses/Unauthorized"
+                "403":
+                    description: Insufficient module access, wrong driver role, missing department access or transport assigned to another driver.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/AppError"
+                "404":
+                    $ref: "#/components/responses/NotFound"
+                "409":
+                    $ref: "#/components/responses/Conflict"
+                "422":
+                    description: Invalid request fields or invalid route/limits.
+                    content:
+                        application/json:
+                            schema:
+                                oneOf:
+                                    - $ref: "#/components/schemas/ValidationError"
+                                    - $ref: "#/components/schemas/AppError"
+        delete:
+            tags:
+                - Drivers
+            summary: Deactivate transport trigger
+            description: Requires drivers:manage. Sets active=false and retains references from transport history.
+            security:
+                - sessionCookie: []
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                      type: integer
+                      minimum: 1
+                      maximum: 2147483647
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                required:
+                                    - message
+                                properties:
+                                    message:
+                                        type: string
+                "401":
+                    $ref: "#/components/responses/Unauthorized"
+                "403":
+                    description: Insufficient module access, wrong driver role, missing department access or transport assigned to another driver.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/AppError"
+                "404":
+                    $ref: "#/components/responses/NotFound"
+                "409":
+                    $ref: "#/components/responses/Conflict"
+                "422":
+                    description: Invalid request fields or invalid route/limits.
+                    content:
+                        application/json:
+                            schema:
+                                oneOf:
+                                    - $ref: "#/components/schemas/ValidationError"
+                                    - $ref: "#/components/schemas/AppError"
     /daily-memes:
         post:
             tags: [Daily memes]
@@ -2562,6 +3127,572 @@ components:
             description: Supported courier options.
             content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/ContractorCourier' } } } }
     schemas:
+        DriverTransportUser:
+            type: object
+            required:
+                - id
+                - username
+            properties:
+                id:
+                    type: integer
+                    minimum: 1
+                    maximum: 2147483647
+                username:
+                    type: string
+        DriverLocationSummary:
+            type: object
+            required:
+                - id
+                - slug
+                - name
+            properties:
+                id:
+                    type: integer
+                    minimum: 1
+                    maximum: 2147483647
+                slug:
+                    type: string
+                name:
+                    type: string
+        ManualDriverTransportRequest:
+            type: object
+            additionalProperties: false
+            description: Provide exactly one non-null pickup id and exactly one non-null delivery id. Pickup and delivery must identify different
+                company locations.
+            required:
+                - departmentId
+                - notes
+            properties:
+                departmentId:
+                    type: integer
+                    minimum: 1
+                    maximum: 2147483647
+                pickupWarehouseId:
+                    type:
+                        - integer
+                        - "null"
+                    minimum: 1
+                    maximum: 2147483647
+                    default: null
+                pickupProductionSiteId:
+                    type:
+                        - integer
+                        - "null"
+                    minimum: 1
+                    maximum: 2147483647
+                    default: null
+                deliveryWarehouseId:
+                    type:
+                        - integer
+                        - "null"
+                    minimum: 1
+                    maximum: 2147483647
+                    default: null
+                deliveryProductionSiteId:
+                    type:
+                        - integer
+                        - "null"
+                    minimum: 1
+                    maximum: 2147483647
+                    default: null
+                notes:
+                    type: string
+                    minLength: 1
+                    maxLength: 5000
+                weightKg:
+                    type:
+                        - number
+                        - "null"
+                    minimum: 0
+                    default: null
+        DriverTriggerRequest:
+            type: object
+            additionalProperties: false
+            description: Provide exactly one non-null pickup id and exactly one non-null delivery id. Pickup and delivery must identify different
+                company locations. At least one positive limit is required. Higher priority wins; ties use lower id.
+            required:
+                - name
+                - departmentId
+            properties:
+                name:
+                    type: string
+                    minLength: 1
+                    maxLength: 120
+                active:
+                    type: boolean
+                    default: true
+                priority:
+                    type: integer
+                    minimum: 0
+                    maximum: 2147483647
+                    default: 0
+                departmentId:
+                    type: integer
+                    minimum: 1
+                    maximum: 2147483647
+                contractorId:
+                    type:
+                        - integer
+                        - "null"
+                    minimum: 1
+                    maximum: 2147483647
+                    default: null
+                    description: null means any contractor, including mixed contractors in the same transport.
+                pickupWarehouseId:
+                    type:
+                        - integer
+                        - "null"
+                    minimum: 1
+                    maximum: 2147483647
+                    default: null
+                pickupProductionSiteId:
+                    type:
+                        - integer
+                        - "null"
+                    minimum: 1
+                    maximum: 2147483647
+                    default: null
+                deliveryWarehouseId:
+                    type:
+                        - integer
+                        - "null"
+                    minimum: 1
+                    maximum: 2147483647
+                    default: null
+                deliveryProductionSiteId:
+                    type:
+                        - integer
+                        - "null"
+                    minimum: 1
+                    maximum: 2147483647
+                    default: null
+                maxPallets:
+                    type:
+                        - integer
+                        - "null"
+                    minimum: 1
+                    maximum: 2147483647
+                    default: null
+                maxWeightKg:
+                    type:
+                        - number
+                        - "null"
+                    exclusiveMinimum: 0
+                    default: null
+        DriverTriggerPatchRequest:
+            type: object
+            additionalProperties: false
+            minProperties: 1
+            properties:
+                name:
+                    type: string
+                    minLength: 1
+                    maxLength: 120
+                active:
+                    type: boolean
+                priority:
+                    type: integer
+                    minimum: 0
+                    maximum: 2147483647
+                departmentId:
+                    type: integer
+                    minimum: 1
+                    maximum: 2147483647
+                contractorId:
+                    type:
+                        - integer
+                        - "null"
+                    minimum: 1
+                    maximum: 2147483647
+                    description: null means any contractor, including mixed contractors in the same transport.
+                pickupWarehouseId:
+                    type:
+                        - integer
+                        - "null"
+                    minimum: 1
+                    maximum: 2147483647
+                pickupProductionSiteId:
+                    type:
+                        - integer
+                        - "null"
+                    minimum: 1
+                    maximum: 2147483647
+                deliveryWarehouseId:
+                    type:
+                        - integer
+                        - "null"
+                    minimum: 1
+                    maximum: 2147483647
+                deliveryProductionSiteId:
+                    type:
+                        - integer
+                        - "null"
+                    minimum: 1
+                    maximum: 2147483647
+                maxPallets:
+                    type:
+                        - integer
+                        - "null"
+                    minimum: 1
+                    maximum: 2147483647
+                maxWeightKg:
+                    type:
+                        - number
+                        - "null"
+                    exclusiveMinimum: 0
+        DriverTrigger:
+            type: object
+            required:
+                - id
+                - name
+                - active
+                - priority
+                - departmentId
+                - contractorId
+                - pickupWarehouseId
+                - pickupProductionSiteId
+                - deliveryWarehouseId
+                - deliveryProductionSiteId
+                - maxPallets
+                - maxWeightKg
+                - department
+                - contractor
+                - pickupWarehouse
+                - pickupProductionSite
+                - deliveryWarehouse
+                - deliveryProductionSite
+                - createdAt
+                - updatedAt
+            properties:
+                id:
+                    type: integer
+                    minimum: 1
+                    maximum: 2147483647
+                name:
+                    type: string
+                    minLength: 1
+                    maxLength: 120
+                active:
+                    type: boolean
+                priority:
+                    type: integer
+                    minimum: 0
+                    maximum: 2147483647
+                departmentId:
+                    type: integer
+                    minimum: 1
+                    maximum: 2147483647
+                contractorId:
+                    type:
+                        - integer
+                        - "null"
+                    minimum: 1
+                    maximum: 2147483647
+                    description: null means any contractor, including mixed contractors in the same transport.
+                pickupWarehouseId:
+                    type:
+                        - integer
+                        - "null"
+                    minimum: 1
+                    maximum: 2147483647
+                pickupProductionSiteId:
+                    type:
+                        - integer
+                        - "null"
+                    minimum: 1
+                    maximum: 2147483647
+                deliveryWarehouseId:
+                    type:
+                        - integer
+                        - "null"
+                    minimum: 1
+                    maximum: 2147483647
+                deliveryProductionSiteId:
+                    type:
+                        - integer
+                        - "null"
+                    minimum: 1
+                    maximum: 2147483647
+                maxPallets:
+                    type:
+                        - integer
+                        - "null"
+                    minimum: 1
+                    maximum: 2147483647
+                maxWeightKg:
+                    type:
+                        - number
+                        - "null"
+                    exclusiveMinimum: 0
+                department:
+                    $ref: "#/components/schemas/DriverLocationSummary"
+                contractor:
+                    oneOf:
+                        - type: object
+                          required:
+                              - id
+                              - name
+                          properties:
+                              id:
+                                  type: integer
+                                  minimum: 1
+                                  maximum: 2147483647
+                              name:
+                                  type: string
+                        - type: "null"
+                pickupWarehouse:
+                    oneOf:
+                        - $ref: "#/components/schemas/DriverLocationSummary"
+                        - type: "null"
+                pickupProductionSite:
+                    oneOf:
+                        - $ref: "#/components/schemas/DriverLocationSummary"
+                        - type: "null"
+                deliveryWarehouse:
+                    oneOf:
+                        - $ref: "#/components/schemas/DriverLocationSummary"
+                        - type: "null"
+                deliveryProductionSite:
+                    oneOf:
+                        - $ref: "#/components/schemas/DriverLocationSummary"
+                        - type: "null"
+                createdAt:
+                    type: string
+                    format: date-time
+                updatedAt:
+                    type: string
+                    format: date-time
+        DriverTransportPallet:
+            type: object
+            required:
+                - id
+                - name
+                - type
+                - weightKg
+                - status
+            properties:
+                id:
+                    type: integer
+                    minimum: 1
+                    maximum: 2147483647
+                name:
+                    type: string
+                type:
+                    type:
+                        - string
+                        - "null"
+                    enum:
+                        - EuPaleta
+                        - Skrzynia
+                        - null
+                weightKg:
+                    type:
+                        - number
+                        - "null"
+                    description: Weight captured when the transport was created.
+                status:
+                    $ref: "#/components/schemas/Status"
+        DriverTransport:
+            type: object
+            required:
+                - id
+                - source
+                - departmentId
+                - department
+                - triggerId
+                - status
+                - createdById
+                - creator
+                - driverId
+                - driver
+                - pickupWarehouseId
+                - pickupProductionSiteId
+                - deliveryWarehouseId
+                - deliveryProductionSiteId
+                - pickupWarehouse
+                - pickupProductionSite
+                - deliveryWarehouse
+                - deliveryProductionSite
+                - notes
+                - weightKg
+                - pallets
+                - acceptedAt
+                - pickedUpAt
+                - deliveredAt
+                - createdAt
+                - updatedAt
+            description: Transport statuses use scope driver_transport and codes pending, accepted, picked_up, delivered. Manual transports have
+                pallets=[] and triggerId=null. Snapshot load weights are separate from current pallet statuses.
+            properties:
+                id:
+                    type: integer
+                    minimum: 1
+                    maximum: 2147483647
+                source:
+                    type: string
+                    enum:
+                        - manual
+                        - automatic
+                departmentId:
+                    type: integer
+                    minimum: 1
+                    maximum: 2147483647
+                department:
+                    $ref: "#/components/schemas/DriverLocationSummary"
+                triggerId:
+                    type:
+                        - integer
+                        - "null"
+                    minimum: 1
+                    maximum: 2147483647
+                status:
+                    $ref: "#/components/schemas/Status"
+                createdById:
+                    type:
+                        - integer
+                        - "null"
+                    minimum: 1
+                    maximum: 2147483647
+                creator:
+                    oneOf:
+                        - $ref: "#/components/schemas/DriverTransportUser"
+                        - type: "null"
+                driverId:
+                    type:
+                        - integer
+                        - "null"
+                    minimum: 1
+                    maximum: 2147483647
+                driver:
+                    oneOf:
+                        - $ref: "#/components/schemas/DriverTransportUser"
+                        - type: "null"
+                pickupWarehouseId:
+                    type:
+                        - integer
+                        - "null"
+                    minimum: 1
+                    maximum: 2147483647
+                pickupProductionSiteId:
+                    type:
+                        - integer
+                        - "null"
+                    minimum: 1
+                    maximum: 2147483647
+                deliveryWarehouseId:
+                    type:
+                        - integer
+                        - "null"
+                    minimum: 1
+                    maximum: 2147483647
+                deliveryProductionSiteId:
+                    type:
+                        - integer
+                        - "null"
+                    minimum: 1
+                    maximum: 2147483647
+                pickupWarehouse:
+                    oneOf:
+                        - $ref: "#/components/schemas/Location"
+                        - type: "null"
+                pickupProductionSite:
+                    oneOf:
+                        - $ref: "#/components/schemas/Location"
+                        - type: "null"
+                deliveryWarehouse:
+                    oneOf:
+                        - $ref: "#/components/schemas/Location"
+                        - type: "null"
+                deliveryProductionSite:
+                    oneOf:
+                        - $ref: "#/components/schemas/Location"
+                        - type: "null"
+                notes:
+                    type:
+                        - string
+                        - "null"
+                weightKg:
+                    type:
+                        - number
+                        - "null"
+                pallets:
+                    type: array
+                    items:
+                        $ref: "#/components/schemas/DriverTransportPallet"
+                acceptedAt:
+                    type:
+                        - string
+                        - "null"
+                    format: date-time
+                pickedUpAt:
+                    type:
+                        - string
+                        - "null"
+                    format: date-time
+                deliveredAt:
+                    type:
+                        - string
+                        - "null"
+                    format: date-time
+                createdAt:
+                    type: string
+                    format: date-time
+                updatedAt:
+                    type: string
+                    format: date-time
+        DriverTransportSocketEvent:
+            type: object
+            required:
+                - transportId
+                - departmentId
+                - source
+                - driverId
+                - statusCode
+                - palletIds
+                - updatedAt
+                - actor
+            description: Socket.IO invalidation hint emitted after commit to the drivers presence page. Subscribe with page_presence (page=drivers). Refetch HTTP state; event delivery/replay is not guaranteed and concurrent
+                events can arrive out of order.
+            properties:
+                transportId:
+                    type: integer
+                    minimum: 1
+                    maximum: 2147483647
+                departmentId:
+                    type: integer
+                    minimum: 1
+                    maximum: 2147483647
+                source:
+                    type: string
+                    enum:
+                        - manual
+                        - automatic
+                driverId:
+                    type:
+                        - integer
+                        - "null"
+                    minimum: 1
+                    maximum: 2147483647
+                statusCode:
+                    type: string
+                    enum:
+                        - pending
+                        - accepted
+                        - picked_up
+                        - delivered
+                palletIds:
+                    type: array
+                    items:
+                        type: integer
+                        minimum: 1
+                        maximum: 2147483647
+                updatedAt:
+                    type: string
+                    format: date-time
+                actor:
+                    oneOf:
+                        - $ref: "#/components/schemas/DriverTransportUser"
+                        - type: "null"
         ProductContainerRequest:
             type: object
             required: [name]
@@ -3460,3 +4591,21 @@ components:
                             path: { type: string }
                             message: { type: string }
                             code: { type: string }
+
+x-socket-events:
+    drivers:transport_created:
+        description: New automatic or manual transport.
+        payload:
+            $ref: "#/components/schemas/DriverTransportSocketEvent"
+    drivers:transport_accepted:
+        description: Transport claimed by a driver.
+        payload:
+            $ref: "#/components/schemas/DriverTransportSocketEvent"
+    drivers:transport_picked_up:
+        description: Entire transport picked up; associated pallets updated.
+        payload:
+            $ref: "#/components/schemas/DriverTransportSocketEvent"
+    drivers:transport_delivered:
+        description: Entire transport delivered; associated pallets updated.
+        payload:
+            $ref: "#/components/schemas/DriverTransportSocketEvent"

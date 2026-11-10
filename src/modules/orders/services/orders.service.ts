@@ -5,6 +5,8 @@ import { appLogger } from '../../../config/logger/appLogger.js';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import { toSocketActor } from '../../../sockets/socketActor.js';
 import type { AppUser } from '../../../types/appUser.types.js';
+import { broadcastDriverTransportChange } from '../../drivers/sockets/driverTransportSockets.js';
+import { driverTransportSocketEvents } from '../../drivers/sockets/driverTransportSocketEvents.js';
 import { DriverAutomationRepository } from '../../drivers/repository/driverAutomation.repository.js';
 import { DriverAutomationService } from '../../drivers/services/driverAutomation.service.js';
 import { palletStatusCodes } from '../../pallets/constants/pallets.const.js';
@@ -195,7 +197,7 @@ export class OrdersService {
                 'Nie można automatycznie przypisać palety do tego zamówienia.',
             );
         }
-        const updatedOrder = await driverAutomationRepository.withDepartmentTransaction(order.departmentId, async (transaction) => {
+        const { order: updatedOrder, createdTransports } = await driverAutomationRepository.withDepartmentTransaction(order.departmentId, async (transaction) => {
             // Recheck after acquiring the department lock, including repeated requests and cron races.
             const currentOrder = await this.ensureOrderReadyForWarehouse(id, transaction);
             const readyForWarehouseInput = {
@@ -216,13 +218,16 @@ export class OrdersService {
                     palletWaitingForPickupStatusId: palletWaitingForPickupStatus!.id,
                 }, transaction)
                 : await ordersRepository.markReadyForWarehouse(readyForWarehouseInput, transaction);
-            await driverAutomationService.createTransports(transaction, {
+            const createdTransports = await driverAutomationService.createTransports(transaction, {
                 departmentId: order.departmentId,
                 createdById: user.id,
                 flushOrderId: order.id,
             });
-            return confirmedOrder;
+            return { order: confirmedOrder, createdTransports };
         });
+        for (const transport of createdTransports) {
+            broadcastDriverTransportChange(driverTransportSocketEvents.created, transport, toSocketActor(user));
+        }
 
         broadcastOrderReadyForWarehouse(order.id, toSocketActor(user), sourceClientId);
         if (updatedOrder.sourceWarehouseOrderId) {

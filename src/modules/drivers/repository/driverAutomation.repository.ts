@@ -1,4 +1,5 @@
 import type { DriverTrigger, Prisma } from '@prisma/client';
+import { driverTransportSocketSelect, type DriverTransportSocketData } from './driverTransports.repository.js';
 import { prisma } from '../../../config/prisma.js';
 import { palletStatusCodes, palletStatusScope } from '../../pallets/constants/pallets.const.js';
 import { driverAutomationLockNamespace, driverTransportStatusCodes, driverTransportStatusScope } from '../constants/drivers.const.js';
@@ -78,9 +79,9 @@ export class DriverAutomationRepository {
     async createTransport(
         transaction: Prisma.TransactionClient,
         input: { trigger: DriverTrigger; statusId: number; createdById: number | null; pallets: AutomaticTransportPallet[] },
-    ): Promise<void> {
+    ): Promise<DriverTransportSocketData> {
         const { trigger, pallets } = input;
-        await transaction.driverTransport.create({
+        return transaction.driverTransport.create({
             data: {
                 source: 'automatic',
                 departmentId: trigger.departmentId,
@@ -96,6 +97,7 @@ export class DriverAutomationRepository {
                     create: pallets.map((pallet) => ({ palletId: pallet.id, weightKg: pallet.weightKg })),
                 },
             },
+            select: driverTransportSocketSelect,
         });
     }
 }

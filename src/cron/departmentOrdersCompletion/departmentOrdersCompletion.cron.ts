@@ -8,6 +8,8 @@ import {
 } from '../../modules/warehouse/constants/warehouse.const.js';
 import { broadcastWarehouseChange } from '../../modules/warehouse/sockets/warehouseSockets.js';
 import { broadcastOrderReadyForWarehouse } from '../../modules/orders/sockets/orderSockets.js';
+import { broadcastDriverTransportChange } from '../../modules/drivers/sockets/driverTransportSockets.js';
+import { driverTransportSocketEvents } from '../../modules/drivers/sockets/driverTransportSocketEvents.js';
 import { DriverAutomationRepository } from '../../modules/drivers/repository/driverAutomation.repository.js';
 import { DriverAutomationService } from '../../modules/drivers/services/driverAutomation.service.js';
 import { OrdersRepository } from '../../modules/orders/repository/orders.repository.js';
@@ -113,7 +115,7 @@ async function findStatusIds(): Promise<{
 }
 
 async function completeOrder(order: DepartmentOrderCandidate, statusIds: Awaited<ReturnType<typeof findStatusIds>>): Promise<boolean> {
-    const completed = await driverAutomationRepository.withDepartmentTransaction(order.departmentId, async (transaction) => {
+    const createdTransports = await driverAutomationRepository.withDepartmentTransaction(order.departmentId, async (transaction) => {
         const currentOrder = await transaction.order.findFirst({
             where: {
                 id: order.id,
@@ -125,7 +127,7 @@ async function completeOrder(order: DepartmentOrderCandidate, statusIds: Awaited
             },
             select: { id: true },
         });
-        if (!currentOrder) return false;
+        if (!currentOrder) return null;
 
         const confirmationInput = {
             orderId: order.id,
@@ -145,14 +147,16 @@ async function completeOrder(order: DepartmentOrderCandidate, statusIds: Awaited
         } else {
             await ordersRepository.markReadyForWarehouse(confirmationInput, transaction);
         }
-        await driverAutomationService.createTransports(transaction, {
+        return driverAutomationService.createTransports(transaction, {
             departmentId: order.departmentId,
             createdById: null,
             flushOrderId: order.id,
         });
-        return true;
     });
-    if (!completed) return false;
+    if (createdTransports === null) return false;
+    for (const transport of createdTransports) {
+        broadcastDriverTransportChange(driverTransportSocketEvents.created, transport, null);
+    }
     broadcastOrderReadyForWarehouse(order.id, null);
     broadcastWarehouseChange({
         eventName: 'department_orders_changed',

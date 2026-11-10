@@ -1,5 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
+import type { DriverTransportSocketData } from '../repository/driverTransports.repository.js';
 import { getPalletConstructionWeight } from '../../pallets/constants/pallets.const.js';
 import {
     DriverAutomationRepository,
@@ -17,9 +18,9 @@ export class DriverAutomationService {
     async createTransports(
         transaction: Prisma.TransactionClient,
         input: { departmentId: number; createdById: number | null; flushOrderId?: number },
-    ): Promise<void> {
+    ): Promise<DriverTransportSocketData[]> {
         const triggers = await driverAutomationRepository.findActiveTriggers(transaction, input.departmentId);
-        if (triggers.length === 0) return;
+        if (triggers.length === 0) return [];
 
         const pallets = await driverAutomationRepository.findPendingPallets(transaction, input.departmentId);
         const groups = new Map<ActiveTrigger, TransportGroupPallet[]>();
@@ -67,17 +68,19 @@ export class DriverAutomationService {
                 transports.push({ trigger, pallets: group });
             }
         }
-        if (transports.length === 0) return;
+        if (transports.length === 0) return [];
 
         const status = await driverAutomationRepository.findPendingTransportStatus(transaction);
         if (!status) {
             throw new AppError(ErrorNames.CONFLICT, 409, 'Brakuje aktywnego statusu pending dla transportów kierowców.');
         }
+        const createdTransports: DriverTransportSocketData[] = [];
         for (const transport of transports) {
-            await driverAutomationRepository.createTransport(transaction, {
+            createdTransports.push(await driverAutomationRepository.createTransport(transaction, {
                 ...transport, statusId: status.id, createdById: input.createdById,
-            });
+            }));
         }
+        return createdTransports;
     }
 
     private matchesContractor(pallet: PendingDriverPallet, trigger: ActiveTrigger): boolean {

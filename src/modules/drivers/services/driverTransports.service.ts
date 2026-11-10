@@ -6,11 +6,13 @@ import { modules } from '../../../shared/constants/modules.js';
 import type { AppUser } from '../../../types/appUser.types.js';
 import { palletStatusCodes, palletStatusScope } from '../../pallets/constants/pallets.const.js';
 import { driverTransportStatusCodes, driverTransportStatusScope } from '../constants/drivers.const.js';
+import { toSocketActor } from '../../../sockets/socketActor.js';
+import { broadcastDriverTransportChange } from '../sockets/driverTransportSockets.js';
+import { driverTransportSocketEvents } from '../sockets/driverTransportSocketEvents.js';
 import { toDriverTransportResponse } from '../mappers/driverTransport.mapper.js';
-import { DriverTransportsRepository } from '../repository/driverTransports.repository.js';
+import { DriverTransportsRepository, type DriverTransportWithDetails } from '../repository/driverTransports.repository.js';
 import type {
     AddManualDriverTransportRequest,
-    DriverTransportAction,
     GetDriverTransportsQuery,
 } from '../types/requests/driverTransports.request.types.js';
 import type { DriverTransportResponse } from '../types/responses/driverTransports.response.types.js';
@@ -51,60 +53,114 @@ export class DriverTransportsService {
         }
         const transport = await driverTransportsRepository.createManualTransport(input, user.id);
         if (!transport) throw new AppError(ErrorNames.CONFLICT, 409, 'Brakuje aktywnego statusu pending dla transportów.');
+        broadcastDriverTransportChange(driverTransportSocketEvents.created, transport, toSocketActor(user));
         return toDriverTransportResponse(transport);
     }
 
-    async performAction(id: number, action: DriverTransportAction, user: AppUser): Promise<DriverTransportResponse> {
+    async acceptTransport(id: number, user: AppUser): Promise<DriverTransportResponse> {
+        this.ensureDriver(user);
+        const { transport, changed } = await driverTransportsRepository.withTransportTransaction(id, async (transaction) => {
+            const current = await this.ensureTransportExists(id, transaction);
+            if (current.driverId === user.id && current.acceptedAt) return { transport: current, changed: false };
+            if (current.driverId !== null) {
+                throw new AppError(ErrorNames.CONFLICT, 409, 'Transport został już przyjęty przez innego kierowcę.');
+            }
+            if (current.workflowStatus.code !== driverTransportStatusCodes.pending) {
+                throw new AppError(ErrorNames.CONFLICT, 409, 'Przyjąć można wyłącznie oczekujący transport.');
+            }
+            const status = await this.ensureStatusExists(transaction, driverTransportStatusScope, driverTransportStatusCodes.accepted);
+            const transport = await driverTransportsRepository.updateTransport(transaction, id, {
+                statusId: status.id,
+                driverId: user.id,
+                acceptedAt: new Date(),
+            });
+            return { transport, changed: true };
+        });
+        if (changed) broadcastDriverTransportChange(driverTransportSocketEvents.accepted, transport, toSocketActor(user));
+        return toDriverTransportResponse(transport);
+    }
+
+    async pickupTransport(id: number, user: AppUser): Promise<DriverTransportResponse> {
+        this.ensureDriver(user);
+        const { transport, changed } = await driverTransportsRepository.withTransportTransaction(id, async (transaction) => {
+            const current = await this.ensureTransportExists(id, transaction);
+            this.ensureAssignedDriver(current, user);
+            if (current.pickedUpAt !== null) return { transport: current, changed: false };
+            if (current.workflowStatus.code !== driverTransportStatusCodes.accepted) {
+                throw new AppError(ErrorNames.CONFLICT, 409, 'Najpierw przyjmij transport.');
+            }
+            this.ensureTransportContentsValid(current);
+            const status = await this.ensureStatusExists(transaction, driverTransportStatusScope, driverTransportStatusCodes.pickedUp);
+            const now = new Date();
+            if (current.pallets.length > 0) {
+                const expectedStatus = await this.ensureStatusExists(transaction, palletStatusScope, palletStatusCodes.waitingForDriverPickup);
+                const nextStatus = await this.ensureStatusExists(transaction, palletStatusScope, palletStatusCodes.pickedUpByDriver);
+                const changedPallets = await driverTransportsRepository.updateTransportPallets(transaction, id, expectedStatus.id, {
+                    statusId: nextStatus.id,
+                    pickedUpAt: now,
+                    pickedUpById: user.id,
+                });
+                this.ensureAllPalletsUpdated(changedPallets, current.pallets.length);
+            }
+            const transport = await driverTransportsRepository.updateTransport(transaction, id, { statusId: status.id, pickedUpAt: now });
+            return { transport, changed: true };
+        });
+        if (changed) broadcastDriverTransportChange(driverTransportSocketEvents.pickedUp, transport, toSocketActor(user));
+        return toDriverTransportResponse(transport);
+    }
+
+    async deliverTransport(id: number, user: AppUser): Promise<DriverTransportResponse> {
+        this.ensureDriver(user);
+        const { transport, changed } = await driverTransportsRepository.withTransportTransaction(id, async (transaction) => {
+            const current = await this.ensureTransportExists(id, transaction);
+            this.ensureAssignedDriver(current, user);
+            if (current.deliveredAt !== null) return { transport: current, changed: false };
+            if (current.workflowStatus.code !== driverTransportStatusCodes.pickedUp) {
+                throw new AppError(ErrorNames.CONFLICT, 409, 'Najpierw potwierdź odbiór transportu.');
+            }
+            this.ensureTransportContentsValid(current);
+            const status = await this.ensureStatusExists(transaction, driverTransportStatusScope, driverTransportStatusCodes.delivered);
+            const now = new Date();
+            if (current.pallets.length > 0) {
+                const expectedStatus = await this.ensureStatusExists(transaction, palletStatusScope, palletStatusCodes.pickedUpByDriver);
+                const nextStatus = await this.ensureStatusExists(transaction, palletStatusScope, palletStatusCodes.deliveredByDriver);
+                const changedPallets = await driverTransportsRepository.updateTransportPallets(transaction, id, expectedStatus.id, {
+                    statusId: nextStatus.id,
+                    deliveredAt: now,
+                    deliveredById: user.id,
+                });
+                this.ensureAllPalletsUpdated(changedPallets, current.pallets.length);
+            }
+            const transport = await driverTransportsRepository.updateTransport(transaction, id, { statusId: status.id, deliveredAt: now });
+            return { transport, changed: true };
+        });
+        if (changed) broadcastDriverTransportChange(driverTransportSocketEvents.delivered, transport, toSocketActor(user));
+        return toDriverTransportResponse(transport);
+    }
+
+    private ensureDriver(user: AppUser): void {
         if (user.role?.slug !== 'driver') {
             throw new AppError(ErrorNames.FORBIDDEN, 403, 'Tę akcję może wykonać wyłącznie kierowca.');
         }
-        const transport = await driverTransportsRepository.withTransportTransaction(id, async (transaction) => {
-            const current = await this.ensureTransportExists(id, transaction);
-            if (action === 'accept') {
-                // Replays return the latest state without changing the original action timestamp.
-                if (current.driverId === user.id && current.acceptedAt) return current;
-                if (current.driverId !== null) throw new AppError(ErrorNames.CONFLICT, 409, 'Transport został już przyjęty przez innego kierowcę.');
-                if (current.workflowStatus.code !== driverTransportStatusCodes.pending) {
-                    throw new AppError(ErrorNames.CONFLICT, 409, 'Przyjąć można wyłącznie oczekujący transport.');
-                }
-                const status = await this.ensureStatusExists(transaction, driverTransportStatusScope, driverTransportStatusCodes.accepted);
-                return driverTransportsRepository.updateTransport(transaction, id, { statusId: status.id, driverId: user.id, acceptedAt: new Date() });
-            }
-            if (current.driverId !== user.id) {
-                throw new AppError(ErrorNames.FORBIDDEN, 403, 'Transport może obsługiwać tylko przypisany kierowca.');
-            }
-            if (action === 'pickup' ? current.pickedUpAt !== null : current.deliveredAt !== null) return current;
-            const isPickup = action === 'pickup';
-            const expectedCode = isPickup ? driverTransportStatusCodes.accepted : driverTransportStatusCodes.pickedUp;
-            if (current.workflowStatus.code !== expectedCode) {
-                throw new AppError(ErrorNames.CONFLICT, 409, isPickup ? 'Najpierw przyjmij transport.' : 'Najpierw potwierdź odbiór transportu.');
-            }
-            if ((current.source === 'automatic' && current.pallets.length === 0) ||
-                (current.source === 'manual' && current.pallets.length !== 0)) {
-                throw new AppError(ErrorNames.CONFLICT, 409, 'Skład transportu jest nieprawidłowy.');
-            }
-            const nextCode = isPickup ? driverTransportStatusCodes.pickedUp : driverTransportStatusCodes.delivered;
-            const status = await this.ensureStatusExists(transaction, driverTransportStatusScope, nextCode);
-            const now = new Date();
-            if (current.pallets.length > 0) {
-                const expectedPalletCode = isPickup ? palletStatusCodes.waitingForDriverPickup : palletStatusCodes.pickedUpByDriver;
-                const expectedStatus = await this.ensureStatusExists(transaction, palletStatusScope, expectedPalletCode);
-                const nextPalletCode = isPickup ? palletStatusCodes.pickedUpByDriver : palletStatusCodes.deliveredByDriver;
-                const nextStatus = await this.ensureStatusExists(transaction, palletStatusScope, nextPalletCode);
-                const changed = await driverTransportsRepository.updateTransportPallets(transaction, id, expectedStatus.id, {
-                    statusId: nextStatus.id,
-                    ...(isPickup ? { pickedUpAt: now, pickedUpById: user.id } : { deliveredAt: now, deliveredById: user.id }),
-                });
-                if (changed !== current.pallets.length) {
-                    throw new AppError(ErrorNames.CONFLICT, 409, 'Statusy palet nie pozwalają potwierdzić całego transportu.');
-                }
-            }
-            return driverTransportsRepository.updateTransport(transaction, id, {
-                statusId: status.id,
-                ...(isPickup ? { pickedUpAt: now } : { deliveredAt: now }),
-            });
-        });
-        return toDriverTransportResponse(transport);
+    }
+
+    private ensureAssignedDriver(transport: DriverTransportWithDetails, user: AppUser): void {
+        if (transport.driverId !== user.id) {
+            throw new AppError(ErrorNames.FORBIDDEN, 403, 'Transport może obsługiwać tylko przypisany kierowca.');
+        }
+    }
+
+    private ensureTransportContentsValid(transport: DriverTransportWithDetails): void {
+        if ((transport.source === 'automatic' && transport.pallets.length === 0) ||
+            (transport.source === 'manual' && transport.pallets.length !== 0)) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Skład transportu jest nieprawidłowy.');
+        }
+    }
+
+    private ensureAllPalletsUpdated(changedPallets: number, expectedCount: number): void {
+        if (changedPallets !== expectedCount) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Statusy palet nie pozwalają potwierdzić całego transportu.');
+        }
     }
 
     private async ensureTransportExists(id: number, transaction?: Prisma.TransactionClient) {

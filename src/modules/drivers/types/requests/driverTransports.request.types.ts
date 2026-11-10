@@ -3,4 +3,3 @@ import type { addManualDriverTransportSchema, getDriverTransportsQuerySchema } f
 
 export type AddManualDriverTransportRequest = z.infer<typeof addManualDriverTransportSchema>;
 export type GetDriverTransportsQuery = z.infer<typeof getDriverTransportsQuerySchema>;
-export type DriverTransportAction = 'accept' | 'pickup' | 'deliver';

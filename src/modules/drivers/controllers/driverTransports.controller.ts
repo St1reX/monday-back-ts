@@ -42,7 +42,7 @@ export class DriverTransportsController {
         try {
             const { id } = driverTransportIdSchema.parse(req.params);
             driverTransportActionBodySchema.parse(req.body ?? {});
-            res.json(await driverTransportsService.performAction(id, 'accept', req.session.user!));
+            res.json(await driverTransportsService.acceptTransport(id, req.session.user!));
         } catch (error) {
             next(error);
         }
@@ -52,7 +52,7 @@ export class DriverTransportsController {
         try {
             const { id } = driverTransportIdSchema.parse(req.params);
             driverTransportActionBodySchema.parse(req.body ?? {});
-            res.json(await driverTransportsService.performAction(id, 'pickup', req.session.user!));
+            res.json(await driverTransportsService.pickupTransport(id, req.session.user!));
         } catch (error) {
             next(error);
         }
@@ -62,7 +62,7 @@ export class DriverTransportsController {
         try {
             const { id } = driverTransportIdSchema.parse(req.params);
             driverTransportActionBodySchema.parse(req.body ?? {});
-            res.json(await driverTransportsService.performAction(id, 'deliver', req.session.user!));
+            res.json(await driverTransportsService.deliverTransport(id, req.session.user!));
         } catch (error) {
             next(error);
         }

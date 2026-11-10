@@ -3,6 +3,23 @@ import { prisma } from '../../../config/prisma.js';
 import { driverTransportStatusCodes, driverTransportStatusScope } from '../constants/drivers.const.js';
 import type { AddManualDriverTransportRequest, GetDriverTransportsQuery } from '../types/requests/driverTransports.request.types.js';
 
+export const driverTransportSocketSelect = {
+    id: true,
+    source: true,
+    departmentId: true,
+    driverId: true,
+    updatedAt: true,
+    workflowStatus: { select: { code: true } },
+    pallets: {
+        select: {
+            palletId: true,
+            pallet: { select: { warehouseOrderId: true, assignments: { select: { orderId: true } } } },
+        },
+    },
+} satisfies Prisma.DriverTransportSelect;
+
+export type DriverTransportSocketData = Prisma.DriverTransportGetPayload<{ select: typeof driverTransportSocketSelect }>;
+
 const transportInclude = {
     department: { select: { id: true, slug: true, name: true } },
     workflowStatus: true,
@@ -13,7 +30,15 @@ const transportInclude = {
     deliveryWarehouse: true,
     deliveryProductionSite: true,
     pallets: {
-        include: { pallet: { select: { id: true, name: true, type: true, workflowStatus: true } } },
+        include: {
+            pallet: {
+                select: {
+                    id: true, name: true, type: true, workflowStatus: true,
+                    warehouseOrderId: true,
+                    assignments: { select: { orderId: true } },
+                },
+            },
+        },
         orderBy: { palletId: 'asc' },
     },
 } satisfies Prisma.DriverTransportInclude;
