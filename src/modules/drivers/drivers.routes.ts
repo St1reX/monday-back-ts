@@ -2,20 +2,31 @@ import { Router } from 'express';
 import { requireModule } from '../../middleware/auth/access.middleware.js';
 import { accessLevels } from '../../shared/constants/accessLevels.js';
 import { modules } from '../../shared/constants/modules.js';
-import { DriversController } from './drivers.controller.js';
+import { DriverTriggersController } from './controllers/driverTriggers.controller.js';
+import { DriverTransportsController } from './controllers/driverTransports.controller.js';
 
+const canReadDrivers = requireModule([{ module: modules.drivers, level: accessLevels.read }]);
+const canWriteDrivers = requireModule([{ module: modules.drivers, level: accessLevels.write }]);
 const canManageDrivers = requireModule([
     { module: modules.drivers, level: accessLevels.manage },
 ]);
 
 const driversRouter = Router();
-const driversController = new DriversController();
+const driverTriggersController = new DriverTriggersController();
+const driverTransportsController = new DriverTransportsController();
 
 // Triggers configure department automation; drivers:write cannot access them.
-driversRouter.get('/triggers', canManageDrivers, driversController.getTriggers);
-driversRouter.get('/triggers/:id', canManageDrivers, driversController.getTrigger);
-driversRouter.post('/triggers', canManageDrivers, driversController.addTrigger);
-driversRouter.patch('/triggers/:id', canManageDrivers, driversController.patchTrigger);
-driversRouter.delete('/triggers/:id', canManageDrivers, driversController.deleteTrigger);
+driversRouter.get('/triggers', canManageDrivers, driverTriggersController.getTriggers);
+driversRouter.get('/triggers/:id', canManageDrivers, driverTriggersController.getTrigger);
+driversRouter.post('/triggers', canManageDrivers, driverTriggersController.addTrigger);
+driversRouter.patch('/triggers/:id', canManageDrivers, driverTriggersController.patchTrigger);
+driversRouter.delete('/triggers/:id', canManageDrivers, driverTriggersController.deleteTrigger);
+
+driversRouter.get('/transports', canReadDrivers, driverTransportsController.getTransports);
+driversRouter.get('/transports/:id', canReadDrivers, driverTransportsController.getTransport);
+driversRouter.post('/transports', canWriteDrivers, driverTransportsController.addManualTransport);
+driversRouter.post('/transports/:id/accept', canWriteDrivers, driverTransportsController.acceptTransport);
+driversRouter.post('/transports/:id/pickup', canWriteDrivers, driverTransportsController.pickupTransport);
+driversRouter.post('/transports/:id/deliver', canWriteDrivers, driverTransportsController.deliverTransport);
 
 export default driversRouter;

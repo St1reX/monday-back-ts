@@ -4,16 +4,16 @@ import {
     driverTriggerIdSchema,
     getDriverTriggersQuerySchema,
     patchDriverTriggerSchema,
-} from './schemas/driverTriggers.schema.js';
-import { DriverTriggersService } from './services/driverTriggers.service.js';
+} from '../schemas/driverTriggers.schema.js';
+import { DriverTriggersService } from '../services/driverTriggers.service.js';
 import type {
     DeleteDriverTriggerResponse,
     DriverTriggerResponse,
-} from './types/responses/driverTriggers.response.types.js';
+} from '../types/responses/driverTriggers.response.types.js';
 
 const driverTriggersService = new DriverTriggersService();
 
-export class DriversController {
+export class DriverTriggersController {
     async getTriggers(req: Request, res: Response<DriverTriggerResponse[]>, next: NextFunction): Promise<void> {
         try {
             const query = getDriverTriggersQuerySchema.parse(req.query);

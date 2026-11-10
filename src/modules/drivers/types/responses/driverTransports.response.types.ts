@@ -1,0 +1,34 @@
+import type { DriverTransportSource, PalletType } from '@prisma/client';
+import type { LocationResponse } from '../../../locations/types/responses/locations.response.types.js';
+import type { StatusResponse } from '../../../statuses/types/responses/statuses.response.types.js';
+
+type DriverTransportUserResponse = { id: number; username: string };
+
+export type DriverTransportResponse = {
+    id: number;
+    source: DriverTransportSource;
+    departmentId: number;
+    department: { id: number; slug: string; name: string };
+    triggerId: number | null;
+    status: StatusResponse;
+    createdById: number | null;
+    creator: DriverTransportUserResponse | null;
+    driverId: number | null;
+    driver: DriverTransportUserResponse | null;
+    pickupWarehouseId: number | null;
+    pickupProductionSiteId: number | null;
+    deliveryWarehouseId: number | null;
+    deliveryProductionSiteId: number | null;
+    pickupWarehouse: LocationResponse | null;
+    pickupProductionSite: LocationResponse | null;
+    deliveryWarehouse: LocationResponse | null;
+    deliveryProductionSite: LocationResponse | null;
+    notes: string | null;
+    weightKg: number | null;
+    pallets: Array<{ id: number; name: string; type: PalletType | null; weightKg: number | null; status: StatusResponse }>;
+    acceptedAt: string | null;
+    pickedUpAt: string | null;
+    deliveredAt: string | null;
+    createdAt: string;
+    updatedAt: string;
+};
