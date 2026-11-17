@@ -7,19 +7,19 @@ import {
 import moment from '../../../shared/utils/date/formatDate.js';
 import { materialRollMachineValues } from '../constants/materialInventory.constants.js';
 
-const requiredNumberSchema = z.preprocess((value) => {
+function parseRollNumber(value: unknown): number | undefined {
     if (value === null || value === undefined || value === '') return undefined;
 
-    const parsed = Number(String(value).replace(',', '.'));
-    return Number.isFinite(parsed) ? parsed : undefined;
-}, z.number().positive());
+    const text = String(value).trim();
+    if (text === '') return NaN;
 
-const optionalNumberSchema = z.preprocess((value) => {
-    if (value === null || value === undefined || value === '') return undefined;
-
-    const parsed = Number(String(value).replace(',', '.'));
+    const parsed = Number(text.replace(',', '.'));
     return Number.isFinite(parsed) ? parsed : undefined;
-}, z.number().positive().optional());
+}
+
+const requiredNumberSchema = z.preprocess(parseRollNumber, z.number().positive());
+const optionalNumberSchema = z.preprocess(parseRollNumber, z.number().positive().optional());
+const hardnessNumberSchema = z.number().nonnegative();
 
 const dateSchema = z.preprocess((value) => {
     if (value === null || value === undefined || value === '') return undefined;
@@ -41,7 +41,7 @@ export const addRollSchema = z.object({
     width: requiredNumberSchema,
     thickness: requiredNumberSchema,
     grade: nonEmptyStringSchema.nullable().optional(),
-    hardness: requiredNumberSchema,
+    hardness: z.preprocess(parseRollNumber, hardnessNumberSchema),
     laserId: positiveIntSchema.optional(),
 });
 
@@ -52,7 +52,7 @@ export const patchRollSchema = z.object({
     width: optionalNumberSchema,
     thickness: optionalNumberSchema,
     grade: nonEmptyStringSchema.nullable().optional(),
-    hardness: optionalNumberSchema,
+    hardness: z.preprocess(parseRollNumber, hardnessNumberSchema.optional()),
     laserId: positiveIntSchema.optional(),
 });
 
