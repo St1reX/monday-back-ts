@@ -8,9 +8,9 @@ import { ProductStockBufferRepository } from '../../products/repository/productS
 import {
     warehouseItemStatusCodes,
     warehouseItemStatusScope,
-    warehouseOrderAllocationLockNamespace,
     warehouseOrderStatusCodes,
 } from '../constants/warehouse.const.js';
+import { lockWarehouseOrder } from './warehouseOrder.lock.js';
 
 const productStockBufferRepository = new ProductStockBufferRepository();
 
@@ -173,7 +173,7 @@ export class WarehouseItemsRepository {
         packageId?: number | null;
     }): Promise<WarehouseItemWithDetails | null> {
         return prisma.$transaction(async (transaction) => {
-            await transaction.$executeRaw`SELECT pg_advisory_xact_lock(${warehouseOrderAllocationLockNamespace}, ${input.item.warehouseOrderId})`;
+            await lockWarehouseOrder(transaction, input.item.warehouseOrderId);
             const itemStillCollectable = await transaction.warehouseOrderItem.findFirst({
                 where: {
                     id: input.item.id,
@@ -274,7 +274,7 @@ export class WarehouseItemsRepository {
 
     async deleteItem(item: WarehouseItemWithDetails): Promise<Array<{ orderId: number; itemId: number }>> {
         return prisma.$transaction(async (transaction) => {
-            await transaction.$executeRaw`SELECT pg_advisory_xact_lock(${warehouseOrderAllocationLockNamespace}, ${item.warehouseOrderId})`;
+            await lockWarehouseOrder(transaction, item.warehouseOrderId);
             await productStockBufferRepository.release(transaction, { sourceWarehouseOrderItemId: item.id });
             const departmentOrderItems = await transaction.orderItem.findMany({
                 where: { sourceWarehouseOrderItemId: item.id },
@@ -319,7 +319,7 @@ export class WarehouseItemsRepository {
         createIfMissing: boolean;
     }) {
         return prisma.$transaction(async (transaction) => {
-            await transaction.$executeRaw`SELECT pg_advisory_xact_lock(${warehouseOrderAllocationLockNamespace}, ${input.item.warehouseOrderId})`;
+            await lockWarehouseOrder(transaction, input.item.warehouseOrderId);
             const currentItem = await transaction.warehouseOrderItem.findFirst({
                 where: {
                     id: input.item.id,
@@ -434,7 +434,7 @@ export class WarehouseItemsRepository {
         collectedStatusId: number;
     }): Promise<WarehouseItemWithDetails | null> {
         return prisma.$transaction(async (transaction) => {
-            await transaction.$executeRaw`SELECT pg_advisory_xact_lock(${warehouseOrderAllocationLockNamespace}, ${input.item.warehouseOrderId})`;
+            await lockWarehouseOrder(transaction, input.item.warehouseOrderId);
             const { count } = await transaction.warehouseOrderItem.updateMany({
                 where: {
                     id: input.item.id,

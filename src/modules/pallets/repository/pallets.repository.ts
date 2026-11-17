@@ -2,10 +2,10 @@ import type { Prisma, WarehouseOrderType, WorkflowStatus } from '@prisma/client'
 import { prisma } from '../../../config/prisma.js';
 import {
     warehouseItemStatusScope,
-    warehouseOrderAllocationLockNamespace,
     warehouseOrderStatusCodes,
     warehouseOrderStatusScope,
 } from '../../warehouse/constants/warehouse.const.js';
+import { lockOrderPalletAllocation, lockWarehouseOrder } from '../../warehouse/repository/warehouseOrder.lock.js';
 import { palletStatusCodes, palletStatusScope } from '../constants/pallets.const.js';
 import { getNextPalletName } from '../utils/palletNaming.js';
 import type {
@@ -356,7 +356,7 @@ export class PalletsRepository {
         assignedById: number,
     ): Promise<PalletWithDetails> {
         return prisma.$transaction(async (transaction) => {
-            await transaction.$executeRaw`SELECT pg_advisory_xact_lock(${warehouseOrderAllocationLockNamespace}, ${order.sourceWarehouseOrderId ?? -order.id})`;
+            await lockOrderPalletAllocation(transaction, order);
 
             const existingPallets = await transaction.pallet.findMany({
                 where: {
@@ -407,7 +407,7 @@ export class PalletsRepository {
         ownerUserId: number | null,
     ): Promise<PalletWithDetails> {
         const pallet = await prisma.$transaction(async (transaction) => {
-            await transaction.$executeRaw`SELECT pg_advisory_xact_lock(${warehouseOrderAllocationLockNamespace}, ${orderId})`;
+            await lockWarehouseOrder(transaction, orderId);
 
             const existingPallets = await transaction.pallet.findMany({
                 where: { warehouseOrderId: orderId },

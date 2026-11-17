@@ -2,7 +2,8 @@ import type { DriverTrigger, Prisma } from '@prisma/client';
 import { driverTransportSocketSelect, type DriverTransportSocketData } from './driverTransports.repository.js';
 import { prisma } from '../../../config/prisma.js';
 import { palletStatusCodes, palletStatusScope } from '../../pallets/constants/pallets.const.js';
-import { driverAutomationLockNamespace, driverTransportStatusCodes, driverTransportStatusScope } from '../constants/drivers.const.js';
+import { driverTransportStatusCodes, driverTransportStatusScope } from '../constants/drivers.const.js';
+import { lockDepartmentDriverAutomation } from './driverAutomation.lock.js';
 
 const pendingPalletSelect = {
     id: true,
@@ -29,7 +30,7 @@ export class DriverAutomationRepository {
         operation: (transaction: Prisma.TransactionClient) => Promise<T>,
     ): Promise<T> {
         return prisma.$transaction(async (transaction) => {
-            await transaction.$executeRaw`SELECT pg_advisory_xact_lock(${driverAutomationLockNamespace}, ${departmentId})`;
+            await lockDepartmentDriverAutomation(transaction, departmentId);
             return operation(transaction);
         }, { maxWait: 10_000, timeout: 30_000 });
     }

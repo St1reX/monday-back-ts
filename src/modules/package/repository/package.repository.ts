@@ -3,10 +3,10 @@ import { prisma } from '../../../config/prisma.js';
 import { printJobStatusScope, printSizes } from '../../print-jobs/constants/printJobs.const.js';
 import {
     warehouseItemStatusScope,
-    warehouseOrderAllocationLockNamespace,
     warehouseOrderTypes,
     warehousePackageStatusScope,
 } from '../../warehouse/constants/warehouse.const.js';
+import { lockWarehouseOrder } from '../../warehouse/repository/warehouseOrder.lock.js';
 
 const warehousePackageItemInclude = {
     workflowStatus: true,
@@ -141,7 +141,7 @@ export class PackageRepository {
         weightKg: number | null;
     }): Promise<WarehousePackageWithDetails | null> {
         return prisma.$transaction(async (transaction) => {
-            await transaction.$executeRaw`SELECT pg_advisory_xact_lock(${warehouseOrderAllocationLockNamespace}, ${input.orderId})`;
+            await lockWarehouseOrder(transaction, input.orderId);
 
             const packages = await transaction.warehouseOrderPackage.findMany({
                 where: { warehouseOrderId: input.orderId },

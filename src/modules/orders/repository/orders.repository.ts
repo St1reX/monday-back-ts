@@ -3,7 +3,8 @@ import { prisma } from '../../../config/prisma.js';
 import {
     orderStatusScope,
 } from '../constants/orders.const.js';
-import { warehouseItemStatusScope, warehouseOrderAllocationLockNamespace } from '../../warehouse/constants/warehouse.const.js';
+import { warehouseItemStatusScope } from '../../warehouse/constants/warehouse.const.js';
+import { lockWarehouseOrder } from '../../warehouse/repository/warehouseOrder.lock.js';
 import { getNextPalletName } from '../../pallets/utils/palletNaming.js';
 import { palletStatusScope } from '../../pallets/constants/pallets.const.js';
 import { ProductStockBufferRepository } from '../../products/repository/productStockBuffer.repository.js';
@@ -254,21 +255,13 @@ export class OrdersRepository {
                 where: { id },
                 select: { sourceWarehouseOrderId: true },
             });
-            await this.lockSourceWarehouseOrder(order, transaction);
+            await lockWarehouseOrder(transaction, order.sourceWarehouseOrderId);
             await productStockBufferRepository.release(transaction, { orderId: id });
             await transaction.order.delete({ where: { id } });
         });
     }
 
-    async lockSourceWarehouseOrder(
-        order: { sourceWarehouseOrderId: number | null },
-        transaction: Prisma.TransactionClient,
-    ): Promise<void> {
-        if (order.sourceWarehouseOrderId !== null) {
-            await transaction.$executeRaw`SELECT pg_advisory_xact_lock(${warehouseOrderAllocationLockNamespace}, ${order.sourceWarehouseOrderId})`;
-        }
-    }
-
+    // The caller holds the source warehouse order lock from the readiness check onward.
     async markReadyForWarehouseWithoutPallets(input: {
         orderId: number;
         departmentId: number;
@@ -280,7 +273,6 @@ export class OrdersRepository {
         warehouseItemStatusId: number | null;
         sourceWarehouseOrderItemIds: number[];
     }, transaction: Prisma.TransactionClient): Promise<OrderWithDetails> {
-        await transaction.$executeRaw`SELECT pg_advisory_xact_lock(${warehouseOrderAllocationLockNamespace}, ${input.sourceWarehouseOrderId})`;
         const unassignedItems = await transaction.orderItem.count({ where: { orderId: input.orderId, palletId: null } });
         if (unassignedItems > 0) {
             let pallet = await transaction.pallet.findFirst({

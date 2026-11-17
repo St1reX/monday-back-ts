@@ -3,11 +3,11 @@ import { prisma } from '../../../config/prisma.js';
 import {
     warehouseItemStatusScope,
     warehouseItemStatusCodes,
-    warehouseOrderAllocationLockNamespace,
     warehouseOrderTypes,
     warehouseOrderStatusCodes,
     warehouseOrderStatusScope,
 } from '../constants/warehouse.const.js';
+import { lockWarehouseOrder } from './warehouseOrder.lock.js';
 import { palletStatusScope } from '../../pallets/constants/pallets.const.js';
 import { printSizes } from '../../print-jobs/constants/printJobs.const.js';
 import { ProductStockBufferRepository } from '../../products/repository/productStockBuffer.repository.js';
@@ -539,7 +539,7 @@ export class WarehouseOrdersRepository {
         resetOrderStatusId: number | null;
     }): Promise<AddWarehouseOrderItemResult | 'order_status_changed' | 'department_ready'> {
         return prisma.$transaction(async (transaction) => {
-            await transaction.$executeRaw`SELECT pg_advisory_xact_lock(${warehouseOrderAllocationLockNamespace}, ${input.orderId})`;
+            await lockWarehouseOrder(transaction, input.orderId);
             const order = await transaction.warehouseOrder.findUniqueOrThrow({
                 where: { id: input.orderId },
                 select: { orderNumber: true, company: true, dateTo: true, statusId: true },
@@ -829,7 +829,7 @@ export class WarehouseOrdersRepository {
 
     async deleteOrderWithDependencies(orderId: number): Promise<void> {
         await prisma.$transaction(async (transaction) => {
-            await transaction.$executeRaw`SELECT pg_advisory_xact_lock(${warehouseOrderAllocationLockNamespace}, ${orderId})`;
+            await lockWarehouseOrder(transaction, orderId);
             await productStockBufferRepository.release(transaction, { order: { sourceWarehouseOrderId: orderId } });
             await transaction.order.deleteMany({
                 where: { sourceWarehouseOrderId: orderId },
@@ -849,7 +849,7 @@ export class WarehouseOrdersRepository {
         virtualPalletStatusId: number | null;
     }): Promise<WarehouseOrderWithDetails | null> {
         return prisma.$transaction(async (transaction) => {
-            await transaction.$executeRaw`SELECT pg_advisory_xact_lock(${warehouseOrderAllocationLockNamespace}, ${input.orderId})`;
+            await lockWarehouseOrder(transaction, input.orderId);
             const currentOrder = await transaction.warehouseOrder.findUniqueOrThrow({
                 where: { id: input.orderId },
                 select: {
@@ -918,7 +918,7 @@ export class WarehouseOrdersRepository {
         operation: (transaction: Prisma.TransactionClient) => Promise<T>,
     ): Promise<T> {
         return prisma.$transaction(async (transaction) => {
-            await transaction.$executeRaw`SELECT pg_advisory_xact_lock(${warehouseOrderAllocationLockNamespace}, ${orderId})`;
+            await lockWarehouseOrder(transaction, orderId);
             return operation(transaction);
         }, { maxWait: 10_000, timeout: 30_000 });
     }

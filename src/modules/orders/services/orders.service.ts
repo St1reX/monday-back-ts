@@ -10,6 +10,7 @@ import { driverTransportSocketEvents } from '../../drivers/sockets/driverTranspo
 import { DriverAutomationRepository } from '../../drivers/repository/driverAutomation.repository.js';
 import { DriverAutomationService } from '../../drivers/services/driverAutomation.service.js';
 import { palletStatusCodes } from '../../pallets/constants/pallets.const.js';
+import { lockWarehouseOrder } from '../../warehouse/repository/warehouseOrder.lock.js';
 import { broadcastWarehouseChange } from '../../warehouse/sockets/warehouseSockets.js';
 import { EmailService } from '../../email/services/email.service.js';
 import {
@@ -198,7 +199,7 @@ export class OrdersService {
             );
         }
         const { order: updatedOrder, createdTransports } = await driverAutomationRepository.withDepartmentTransaction(order.departmentId, async (transaction) => {
-            await ordersRepository.lockSourceWarehouseOrder(order, transaction);
+            await lockWarehouseOrder(transaction, order.sourceWarehouseOrderId);
             // Recheck after acquiring the department lock, including repeated requests and cron races.
             const currentOrder = await this.ensureOrderReadyForWarehouse(id, transaction);
             const readyForWarehouseInput = {

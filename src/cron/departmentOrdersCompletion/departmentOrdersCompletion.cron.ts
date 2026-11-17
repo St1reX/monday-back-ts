@@ -6,6 +6,7 @@ import { palletStatusCodes, palletStatusScope } from '../../modules/pallets/cons
 import {
     warehouseOrderStatusCodes,
 } from '../../modules/warehouse/constants/warehouse.const.js';
+import { lockWarehouseOrder } from '../../modules/warehouse/repository/warehouseOrder.lock.js';
 import { broadcastWarehouseChange } from '../../modules/warehouse/sockets/warehouseSockets.js';
 import { broadcastOrderReadyForWarehouse } from '../../modules/orders/sockets/orderSockets.js';
 import { broadcastDriverTransportChange } from '../../modules/drivers/sockets/driverTransportSockets.js';
@@ -116,7 +117,7 @@ async function findStatusIds(): Promise<{
 
 async function completeOrder(order: DepartmentOrderCandidate, statusIds: Awaited<ReturnType<typeof findStatusIds>>): Promise<boolean> {
     const createdTransports = await driverAutomationRepository.withDepartmentTransaction(order.departmentId, async (transaction) => {
-        await ordersRepository.lockSourceWarehouseOrder({ sourceWarehouseOrderId: order.sourceWarehouseOrder.id }, transaction);
+        await lockWarehouseOrder(transaction, order.sourceWarehouseOrder.id);
         const currentOrder = await transaction.order.findFirst({
             where: {
                 id: order.id,

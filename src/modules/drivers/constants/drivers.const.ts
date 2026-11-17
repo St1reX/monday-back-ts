@@ -5,5 +5,3 @@ export const driverTransportStatusCodes = {
     pickedUp: 'picked_up',
     delivered: 'delivered',
 } as const;
-
-export const driverAutomationLockNamespace = 4218;
