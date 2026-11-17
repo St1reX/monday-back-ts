@@ -104,7 +104,9 @@ export class WarehouseItemsService {
             palletId,
             packageId: input.packageId,
         });
-
+        if (!updatedItem) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Pozycja lub etap zbierania zmieniły się w trakcie operacji.');
+        }
 
         return toWarehouseOrderItemResponse(updatedItem);
     }
@@ -117,6 +119,9 @@ export class WarehouseItemsService {
         }
         const status = await this.ensureStatusExists(warehouseItemStatusCodes.notCollected);
         const updatedItem = await warehouseItemsRepository.updateItemStatus({ item, statusId: status.id, statusCode: status.code });
+        if (!updatedItem) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Pozycja lub etap zbierania zmieniły się w trakcie operacji.');
+        }
         return toWarehouseOrderItemResponse(updatedItem);
     }
 
@@ -185,6 +190,9 @@ export class WarehouseItemsService {
             warehouseInProductionStatusId: inProductionStatus.id,
             createIfMissing: input.createIfMissing,
         });
+        if (result === 'item_status_changed') {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Pozycja lub status zamówienia zmieniły się w trakcie przekazywania do produkcji.');
+        }
 
         if (!result) {
             throw new AppError(
@@ -233,7 +241,9 @@ export class WarehouseItemsService {
             palletId: input.palletId,
             collectedStatusId: collectedStatus.id,
         });
-
+        if (!updatedItem) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Pozycja lub status zamówienia zmieniły się w trakcie dodawania do palety.');
+        }
 
         return toWarehouseOrderItemResponse(updatedItem);
     }

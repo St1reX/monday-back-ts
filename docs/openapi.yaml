@@ -16,6 +16,7 @@ tags:
     - name: Daily memes
     - name: Orders
     - name: Products
+    - name: Optima
     - name: Warehouse
     - name: Packages
     - name: Pallets
@@ -1306,6 +1307,52 @@ paths:
                         },
                 }
             responses: { '200': { $ref: '#/components/responses/Resource' } }
+    /optima/pwp/add:
+        post:
+            tags: [Optima]
+            summary: PWPAdd
+            description: Requires products:manage and access to each product's department. Adds quantities in one transaction, treating an unset stock as zero.
+            security:
+                - sessionCookie: []
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema: { $ref: '#/components/schemas/OptimaStockRequest' }
+            responses:
+                "200":
+                    $ref: "#/components/responses/OptimaStockUpdated"
+                "401":
+                    $ref: "#/components/responses/Unauthorized"
+                "403":
+                    description: Insufficient module access.
+                "404":
+                    $ref: "#/components/responses/NotFound"
+                "422":
+                    description: Invalid request or resulting stock outside the supported integer range.
+    /optima/pwp/set:
+        post:
+            tags: [Optima]
+            summary: PWPSet
+            description: Requires products:manage and access to each product's department. Sets the stock of all listed products in one transaction.
+            security:
+                - sessionCookie: []
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema: { $ref: '#/components/schemas/OptimaStockRequest' }
+            responses:
+                "200":
+                    $ref: "#/components/responses/OptimaStockUpdated"
+                "401":
+                    $ref: "#/components/responses/Unauthorized"
+                "403":
+                    description: Insufficient module access.
+                "404":
+                    $ref: "#/components/responses/NotFound"
+                "422":
+                    $ref: "#/components/responses/ValidationError"
     /products:
         get:
             tags: [Products]
@@ -2888,6 +2935,18 @@ components:
             required: true
             schema: { type: integer, minimum: 1 }
     responses:
+        OptimaStockUpdated:
+            description: Updated stocks, ordered by product ID.
+            content:
+                application/json:
+                    schema:
+                        type: array
+                        items:
+                            type: object
+                            required: [id, currentStock]
+                            properties:
+                                id: { type: integer, minimum: 1 }
+                                currentStock: { type: integer, minimum: 0 }
         BadRequest:
             description: Request cannot be processed because a referenced resource or state is invalid.
             content:
@@ -4144,6 +4203,20 @@ components:
                     cuttingPalletId: { type: [integer, 'null'] },
                     expectedUpdatedAt: { type: string, format: date-time },
                 }
+        OptimaStockRequest:
+            type: object
+            required: [products]
+            properties:
+                products:
+                    type: array
+                    minItems: 1
+                    description: Each product ID may appear once.
+                    items:
+                        type: object
+                        required: [productId, quantity]
+                        properties:
+                            productId: { type: integer, minimum: 1, maximum: 2147483647 }
+                            quantity: { type: integer, minimum: 0, maximum: 2147483647 }
         ProductCreateForm:
             type: object
             required: [departmentId, skuCode, model]
@@ -4158,7 +4231,6 @@ components:
                 widthCm: { type: [number, 'null'] }
                 warehousePosition: { type: [string, 'null'] }
                 moq: { type: [integer, 'null'], minimum: 0 }
-                currentStock: { type: [integer, 'null'], minimum: 0 }
                 minStock: { type: [integer, 'null'], minimum: 0 }
                 maxStock: { type: [integer, 'null'], minimum: 0 }
                 thumbnailPath: { type: [string, 'null'] }
@@ -4188,7 +4260,6 @@ components:
                 widthCm: { type: [number, 'null'] }
                 warehousePosition: { type: [string, 'null'] }
                 moq: { type: [integer, 'null'], minimum: 0 }
-                currentStock: { type: [integer, 'null'], minimum: 0 }
                 minStock: { type: [integer, 'null'], minimum: 0 }
                 maxStock: { type: [integer, 'null'], minimum: 0 }
                 weightKg: { type: [number, 'null'] }

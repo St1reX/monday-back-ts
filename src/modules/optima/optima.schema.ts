@@ -1,0 +1,20 @@
+import { z } from 'zod';
+
+export const pwpStockSchema = z.object({
+    products: z.array(z.object({
+        productId: z.int32().positive(),
+        quantity: z.int32().nonnegative(),
+    })).min(1).superRefine((products, context) => {
+        const productIds = new Set<number>();
+        products.forEach(({ productId }, index) => {
+            if (productIds.has(productId)) {
+                context.addIssue({
+                    code: 'custom',
+                    path: [index, 'productId'],
+                    message: 'Produkt może wystąpić w żądaniu tylko raz.',
+                });
+            }
+            productIds.add(productId);
+        });
+    }),
+});

@@ -6,7 +6,10 @@ import {
 import { warehouseItemStatusScope, warehouseOrderAllocationLockNamespace } from '../../warehouse/constants/warehouse.const.js';
 import { getNextPalletName } from '../../pallets/utils/palletNaming.js';
 import { palletStatusScope } from '../../pallets/constants/pallets.const.js';
+import { ProductStockBufferRepository } from '../../products/repository/productStockBuffer.repository.js';
 import type { GetOrdersQuery, PatchOrderMenuRequest } from '../types/requests/orders.request.types.js';
+
+const productStockBufferRepository = new ProductStockBufferRepository();
 
 const orderInclude = {
     department: {
@@ -246,9 +249,24 @@ export class OrdersRepository {
     }
 
     async deleteOrderPermanently(id: number): Promise<void> {
-        await prisma.order.delete({
-            where: { id },
+        await prisma.$transaction(async (transaction) => {
+            const order = await transaction.order.findUniqueOrThrow({
+                where: { id },
+                select: { sourceWarehouseOrderId: true },
+            });
+            await this.lockSourceWarehouseOrder(order, transaction);
+            await productStockBufferRepository.release(transaction, { orderId: id });
+            await transaction.order.delete({ where: { id } });
         });
+    }
+
+    async lockSourceWarehouseOrder(
+        order: { sourceWarehouseOrderId: number | null },
+        transaction: Prisma.TransactionClient,
+    ): Promise<void> {
+        if (order.sourceWarehouseOrderId !== null) {
+            await transaction.$executeRaw`SELECT pg_advisory_xact_lock(${warehouseOrderAllocationLockNamespace}, ${order.sourceWarehouseOrderId})`;
+        }
     }
 
     async markReadyForWarehouseWithoutPallets(input: {
@@ -335,6 +353,7 @@ export class OrdersRepository {
             where: { id: input.orderId },
             data: { statusId: input.orderStatusId },
         });
+        await productStockBufferRepository.release(transaction, { orderId: input.orderId });
 
         if (input.warehouseItemStatusId && input.sourceWarehouseOrderItemIds.length > 0) {
             await transaction.warehouseOrderItem.updateMany({

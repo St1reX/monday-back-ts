@@ -3,16 +3,20 @@ import { prisma } from '../../../config/prisma.js';
 import {
     warehouseItemStatusScope,
     warehouseItemStatusCodes,
+    warehouseOrderAllocationLockNamespace,
     warehouseOrderTypes,
     warehouseOrderStatusCodes,
     warehouseOrderStatusScope,
 } from '../constants/warehouse.const.js';
 import { palletStatusScope } from '../../pallets/constants/pallets.const.js';
 import { printSizes } from '../../print-jobs/constants/printJobs.const.js';
+import { ProductStockBufferRepository } from '../../products/repository/productStockBuffer.repository.js';
 import type {
     CreateWarehouseOrderRequest,
     GetWarehouseOrdersQuery,
 } from '../types/requests/warehouseOrders.request.types.js';
+
+const productStockBufferRepository = new ProductStockBufferRepository();
 
 const warehouseOrderItemInclude = {
     workflowStatus: true,
@@ -136,7 +140,7 @@ export type WarehouseOrderWithDetails = Prisma.WarehouseOrderGetPayload<{
     include: typeof warehouseOrderInclude;
 }>;
 
-export type AddWarehouseOrderItemResult = {
+type AddWarehouseOrderItemResult = {
     order: WarehouseOrderWithDetails;
     changedDepartmentOrderItems: Array<{ orderId: number; itemId: number }>;
 };
@@ -175,8 +179,8 @@ export class WarehouseOrdersRepository {
         });
     }
 
-    async findOrderById(id: number): Promise<WarehouseOrderWithDetails | null> {
-        return prisma.warehouseOrder.findUnique({
+    async findOrderById(id: number, transaction: Prisma.TransactionClient = prisma): Promise<WarehouseOrderWithDetails | null> {
+        return transaction.warehouseOrder.findUnique({
             where: { id },
             include: warehouseOrderInclude,
         });
@@ -193,8 +197,8 @@ export class WarehouseOrdersRepository {
         });
     }
 
-    async findOrderStatusByCode(code: string): Promise<WorkflowStatus | null> {
-        return prisma.workflowStatus.findFirst({
+    async findOrderStatusByCode(code: string, transaction: Prisma.TransactionClient = prisma): Promise<WorkflowStatus | null> {
+        return transaction.workflowStatus.findFirst({
             where: {
                 scope: warehouseOrderStatusScope,
                 code,
@@ -204,8 +208,8 @@ export class WarehouseOrdersRepository {
         });
     }
 
-    async findItemStatusByCode(code: string): Promise<WorkflowStatus | null> {
-        return prisma.workflowStatus.findFirst({
+    async findItemStatusByCode(code: string, transaction: Prisma.TransactionClient = prisma): Promise<WorkflowStatus | null> {
+        return transaction.workflowStatus.findFirst({
             where: {
                 scope: warehouseItemStatusScope,
                 code,
@@ -237,8 +241,8 @@ export class WarehouseOrdersRepository {
         });
     }
 
-    async findDepartmentOrderStatusByCode(code: string): Promise<WorkflowStatus | null> {
-        return prisma.workflowStatus.findFirst({ where: { scope: 'department_order', code, active: true, departmentId: null } });
+    async findDepartmentOrderStatusByCode(code: string, transaction: Prisma.TransactionClient = prisma): Promise<WorkflowStatus | null> {
+        return transaction.workflowStatus.findFirst({ where: { scope: 'department_order', code, active: true, departmentId: null } });
     }
 
     async findTerminalDepartmentOrderStatus(departmentId: number): Promise<WorkflowStatus | null> {
@@ -315,8 +319,8 @@ export class WarehouseOrdersRepository {
         });
     }
 
-    async findLaserStatusByCode(code: string): Promise<WorkflowStatus | null> {
-        return prisma.workflowStatus.findFirst({ where: { scope: 'laser', code, active: true, departmentId: null } });
+    async findLaserStatusByCode(code: string, transaction: Prisma.TransactionClient = prisma): Promise<WorkflowStatus | null> {
+        return transaction.workflowStatus.findFirst({ where: { scope: 'laser', code, active: true, departmentId: null } });
     }
 
     async findPalletStatusByCode(code: string): Promise<WorkflowStatus | null> {
@@ -522,6 +526,7 @@ export class WarehouseOrdersRepository {
 
     async addItem(input: {
         orderId: number;
+        expectedOrderStatusId: number;
         productId: number;
         quantity: number;
         warehouseItemStatusId: number;
@@ -532,16 +537,30 @@ export class WarehouseOrdersRepository {
         laserStatusId: number | null;
         departmentOrderIsTerminal: boolean | null;
         resetOrderStatusId: number | null;
-    }): Promise<AddWarehouseOrderItemResult> {
+    }): Promise<AddWarehouseOrderItemResult | 'order_status_changed' | 'department_ready'> {
         return prisma.$transaction(async (transaction) => {
+            await transaction.$executeRaw`SELECT pg_advisory_xact_lock(${warehouseOrderAllocationLockNamespace}, ${input.orderId})`;
             const order = await transaction.warehouseOrder.findUniqueOrThrow({
                 where: { id: input.orderId },
-                select: { orderNumber: true, company: true, dateTo: true },
+                select: { orderNumber: true, company: true, dateTo: true, statusId: true },
             });
+            if (order.statusId !== input.expectedOrderStatusId) return 'order_status_changed';
             const product = await transaction.product.findUniqueOrThrow({
                 where: { id: input.productId },
                 select: { departmentId: true, department: { select: { slug: true } } },
             });
+            const sendsToProduction = input.departmentOrderIsTerminal === false;
+            if (sendsToProduction) {
+                const readyDepartmentOrder = await transaction.order.findFirst({
+                    where: {
+                        sourceWarehouseOrderId: input.orderId,
+                        departmentId: product.departmentId,
+                        workflowStatus: { isTerminal: true },
+                    },
+                    select: { id: true },
+                });
+                if (readyDepartmentOrder) return 'department_ready';
+            }
             const lastItem = await transaction.warehouseOrderItem.findFirst({
                 where: { warehouseOrderId: input.orderId },
                 orderBy: [{ sortOrder: 'desc' }, { id: 'desc' }],
@@ -599,8 +618,12 @@ export class WarehouseOrdersRepository {
                 if (departmentOrderItem) {
                     await transaction.orderItem.update({
                         where: { id: departmentOrderItem.id },
-                        data: { quantity: { increment: input.quantity } },
+                        data: {
+                            quantity: { increment: input.quantity },
+                            stockBufferQuantity: sendsToProduction ? { increment: input.quantity } : undefined,
+                        },
                     });
+                    if (sendsToProduction) await productStockBufferRepository.add(transaction, [input]);
                 }
                 const updatedOrder = await transaction.warehouseOrder.findUniqueOrThrow({
                     where: { id: input.orderId },
@@ -660,12 +683,14 @@ export class WarehouseOrdersRepository {
                         productId: input.productId,
                         sourceWarehouseOrderItemId: item.id,
                         quantity: input.quantity,
+                        stockBufferQuantity: sendsToProduction ? input.quantity : 0,
                         statusId: input.departmentItemStatusId,
                         laserStatusId: input.laserStatusId,
                         finishedAt: input.departmentItemStatusId ? new Date() : null,
                         sortOrder: item.sortOrder,
                     },
                 });
+                if (sendsToProduction) await productStockBufferRepository.add(transaction, [input]);
                 const updatedOrder = await transaction.warehouseOrder.findUniqueOrThrow({
                     where: { id: input.orderId },
                     include: warehouseOrderInclude,
@@ -804,6 +829,8 @@ export class WarehouseOrdersRepository {
 
     async deleteOrderWithDependencies(orderId: number): Promise<void> {
         await prisma.$transaction(async (transaction) => {
+            await transaction.$executeRaw`SELECT pg_advisory_xact_lock(${warehouseOrderAllocationLockNamespace}, ${orderId})`;
+            await productStockBufferRepository.release(transaction, { order: { sourceWarehouseOrderId: orderId } });
             await transaction.order.deleteMany({
                 where: { sourceWarehouseOrderId: orderId },
             });
@@ -820,12 +847,20 @@ export class WarehouseOrdersRepository {
         invertedPacking: boolean;
         collectedItemStatusId: number | null;
         virtualPalletStatusId: number | null;
-    }): Promise<WarehouseOrderWithDetails> {
+    }): Promise<WarehouseOrderWithDetails | null> {
         return prisma.$transaction(async (transaction) => {
+            await transaction.$executeRaw`SELECT pg_advisory_xact_lock(${warehouseOrderAllocationLockNamespace}, ${input.orderId})`;
             const currentOrder = await transaction.warehouseOrder.findUniqueOrThrow({
                 where: { id: input.orderId },
-                select: { packingStartedAt: true },
+                select: {
+                    packingStartedAt: true,
+                    workflowStatus: { select: { code: true } },
+                },
             });
+            const currentStatus = currentOrder.workflowStatus.code;
+            if (currentStatus !== warehouseOrderStatusCodes.readyForCollection && currentStatus !== warehouseOrderStatusCodes.collecting) {
+                return null;
+            }
             const isFirstCollection = !currentOrder.packingStartedAt;
             let virtualPalletId: number | null = null;
             if (input.noPallets) {
@@ -878,28 +913,33 @@ export class WarehouseOrdersRepository {
         });
     }
 
+    async withCollectionTransaction<T>(
+        orderId: number,
+        operation: (transaction: Prisma.TransactionClient) => Promise<T>,
+    ): Promise<T> {
+        return prisma.$transaction(async (transaction) => {
+            await transaction.$executeRaw`SELECT pg_advisory_xact_lock(${warehouseOrderAllocationLockNamespace}, ${orderId})`;
+            return operation(transaction);
+        }, { maxWait: 10_000, timeout: 30_000 });
+    }
+
     async finishCollectionSession(input: {
         orderId: number;
         userId: number | null;
         force: boolean;
-    }): Promise<{ order: WarehouseOrderWithDetails; pendingSessions: number } | null> {
-        return prisma.$transaction(async (transaction) => {
-            if (input.force) {
-                await transaction.warehouseOrderPackingSession.updateMany({
-                    where: { warehouseOrderId: input.orderId, endedAt: null },
-                    data: { endedAt: new Date() },
-                });
-            } else {
-                const session = await transaction.warehouseOrderPackingSession.findFirst({
-                    where: { warehouseOrderId: input.orderId, userId: input.userId!, endedAt: null },
-                    select: { id: true },
-                });
-                if (!session) return null;
-                await transaction.warehouseOrderPackingSession.update({ where: { id: session.id }, data: { endedAt: new Date() } });
-            }
-            const pendingSessions = await transaction.warehouseOrderPackingSession.count({ where: { warehouseOrderId: input.orderId, endedAt: null } });
-            const order = await transaction.warehouseOrder.findUniqueOrThrow({ where: { id: input.orderId }, include: warehouseOrderInclude });
-            return { order, pendingSessions };
+    }, transaction: Prisma.TransactionClient): Promise<number | null> {
+        const { count } = await transaction.warehouseOrderPackingSession.updateMany({
+            where: {
+                warehouseOrderId: input.orderId,
+                endedAt: null,
+                userId: input.force ? undefined : input.userId!,
+            },
+            data: { endedAt: new Date() },
+        });
+        if (!input.force && !count) return null;
+
+        return transaction.warehouseOrderPackingSession.count({
+            where: { warehouseOrderId: input.orderId, endedAt: null },
         });
     }
 
@@ -914,35 +954,62 @@ export class WarehouseOrdersRepository {
         departmentOrders: Array<{
             departmentId: number;
             name: string;
-            items: Array<{
-                warehouseItemId: number;
-                productId: number;
-                quantity: number;
-                sortOrder: number | null;
-            }>;
+            warehouseItemIds: number[];
         }>;
-    }): Promise<WarehouseOrderWithDetails> {
-        return prisma.$transaction(async (transaction) => {
-            for (const departmentOrder of input.departmentOrders) {
-                await transaction.order.upsert({
-                    where: { id: (await transaction.order.findFirst({ where: { sourceWarehouseOrderId: input.orderId, departmentId: departmentOrder.departmentId, isArchived: false }, select: { id: true } }))?.id ?? -1 },
-                    create: {
-                        departmentId: departmentOrder.departmentId, sourceWarehouseOrderId: input.orderId, statusId: input.departmentOrderStatusId,
-                        type: 'standard', name: departmentOrder.name, company: input.company, dateTo: input.dateTo,
-                        items: { create: departmentOrder.items.map((item) => ({ productId: item.productId, sourceWarehouseOrderItemId: item.warehouseItemId, quantity: item.quantity, laserStatusId: input.laserStatusId, sortOrder: item.sortOrder })) },
-                    },
-                    update: {},
-                });
-            }
-            await transaction.warehouseOrderItem.updateMany({
+    }, transaction: Prisma.TransactionClient): Promise<WarehouseOrderWithDetails> {
+        const dispatchedItems: Array<{ productId: number; quantity: number }> = [];
+        for (const departmentOrder of input.departmentOrders) {
+            const items = await transaction.warehouseOrderItem.updateManyAndReturn({
                 where: {
                     warehouseOrderId: input.orderId,
+                    id: { in: departmentOrder.warehouseItemIds },
                     workflowStatus: { code: warehouseItemStatusCodes.notCollected },
+                    departmentOrderItems: { none: {} },
                 },
                 data: { statusId: input.warehouseItemStatusId },
+                select: { id: true, productId: true, quantity: true, sortOrder: true },
             });
-            await transaction.warehouseOrder.update({ where: { id: input.orderId }, data: { statusId: input.orderStatusId, distributedAt: new Date() } });
-            return transaction.warehouseOrder.findUniqueOrThrow({ where: { id: input.orderId }, include: warehouseOrderInclude });
+            if (!items.length) continue;
+
+            const existingOrder = await transaction.order.findFirst({
+                where: {
+                    sourceWarehouseOrderId: input.orderId,
+                    departmentId: departmentOrder.departmentId,
+                    isArchived: false,
+                    workflowStatus: { isTerminal: false },
+                },
+                select: { id: true },
+            });
+            const targetOrder = existingOrder ?? await transaction.order.create({
+                data: {
+                    departmentId: departmentOrder.departmentId,
+                    sourceWarehouseOrderId: input.orderId,
+                    statusId: input.departmentOrderStatusId,
+                    type: 'standard',
+                    name: departmentOrder.name,
+                    company: input.company,
+                    dateTo: input.dateTo,
+                },
+                select: { id: true },
+            });
+            await transaction.orderItem.createMany({
+                data: items.map((item) => ({
+                    orderId: targetOrder.id,
+                    productId: item.productId,
+                    sourceWarehouseOrderItemId: item.id,
+                    quantity: item.quantity,
+                    stockBufferQuantity: item.quantity,
+                    laserStatusId: input.laserStatusId,
+                    sortOrder: item.sortOrder,
+                })),
+            });
+            dispatchedItems.push(...items);
+        }
+        await productStockBufferRepository.add(transaction, dispatchedItems);
+        return transaction.warehouseOrder.update({
+            where: { id: input.orderId },
+            data: { statusId: input.orderStatusId, distributedAt: new Date() },
+            include: warehouseOrderInclude,
         });
     }
 
@@ -1033,8 +1100,8 @@ export class WarehouseOrdersRepository {
         });
     }
 
-    async completeCollectionWithoutShortages(orderId: number, statusId: number): Promise<WarehouseOrderWithDetails> {
-        return prisma.warehouseOrder.update({
+    async completeCollectionWithoutShortages(orderId: number, statusId: number, transaction: Prisma.TransactionClient): Promise<WarehouseOrderWithDetails> {
+        return transaction.warehouseOrder.update({
             where: { id: orderId },
             data: { statusId },
             include: warehouseOrderInclude,

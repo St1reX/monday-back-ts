@@ -4,7 +4,15 @@ import {
     laserStatusScope,
     orderStatusScope,
 } from '../../orders/constants/orders.const.js';
-import { warehouseItemStatusCodes, warehouseItemStatusScope } from '../constants/warehouse.const.js';
+import { ProductStockBufferRepository } from '../../products/repository/productStockBuffer.repository.js';
+import {
+    warehouseItemStatusCodes,
+    warehouseItemStatusScope,
+    warehouseOrderAllocationLockNamespace,
+    warehouseOrderStatusCodes,
+} from '../constants/warehouse.const.js';
+
+const productStockBufferRepository = new ProductStockBufferRepository();
 
 const warehouseItemInclude = {
     workflowStatus: true,
@@ -161,11 +169,22 @@ export class WarehouseItemsRepository {
         statusId: number;
         statusCode: string;
         quantity?: number;
-        errorReason?: string;
         palletId?: number | null;
         packageId?: number | null;
-    }): Promise<WarehouseItemWithDetails> {
+    }): Promise<WarehouseItemWithDetails | null> {
         return prisma.$transaction(async (transaction) => {
+            await transaction.$executeRaw`SELECT pg_advisory_xact_lock(${warehouseOrderAllocationLockNamespace}, ${input.item.warehouseOrderId})`;
+            const itemStillCollectable = await transaction.warehouseOrderItem.findFirst({
+                where: {
+                    id: input.item.id,
+                    statusId: input.item.statusId,
+                    quantity: input.item.quantity,
+                    warehouseOrder: { workflowStatus: { code: warehouseOrderStatusCodes.collecting } },
+                },
+                select: { id: true },
+            });
+            if (!itemStillCollectable) return null;
+
             const targetPalletId = input.statusCode === warehouseItemStatusCodes.collected
                 ? input.palletId ?? input.item.palletId
                 : null;
@@ -246,7 +265,7 @@ export class WarehouseItemsRepository {
                     statusId: input.statusId,
                     palletId: targetPalletId,
                     packageId: targetPackageId,
-                    errorReason: input.statusCode === warehouseItemStatusCodes.error ? input.errorReason ?? input.item.errorReason : null,
+                    errorReason: null,
                 },
                 include: warehouseItemInclude,
             });
@@ -255,6 +274,8 @@ export class WarehouseItemsRepository {
 
     async deleteItem(item: WarehouseItemWithDetails): Promise<Array<{ orderId: number; itemId: number }>> {
         return prisma.$transaction(async (transaction) => {
+            await transaction.$executeRaw`SELECT pg_advisory_xact_lock(${warehouseOrderAllocationLockNamespace}, ${item.warehouseOrderId})`;
+            await productStockBufferRepository.release(transaction, { sourceWarehouseOrderItemId: item.id });
             const departmentOrderItems = await transaction.orderItem.findMany({
                 where: { sourceWarehouseOrderItemId: item.id },
                 select: {
@@ -298,6 +319,21 @@ export class WarehouseItemsRepository {
         createIfMissing: boolean;
     }) {
         return prisma.$transaction(async (transaction) => {
+            await transaction.$executeRaw`SELECT pg_advisory_xact_lock(${warehouseOrderAllocationLockNamespace}, ${input.item.warehouseOrderId})`;
+            const currentItem = await transaction.warehouseOrderItem.findFirst({
+                where: {
+                    id: input.item.id,
+                    workflowStatus: { code: warehouseItemStatusCodes.error },
+                    warehouseOrder: {
+                        workflowStatus: {
+                            code: { in: [warehouseOrderStatusCodes.collecting, warehouseOrderStatusCodes.inProductionShortages] },
+                        },
+                    },
+                },
+                select: { quantity: true, sortOrder: true },
+            });
+            if (!currentItem) return 'item_status_changed';
+
             const department = input.item.product.department;
             let departmentOrder = await transaction.order.findFirst({
                 where: {
@@ -305,7 +341,7 @@ export class WarehouseItemsRepository {
                     departmentId: department.id,
                     isArchived: false,
                     workflowStatus: {
-                        code: { not: 'SENT_TO_WAREHOUSE' },
+                        isTerminal: false,
                     },
                 },
                 include: {
@@ -347,6 +383,7 @@ export class WarehouseItemsRepository {
 
             if (!departmentOrder) return null;
 
+            await productStockBufferRepository.release(transaction, { sourceWarehouseOrderItemId: input.item.id });
             await transaction.orderItem.upsert({
                 where: {
                     sourceWarehouseOrderItemId: input.item.id,
@@ -355,20 +392,26 @@ export class WarehouseItemsRepository {
                     orderId: departmentOrder.id,
                     productId: input.item.productId,
                     sourceWarehouseOrderItemId: input.item.id,
-                    quantity: input.item.quantity,
+                    quantity: currentItem.quantity,
+                    stockBufferQuantity: currentItem.quantity,
                     statusId: null,
                     laserStatusId: input.laserStatusId,
-                    sortOrder: input.item.sortOrder,
+                    sortOrder: currentItem.sortOrder,
                 },
                 update: {
                     orderId: departmentOrder.id,
                     productId: input.item.productId,
-                    quantity: input.item.quantity,
+                    quantity: currentItem.quantity,
+                    stockBufferQuantity: currentItem.quantity,
                     statusId: null,
                     laserStatusId: input.laserStatusId,
                     sortOrder: input.item.sortOrder,
                 },
             });
+            await productStockBufferRepository.add(transaction, [{
+                productId: input.item.productId,
+                quantity: currentItem.quantity,
+            }]);
 
             const item = await transaction.warehouseOrderItem.update({
                 where: { id: input.item.id },
@@ -389,16 +432,32 @@ export class WarehouseItemsRepository {
         item: ErrorWarehouseItemWithDetails;
         palletId: number;
         collectedStatusId: number;
-    }): Promise<WarehouseItemWithDetails> {
-        return prisma.warehouseOrderItem.update({
-            where: { id: input.item.id },
-            data: {
-                palletId: input.palletId,
-                packageId: null,
-                statusId: input.collectedStatusId,
-                errorReason: null,
-            },
-            include: warehouseItemInclude,
+    }): Promise<WarehouseItemWithDetails | null> {
+        return prisma.$transaction(async (transaction) => {
+            await transaction.$executeRaw`SELECT pg_advisory_xact_lock(${warehouseOrderAllocationLockNamespace}, ${input.item.warehouseOrderId})`;
+            const { count } = await transaction.warehouseOrderItem.updateMany({
+                where: {
+                    id: input.item.id,
+                    statusId: input.item.statusId,
+                    warehouseOrder: {
+                        workflowStatus: {
+                            code: { in: [warehouseOrderStatusCodes.collecting, warehouseOrderStatusCodes.inProductionShortages] },
+                        },
+                    },
+                },
+                data: {
+                    palletId: input.palletId,
+                    packageId: null,
+                    statusId: input.collectedStatusId,
+                    errorReason: null,
+                },
+            });
+            if (!count) return null;
+
+            return transaction.warehouseOrderItem.findUniqueOrThrow({
+                where: { id: input.item.id },
+                include: warehouseItemInclude,
+            });
         });
     }
 

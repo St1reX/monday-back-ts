@@ -836,6 +836,7 @@ model OrderItem {
   sourceWarehouseOrderItemId Int?                @unique @map("source_warehouse_order_item_id")
   statusId                   Int?                @map("status_id")
   quantity                   Int                 @default(0)
+  stockBufferQuantity        Int                 @default(0) @map("stock_buffer_quantity")
   notes                      String?
   sortOrder                  Int?                @map("sort_order")
   cutAt                      DateTime?           @map("cut_at")

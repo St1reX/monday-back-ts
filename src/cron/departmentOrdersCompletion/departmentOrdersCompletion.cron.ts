@@ -116,6 +116,7 @@ async function findStatusIds(): Promise<{
 
 async function completeOrder(order: DepartmentOrderCandidate, statusIds: Awaited<ReturnType<typeof findStatusIds>>): Promise<boolean> {
     const createdTransports = await driverAutomationRepository.withDepartmentTransaction(order.departmentId, async (transaction) => {
+        await ordersRepository.lockSourceWarehouseOrder({ sourceWarehouseOrderId: order.sourceWarehouseOrder.id }, transaction);
         const currentOrder = await transaction.order.findFirst({
             where: {
                 id: order.id,

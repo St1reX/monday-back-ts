@@ -198,6 +198,7 @@ export class OrdersService {
             );
         }
         const { order: updatedOrder, createdTransports } = await driverAutomationRepository.withDepartmentTransaction(order.departmentId, async (transaction) => {
+            await ordersRepository.lockSourceWarehouseOrder(order, transaction);
             // Recheck after acquiring the department lock, including repeated requests and cron races.
             const currentOrder = await this.ensureOrderReadyForWarehouse(id, transaction);
             const readyForWarehouseInput = {

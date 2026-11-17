@@ -232,45 +232,6 @@ export class ProductsRepository {
         return orderItems + warehouseOrderItems + shortages;
     }
 
-    async createProduct(data: AddProductRequest): Promise<ProductWithDetails> {
-        return prisma.product.create({
-            data: {
-                departmentId: data.departmentId,
-                skuCode: data.skuCode,
-                model: data.model,
-                manualDimensions: data.manualDimensions || null,
-                manufacturing: data.manufacturing || null,
-                heightCm: data.heightCm ?? null,
-                lengthCm: data.lengthCm ?? null,
-                widthCm: data.widthCm ?? null,
-                warehousePosition: data.warehousePosition || null,
-                moq: data.moq ?? null,
-                currentStock: data.currentStock ?? null,
-                minStock: data.minStock ?? null,
-                maxStock: data.maxStock ?? null,
-                thumbnailPath: data.thumbnailPath || null,
-                imagePath: data.imagePath || null,
-                weightKg: data.weightKg ?? null,
-                assignedToId: data.assignedToId ?? null,
-                containers: data.containers ? {
-                    create: data.containers.map((container) => ({
-                        quantity: container.quantity,
-                        container: { connect: { id: container.containerId } },
-                    })),
-                } : undefined,
-                productionElements: data.productionElements ? {
-                    create: data.productionElements.map((element) => ({
-                        name: element.name,
-                        warehousePosition: element.warehousePosition || null,
-                        currentStock: element.currentStock ?? null,
-                        quantityPerProduct: element.quantityPerProduct,
-                    })),
-                } : undefined,
-            },
-            include: productInclude,
-        });
-    }
-
     async createProductWithFiles(input: {
         product: AddProductRequest;
         dxfFiles: ProductFileCreateData[];
@@ -289,7 +250,6 @@ export class ProductsRepository {
                     widthCm: input.product.widthCm ?? null,
                     warehousePosition: input.product.warehousePosition || null,
                     moq: input.product.moq ?? null,
-                    currentStock: input.product.currentStock ?? null,
                     minStock: input.product.minStock ?? null,
                     maxStock: input.product.maxStock ?? null,
                     thumbnailPath: input.product.thumbnailPath || null,

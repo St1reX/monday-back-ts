@@ -98,7 +98,6 @@ export const addProductSchema = z.object({
     widthCm: nullableNumberSchema.optional(),
     warehousePosition: nullableTextSchema.optional(),
     moq: nullableNonNegativeIntSchema.optional(),
-    currentStock: nullableNonNegativeIntSchema.optional(),
     minStock: nullableNonNegativeIntSchema.optional(),
     maxStock: nullableNonNegativeIntSchema.optional(),
     thumbnailPath: nullableTextSchema.optional(),

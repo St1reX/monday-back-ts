@@ -1,4 +1,4 @@
-import type { WorkflowStatus } from '@prisma/client';
+import type { Prisma, WorkflowStatus } from '@prisma/client';
 import type { Dirent } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -178,6 +178,7 @@ export class WarehouseOrdersService {
 
         const result = await warehouseOrdersRepository.addItem({
             orderId: id,
+            expectedOrderStatusId: order.statusId,
             productId: input.productId,
             quantity: input.quantity,
             warehouseItemStatusId: itemStatus.id,
@@ -189,6 +190,12 @@ export class WarehouseOrdersService {
             departmentOrderIsTerminal: createsDepartmentItem ? isProductionReady : null,
             resetOrderStatusId: resetOrderStatus?.id ?? null,
         });
+        if (result === 'department_ready') {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Dział zgłosił już gotowość. Możesz dodać wyłącznie pozycję gotową na produkcji.');
+        }
+        if (result === 'order_status_changed') {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Status zamówienia zmienił się w trakcie dodawania pozycji.');
+        }
 
         const itemIdsByOrder = new Map<number, number[]>();
         result.changedDepartmentOrderItems.forEach(({ orderId, itemId }) => {
@@ -439,6 +446,9 @@ export class WarehouseOrdersService {
             collectedItemStatusId: collectedItemStatus?.id ?? null,
             virtualPalletStatusId: virtualPalletStatus?.id ?? null,
         });
+        if (!updatedOrder) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Zbieranie można rozpocząć wyłącznie dla zamówienia gotowego do zbierania.');
+        }
         return toWarehouseOrderResponse(updatedOrder, true);
     }
 
@@ -471,50 +481,59 @@ export class WarehouseOrdersService {
         user: AppUser | undefined,
         sourceClientId?: string,
     ): Promise<WarehouseOrderResponse> {
-        const order = await this.ensureOrderExists(id);
-        this.ensureStatus(order.workflowStatus.code, warehouseOrderStatusCodes.collecting);
         if (!input.force && !user) throw new AppError(ErrorNames.UNAUTHORIZED, 401, 'Zakończenie sesji wymaga zalogowanego użytkownika.');
-        const sessionResult = await warehouseOrdersRepository.finishCollectionSession({ orderId: id, userId: user?.id ?? null, force: input.force });
-        if (!sessionResult) {
-            throw new AppError(ErrorNames.CONFLICT, 409, 'Nie masz aktywnej sesji zbierania dla tego zamówienia.');
-        }
-        if (sessionResult.pendingSessions > 0) return toWarehouseOrderResponse(sessionResult.order, true);
 
-        const latestOrder = await this.ensureOrderExists(id);
-        const orderStatus = await this.ensureOrderStatusExists(warehouseOrderStatusCodes.inProductionShortages);
-        if (!latestOrder.items.some((item) => item.workflowStatus.code === warehouseItemStatusCodes.notCollected)) {
-            const updatedOrder = await warehouseOrdersRepository.completeCollectionWithoutShortages(id, orderStatus.id);
-            return toWarehouseOrderResponse(updatedOrder, true);
-        }
-        const itemStatus = await this.ensureItemStatusExists(warehouseItemStatusCodes.inProduction);
-        const departmentStatus = await warehouseOrdersRepository.findDepartmentOrderStatusByCode('ACTIVE');
-        const laserStatus = await warehouseOrdersRepository.findLaserStatusByCode('LASER_WAITING');
-        if (!departmentStatus || !laserStatus) {
-            throw new AppError(ErrorNames.INTERNAL_SERVER_ERROR, 500, 'Brakuje statusów wymaganych do przekazania pozycji do produkcji.');
-        }
-        const departmentOrders = this.getUncollectedItemDistribution(latestOrder);
-        const updatedOrder = await warehouseOrdersRepository.distributeUncollectedItems({
-            orderId: id,
-            orderStatusId: orderStatus.id,
-            warehouseItemStatusId: itemStatus.id,
-            departmentOrderStatusId: departmentStatus.id,
-            laserStatusId: laserStatus.id,
-            company: latestOrder.company,
-            dateTo: latestOrder.dateTo,
-            departmentOrders,
+        const { order, dispatched } = await warehouseOrdersRepository.withCollectionTransaction(id, async (transaction) => {
+            const currentOrder = await this.ensureOrderExists(id, transaction);
+            this.ensureStatus(currentOrder.workflowStatus.code, warehouseOrderStatusCodes.collecting);
+            const pendingSessions = await warehouseOrdersRepository.finishCollectionSession(
+                { orderId: id, userId: user?.id ?? null, force: input.force }, transaction,
+            );
+            if (pendingSessions === null) {
+                throw new AppError(ErrorNames.CONFLICT, 409, 'Nie masz aktywnej sesji zbierania dla tego zamówienia.');
+            }
+            if (pendingSessions > 0) return { order: currentOrder, dispatched: false };
+
+            const orderStatus = await this.ensureOrderStatusExists(warehouseOrderStatusCodes.inProductionShortages, transaction);
+            const departmentOrders = this.getUncollectedItemDistribution(currentOrder);
+            if (!departmentOrders.length) {
+                const order = await warehouseOrdersRepository.completeCollectionWithoutShortages(id, orderStatus.id, transaction);
+                return { order, dispatched: false };
+            }
+
+            const itemStatus = await this.ensureItemStatusExists(warehouseItemStatusCodes.inProduction, transaction);
+            const departmentStatus = await warehouseOrdersRepository.findDepartmentOrderStatusByCode(orderStatusCodes.active, transaction);
+            const laserStatus = await warehouseOrdersRepository.findLaserStatusByCode(laserStatusCodes.waiting, transaction);
+            if (!departmentStatus || !laserStatus) {
+                throw new AppError(ErrorNames.INTERNAL_SERVER_ERROR, 500, 'Brakuje statusów wymaganych do przekazania pozycji do produkcji.');
+            }
+
+            const order = await warehouseOrdersRepository.distributeUncollectedItems({
+                orderId: id,
+                orderStatusId: orderStatus.id,
+                warehouseItemStatusId: itemStatus.id,
+                departmentOrderStatusId: departmentStatus.id,
+                laserStatusId: laserStatus.id,
+                company: currentOrder.company,
+                dateTo: currentOrder.dateTo,
+                departmentOrders,
+            }, transaction);
+            return { order, dispatched: true };
         });
+        if (!dispatched) return toWarehouseOrderResponse(order, true);
+
         broadcastWarehouseDepartmentOrdersChange({
             eventName: 'department_orders_changed',
-            warehouseOrderId: updatedOrder.id,
-            departmentOrders: updatedOrder.departmentOrders.map((departmentOrder) => ({
+            warehouseOrderId: order.id,
+            departmentOrders: order.departmentOrders.map((departmentOrder) => ({
                 id: departmentOrder.id,
                 departmentSlug: departmentOrder.department.slug,
             })),
             actor: toSocketActor(user),
             sourceClientId,
         });
-        await this.notifyDepartmentsAboutWarehouseTransfer(updatedOrder, user?.id);
-        return toWarehouseOrderResponse(updatedOrder, true);
+        await this.notifyDepartmentsAboutWarehouseTransfer(order, user?.id);
+        return toWarehouseOrderResponse(order, true);
     }
 
     /**
@@ -713,8 +732,9 @@ export class WarehouseOrdersService {
 
     private async ensureOrderExists(
         id: number,
+        transaction?: Prisma.TransactionClient,
     ): Promise<WarehouseOrderWithDetails> {
-        const order = await warehouseOrdersRepository.findOrderById(id);
+        const order = await warehouseOrdersRepository.findOrderById(id, transaction);
         if (order) return order;
 
         throw new AppError(
@@ -731,9 +751,10 @@ export class WarehouseOrdersService {
 
     private async ensureOrderStatusExists(
         code: string,
+        transaction?: Prisma.TransactionClient,
     ): Promise<WorkflowStatus> {
         const status =
-            await warehouseOrdersRepository.findOrderStatusByCode(code);
+            await warehouseOrdersRepository.findOrderStatusByCode(code, transaction);
         if (status) return status;
 
         throw new AppError(
@@ -745,9 +766,10 @@ export class WarehouseOrdersService {
 
     private async ensureItemStatusExists(
         code: string,
+        transaction?: Prisma.TransactionClient,
     ): Promise<WorkflowStatus> {
         const status =
-            await warehouseOrdersRepository.findItemStatusByCode(code);
+            await warehouseOrdersRepository.findItemStatusByCode(code, transaction);
         if (status) return status;
 
         throw new AppError(
@@ -774,21 +796,11 @@ export class WarehouseOrdersService {
     private getUncollectedItemDistribution(order: WarehouseOrderWithDetails): Array<{
         departmentId: number;
         name: string;
-        items: Array<{
-            warehouseItemId: number;
-            productId: number;
-            quantity: number;
-            sortOrder: number | null;
-        }>;
+        warehouseItemIds: number[];
     }> {
         const itemsByDepartment = new Map<number, {
             slug: string;
-            items: Array<{
-                warehouseItemId: number;
-                productId: number;
-                quantity: number;
-                sortOrder: number | null;
-            }>;
+            warehouseItemIds: number[];
         }>();
 
         for (const item of order.items) {
@@ -797,21 +809,16 @@ export class WarehouseOrdersService {
             const departmentId = item.product.department.id;
             const group = itemsByDepartment.get(departmentId) ?? {
                 slug: item.product.department.slug,
-                items: [],
+                warehouseItemIds: [],
             };
-            group.items.push({
-                warehouseItemId: item.id,
-                productId: item.product.id,
-                quantity: item.quantity,
-                sortOrder: item.sortOrder,
-            });
+            group.warehouseItemIds.push(item.id);
             itemsByDepartment.set(departmentId, group);
         }
 
         return [...itemsByDepartment].map(([departmentId, group]) => ({
             departmentId,
             name: `${order.orderNumber}-${group.slug}`,
-            items: group.items,
+            warehouseItemIds: group.warehouseItemIds,
         }));
     }
 
