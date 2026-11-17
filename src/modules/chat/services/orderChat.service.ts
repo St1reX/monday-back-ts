@@ -20,6 +20,7 @@ import type {
     CreateOrderMessageRequest,
 } from '../types/requests/chat.request.types.js';
 import type {
+    ChatOrderMessageCountsResponse,
     ChatOrderMessageResponse,
     ChatUnreadCountsResponse,
 } from '../types/responses/chat.response.types.js';
@@ -115,17 +116,17 @@ export class OrderChatService {
     }
 
     async getUnreadCounts(user: AppUser): Promise<ChatUnreadCountsResponse> {
-        const messages = await chatRepository.findUnreadOrderMessages(
-            user.id,
-            getAccessibleDepartmentSlugs(user),
-        );
-        const counts: ChatUnreadCountsResponse = {};
+        return chatRepository.countOrderMessages(getAccessibleDepartmentSlugs(user), user.id);
+    }
 
-        messages.forEach((message) => {
-            counts[message.orderId] = (counts[message.orderId] || 0) + 1;
-        });
+    async getMessageCounts(user: AppUser): Promise<ChatOrderMessageCountsResponse> {
+        const departmentSlugs = getAccessibleDepartmentSlugs(user);
+        const [total, unread] = await Promise.all([
+            chatRepository.countOrderMessages(departmentSlugs),
+            chatRepository.countOrderMessages(departmentSlugs, user.id),
+        ]);
 
-        return counts;
+        return { total, unread };
     }
 
     private async ensureStandardOrderExists(

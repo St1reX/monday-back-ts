@@ -1,4 +1,4 @@
-import type { ChatOrderMessage, Prisma } from '@prisma/client';
+import type { Prisma } from '@prisma/client';
 import { prisma } from '../../../config/prisma.js';
 
 const orderMessageInclude = {
@@ -88,22 +88,24 @@ export class ChatRepository {
         });
     }
 
-    async findUnreadOrderMessages(
-        userId: number,
-        departmentSlugs: string[],
-    ): Promise<Pick<ChatOrderMessage, 'orderId'>[]> {
-        return prisma.chatOrderMessage.findMany({
+    async countOrderMessages(departmentSlugs: string[], unreadForUserId?: number): Promise<Record<string, number>> {
+        const counts = await prisma.chatOrderMessage.groupBy({
+            by: ['orderId'],
             where: {
                 deletedAt: null,
-                userId: { not: userId },
-                reads: { none: { userId } },
+                ...(unreadForUserId === undefined ? {} : {
+                    userId: { not: unreadForUserId },
+                    reads: { none: { userId: unreadForUserId } },
+                }),
                 order: {
                     department: {
                         slug: { in: departmentSlugs },
                     },
                 },
             },
-            select: { orderId: true },
+            _count: { _all: true },
         });
+
+        return Object.fromEntries(counts.map(({ orderId, _count }) => [orderId, _count._all]));
     }
 }

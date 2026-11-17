@@ -8,6 +8,7 @@ import {
 import { OrderChatService } from '../services/orderChat.service.js';
 import type {
     ChatActionResponse,
+    ChatOrderMessageCountsResponse,
     ChatOrderMessageResponse,
     ChatUnreadCountsResponse,
 } from '../types/responses/chat.response.types.js';
@@ -88,6 +89,20 @@ export class OrderChatController {
             );
 
             res.json(message);
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async getMessageCounts(
+        req: Request,
+        res: Response<ChatOrderMessageCountsResponse>,
+        next: NextFunction,
+    ): Promise<void> {
+        try {
+            const counts = await orderChatService.getMessageCounts(req.session.user!);
+
+            res.json(counts);
         } catch (error) {
             next(error);
         }

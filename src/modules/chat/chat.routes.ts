@@ -18,6 +18,7 @@ const chatRouter = Router();
 const orderChatController = new OrderChatController();
 
 chatRouter.get('/orders/unread-counts', canReadChat, orderChatController.getUnreadCounts);
+chatRouter.get('/orders/message-counts', canReadChat, orderChatController.getMessageCounts);
 chatRouter.get('/orders/:orderId/messages', canReadChat, orderChatController.getMessages);
 chatRouter.post('/orders/:orderId/messages', canWriteChat, orderChatController.createMessage);
 chatRouter.post('/orders/:orderId/typing', canWriteChat, orderChatController.notifyTyping);

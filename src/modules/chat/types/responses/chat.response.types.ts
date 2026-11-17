@@ -23,6 +23,11 @@ export type ChatOrderTypingResponse = {
 
 export type ChatUnreadCountsResponse = Record<string, number>;
 
+export type ChatOrderMessageCountsResponse = {
+    total: Record<string, number>;
+    unread: ChatUnreadCountsResponse;
+};
+
 export type ChatActionResponse = {
     message: string;
 };
