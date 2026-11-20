@@ -1,14 +1,14 @@
 import type { NextFunction, Request, Response } from 'express';
-import { pwpStockSchema } from './optima.schema.js';
-import { OptimaService } from './optima.service.js';
+import { pwpStockSchema } from './pwp.schema.js';
+import { PWPService } from './pwp.service.js';
 
-const optimaService = new OptimaService();
+const pwpService = new PWPService();
 
-export class OptimaController {
+export class PWPController {
     async PWPAdd(req: Request, res: Response, next: NextFunction): Promise<void> {
         try {
             const input = pwpStockSchema.parse(req.body);
-            res.json(await optimaService.PWPAdd(input, req.session.user!));
+            res.json(await pwpService.PWPAdd(input, req.session.user!));
         } catch (error) {
             next(error);
         }
@@ -17,7 +17,7 @@ export class OptimaController {
     async PWPSet(req: Request, res: Response, next: NextFunction): Promise<void> {
         try {
             const input = pwpStockSchema.parse(req.body);
-            res.json(await optimaService.PWPSet(input, req.session.user!));
+            res.json(await pwpService.PWPSet(input, req.session.user!));
         } catch (error) {
             next(error);
         }

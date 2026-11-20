@@ -1,13 +1,13 @@
 import { Prisma } from '@prisma/client';
-import { AppError, ErrorNames } from '../../errors/errors.js';
-import { getAccessibleDepartmentSlugs } from '../../shared/access/access.service.js';
-import type { AppUser } from '../../types/appUser.types.js';
-import { OptimaRepository } from './optima.repository.js';
-import type { PWPStockRequest } from './types/optima.request.types.js';
+import { AppError, ErrorNames } from '../../../errors/errors.js';
+import { getAccessibleDepartmentSlugs } from '../../../shared/access/access.service.js';
+import type { AppUser } from '../../../types/appUser.types.js';
+import { PWPRepository } from './pwp.repository.js';
+import type { PWPStockRequest } from './types/pwp.request.types.js';
 
-const optimaRepository = new OptimaRepository();
+const pwpRepository = new PWPRepository();
 
-export class OptimaService {
+export class PWPService {
     PWPAdd(input: PWPStockRequest, user: AppUser) {
         return this.updateStock(input, 'add', user);
     }
@@ -18,7 +18,7 @@ export class OptimaService {
 
     private async updateStock(input: PWPStockRequest, operation: 'add' | 'set', user: AppUser) {
         try {
-            return await optimaRepository.updateStock(input.products, operation, getAccessibleDepartmentSlugs(user));
+            return await pwpRepository.updateStock(input.products, operation, getAccessibleDepartmentSlugs(user));
         } catch (error) {
             if (error instanceof Prisma.PrismaClientKnownRequestError) {
                 if (error.code === 'P2025') {

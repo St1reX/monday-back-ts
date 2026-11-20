@@ -1,7 +1,7 @@
-import { prisma } from '../../config/prisma.js';
-import type { PWPStockRequest } from './types/optima.request.types.js';
+import { prisma } from '../../../config/prisma.js';
+import type { PWPStockRequest } from './types/pwp.request.types.js';
 
-export class OptimaRepository {
+export class PWPRepository {
     async updateStock(products: PWPStockRequest['products'], operation: 'add' | 'set', departmentSlugs: string[]) {
         return prisma.$transaction(async (transaction) => {
             const updatedProducts = [];
