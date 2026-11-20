@@ -28,6 +28,7 @@ const envSchema = z.object({
     BASELINKER_API_URL: z.string().url().default('https://api.baselinker.com/connector.php'),
     BASELINKER_API_TOKEN: z.string().min(1).optional(),
     BASELINKER_INVENTORY_ID: z.coerce.number().int().positive().optional(),
+    BASELINKER_RETAIL_TOKEN: z.string().trim().optional(),
     GLS_WSDL: z.string().min(1).optional(),
     GLS_LOGIN: z.string().min(1).optional(),
     GLS_PASSWORD: z.string().min(1).optional(),

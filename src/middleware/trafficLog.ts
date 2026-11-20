@@ -5,9 +5,19 @@ export function trafficLog(req: Request, res: Response, next: NextFunction) {
     const startedAt = Date.now();
 
     res.on('finish', () => {
+        let url = req.originalUrl;
+        const queryStart = url.indexOf('?');
+        if (queryStart !== -1) {
+            const query = new URLSearchParams(url.slice(queryStart + 1));
+            if (query.has('token')) {
+                query.set('token', '[REDACTED]');
+                url = `${url.slice(0, queryStart)}?${query}`;
+            }
+        }
+
         trafficLogger.info({
             method: req.method,
-            url: req.originalUrl,
+            url,
             statusCode: res.statusCode,
             durationMs: Date.now() - startedAt,
             ip: req.ip,

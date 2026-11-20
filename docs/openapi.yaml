@@ -1122,10 +1122,10 @@ paths:
             responses: { '200': { $ref: '#/components/responses/StatusList' } }
     /orders/item-statuses:
         get:
-            tags: [Orders]
+            tags: [ Orders ]
             summary: List order item statuses
-            security: [{ sessionCookie: [] }]
-            parameters: [{ name: departmentId, in: query, schema: { type: integer, minimum: 1 } }]
+            security: [ { sessionCookie: [] } ]
+            parameters: [ { name: departmentId, in: query, schema: { type: integer, minimum: 1 }, required: true } ]
             responses: { '200': { $ref: '#/components/responses/StatusList' } }
     /orders/laser-statuses:
         get:
@@ -1584,25 +1584,22 @@ paths:
                 ]
             responses: { '200': { $ref: '#/components/responses/Message' } }
     /orders/{orderId}/pallets:
-        parameters: [{ $ref: '#/components/parameters/OrderId' }]
+        parameters: [ { $ref: '#/components/parameters/OrderId' } ]
         get:
-            tags: [Pallets]
+            tags: [ Pallets ]
             summary: List pallets of a department order
-            security: [{ sessionCookie: [] }]
+            security: [ { sessionCookie: [] } ]
             responses: { '200': { $ref: '#/components/responses/PalletList' } }
         post:
-            tags: [Pallets]
+            tags: [ Pallets ]
             summary: Create a department-order pallet
-            security: [{ sessionCookie: [] }]
+            security: [ { sessionCookie: [] } ]
             requestBody:
-                {
-                    required: true,
-                    content:
-                        {
-                            application/json:
-                                { schema: { $ref: '#/components/schemas/PalletRequest' } },
-                        },
-                }
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: "#/components/schemas/OrderPalletRequest"
             responses: { '201': { $ref: '#/components/responses/Pallet' } }
     /orders/{orderId}/pallets/importable:
         get:
@@ -2718,32 +2715,33 @@ paths:
             responses: { '200': { $ref: '#/components/responses/PermissionAccessOptions' } }
     /permissions/users:
         get:
-            tags: [Permissions]
+            tags: [ Permissions ]
             summary: List users with access assignments
-            security: [{ sessionCookie: [] }]
+            security: [ { sessionCookie: [] } ]
             responses: { '200': { $ref: '#/components/responses/PermissionUserList' } }
         post:
-            tags: [Permissions]
-            summary: Create a user with department and module access
-            security: [{ sessionCookie: [] }]
+            tags: [ Permissions ]
+            summary: Create a user with a role and department access
+            security: [ { sessionCookie: [] } ]
             requestBody:
                 required: true
                 content: { application/json: { schema: { $ref: '#/components/schemas/CreatePermissionUserRequest' } } }
             responses: { '201': { $ref: '#/components/responses/PermissionUser' } }
     /permissions/users/{id}:
-        parameters: [{ $ref: '#/components/parameters/PositiveId' }]
+        parameters: [ { $ref: '#/components/parameters/PositiveId' } ]
         patch:
-            tags: [Permissions]
+            tags: [ Permissions ]
             summary: Update a user's name and access assignments
-            security: [{ sessionCookie: [] }]
+            security: [ { sessionCookie: [] } ]
             requestBody:
                 required: true
                 content: { application/json: { schema: { $ref: '#/components/schemas/PatchPermissionUserRequest' } } }
             responses: { '200': { $ref: '#/components/responses/PermissionUser' } }
+            description: Requires administration:manage. roleId and the full departmentAccesses array are required; username is optional. Module access comes from the selected role.
         delete:
-            tags: [Permissions]
+            tags: [ Permissions ]
             summary: Delete a user
-            security: [{ sessionCookie: [] }]
+            security: [ { sessionCookie: [] } ]
             responses: { '200': { $ref: '#/components/responses/Message' } }
     /permissions/users/{id}/password:
         patch:
@@ -2771,24 +2769,25 @@ paths:
                 content: { application/json: { schema: { $ref: '#/components/schemas/DepartmentRequest' } } }
             responses: { '201': { $ref: '#/components/responses/Department' } }
     /departments/{id}:
-        parameters: [{ $ref: '#/components/parameters/PositiveId' }]
+        parameters: [ { $ref: '#/components/parameters/PositiveId' } ]
         get:
-            tags: [Departments]
+            tags: [ Departments ]
             summary: Get a department
-            security: [{ sessionCookie: [] }]
+            security: [ { sessionCookie: [] } ]
             responses: { '200': { $ref: '#/components/responses/Department' } }
         patch:
-            tags: [Departments]
-            summary: Update a department
-            security: [{ sessionCookie: [] }]
+            tags: [ Departments ]
+            summary: Update a department and its administrative settings
+            security: [ { sessionCookie: [] } ]
             requestBody:
                 required: true
                 content: { application/json: { schema: { $ref: '#/components/schemas/PatchDepartmentRequest' } } }
-            responses: { '200': { $ref: '#/components/responses/Department' } }
+            responses: { '200': { $ref: "#/components/responses/DepartmentSettings" } }
+            description: Requires departments:manage. Accepts department fields and administrative settings in the same non-empty patch.
         delete:
-            tags: [Departments]
+            tags: [ Departments ]
             summary: Delete a department
-            security: [{ sessionCookie: [] }]
+            security: [ { sessionCookie: [] } ]
             responses: { '200': { $ref: '#/components/responses/Message' } }
     /departments/admin-settings:
         get:
@@ -2796,16 +2795,6 @@ paths:
             summary: Get department settings and selectable notification recipients and print clients
             security: [{ sessionCookie: [] }]
             responses: { '200': { $ref: '#/components/responses/DepartmentSettingsOptions' } }
-    /departments/{id}/settings:
-        patch:
-            tags: [Departments]
-            summary: Update department settings
-            security: [{ sessionCookie: [] }]
-            parameters: [{ $ref: '#/components/parameters/PositiveId' }]
-            requestBody:
-                required: true
-                content: { application/json: { schema: { $ref: '#/components/schemas/PatchDepartmentSettingsRequest' } } }
-            responses: { '200': { $ref: '#/components/responses/DepartmentSettings' } }
     /contractors:
         get:
             tags: [Contractors]
@@ -2863,12 +2852,244 @@ paths:
                 '404': { $ref: '#/components/responses/NotFound' }
                 '409': { $ref: '#/components/responses/Conflict' }
                 '422': { $ref: '#/components/responses/ValidationError' }
+    /optima/retail:
+        head:
+            tags: [ Optima ]
+            summary: Subtract retail sales from product stock
+            description: >-
+                BaseLinker compatibility endpoint. Changes stock despite using HEAD. Every successful request subtracts again, including repeated requests. Known SKUs are updated in one transaction; unknown SKUs are skipped. A request containing only unknown SKUs also succeeds without changing stock. Unset stock is treated as zero; negative resulting stock is allowed. No session or department restriction applies; access requires BASELINKER_RETAIL_TOKEN. An empty or missing configured token disables access. Responses have no body and use no-store.
+            security:
+                - optimaRetailToken: []
+            parameters:
+                - name: products
+                  in: query
+                  required: true
+                  description: Unique SKUs with positive integer quantities, in brackets.
+                  schema:
+                      type: string
+                      example: '[SKU1|2,SKU2|3]'
+            responses:
+                "204":
+                    description: Stock subtracted successfully.
+                "401":
+                    description: Missing, invalid, or unconfigured token.
+                "422":
+                    description: Invalid product list, duplicate SKU, or resulting stock outside the supported integer range.
+    /permissions/roles:
+        get:
+            tags:
+                - Permissions
+            summary: List roles with module access
+            description: Requires administration:manage.
+            security: &a1
+                - sessionCookie: []
+            responses:
+                "200":
+                    description: Roles.
+                    content:
+                        application/json:
+                            schema:
+                                type: array
+                                items:
+                                    $ref: "#/components/schemas/PermissionRole"
+        post:
+            tags:
+                - Permissions
+            summary: Create a role
+            description: Requires administration:manage. Each module may occur only once.
+            security: *a1
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: "#/components/schemas/PermissionRoleRequest"
+            responses:
+                "201":
+                    description: Created role.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/PermissionRole"
+                "404":
+                    $ref: "#/components/responses/NotFound"
+                "409":
+                    $ref: "#/components/responses/Conflict"
+                "422":
+                    $ref: "#/components/responses/ValidationError"
+    /permissions/roles/{id}:
+        parameters:
+            - $ref: "#/components/parameters/PositiveId"
+        get:
+            tags:
+                - Permissions
+            summary: Get a role
+            description: Requires administration:manage.
+            security: &a2
+                - sessionCookie: []
+            responses:
+                "200":
+                    description: Role.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/PermissionRole"
+                "404":
+                    $ref: "#/components/responses/NotFound"
+        patch:
+            tags:
+                - Permissions
+            summary: Update a role
+            description: Requires administration:manage. The administrator role is protected. moduleAccesses, when supplied, replaces the complete module access list.
+            security: *a2
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: "#/components/schemas/PatchPermissionRoleRequest"
+            responses:
+                "200":
+                    description: Updated role.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/PermissionRole"
+                "403":
+                    description: Protected administrator role or insufficient module access.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/AppError"
+                "404":
+                    $ref: "#/components/responses/NotFound"
+                "409":
+                    $ref: "#/components/responses/Conflict"
+                "422":
+                    $ref: "#/components/responses/ValidationError"
+        delete:
+            tags:
+                - Permissions
+            summary: Delete a role
+            description: Requires administration:manage. The administrator role cannot be deleted. A role assigned to users cannot be deleted.
+            security: *a2
+            responses:
+                "200":
+                    $ref: "#/components/responses/Message"
+                "403":
+                    description: Protected administrator role or insufficient module access.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/AppError"
+                "404":
+                    $ref: "#/components/responses/NotFound"
+                "409":
+                    $ref: "#/components/responses/Conflict"
+    /drivers/statuses:
+        get:
+            tags:
+                - Drivers
+            summary: List driver transport statuses
+            description: Requires drivers:read.
+            security:
+                - sessionCookie: []
+            responses:
+                "200":
+                    description: List driver transport statuses.
+                    content:
+                        application/json:
+                            schema:
+                                type: array
+                                items:
+                                    $ref: "#/components/schemas/Status"
+                "401":
+                    $ref: "#/components/responses/Unauthorized"
+    /drivers/users:
+        get:
+            tags:
+                - Drivers
+            summary: List users eligible to be drivers
+            description: Requires drivers:read. Returns users whose role slug is driver, ordered by username.
+            security:
+                - sessionCookie: []
+            responses:
+                "200":
+                    description: List users eligible to be drivers.
+                    content:
+                        application/json:
+                            schema:
+                                type: array
+                                items:
+                                    $ref: "#/components/schemas/DriverTransportUser"
+                "401":
+                    $ref: "#/components/responses/Unauthorized"
+    /orders/{orderId}/pallets/owners:
+        get:
+            tags:
+                - Pallets
+            summary: List eligible owners for a department-order pallet
+            description: Requires orders:write and access to the order department.
+            security:
+                - sessionCookie: []
+            parameters:
+                - $ref: "#/components/parameters/OrderId"
+            responses:
+                "200":
+                    description: Eligible owners.
+                    content:
+                        application/json:
+                            schema:
+                                type: array
+                                items:
+                                    $ref: "#/components/schemas/PalletOwner"
+                "404":
+                    $ref: "#/components/responses/NotFound"
+    /products/{id}/production-elements/{elementId}/dxf:
+        post:
+            tags:
+                - Products
+            summary: Upload or replace a production element DXF
+            description: Requires products:write and access to the product department. Accepts one .dxf file up to 20 MB. The element must belong to the product.
+            security:
+                - sessionCookie: []
+            parameters:
+                - $ref: "#/components/parameters/PositiveId"
+                - name: elementId
+                  in: path
+                  required: true
+                  schema:
+                      type: integer
+                      minimum: 1
+            requestBody:
+                required: true
+                content:
+                    multipart/form-data:
+                        schema:
+                            type: object
+                            required:
+                                - dxf
+                            properties:
+                                dxf:
+                                    type: string
+                                    format: binary
+            responses:
+                "200":
+                    description: Updated production element.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/ProductProductionElement"
+                "404":
+                    $ref: "#/components/responses/NotFound"
+                "422":
+                    $ref: "#/components/responses/ValidationError"
 components:
     securitySchemes:
         sessionCookie:
             type: apiKey
             in: cookie
-            name: connect.sid
+            name: monday.sid
             description: Session cookie returned by `POST /auth/login`.
         printClientBearer:
             type: http
@@ -2884,6 +3105,11 @@ components:
             in: query
             name: api_key
             description: Legacy query-param alias for the print-client API key.
+        optimaRetailToken:
+            type: apiKey
+            in: query
+            name: token
+            description: Shared token configured in BASELINKER_RETAIL_TOKEN.
     parameters:
         PositiveId:
             name: id
@@ -3162,7 +3388,7 @@ components:
             description: Users with access assignments.
             content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/PermissionUser' } } } }
         PermissionAccessOptions:
-            description: Available departments and modules for access assignment.
+            description: Available departments, modules and roles for access assignment.
             content: { application/json: { schema: { $ref: '#/components/schemas/PermissionAccessOptions' } } }
         Department:
             description: Department.
@@ -3775,16 +4001,19 @@ components:
             oneOf: [{ required: [productionSiteId] }, { required: [warehouseId] }]
         CreatePrintJobForm:
             type: object
-            required: [printClientId]
+            required: [ printClientId ]
             properties:
                 printClientId: { type: integer, minimum: 1 }
-                skuCode: { type: [string, 'null'], minLength: 1 }
+                skuCode: { type: [ string, 'null' ], minLength: 1 }
                 quantity: { type: integer, minimum: 1 }
-                productName: { type: [string, 'null'], minLength: 1 }
-                filePath: { type: [string, 'null'], minLength: 1 }
-                file: { type: string, format: binary, description: PDF, image, ZPL or TXT file up to 20 MB. }
-                isColor: { oneOf: [{ type: boolean }, { type: integer }, { type: string }] }
-                printSize: { type: string, enum: [small, medium, large], default: medium }
+                productName: { type: [ string, 'null' ], minLength: 1 }
+                filePath: { type: [ string, 'null' ], minLength: 1 }
+                file:
+                    type: string
+                    format: binary
+                    description: PDF, image, ZPL or TXT file up to 20 MB.
+                isColor: { oneOf: [ { type: boolean }, { type: integer }, { type: string } ] }
+                printSize: { type: string, enum: [ small, medium, large ], default: medium }
         PatchPrintJobStatusRequest:
             type: object
             required: [status]
@@ -3799,36 +4028,161 @@ components:
                 clientsCount: { type: integer, minimum: 0 }
         PrintWarehouse:
             type: object
-            required: [id, slug, name, countryCode, active, clientsCount]
+            required:
+                - id
+                - slug
+                - name
+                - shortcut
+                - street
+                - buildingNumber
+                - city
+                - postalCode
+                - countryCode
+                - active
+                - clientsCount
             properties:
-                id: { type: integer, minimum: 1 }
-                slug: { type: string }
-                name: { type: string }
-                shortcut: { type: [string, 'null'] }
-                street: { type: [string, 'null'] }
-                buildingNumber: { type: [string, 'null'] }
-                city: { type: [string, 'null'] }
-                postalCode: { type: [string, 'null'] }
-                countryCode: { type: string }
-                active: { type: boolean }
-                clientsCount: { type: integer, minimum: 0 }
+                id:
+                    type: integer
+                    minimum: 1
+                slug:
+                    type: string
+                name:
+                    type: string
+                shortcut:
+                    type:
+                        - string
+                        - "null"
+                street:
+                    type:
+                        - string
+                        - "null"
+                buildingNumber:
+                    type:
+                        - string
+                        - "null"
+                city:
+                    type:
+                        - string
+                        - "null"
+                postalCode:
+                    type:
+                        - string
+                        - "null"
+                countryCode:
+                    type: string
+                active:
+                    type: boolean
+                clientsCount:
+                    type: integer
+                    minimum: 0
         PrintClient:
             type: object
-            required: [id, name, apiKey, active, productionSite, warehouse, jobsCount, pendingCount, claimedCount, completedCount, failedCount, createdAt, updatedAt]
+            required:
+                - id
+                - name
+                - apiKey
+                - active
+                - productionSite
+                - warehouse
+                - jobsCount
+                - pendingCount
+                - claimedCount
+                - completedCount
+                - failedCount
+                - createdAt
+                - updatedAt
             properties:
-                id: { type: integer, minimum: 1 }
-                name: { type: string }
-                apiKey: { type: string, description: API key used by the print client. }
-                active: { type: boolean }
-                productionSite: { $ref: '#/components/schemas/PrintProductionSiteContext' }
-                warehouse: { $ref: '#/components/schemas/PrintWarehouseContext' }
-                jobsCount: { type: integer, minimum: 0 }
-                pendingCount: { type: integer, minimum: 0 }
-                claimedCount: { type: integer, minimum: 0 }
-                completedCount: { type: integer, minimum: 0 }
-                failedCount: { type: integer, minimum: 0 }
-                createdAt: { type: string, format: date-time }
-                updatedAt: { type: string, format: date-time }
+                id:
+                    type: integer
+                    minimum: 1
+                name:
+                    type: string
+                apiKey:
+                    type: string
+                active:
+                    type: boolean
+                productionSite:
+                    type:
+                        - object
+                        - "null"
+                    required:
+                        - id
+                        - slug
+                        - name
+                    properties:
+                        id:
+                            type: integer
+                        slug:
+                            type: string
+                        name:
+                            type: string
+                warehouse:
+                    type:
+                        - object
+                        - "null"
+                    required:
+                        - id
+                        - slug
+                        - name
+                        - shortcut
+                        - street
+                        - buildingNumber
+                        - city
+                        - postalCode
+                        - countryCode
+                        - active
+                    properties:
+                        id:
+                            type: integer
+                        slug:
+                            type: string
+                        name:
+                            type: string
+                        shortcut:
+                            type:
+                                - string
+                                - "null"
+                        street:
+                            type:
+                                - string
+                                - "null"
+                        buildingNumber:
+                            type:
+                                - string
+                                - "null"
+                        city:
+                            type:
+                                - string
+                                - "null"
+                        postalCode:
+                            type:
+                                - string
+                                - "null"
+                        countryCode:
+                            type: string
+                        active:
+                            type: boolean
+                jobsCount:
+                    type: integer
+                    minimum: 0
+                pendingCount:
+                    type: integer
+                    minimum: 0
+                claimedCount:
+                    type: integer
+                    minimum: 0
+                completedCount:
+                    type: integer
+                    minimum: 0
+                failedCount:
+                    type: integer
+                    minimum: 0
+                createdAt:
+                    type: string
+                    format: date-time
+                updatedAt:
+                    type: string
+                    format: date-time
         PrintWarehouseContext:
             type: [object, 'null']
             required: [id, slug, name, shortcut, street, buildingNumber, city, postalCode, countryCode, active]
@@ -3920,25 +4274,50 @@ components:
                 accessLevel: { type: string, enum: [read, write, manage] }
         CreatePermissionUserRequest:
             type: object
-            required: [username, password, departmentAccesses, moduleAccesses]
+            required:
+                - username
+                - password
+                - departmentAccesses
+                - roleId
             properties:
-                username: { type: string, minLength: 1 }
-                password: { type: string, minLength: 4, format: password }
-                departmentAccesses: { type: array, items: { $ref: '#/components/schemas/DepartmentAccessAssignmentRequest' } }
-                moduleAccesses: { type: array, items: { $ref: '#/components/schemas/ModuleAccessAssignmentRequest' } }
+                username:
+                    type: string
+                    minLength: 1
+                password:
+                    type: string
+                    minLength: 4
+                    format: password
+                departmentAccesses:
+                    type: array
+                    items:
+                        $ref: "#/components/schemas/DepartmentAccessAssignmentRequest"
+                roleId:
+                    type: integer
+                    minimum: 1
         PatchPermissionUserRequest:
             type: object
-            required: [departmentAccesses, moduleAccesses]
+            required:
+                - departmentAccesses
+                - roleId
             properties:
-                username: { type: string, minLength: 1 }
-                departmentAccesses: { type: array, items: { $ref: '#/components/schemas/DepartmentAccessAssignmentRequest' } }
-                moduleAccesses: { type: array, items: { $ref: '#/components/schemas/ModuleAccessAssignmentRequest' } }
+                username:
+                    type: string
+                    minLength: 1
+                departmentAccesses:
+                    type: array
+                    items:
+                        $ref: "#/components/schemas/DepartmentAccessAssignmentRequest"
+                roleId:
+                    type: integer
+                    minimum: 1
         DepartmentAccessAssignmentRequest:
             type: object
-            required: [departmentId, accessLevel]
+            required:
+                - departmentId
             properties:
-                departmentId: { type: integer, minimum: 1 }
-                accessLevel: { type: string, enum: [read, write, manage] }
+                departmentId:
+                    type: integer
+                    minimum: 1
         ModuleAccessAssignmentRequest:
             type: object
             required: [moduleId, accessLevel]
@@ -3951,78 +4330,231 @@ components:
             properties: { password: { type: string, minLength: 4, format: password } }
         PermissionUser:
             type: object
-            required: [id, username, avatar, createdAt, departmentAccesses, moduleAccesses]
+            required:
+                - id
+                - username
+                - avatar
+                - createdAt
+                - role
+                - departmentAccesses
             properties:
-                id: { type: integer, minimum: 1 }
-                username: { type: string }
-                avatar: { type: [string, 'null'] }
-                createdAt: { type: string, format: date-time }
-                departmentAccesses: { type: array, items: { $ref: '#/components/schemas/PermissionAccessAssignment' } }
-                moduleAccesses: { type: array, items: { $ref: '#/components/schemas/PermissionAccessAssignment' } }
+                id:
+                    type: integer
+                    minimum: 1
+                username:
+                    type: string
+                avatar:
+                    type:
+                        - string
+                        - "null"
+                createdAt:
+                    type: string
+                    format: date-time
+                role:
+                    anyOf:
+                        - $ref: "#/components/schemas/PermissionRoleSummary"
+                        - type: "null"
+                departmentAccesses:
+                    type: array
+                    items:
+                        $ref: "#/components/schemas/PermissionDepartmentAccess"
         PermissionAccessOptions:
             type: object
-            required: [departments, modules]
+            required:
+                - departments
+                - modules
+                - roles
             properties:
-                departments: { type: array, items: { $ref: '#/components/schemas/PermissionDepartment' } }
-                modules: { type: array, items: { $ref: '#/components/schemas/PermissionModule' } }
+                departments:
+                    type: array
+                    items:
+                        $ref: "#/components/schemas/PermissionDepartment"
+                modules:
+                    type: array
+                    items:
+                        $ref: "#/components/schemas/PermissionModule"
+                roles:
+                    type: array
+                    items:
+                        $ref: "#/components/schemas/PermissionRoleSummary"
         PermissionDepartment:
             type: object
-            required: [id, slug, name]
+            required:
+                - id
+                - slug
+                - name
+                - color
             properties:
-                id: { type: integer, minimum: 1 }
-                slug: { type: string }
-                name: { type: string }
+                id:
+                    type: integer
+                    minimum: 1
+                slug:
+                    type: string
+                name:
+                    type: string
+                color:
+                    type:
+                        - string
+                        - "null"
         DepartmentRequest:
             type: object
-            required: [slug, name]
+            required: [ slug, name ]
             properties:
                 slug: { type: string, pattern: '^[a-z0-9-]+$' }
                 name: { type: string, minLength: 1 }
-                shortcut: { type: [string, 'null'] }
+                shortcut: { type: [ string, 'null' ] }
                 active: { type: boolean }
+                color:
+                    type:
+                        - string
+                        - "null"
+                    pattern: ^#[0-9a-fA-F]{6}$
         PatchDepartmentRequest:
             type: object
             minProperties: 1
             properties:
-                slug: { type: string, pattern: '^[a-z0-9-]+$' }
-                name: { type: string, minLength: 1 }
-                shortcut: { type: [string, 'null'] }
-                active: { type: boolean }
+                slug:
+                    type: string
+                    pattern: ^[a-z0-9-]+$
+                name:
+                    type: string
+                    minLength: 1
+                shortcut:
+                    type:
+                        - string
+                        - "null"
+                active:
+                    type: boolean
+                color:
+                    type:
+                        - string
+                        - "null"
+                    pattern: ^#[0-9a-fA-F]{6}$
+                notificationRecipientUserId:
+                    type:
+                        - integer
+                        - "null"
+                    minimum: 1
+                defaultPrintClientId:
+                    type:
+                        - integer
+                        - "null"
+                    minimum: 1
+                overrideShortageQuantityWithMoq:
+                    type: boolean
+                autoCreatePrintJobForShortage:
+                    type: boolean
         Department:
             type: object
-            required: [id, slug, name, shortcut, active, createdAt, updatedAt]
+            required:
+                - id
+                - slug
+                - name
+                - shortcut
+                - color
+                - active
+                - autoCreatePrintJobForShortage
+                - createdAt
+                - updatedAt
             properties:
-                id: { type: integer, minimum: 1 }
-                slug: { type: string }
-                name: { type: string }
-                shortcut: { type: [string, 'null'] }
-                active: { type: boolean }
-                createdAt: { type: string, format: date-time }
-                updatedAt: { type: string, format: date-time }
-        PatchDepartmentSettingsRequest:
-            type: object
-            minProperties: 1
-            properties:
-                notificationRecipientUserId: { type: [integer, 'null'], minimum: 1 }
-                defaultPrintClientId: { type: [integer, 'null'], minimum: 1 }
-                overrideShortageQuantityWithMoq: { type: boolean }
-                autoCreatePrintJobForShortage: { type: boolean }
+                id:
+                    type: integer
+                    minimum: 1
+                slug:
+                    type: string
+                name:
+                    type: string
+                shortcut:
+                    type:
+                        - string
+                        - "null"
+                color:
+                    type:
+                        - string
+                        - "null"
+                active:
+                    type: boolean
+                autoCreatePrintJobForShortage:
+                    type: boolean
+                createdAt:
+                    type: string
+                    format: date-time
+                updatedAt:
+                    type: string
+                    format: date-time
         DepartmentSettings:
             type: object
-            required: [id, slug, name, shortcut, active, notificationRecipientUserId, notificationRecipient, defaultPrintClientId, defaultPrintClient, overrideShortageQuantityWithMoq, autoCreatePrintJobForShortage, updatedAt]
+            required:
+                - id
+                - slug
+                - name
+                - shortcut
+                - color
+                - active
+                - notificationRecipientUserId
+                - notificationRecipient
+                - defaultPrintClientId
+                - defaultPrintClient
+                - overrideShortageQuantityWithMoq
+                - autoCreatePrintJobForShortage
+                - updatedAt
             properties:
-                id: { type: integer, minimum: 1 }
-                slug: { type: string }
-                name: { type: string }
-                shortcut: { type: [string, 'null'] }
-                active: { type: boolean }
-                notificationRecipientUserId: { type: [integer, 'null'] }
-                notificationRecipient: { $ref: '#/components/schemas/DepartmentNotificationRecipient' }
-                defaultPrintClientId: { type: [integer, 'null'] }
-                defaultPrintClient: { $ref: '#/components/schemas/DepartmentPrintClient' }
-                overrideShortageQuantityWithMoq: { type: boolean }
-                autoCreatePrintJobForShortage: { type: boolean }
-                updatedAt: { type: string, format: date-time }
+                id:
+                    type: integer
+                    minimum: 1
+                slug:
+                    type: string
+                name:
+                    type: string
+                shortcut:
+                    type:
+                        - string
+                        - "null"
+                color:
+                    type:
+                        - string
+                        - "null"
+                active:
+                    type: boolean
+                notificationRecipientUserId:
+                    type:
+                        - integer
+                        - "null"
+                notificationRecipient:
+                    type:
+                        - object
+                        - "null"
+                    required:
+                        - id
+                        - username
+                    properties:
+                        id:
+                            type: integer
+                        username:
+                            type: string
+                defaultPrintClientId:
+                    type:
+                        - integer
+                        - "null"
+                defaultPrintClient:
+                    type:
+                        - object
+                        - "null"
+                    required:
+                        - id
+                        - name
+                    properties:
+                        id:
+                            type: integer
+                        name:
+                            type: string
+                overrideShortageQuantityWithMoq:
+                    type: boolean
+                autoCreatePrintJobForShortage:
+                    type: boolean
+                updatedAt:
+                    type: string
+                    format: date-time
         DepartmentNotificationRecipient:
             type: [object, 'null']
             required: [id, username]
@@ -4037,25 +4569,56 @@ components:
                 name: { type: string }
         DepartmentSettingsOptions:
             type: object
-            required: [departments, notificationRecipients, printClients]
+            required:
+                - departments
+                - notificationRecipients
+                - printClients
             properties:
-                departments: { type: array, items: { $ref: '#/components/schemas/DepartmentSettings' } }
-                notificationRecipients: { type: array, items: { $ref: '#/components/schemas/DepartmentNotificationRecipient' } }
-                printClients: { type: array, items: { $ref: '#/components/schemas/DepartmentPrintClient' } }
+                departments:
+                    type: array
+                    items:
+                        $ref: "#/components/schemas/DepartmentSettings"
+                notificationRecipients:
+                    type: array
+                    items:
+                        type: object
+                        required:
+                            - id
+                            - username
+                        properties:
+                            id:
+                                type: integer
+                            username:
+                                type: string
+                printClients:
+                    type: array
+                    items:
+                        type: object
+                        required:
+                            - id
+                            - name
+                        properties:
+                            id:
+                                type: integer
+                            name:
+                                type: string
         ContractorForm:
             type: object
-            required: [name]
+            required: [ name ]
             properties:
                 name: { type: string, minLength: 1 }
-                photo: { type: string, format: binary, description: PNG, JPG, JPEG or WEBP file up to 5 MB. }
-                email: { type: [string, 'null'], format: email }
-                phone: { type: [string, 'null'] }
-                street: { type: [string, 'null'] }
-                buildingNumber: { type: [string, 'null'] }
-                city: { type: [string, 'null'] }
-                postalCode: { type: [string, 'null'] }
+                photo:
+                    type: string
+                    format: binary
+                    description: PNG, JPG, JPEG or WEBP file up to 5 MB.
+                email: { type: [ string, 'null' ], format: email }
+                phone: { type: [ string, 'null' ] }
+                street: { type: [ string, 'null' ] }
+                buildingNumber: { type: [ string, 'null' ] }
+                city: { type: [ string, 'null' ] }
+                postalCode: { type: [ string, 'null' ] }
                 country: { type: string, pattern: '^[A-Z]{2}$' }
-                preferredCourier: { type: string, enum: [gls, inpost] }
+                preferredCourier: { type: string, enum: [ gls, inpost ] }
                 sortOrder: { type: integer, minimum: 0 }
                 active: { type: boolean }
         PatchContractorForm:
@@ -4063,15 +4626,18 @@ components:
             minProperties: 1
             properties:
                 name: { type: string, minLength: 1 }
-                photo: { type: string, format: binary, description: PNG, JPG, JPEG or WEBP file up to 5 MB. }
-                email: { type: [string, 'null'], format: email }
-                phone: { type: [string, 'null'] }
-                street: { type: [string, 'null'] }
-                buildingNumber: { type: [string, 'null'] }
-                city: { type: [string, 'null'] }
-                postalCode: { type: [string, 'null'] }
+                photo:
+                    type: string
+                    format: binary
+                    description: PNG, JPG, JPEG or WEBP file up to 5 MB.
+                email: { type: [ string, 'null' ], format: email }
+                phone: { type: [ string, 'null' ] }
+                street: { type: [ string, 'null' ] }
+                buildingNumber: { type: [ string, 'null' ] }
+                city: { type: [ string, 'null' ] }
+                postalCode: { type: [ string, 'null' ] }
                 country: { type: string, pattern: '^[A-Z]{2}$' }
-                preferredCourier: { type: string, enum: [gls, inpost] }
+                preferredCourier: { type: string, enum: [ gls, inpost ] }
                 sortOrder: { type: integer, minimum: 0 }
                 active: { type: boolean }
         Contractor:
@@ -4104,16 +4670,25 @@ components:
                 label: { type: string }
         CreateMaterialRollRequest:
             type: object
-            required: [number, receivedDate, weight, width, thickness, hardness, laserId]
+            required:
+                - number
+                - receivedDate
+                - weight
+                - width
+                - thickness
+                - hardness
             properties:
                 number: { type: string, minLength: 1 }
                 receivedDate: { type: string, minLength: 1, description: Date accepted by the server's date parser. }
                 weight: { type: number, exclusiveMinimum: 0 }
                 width: { type: number, exclusiveMinimum: 0 }
                 thickness: { type: number, exclusiveMinimum: 0 }
-                grade: { type: [string, 'null'], minLength: 1 }
-                hardness: { type: number, exclusiveMinimum: 0 }
+                grade: { type: [ string, 'null' ], minLength: 1 }
+                hardness:
+                    type: number
+                    minimum: 0
                 laserId: { type: integer, minimum: 1 }
+            description: The server chooses the active laser automatically from width and hardness; laserId is optional and does not override automatic selection.
         PatchMaterialRollRequest:
             type: object
             minProperties: 1
@@ -4123,8 +4698,10 @@ components:
                 weight: { type: number, exclusiveMinimum: 0 }
                 width: { type: number, exclusiveMinimum: 0 }
                 thickness: { type: number, exclusiveMinimum: 0 }
-                grade: { type: [string, 'null'], minLength: 1 }
-                hardness: { type: number, exclusiveMinimum: 0 }
+                grade: { type: [ string, 'null' ], minLength: 1 }
+                hardness:
+                    type: number
+                    minimum: 0
                 laserId: { type: integer, minimum: 1 }
         InstallMaterialRollRequest:
             type: object
@@ -4137,26 +4714,92 @@ components:
             description: When isPartial is true, partialWeight is required and must be lower than the roll's current weight.
         MaterialRoll:
             type: object
-            required: [id, number, receivedDate, weight, width, thickness, hardness, partialInstall, laserId, laserName]
+            required:
+                - id
+                - number
+                - receivedDate
+                - weight
+                - width
+                - thickness
+                - grade
+                - hardness
+                - installDate
+                - machine
+                - installedAt
+                - partialInstall
+                - originalWeightBeforePartial
+                - documentPath
+                - documentOriginalName
+                - archivedAt
+                - laserId
+                - laserName
+                - laserColor
             properties:
-                id: { type: integer, minimum: 1 }
-                number: { type: string }
-                receivedDate: { type: string, format: date-time }
-                weight: { type: number }
-                width: { type: number }
-                thickness: { type: number }
-                grade: { type: [string, 'null'] }
-                hardness: { type: number }
-                installDate: { type: [string, 'null'] }
-                machine: { type: [string, 'null'], enum: [Laser, GilotynaDuza, GilotynaMala, null] }
-                installedAt: { type: [string, 'null'], format: date-time }
-                partialInstall: { type: boolean }
-                originalWeightBeforePartial: { type: [number, 'null'] }
-                documentPath: { type: [string, 'null'] }
-                documentOriginalName: { type: [string, 'null'] }
-                archivedAt: { type: [string, 'null'], format: date-time }
-                laserId: { type: integer, minimum: 1 }
-                laserName: { type: string }
+                id:
+                    type: integer
+                    minimum: 1
+                number:
+                    type: string
+                receivedDate:
+                    type: string
+                    format: date-time
+                weight:
+                    type: number
+                width:
+                    type: number
+                thickness:
+                    type: number
+                grade:
+                    type:
+                        - string
+                        - "null"
+                hardness:
+                    type: number
+                installDate:
+                    type:
+                        - string
+                        - "null"
+                machine:
+                    anyOf:
+                        - type: string
+                          enum:
+                              - Laser
+                              - GilotynaDuza
+                              - GilotynaMala
+                        - type: "null"
+                installedAt:
+                    type:
+                        - string
+                        - "null"
+                    format: date-time
+                partialInstall:
+                    type: boolean
+                originalWeightBeforePartial:
+                    type:
+                        - number
+                        - "null"
+                documentPath:
+                    type:
+                        - string
+                        - "null"
+                documentOriginalName:
+                    type:
+                        - string
+                        - "null"
+                archivedAt:
+                    type:
+                        - string
+                        - "null"
+                    format: date-time
+                laserId:
+                    type: integer
+                    minimum: 1
+                laserName:
+                    type: string
+                laserColor:
+                    type:
+                        - string
+                        - "null"
         OrderMenuPatchRequest:
             type: object
             properties:
@@ -4219,24 +4862,24 @@ components:
                             quantity: { type: integer, minimum: 0, maximum: 2147483647 }
         ProductCreateForm:
             type: object
-            required: [departmentId, skuCode, model]
+            required: [ departmentId, skuCode, model ]
             properties:
                 departmentId: { type: integer, minimum: 1 }
                 skuCode: { type: string, minLength: 1 }
                 model: { type: string, minLength: 1 }
-                manualDimensions: { type: [string, 'null'] }
-                manufacturing: { type: [string, 'null'] }
-                heightCm: { type: [number, 'null'] }
-                lengthCm: { type: [number, 'null'] }
-                widthCm: { type: [number, 'null'] }
-                warehousePosition: { type: [string, 'null'] }
-                moq: { type: [integer, 'null'], minimum: 0 }
-                minStock: { type: [integer, 'null'], minimum: 0 }
-                maxStock: { type: [integer, 'null'], minimum: 0 }
-                thumbnailPath: { type: [string, 'null'] }
-                imagePath: { type: [string, 'null'] }
-                weightKg: { type: [number, 'null'] }
-                assignedToId: { type: [integer, 'null'], minimum: 1 }
+                manualDimensions: { type: [ string, 'null' ] }
+                manufacturing: { type: [ string, 'null' ] }
+                heightCm: { type: [ number, 'null' ] }
+                lengthCm: { type: [ number, 'null' ] }
+                widthCm: { type: [ number, 'null' ] }
+                warehousePosition: { type: [ string, 'null' ] }
+                moq: { type: [ integer, 'null' ], minimum: 0 }
+                minStock: { type: [ integer, 'null' ], minimum: 0 }
+                maxStock: { type: [ integer, 'null' ], minimum: 0 }
+                thumbnailPath: { type: [ string, 'null' ] }
+                imagePath: { type: [ string, 'null' ] }
+                weightKg: { type: [ number, 'null' ] }
+                assignedToId: { type: [ integer, 'null' ], minimum: 1 }
                 containers:
                     description: JSON-encoded array in multipart requests.
                     oneOf:
@@ -4244,29 +4887,40 @@ components:
                         - { type: array, items: { $ref: '#/components/schemas/ProductContainerAssignmentRequest' } }
                 image: { type: string, format: binary }
                 dxf: { type: array, maxItems: 10, items: { type: string, format: binary } }
-                manufacturingFiles:
-                    { type: array, maxItems: 10, items: { type: string, format: binary } }
+                manufacturingFiles: { type: array, maxItems: 10, items: { type: string, format: binary } }
+                productionElements:
+                    description: Production elements; may be a JSON-encoded array in multipart requests.
+                    oneOf:
+                        - type: string
+                        - type: array
+                          items:
+                              $ref: "#/components/schemas/ProductProductionElementRequest"
         ProductPatchRequest:
             type: object
             description: Any subset of product fields; all nullable text and numeric fields accept null.
             properties:
                 departmentId: { type: integer, minimum: 1 }
-                skuCode: { type: string }
-                model: { type: string }
-                manualDimensions: { type: [string, 'null'] }
-                manufacturing: { type: [string, 'null'] }
-                heightCm: { type: [number, 'null'] }
-                lengthCm: { type: [number, 'null'] }
-                widthCm: { type: [number, 'null'] }
-                warehousePosition: { type: [string, 'null'] }
-                moq: { type: [integer, 'null'], minimum: 0 }
-                minStock: { type: [integer, 'null'], minimum: 0 }
-                maxStock: { type: [integer, 'null'], minimum: 0 }
-                weightKg: { type: [number, 'null'] }
-                assignedToId: { type: [integer, 'null'] }
-                thumbnailPath: { type: [string, 'null'] }
-                imagePath: { type: [string, 'null'] }
+                skuCode: { type: string, minLength: 1 }
+                model: { type: string, minLength: 1 }
+                manualDimensions: { type: [ string, 'null' ] }
+                manufacturing: { type: [ string, 'null' ] }
+                heightCm: { type: [ number, 'null' ] }
+                lengthCm: { type: [ number, 'null' ] }
+                widthCm: { type: [ number, 'null' ] }
+                warehousePosition: { type: [ string, 'null' ] }
+                moq: { type: [ integer, 'null' ], minimum: 0 }
+                minStock: { type: [ integer, 'null' ], minimum: 0 }
+                maxStock: { type: [ integer, 'null' ], minimum: 0 }
+                weightKg: { type: [ number, 'null' ] }
+                assignedToId: { type: [ integer, 'null' ] }
+                thumbnailPath: { type: [ string, 'null' ] }
+                imagePath: { type: [ string, 'null' ] }
                 containers: { type: array, items: { $ref: '#/components/schemas/ProductContainerAssignmentRequest' } }
+                productionElements:
+                    type: array
+                    items:
+                        $ref: "#/components/schemas/ProductProductionElementRequest"
+            minProperties: 1
         ProductContainerAssignmentRequest:
             type: object
             required: [containerId, quantity]
@@ -4275,22 +4929,25 @@ components:
                 quantity: { type: integer, minimum: 1 }
         PalletRequest:
             type: object
-            required: [type]
+            required: [ type ]
             properties:
-                type: { type: string, enum: [EuPaleta, Skrzynia] }
-                weight: { type: [number, 'null'] }
-                extraWeight: { type: [number, 'null'] }
-                manualWeightKg: { type: [number, 'null'] }
-                sortOrder: { type: [integer, 'null'] }
+                type: { type: string, enum: [ EuPaleta, Skrzynia ] }
+                weight: { type: [ number, 'null' ] }
+                extraWeight: { type: [ number, 'null' ] }
+                manualWeightKg: { type: [ number, 'null' ] }
+                sortOrder: { type: [ integer, 'null' ] }
+            additionalProperties: false
         PalletPatchRequest:
             type: object
             description: Send at least one property.
             properties:
-                type: { type: string, enum: [EuPaleta, Skrzynia] }
-                weight: { type: [number, 'null'] }
-                extraWeight: { type: [number, 'null'] }
-                manualWeightKg: { type: [number, 'null'] }
-                sortOrder: { type: [integer, 'null'] }
+                type: { type: string, enum: [ EuPaleta, Skrzynia ] }
+                weight: { type: [ number, 'null' ] }
+                extraWeight: { type: [ number, 'null' ] }
+                manualWeightKg: { type: [ number, 'null' ] }
+                sortOrder: { type: [ integer, 'null' ] }
+            additionalProperties: false
+            minProperties: 1
         WarehouseOrderRequest:
             type: object
             required: [dateTo, items]
@@ -4377,120 +5034,563 @@ components:
                 printClientId: { type: integer, minimum: 1 }
         PrintJob:
             type: object
-            required: [id, printClientId, printClientName, isColor, printSize, status, createdAt, updatedAt]
+            required:
+                - id
+                - printClientId
+                - printClientName
+                - printClientProductionSiteName
+                - printClientWarehouseName
+                - skuCode
+                - productName
+                - quantity
+                - isColor
+                - printSize
+                - filePath
+                - status
+                - claimedAt
+                - completedAt
+                - createdAt
+                - updatedAt
             properties:
-                id: { type: integer, minimum: 1 }
-                printClientId: { type: integer, minimum: 1 }
-                printClientName: { type: string }
-                printClientProductionSiteName: { type: [string, 'null'] }
-                printClientWarehouseName: { type: [string, 'null'] }
-                skuCode: { type: [string, 'null'] }
-                productName: { type: [string, 'null'] }
-                quantity: { type: [integer, 'null'] }
-                isColor: { type: boolean }
-                printSize: { type: string, enum: [small, medium, large] }
-                filePath: { type: [string, 'null'] }
-                status: { $ref: '#/components/schemas/Status' }
-                claimedAt: { type: [string, 'null'], format: date-time }
-                completedAt: { type: [string, 'null'], format: date-time }
-                createdAt: { type: string, format: date-time }
-                updatedAt: { type: string, format: date-time }
+                id:
+                    type: integer
+                    minimum: 1
+                printClientId:
+                    type: integer
+                    minimum: 1
+                printClientName:
+                    type: string
+                printClientProductionSiteName:
+                    type:
+                        - string
+                        - "null"
+                printClientWarehouseName:
+                    type:
+                        - string
+                        - "null"
+                skuCode:
+                    type:
+                        - string
+                        - "null"
+                productName:
+                    type:
+                        - string
+                        - "null"
+                quantity:
+                    type:
+                        - integer
+                        - "null"
+                isColor:
+                    type: boolean
+                printSize:
+                    type: string
+                    enum:
+                        - small
+                        - medium
+                        - large
+                filePath:
+                    type:
+                        - string
+                        - "null"
+                status:
+                    $ref: "#/components/schemas/Status"
+                claimedAt:
+                    type:
+                        - string
+                        - "null"
+                    format: date-time
+                completedAt:
+                    type:
+                        - string
+                        - "null"
+                    format: date-time
+                createdAt:
+                    type: string
+                    format: date-time
+                updatedAt:
+                    type: string
+                    format: date-time
         Order:
             type: object
-            required: [id, departmentId, type, isArchived, itemsCount, createdAt, updatedAt]
+            required:
+                - id
+                - departmentId
+                - department
+                - contractorId
+                - contractor
+                - sourceWarehouseOrderId
+                - sourceWarehouseOrderType
+                - sourceWarehouseOrderNoPallets
+                - status
+                - type
+                - name
+                - company
+                - isArchived
+                - dateFrom
+                - dateTo
+                - notes
+                - itemsCount
+                - createdAt
+                - updatedAt
             properties:
-                id: { type: integer }
-                departmentId: { type: integer }
-                department: { type: object, additionalProperties: true }
-                contractorId: { type: [integer, 'null'] }
-                contractor: { type: [object, 'null'], additionalProperties: true }
-                sourceWarehouseOrderId: { type: [integer, 'null'] }
-                sourceWarehouseOrderType: { type: [string, 'null'] }
-                sourceWarehouseOrderNoPallets: { type: boolean }
-                status: { oneOf: [{ $ref: '#/components/schemas/Status' }, { type: 'null' }] }
-                type: { type: string }
-                name: { type: [string, 'null'] }
-                company: { type: [string, 'null'] }
-                isArchived: { type: boolean }
-                dateFrom: { type: [string, 'null'], format: date-time }
-                dateTo: { type: [string, 'null'], format: date-time }
-                notes: { type: [string, 'null'] }
-                itemsCount: { type: integer }
-                createdAt: { type: string, format: date-time }
-                updatedAt: { type: string, format: date-time }
+                id:
+                    type: integer
+                departmentId:
+                    type: integer
+                department:
+                    $ref: "#/components/schemas/OrderDepartment"
+                contractorId:
+                    type:
+                        - integer
+                        - "null"
+                contractor:
+                    anyOf:
+                        - $ref: "#/components/schemas/OrderContractor"
+                        - type: "null"
+                sourceWarehouseOrderId:
+                    type:
+                        - integer
+                        - "null"
+                sourceWarehouseOrderType:
+                    anyOf:
+                        - type: string
+                          enum:
+                              - BULK
+                              - SMALL
+                              - INTERNAL
+                        - type: "null"
+                sourceWarehouseOrderNoPallets:
+                    type: boolean
+                status:
+                    anyOf:
+                        - $ref: "#/components/schemas/Status"
+                        - type: "null"
+                type:
+                    type: string
+                name:
+                    type:
+                        - string
+                        - "null"
+                company:
+                    type:
+                        - string
+                        - "null"
+                isArchived:
+                    type: boolean
+                dateFrom:
+                    type:
+                        - string
+                        - "null"
+                    format: date-time
+                dateTo:
+                    type:
+                        - string
+                        - "null"
+                    format: date-time
+                notes:
+                    type:
+                        - string
+                        - "null"
+                itemsCount:
+                    type: integer
+                createdAt:
+                    type: string
+                    format: date-time
+                updatedAt:
+                    type: string
+                    format: date-time
         Product:
             type: object
-            required: [id, departmentId, skuCode, model, manualDimensions, manufacturing, heightCm, lengthCm, widthCm, warehousePosition, moq, currentStock, minStock, maxStock, thumbnailPath, imagePath, weightKg, assignedToId, department, assignedTo, stats, dxfFiles, manufacturingFiles, containers, createdAt, updatedAt]
+            required:
+                - id
+                - departmentId
+                - skuCode
+                - model
+                - manualDimensions
+                - manufacturing
+                - heightCm
+                - lengthCm
+                - widthCm
+                - warehousePosition
+                - moq
+                - currentStock
+                - minStock
+                - maxStock
+                - thumbnailPath
+                - imagePath
+                - weightKg
+                - assignedToId
+                - department
+                - assignedTo
+                - stats
+                - dxfFiles
+                - manufacturingFiles
+                - containers
+                - productionElements
+                - createdAt
+                - updatedAt
             properties:
-                id: { type: integer }
-                departmentId: { type: integer }
-                skuCode: { type: string }
-                model: { type: string }
-                manualDimensions: { type: [string, 'null'] }
-                manufacturing: { type: [string, 'null'] }
-                heightCm: { type: [number, 'null'] }
-                lengthCm: { type: [number, 'null'] }
-                widthCm: { type: [number, 'null'] }
-                imagePath: { type: [string, 'null'] }
-                thumbnailPath: { type: [string, 'null'] }
-                warehousePosition: { type: [string, 'null'] }
-                moq: { type: [integer, 'null'] }
-                currentStock: { type: [integer, 'null'] }
-                minStock: { type: [integer, 'null'] }
-                maxStock: { type: [integer, 'null'] }
-                weightKg: { type: [number, 'null'] }
-                assignedToId: { type: [integer, 'null'] }
-                department: { type: object, additionalProperties: true }
-                assignedTo: { type: [object, 'null'], additionalProperties: true }
-                stats: { type: [object, 'null'], additionalProperties: true }
-                dxfFiles: { type: array, items: { type: object, additionalProperties: true } }
+                id:
+                    type: integer
+                departmentId:
+                    type: integer
+                skuCode:
+                    type: string
+                model:
+                    type: string
+                manualDimensions:
+                    type:
+                        - string
+                        - "null"
+                manufacturing:
+                    type:
+                        - string
+                        - "null"
+                heightCm:
+                    type:
+                        - number
+                        - "null"
+                lengthCm:
+                    type:
+                        - number
+                        - "null"
+                widthCm:
+                    type:
+                        - number
+                        - "null"
+                warehousePosition:
+                    type:
+                        - string
+                        - "null"
+                moq:
+                    type:
+                        - integer
+                        - "null"
+                currentStock:
+                    type:
+                        - integer
+                        - "null"
+                minStock:
+                    type:
+                        - integer
+                        - "null"
+                maxStock:
+                    type:
+                        - integer
+                        - "null"
+                thumbnailPath:
+                    type:
+                        - string
+                        - "null"
+                imagePath:
+                    type:
+                        - string
+                        - "null"
+                weightKg:
+                    type:
+                        - number
+                        - "null"
+                assignedToId:
+                    type:
+                        - integer
+                        - "null"
+                department:
+                    $ref: "#/components/schemas/ProductDepartment"
+                assignedTo:
+                    anyOf:
+                        - $ref: "#/components/schemas/ProductAssignee"
+                        - type: "null"
+                stats:
+                    anyOf:
+                        - $ref: "#/components/schemas/ProductStats"
+                        - type: "null"
+                dxfFiles:
+                    type: array
+                    items:
+                        $ref: "#/components/schemas/ProductFile"
                 manufacturingFiles:
-                    { type: array, items: { type: object, additionalProperties: true } }
+                    type: array
+                    items:
+                        $ref: "#/components/schemas/ProductFile"
                 containers:
                     type: array
                     items:
-                        type: object
-                        required: [containerId, name, quantity]
-                        properties:
-                            containerId: { type: integer, minimum: 1 }
-                            name: { type: string }
-                            quantity: { type: integer, minimum: 1 }
-                createdAt: { type: string, format: date-time }
-                updatedAt: { type: string, format: date-time }
+                        $ref: "#/components/schemas/ProductContainerAssignment"
+                productionElements:
+                    type: array
+                    items:
+                        $ref: "#/components/schemas/ProductProductionElement"
+                createdAt:
+                    type: string
+                    format: date-time
+                updatedAt:
+                    type: string
+                    format: date-time
         Pallet:
             type: object
-            required: [id, name, ready, locked, items, availableItems, summary]
+            required:
+                - id
+                - warehouseOrderId
+                - ownerDepartmentId
+                - name
+                - type
+                - weight
+                - extraWeight
+                - manualWeightKg
+                - ready
+                - locked
+                - status
+                - readyForTransportAt
+                - pickedUpAt
+                - deliveredAt
+                - finishedAt
+                - sortOrder
+                - ownerUser
+                - pickedUpBy
+                - deliveredBy
+                - assignments
+                - items
+                - availableItems
+                - summary
             properties:
-                id: { type: integer }
-                warehouseOrderId: { type: [integer, 'null'] }
-                name: { type: string }
-                type: { type: [string, 'null'] }
-                ready: { type: boolean }
-                locked: { type: boolean }
-                status: { $ref: '#/components/schemas/Status' }
-                items: { type: array, items: { type: object, additionalProperties: true } }
-                availableItems: { type: array, items: { type: object, additionalProperties: true } }
-                summary: { type: object, additionalProperties: true }
+                id:
+                    type: integer
+                warehouseOrderId:
+                    type:
+                        - integer
+                        - "null"
+                ownerDepartmentId:
+                    type:
+                        - integer
+                        - "null"
+                name:
+                    type: string
+                type:
+                    anyOf:
+                        - type: string
+                          enum:
+                              - EuPaleta
+                              - Skrzynia
+                        - type: "null"
+                weight:
+                    type:
+                        - number
+                        - "null"
+                extraWeight:
+                    type:
+                        - number
+                        - "null"
+                manualWeightKg:
+                    type:
+                        - number
+                        - "null"
+                ready:
+                    type: boolean
+                locked:
+                    type: boolean
+                status:
+                    $ref: "#/components/schemas/Status"
+                readyForTransportAt:
+                    type:
+                        - string
+                        - "null"
+                    format: date-time
+                pickedUpAt:
+                    type:
+                        - string
+                        - "null"
+                    format: date-time
+                deliveredAt:
+                    type:
+                        - string
+                        - "null"
+                    format: date-time
+                finishedAt:
+                    type:
+                        - string
+                        - "null"
+                    format: date-time
+                sortOrder:
+                    type:
+                        - integer
+                        - "null"
+                ownerUser:
+                    $ref: "#/components/schemas/PalletUser"
+                pickedUpBy:
+                    $ref: "#/components/schemas/PalletUser"
+                deliveredBy:
+                    $ref: "#/components/schemas/PalletUser"
+                assignments:
+                    type: array
+                    items:
+                        $ref: "#/components/schemas/PalletAssignment"
+                items:
+                    type: array
+                    items:
+                        $ref: "#/components/schemas/PalletItem"
+                availableItems:
+                    type: array
+                    items:
+                        $ref: "#/components/schemas/PalletItem"
+                summary:
+                    type: object
+                    required:
+                        - itemCount
+                        - quantity
+                        - productsWeightKg
+                        - manualWeightKg
+                        - totalWeightKg
+                        - isManualWeight
+                    properties:
+                        itemCount:
+                            type: integer
+                        quantity:
+                            type: integer
+                        productsWeightKg:
+                            type: number
+                        manualWeightKg:
+                            type:
+                                - number
+                                - "null"
+                        totalWeightKg:
+                            type: number
+                        isManualWeight:
+                            type: boolean
         WarehouseOrder:
             type: object
             required:
-                [id, orderNumber, publicShareToken, orderType, status, counts, createdAt, updatedAt]
+                - id
+                - orderNumber
+                - publicShareToken
+                - company
+                - orderType
+                - isSmallOrder
+                - isInternalOrder
+                - status
+                - distributedAt
+                - packingStartedAt
+                - readyAt
+                - archivedAt
+                - dateTo
+                - noPallets
+                - invertedPacking
+                - createdBy
+                - creatorName
+                - counts
+                - allDepartmentOrdersReady
+                - departmentProgress
+                - palletProgress
+                - packageProgress
+                - createdAt
+                - updatedAt
             properties:
-                id: { type: integer }
-                orderNumber: { type: string }
-                publicShareToken: { type: string }
-                company: { type: [string, 'null'] }
-                orderType: { type: string }
-                status: { $ref: '#/components/schemas/Status' }
-                noPallets: { type: boolean }
-                invertedPacking: { type: boolean }
-                dateTo: { type: [string, 'null'], format: date-time }
-                counts: { type: object, additionalProperties: true }
+                id:
+                    type: integer
+                orderNumber:
+                    type: string
+                publicShareToken:
+                    type: string
+                company:
+                    type:
+                        - string
+                        - "null"
+                orderType:
+                    type: string
+                    enum:
+                        - BULK
+                        - SMALL
+                        - INTERNAL
+                isSmallOrder:
+                    type: boolean
+                isInternalOrder:
+                    type: boolean
+                status:
+                    $ref: "#/components/schemas/Status"
+                distributedAt:
+                    type:
+                        - string
+                        - "null"
+                    format: date-time
+                packingStartedAt:
+                    type:
+                        - string
+                        - "null"
+                    format: date-time
+                readyAt:
+                    type:
+                        - string
+                        - "null"
+                    format: date-time
+                archivedAt:
+                    type:
+                        - string
+                        - "null"
+                    format: date-time
+                dateTo:
+                    type:
+                        - string
+                        - "null"
+                    format: date-time
+                noPallets:
+                    type: boolean
+                invertedPacking:
+                    type: boolean
+                createdBy:
+                    type:
+                        - number
+                        - "null"
+                creatorName:
+                    type:
+                        - string
+                        - "null"
+                counts:
+                    type: object
+                    required:
+                        - itemCount
+                        - totalQuantity
+                        - collectedQuantity
+                        - readyQuantity
+                        - notCollectedQuantity
+                        - palletsCount
+                        - packagesCount
+                        - departmentOrdersCount
+                    properties:
+                        itemCount:
+                            type: integer
+                        totalQuantity:
+                            type: integer
+                        collectedQuantity:
+                            type: number
+                        readyQuantity:
+                            type: integer
+                        notCollectedQuantity:
+                            type: number
+                        palletsCount:
+                            type: integer
+                        packagesCount:
+                            type: integer
+                        departmentOrdersCount:
+                            type: integer
+                allDepartmentOrdersReady:
+                    type: boolean
                 departmentProgress:
-                    { type: array, items: { type: object, additionalProperties: true } }
-                items: { type: array, items: { type: object, additionalProperties: true } }
-                createdAt: { type: string, format: date-time }
-                updatedAt: { type: string, format: date-time }
+                    type: array
+                    items:
+                        $ref: "#/components/schemas/WarehouseDepartmentProgress"
+                palletProgress:
+                    $ref: "#/components/schemas/WarehouseLogisticsProgress"
+                packageProgress:
+                    $ref: "#/components/schemas/WarehouseLogisticsProgress"
+                items:
+                    type: array
+                    items:
+                        $ref: "#/components/schemas/WarehouseOrderItem"
+                createdAt:
+                    type: string
+                    format: date-time
+                updatedAt:
+                    type: string
+                    format: date-time
         AuthCredentials:
             type: object
             required: [username, password]
@@ -4513,21 +5613,70 @@ components:
                     additionalProperties: true
         Location:
             type: object
-            required: [id, slug, name, countryCode, createdAt, updatedAt]
+            required:
+                - id
+                - slug
+                - name
+                - shortcut
+                - street
+                - buildingNumber
+                - city
+                - postalCode
+                - countryCode
+                - latitude
+                - longitude
+                - createdAt
+                - updatedAt
             properties:
-                id: { type: integer, minimum: 1 }
-                slug: { type: string, pattern: '^[a-z0-9-]+$' }
-                name: { type: string }
-                shortcut: { type: [string, 'null'] }
-                street: { type: [string, 'null'] }
-                buildingNumber: { type: [string, 'null'] }
-                city: { type: [string, 'null'] }
-                postalCode: { type: [string, 'null'] }
-                countryCode: { type: string, pattern: '^[A-Z]{2}$' }
-                latitude: { type: [number, 'null'], minimum: -90, maximum: 90 }
-                longitude: { type: [number, 'null'], minimum: -180, maximum: 180 }
-                createdAt: { type: string, format: date-time }
-                updatedAt: { type: string, format: date-time }
+                id:
+                    type: integer
+                    minimum: 1
+                slug:
+                    type: string
+                    pattern: ^[a-z0-9-]+$
+                name:
+                    type: string
+                shortcut:
+                    type:
+                        - string
+                        - "null"
+                street:
+                    type:
+                        - string
+                        - "null"
+                buildingNumber:
+                    type:
+                        - string
+                        - "null"
+                city:
+                    type:
+                        - string
+                        - "null"
+                postalCode:
+                    type:
+                        - string
+                        - "null"
+                countryCode:
+                    type: string
+                    pattern: ^[A-Z]{2}$
+                latitude:
+                    type:
+                        - number
+                        - "null"
+                    minimum: -90
+                    maximum: 90
+                longitude:
+                    type:
+                        - number
+                        - "null"
+                    minimum: -180
+                    maximum: 180
+                createdAt:
+                    type: string
+                    format: date-time
+                updatedAt:
+                    type: string
+                    format: date-time
         CreateLocationRequest:
             type: object
             required: [slug, name]
@@ -4564,80 +5713,331 @@ components:
                 success: { type: boolean, const: true }
         CreateShortageRequest:
             type: object
-            required: [quantity]
+            required:
+                - quantity
+                - source
             properties:
                 departmentId: { type: integer, minimum: 1 }
                 departmentSlug: { type: string, minLength: 1 }
-                productId: { type: [integer, 'null'], minimum: 1 }
+                productId: { type: [ integer, 'null' ], minimum: 1 }
                 skuCode: { type: string, minLength: 1 }
                 productName: { type: string, minLength: 1 }
-                dimension: { type: [string, 'null'] }
+                dimension: { type: [ string, 'null' ] }
                 quantity: { type: integer, minimum: 1 }
-                reason: { type: [string, 'null'] }
-                imagePath: { type: [string, 'null'] }
-                source: { type: [string, 'null'], enum: ['browser app', 'mobile app', null] }
-                laserId: { type: [integer, 'null'], minimum: 1 }
+                reason: { type: [ string, 'null' ] }
+                imagePath: { type: [ string, 'null' ] }
+                source: { type: [ string, 'null' ], enum: [ 'browser app', 'mobile app', null ] }
+                laserId: { type: [ integer, 'null' ], minimum: 1 }
                 status: { type: string, minLength: 1 }
                 allowDuplicate: { type: boolean, default: false }
+                assignedToId:
+                    type:
+                        - integer
+                        - "null"
+                    minimum: 1
             anyOf:
-                - required: [departmentId]
-                - required: [departmentSlug]
+                - required: [ departmentId ]
+                - required: [ departmentSlug ]
         PatchShortageRequest:
             type: object
-            description: Send at least one mutable field.
+            description: Provide at least one shortage field other than expectedUpdatedAt.
             properties:
                 departmentId: { type: integer, minimum: 1 }
                 departmentSlug: { type: string, minLength: 1 }
-                productId: { type: [integer, 'null'], minimum: 1 }
+                productId: { type: [ integer, 'null' ], minimum: 1 }
                 skuCode: { type: string, minLength: 1 }
                 productName: { type: string, minLength: 1 }
-                dimension: { type: [string, 'null'] }
+                dimension: { type: [ string, 'null' ] }
                 quantity: { type: integer, minimum: 1 }
-                reason: { type: [string, 'null'] }
-                imagePath: { type: [string, 'null'] }
-                source: { type: [string, 'null'], enum: ['browser app', 'mobile app', null] }
-                laserId: { type: [integer, 'null'], minimum: 1 }
+                reason: { type: [ string, 'null' ] }
+                imagePath: { type: [ string, 'null' ] }
+                source: { type: [ string, 'null' ], enum: [ 'browser app', 'mobile app', null ] }
+                laserId: { type: [ integer, 'null' ], minimum: 1 }
                 status: { type: string, minLength: 1 }
                 expectedUpdatedAt: { type: string, format: date-time }
+                assignedToId:
+                    type:
+                        - integer
+                        - "null"
+                    minimum: 1
+            minProperties: 1
         Shortage:
             type: object
-            required: [id, departmentId, department, quantity, status, isArchived, updatedAt]
+            required:
+                - id
+                - departmentId
+                - department
+                - productId
+                - product
+                - laserId
+                - laser
+                - productName
+                - skuCode
+                - dimension
+                - quantity
+                - reason
+                - imagePath
+                - source
+                - timestamp
+                - createdBy
+                - creatorName
+                - finishedByName
+                - assignedToId
+                - assignedTo
+                - status
+                - isArchived
+                - cutAt
+                - finishedAt
+                - archivedAt
+                - updatedAt
             properties:
-                id: { type: integer }
-                departmentId: { type: integer }
+                id:
+                    type: integer
+                departmentId:
+                    type: integer
                 department:
                     type: object
-                    required: [id, slug, name]
+                    required:
+                        - id
+                        - slug
+                        - name
+                        - shortcut
                     properties:
-                        id: { type: integer }
-                        slug: { type: string }
-                        name: { type: string }
-                        shortcut: { type: [string, 'null'] }
-                productId: { type: [integer, 'null'] }
-                product: { type: [object, 'null'], additionalProperties: true }
-                laserId: { type: [integer, 'null'] }
-                laser: { type: [object, 'null'], additionalProperties: true }
-                productName: { type: [string, 'null'] }
-                skuCode: { type: [string, 'null'] }
-                dimension: { type: [string, 'null'] }
-                quantity: { type: integer }
-                reason: { type: [string, 'null'] }
-                imagePath: { type: [string, 'null'] }
-                source: { type: [string, 'null'], enum: ['browser app', 'mobile app', null] }
-                timestamp: { type: [string, 'null'], format: date-time }
-                createdBy: { type: [integer, 'null'] }
-                creatorName: { type: [string, 'null'] }
-                status: { $ref: '#/components/schemas/Status' }
-                isArchived: { type: boolean }
-                cutAt: { type: [string, 'null'], format: date-time }
-                finishedAt: { type: [string, 'null'], format: date-time }
-                archivedAt: { type: [string, 'null'], format: date-time }
-                updatedAt: { type: string, format: date-time }
-                printJobSkippedReason: { type: [string, 'null'], enum: [missing_catalog_product, null] }
+                        id:
+                            type: integer
+                        slug:
+                            type: string
+                        name:
+                            type: string
+                        shortcut:
+                            type:
+                                - string
+                                - "null"
+                productId:
+                    type:
+                        - integer
+                        - "null"
+                product:
+                    type:
+                        - object
+                        - "null"
+                    required:
+                        - id
+                        - skuCode
+                        - model
+                        - manualDimensions
+                        - thumbnailPath
+                        - imagePath
+                        - assignedToId
+                        - assignedTo
+                    properties:
+                        id:
+                            type: integer
+                        skuCode:
+                            type: string
+                        model:
+                            type: string
+                        manualDimensions:
+                            type:
+                                - string
+                                - "null"
+                        thumbnailPath:
+                            type:
+                                - string
+                                - "null"
+                        imagePath:
+                            type:
+                                - string
+                                - "null"
+                        assignedToId:
+                            type:
+                                - integer
+                                - "null"
+                        assignedTo:
+                            type:
+                                - object
+                                - "null"
+                            required:
+                                - id
+                                - username
+                                - avatar
+                            properties:
+                                id:
+                                    type: integer
+                                username:
+                                    type: string
+                                avatar:
+                                    type:
+                                        - string
+                                        - "null"
+                laserId:
+                    type:
+                        - integer
+                        - "null"
+                laser:
+                    type:
+                        - object
+                        - "null"
+                    required:
+                        - id
+                        - name
+                        - color
+                    properties:
+                        id:
+                            type: integer
+                        name:
+                            type: string
+                        color:
+                            type:
+                                - string
+                                - "null"
+                productName:
+                    type:
+                        - string
+                        - "null"
+                skuCode:
+                    type:
+                        - string
+                        - "null"
+                dimension:
+                    type:
+                        - string
+                        - "null"
+                quantity:
+                    type: integer
+                reason:
+                    type:
+                        - string
+                        - "null"
+                imagePath:
+                    type:
+                        - string
+                        - "null"
+                source:
+                    anyOf:
+                        - type: string
+                          enum:
+                              - browser app
+                              - mobile app
+                        - type: "null"
+                timestamp:
+                    type:
+                        - string
+                        - "null"
+                    format: date-time
+                createdBy:
+                    type:
+                        - integer
+                        - "null"
+                creatorName:
+                    type:
+                        - string
+                        - "null"
+                finishedByName:
+                    type:
+                        - string
+                        - "null"
+                assignedToId:
+                    type:
+                        - integer
+                        - "null"
+                assignedTo:
+                    type:
+                        - object
+                        - "null"
+                    required:
+                        - id
+                        - username
+                        - avatar
+                    properties:
+                        id:
+                            type: integer
+                        username:
+                            type: string
+                        avatar:
+                            type:
+                                - string
+                                - "null"
+                status:
+                    $ref: "#/components/schemas/Status"
+                isArchived:
+                    type: boolean
+                cutAt:
+                    type:
+                        - string
+                        - "null"
+                    format: date-time
+                finishedAt:
+                    type:
+                        - string
+                        - "null"
+                    format: date-time
+                archivedAt:
+                    type:
+                        - string
+                        - "null"
+                    format: date-time
+                updatedAt:
+                    type: string
+                    format: date-time
         Status:
             type: object
+            required:
+                - id
+                - scope
+                - code
+                - label
+                - color
+                - icon
+                - sortOrder
+                - isDefault
+                - isCutStatus
+                - isTerminal
+                - isArchiveStatus
+                - active
+                - departmentId
+                - createdAt
+                - updatedAt
+            properties:
+                id:
+                    type: integer
+                scope:
+                    type: string
+                code:
+                    type: string
+                label:
+                    type: string
+                color:
+                    type:
+                        - string
+                        - "null"
+                icon:
+                    type:
+                        - string
+                        - "null"
+                sortOrder:
+                    type: integer
+                isDefault:
+                    type: boolean
+                isCutStatus:
+                    type: boolean
+                isTerminal:
+                    type: boolean
+                isArchiveStatus:
+                    type: boolean
+                active:
+                    type: boolean
+                departmentId:
+                    type:
+                        - integer
+                        - "null"
+                createdAt:
+                    type: string
+                    format: date-time
+                updatedAt:
+                    type: string
+                    format: date-time
             description: Status returned by the status module.
-            additionalProperties: true
         AppError:
             type: object
             required: [error]
@@ -4662,6 +6062,663 @@ components:
                             path: { type: string }
                             message: { type: string }
                             code: { type: string }
+        PermissionRoleSummary:
+            type: object
+            required:
+                - id
+                - slug
+                - name
+            properties:
+                id:
+                    type: integer
+                slug:
+                    type: string
+                name:
+                    type: string
+        PermissionDepartmentAccess:
+            type: object
+            required:
+                - id
+                - name
+            properties:
+                id:
+                    type: integer
+                name:
+                    type: string
+        PermissionRole:
+            type: object
+            required:
+                - id
+                - slug
+                - name
+                - description
+                - moduleAccesses
+                - createdAt
+                - updatedAt
+            properties:
+                id:
+                    type: integer
+                slug:
+                    type: string
+                name:
+                    type: string
+                description:
+                    type:
+                        - string
+                        - "null"
+                moduleAccesses:
+                    type: array
+                    items:
+                        $ref: "#/components/schemas/PermissionAccessAssignment"
+                createdAt:
+                    type: string
+                    format: date-time
+                updatedAt:
+                    type: string
+                    format: date-time
+        ProductDepartment:
+            type: object
+            required:
+                - id
+                - slug
+                - name
+                - shortcut
+                - color
+            properties:
+                id:
+                    type: integer
+                slug:
+                    type: string
+                name:
+                    type: string
+                shortcut:
+                    type:
+                        - string
+                        - "null"
+                color:
+                    type:
+                        - string
+                        - "null"
+        ProductAssignee:
+            type: object
+            required:
+                - id
+                - username
+                - avatar
+            properties:
+                id:
+                    type: integer
+                username:
+                    type: string
+                avatar:
+                    type:
+                        - string
+                        - "null"
+        ProductStats:
+            type: object
+            required:
+                - totalFromShortages
+                - totalFromWholesale
+            properties:
+                totalFromShortages:
+                    type: integer
+                totalFromWholesale:
+                    type: integer
+        ProductFile:
+            type: object
+            required:
+                - id
+                - filePath
+                - originalName
+                - createdAt
+            properties:
+                id:
+                    type: integer
+                filePath:
+                    type: string
+                originalName:
+                    type:
+                        - string
+                        - "null"
+                mimeType:
+                    type:
+                        - string
+                        - "null"
+                createdAt:
+                    type: string
+                    format: date-time
+        ProductContainerAssignment:
+            type: object
+            required:
+                - containerId
+                - name
+                - quantity
+            properties:
+                containerId:
+                    type: integer
+                name:
+                    type: string
+                quantity:
+                    type: integer
+        ProductProductionElement:
+            type: object
+            required:
+                - id
+                - name
+                - warehousePosition
+                - currentStock
+                - quantityPerProduct
+                - dxfFilePath
+            properties:
+                id:
+                    type: integer
+                name:
+                    type: string
+                warehousePosition:
+                    type:
+                        - string
+                        - "null"
+                currentStock:
+                    type:
+                        - number
+                        - "null"
+                quantityPerProduct:
+                    type: number
+                dxfFilePath:
+                    type:
+                        - string
+                        - "null"
+        PalletUser:
+            type:
+                - object
+                - "null"
+            required:
+                - id
+                - username
+            properties:
+                id:
+                    type: integer
+                username:
+                    type: string
+        PalletAssignment:
+            type: object
+            required:
+                - orderId
+                - assignedAt
+                - assignedBy
+            properties:
+                orderId:
+                    type: integer
+                assignedAt:
+                    type: string
+                    format: date-time
+                assignedBy:
+                    $ref: "#/components/schemas/PalletUser"
+        PalletItem:
+            type: object
+            required:
+                - id
+                - sourceType
+                - orderId
+                - warehouseOrderId
+                - sourceWarehouseOrderItemId
+                - department
+                - productId
+                - skuCode
+                - model
+                - quantity
+                - weightKg
+                - totalWeightKg
+                - status
+                - sortOrder
+                - createdAt
+                - updatedAt
+            properties:
+                id:
+                    type: integer
+                sourceType:
+                    type: string
+                    enum:
+                        - order
+                        - warehouse
+                orderId:
+                    type:
+                        - integer
+                        - "null"
+                warehouseOrderId:
+                    type:
+                        - integer
+                        - "null"
+                sourceWarehouseOrderItemId:
+                    type:
+                        - integer
+                        - "null"
+                department:
+                    type:
+                        - object
+                        - "null"
+                    required:
+                        - id
+                        - slug
+                        - name
+                    properties:
+                        id:
+                            type: integer
+                        slug:
+                            type: string
+                        name:
+                            type: string
+                productId:
+                    type:
+                        - integer
+                        - "null"
+                skuCode:
+                    type:
+                        - string
+                        - "null"
+                model:
+                    type:
+                        - string
+                        - "null"
+                quantity:
+                    type: integer
+                weightKg:
+                    type:
+                        - number
+                        - "null"
+                totalWeightKg:
+                    type: number
+                status:
+                    anyOf:
+                        - $ref: "#/components/schemas/Status"
+                        - type: "null"
+                sortOrder:
+                    type:
+                        - integer
+                        - "null"
+                createdAt:
+                    type: string
+                    format: date-time
+                updatedAt:
+                    type: string
+                    format: date-time
+        PalletOwner:
+            type: object
+            required:
+                - id
+                - username
+            properties:
+                id:
+                    type: integer
+                username:
+                    type: string
+        WarehouseDepartmentProgress:
+            type: object
+            required:
+                - orderId
+                - orderName
+                - department
+                - status
+                - isReadyForWarehouse
+                - itemCount
+                - totalQuantity
+                - completedQuantity
+            properties:
+                orderId:
+                    type: integer
+                orderName:
+                    type:
+                        - string
+                        - "null"
+                department:
+                    type: object
+                    required:
+                        - id
+                        - slug
+                        - name
+                        - color
+                    properties:
+                        id:
+                            type: integer
+                        slug:
+                            type: string
+                        name:
+                            type: string
+                        color:
+                            type:
+                                - string
+                                - "null"
+                status:
+                    anyOf:
+                        - $ref: "#/components/schemas/Status"
+                        - type: "null"
+                isReadyForWarehouse:
+                    type: boolean
+                itemCount:
+                    type: integer
+                totalQuantity:
+                    type: integer
+                completedQuantity:
+                    type: integer
+        WarehouseLogisticsProgress:
+            type: object
+            required:
+                - total
+                - ready
+            properties:
+                total:
+                    type: number
+                ready:
+                    type: number
+        WarehouseOrderItem:
+            type: object
+            required:
+                - id
+                - warehouseOrderId
+                - productId
+                - product
+                - palletId
+                - pallet
+                - departmentPallets
+                - packageId
+                - package
+                - status
+                - errorReason
+                - departmentOrder
+                - quantity
+                - sortOrder
+                - createdAt
+                - updatedAt
+            properties:
+                id:
+                    type: integer
+                warehouseOrderId:
+                    type: integer
+                productId:
+                    type: integer
+                product:
+                    type: object
+                    required:
+                        - id
+                        - skuCode
+                        - model
+                        - warehousePosition
+                        - department
+                    properties:
+                        id:
+                            type: integer
+                        skuCode:
+                            type: string
+                        model:
+                            type: string
+                        warehousePosition:
+                            type:
+                                - string
+                                - "null"
+                        department:
+                            type: object
+                            required:
+                                - id
+                                - slug
+                                - name
+                            properties:
+                                id:
+                                    type: integer
+                                slug:
+                                    type: string
+                                name:
+                                    type: string
+                palletId:
+                    type:
+                        - integer
+                        - "null"
+                pallet:
+                    type:
+                        - object
+                        - "null"
+                    required:
+                        - id
+                        - name
+                    properties:
+                        id:
+                            type: integer
+                        name:
+                            type: string
+                departmentPallets:
+                    type: array
+                    items:
+                        type: object
+                        required:
+                            - id
+                            - name
+                        properties:
+                            id:
+                                type: integer
+                            name:
+                                type: string
+                packageId:
+                    type:
+                        - integer
+                        - "null"
+                package:
+                    type:
+                        - object
+                        - "null"
+                    required:
+                        - id
+                        - name
+                    properties:
+                        id:
+                            type: integer
+                        name:
+                            type: string
+                status:
+                    $ref: "#/components/schemas/Status"
+                errorReason:
+                    type:
+                        - string
+                        - "null"
+                departmentOrder:
+                    type:
+                        - object
+                        - "null"
+                    required:
+                        - id
+                        - name
+                        - departmentName
+                        - itemCount
+                    properties:
+                        id:
+                            type: integer
+                        name:
+                            type:
+                                - string
+                                - "null"
+                        departmentName:
+                            type: string
+                        itemCount:
+                            type: integer
+                quantity:
+                    type: integer
+                sortOrder:
+                    type:
+                        - integer
+                        - "null"
+                createdAt:
+                    type: string
+                    format: date-time
+                updatedAt:
+                    type: string
+                    format: date-time
+        OrderDepartment:
+            type: object
+            required:
+                - id
+                - slug
+                - name
+                - shortcut
+            properties:
+                id:
+                    type: integer
+                slug:
+                    type: string
+                name:
+                    type: string
+                shortcut:
+                    type:
+                        - string
+                        - "null"
+        OrderContractor:
+            type: object
+            required:
+                - id
+                - name
+                - photo
+                - email
+                - phone
+                - street
+                - buildingNumber
+                - city
+                - postalCode
+                - country
+                - preferredCourier
+                - preferredCourierLabel
+            properties:
+                id:
+                    type: integer
+                name:
+                    type: string
+                photo:
+                    type:
+                        - string
+                        - "null"
+                email:
+                    type:
+                        - string
+                        - "null"
+                phone:
+                    type:
+                        - string
+                        - "null"
+                street:
+                    type:
+                        - string
+                        - "null"
+                buildingNumber:
+                    type:
+                        - string
+                        - "null"
+                city:
+                    type:
+                        - string
+                        - "null"
+                postalCode:
+                    type:
+                        - string
+                        - "null"
+                country:
+                    type: string
+                preferredCourier:
+                    type: string
+                    enum:
+                        - gls
+                        - inpost
+                preferredCourierLabel:
+                    type: string
+        PermissionRoleRequest:
+            type: object
+            required:
+                - slug
+                - name
+                - moduleAccesses
+            properties:
+                slug:
+                    type: string
+                    pattern: ^[a-z0-9-]+$
+                name:
+                    type: string
+                    minLength: 1
+                description:
+                    type:
+                        - string
+                        - "null"
+                moduleAccesses:
+                    type: array
+                    items:
+                        $ref: "#/components/schemas/ModuleAccessAssignmentRequest"
+        PatchPermissionRoleRequest:
+            type: object
+            required: []
+            properties:
+                slug:
+                    type: string
+                    pattern: ^[a-z0-9-]+$
+                name:
+                    type: string
+                    minLength: 1
+                description:
+                    type:
+                        - string
+                        - "null"
+                moduleAccesses:
+                    type: array
+                    items:
+                        $ref: "#/components/schemas/ModuleAccessAssignmentRequest"
+            minProperties: 1
+        OrderPalletRequest:
+            type: object
+            required:
+                - type
+                - ownerUserId
+            properties:
+                type:
+                    type: string
+                    enum:
+                        - EuPaleta
+                        - Skrzynia
+                weight:
+                    type:
+                        - number
+                        - "null"
+                extraWeight:
+                    type:
+                        - number
+                        - "null"
+                manualWeightKg:
+                    type:
+                        - number
+                        - "null"
+                sortOrder:
+                    type:
+                        - integer
+                        - "null"
+                ownerUserId:
+                    type: integer
+                    minimum: 1
+            additionalProperties: false
+        ProductProductionElementRequest:
+            type: object
+            required:
+                - name
+                - quantityPerProduct
+            properties:
+                id: &a3
+                    type: integer
+                    minimum: 1
+                name:
+                    type: string
+                    minLength: 1
+                warehousePosition:
+                    type:
+                        - string
+                        - "null"
+                currentStock:
+                    type:
+                        - integer
+                        - "null"
+                    minimum: 0
+                quantityPerProduct: *a3
+            description: Element IDs and case-insensitive names must be unique within the request. id is optional for new elements.
 
 x-socket-events:
     drivers:transport_created:

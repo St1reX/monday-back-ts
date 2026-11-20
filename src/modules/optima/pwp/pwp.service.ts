@@ -2,7 +2,7 @@ import { Prisma } from '@prisma/client';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import { getAccessibleDepartmentSlugs } from '../../../shared/access/access.service.js';
 import type { AppUser } from '../../../types/appUser.types.js';
-import { PWPRepository } from './pwp.repository.js';
+import { PWPRepository } from './repository/pwp.repository.js';
 import type { PWPStockRequest } from './types/pwp.request.types.js';
 
 const pwpRepository = new PWPRepository();

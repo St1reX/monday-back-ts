@@ -1,5 +1,5 @@
-import { prisma } from '../../../config/prisma.js';
-import type { PWPStockRequest } from './types/pwp.request.types.js';
+import { prisma } from '../../../../config/prisma.js';
+import type { PWPStockRequest } from '../types/pwp.request.types.js';
 
 export class PWPRepository {
     async updateStock(products: PWPStockRequest['products'], operation: 'add' | 'set', departmentSlugs: string[]) {

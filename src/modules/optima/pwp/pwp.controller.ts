@@ -1,5 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
-import { pwpStockSchema } from './pwp.schema.js';
+import { pwpStockSchema } from './schemas/pwp.schema.js';
 import { PWPService } from './pwp.service.js';
 
 const pwpService = new PWPService();

@@ -1,57 +1,129 @@
 # API documentation
 
+The current backend is `monday-back-ts`; the Vue frontend is in
+`../monday-front-vue`. `../monday-legacy/DOKUMENTACJA.md` describes the older
+application and its routes, not this backend.
+
 The OpenAPI contract lives in [`openapi.yaml`](./openapi.yaml). The backend serves
-the interactive Swagger UI at `/docs` and the same document as JSON at
-`/docs/openapi.json`. Open the YAML file in [Swagger Editor](https://editor.swagger.io/)
-when you want to edit or generate a client outside the application.
+Swagger UI at `/docs` and the same contract as JSON at `/docs/openapi.json`.
+The default development address in `.env.example` is `http://localhost:3000`.
 
 ## Source of truth and current scope
 
-`openapi.yaml` is an incremental contract, not a route dump. It contains the
-implemented operations for the documented modules, their verified request
-validation and the core response shapes for:
+OpenAPI is an incremental contract. It covers these modules:
 
-- authentication (`/auth`), including registration,
-- warehouses and production sites (`/locations`),
-- shortages (`/shortages`),
-- health checks (`/health`).
-- department orders and their items (`/orders`),
-- products and their files (`/products`),
-- warehouse orders, items and uploads (`/warehouse/orders`),
-- pallets and cutting pallets (nested under orders),
-- packages and their labels (nested under warehouse orders),
-- material inventory rolls, including installation, archiving and documents
-  (`/material-inventory/rolls`).
-- print clients and print jobs, including the print-client API-key workflow
-  (`/print-jobs`),
-- permission modules and user access assignments (`/permissions`),
-- departments and their administrative settings (`/departments`),
-- order contractors and courier options (`/contractors`).
+| Module | Base path |
+| --- | --- |
+| Authentication and session management | `/auth` |
+| Warehouses and production sites | `/locations` |
+| Shortages | `/shortages` |
+| Health checks | `/health` |
+| Daily meme uploads | `/daily-memes` |
+| Driver transports and automation triggers | `/drivers` |
+| Department orders and items | `/orders` |
+| Products, production elements and files | `/products` |
+| Optima PWP and retail stock operations | `/optima` |
+| Warehouse orders, collection, imports and public order views | `/warehouse` |
+| Pallets and cutting pallets | Nested under orders |
+| Packages and labels | Nested under warehouse orders |
+| Material rolls, installation, archiving and documents | `/material-inventory/rolls` |
+| Print clients and print jobs | `/print-jobs` |
+| Modules, roles and user access | `/permissions` |
+| Departments and administrative settings | `/departments` |
+| Contractors and courier options | `/contractors` |
 
-Small nested action responses that repeat an internal resource are intentionally
-shown as a generic object for now. Their route, method, parameters and request
-payload are already contractual; the detailed response object can be expanded
-without changing the endpoint contract.
+Some nested action responses still use a generic object. Do not assume those
+schemas enumerate every returned field. Request schemas and explicit response
+schemas should be checked against the module's Zod validation, controller,
+response types and mapper when changing the implementation.
 
-The shortage module supports session-authenticated creation with
-`source: "mobile app"`, filtering, status changes, archiving and image uploads.
+## Authentication and permissions
 
-The API currently uses server sessions, not Bearer tokens. A mobile application
-must preserve and send the cookie returned by `/auth/login` (`credentials:
-'include'` for browser-like clients). The print-client integration endpoints
-(`/print-jobs/claim` and the complete/failed actions) accept their client key
-as `Authorization: Bearer <api-key>` or as `apiKey` / `api_key` query
-parameters; it is not a replacement for session authentication.
+Web and mobile clients use server sessions. Preserve and send the `monday.sid`
+cookie returned by `/auth/login` or `/auth/register`. Browser clients must send
+credentials (`credentials: 'include'` or Axios `withCredentials: true`). Sessions
+are stored in Redis and shared with Socket.IO. Changes to access invalidate
+sessions through `accessVersion`; an outdated session receives `401`.
+
+Each user has one role and a list of accessible departments. Module access levels
+(`read`, `write`, `manage`) come from the role. User creation requires `username`,
+`password`, `roleId` and `departmentAccesses: [{ departmentId }]`; user updates
+require `roleId` and the complete department access list, with optional `username`.
+Use `/permissions/roles` to manage a role's `moduleAccesses`. The administrator
+role cannot be edited or deleted, and roles assigned to users cannot be deleted.
+
+Integration-specific authentication:
+
+- `/print-jobs/claim` and job complete/failed actions accept the print client's
+  `Authorization: Bearer <api-key>` or `apiKey` / `api_key` query parameter.
+- `HEAD /optima/retail` accepts the shared `token` query parameter configured by
+  `BASELINKER_RETAIL_TOKEN`. It does not require a user session or department access.
+- `/warehouse/public/orders/{publicToken}` uses the order's public share token.
+- `/health/live` and `/health/ready` are public. `/health/status` requires
+  `administration:manage`.
+
+These exceptions do not replace session authentication on other endpoints.
+
+## Optima stock operations
+
+PWP uses `POST /optima/pwp/add` and `POST /optima/pwp/set` with
+`{ "products": [{ "productId": 123, "quantity": 2 }] }`. Both require
+`products:manage` and access to every product's department. Product IDs must be
+unique and quantities must be nonnegative 32-bit integers. An unknown or
+inaccessible product rolls back the entire transaction. Adding treats an unset
+stock as zero; setting replaces the stock.
+
+BaseLinker retail uses this compatibility endpoint:
+
+```text
+HEAD /optima/retail?token=YOUR_TOKEN&products=[SKU1|2,SKU2|3]
+```
+
+URL-encode query parameter values when constructing the request. Quantities must
+be positive 32-bit integers and each SKU may occur only once. Known products are
+updated in one transaction; unknown SKUs are skipped. A request containing only
+unknown SKUs also succeeds. An unset stock is treated as zero, and negative
+resulting stock is allowed. Success returns `204` with no response body; invalid
+authentication returns `401`, and invalid input or stock overflow returns `422`.
+
+This endpoint intentionally changes data through `HEAD` to support BaseLinker
+automatic actions. Every successful repeat subtracts again; there is no request
+deduplication. Responses use `Cache-Control: no-store`. An empty or missing
+`BASELINKER_RETAIL_TOKEN` disables access. Application traffic logs mask `token`;
+any reverse proxy access logs need their own handling of URL credentials.
+
+## Request and response details
+
+- IDs are positive integers unless a module schema defines a stricter limit.
+- Invalid request data returns `422` with `{ error: [{ path, message, code }] }`.
+- Application errors return `{ error: { message, name, details? } }`. `HEAD`
+  responses have no body, including errors.
+- Uploads use `multipart/form-data`; field names and file restrictions are defined
+  by each operation. Product production-element DXF upload uses the `dxf` field.
+- Creating a department-order pallet requires both `type` and `ownerUserId`.
+  `/orders/{orderId}/pallets/owners` returns eligible owners. Warehouse-pallet
+  creation uses a different request without `ownerUserId`.
+- Department settings are updated together with department fields through
+  `PATCH /departments/{id}`. There is no separate `/{id}/settings` route.
+- Creating a material roll chooses its active laser automatically from width and
+  hardness. `hardness` may be zero; `laserId` does not override automatic selection.
+- `GET /orders/item-statuses` requires the `departmentId` query parameter.
+- Routes have no built-in `/api` or `/api/v1` prefix. A reverse proxy may supply
+  an external prefix, but clients connecting directly must use the documented paths.
+- `*.routes.ts` files are discovered automatically. Their first directory under
+  `src/modules`, converted to kebab-case, determines the mount path. Nested
+  `*.router.ts` files are mounted explicitly by a parent router.
 
 ## Implemented modules not yet covered by OpenAPI
 
-These routes are implemented. Add a module to `openapi.yaml` only after checking
-both its Zod request schema and controller response type.
+The following modules are intentionally outside the current contract. Check
+schemas, controllers and response types before using their routes externally or
+adding them to OpenAPI.
 
 | Module | Base path |
 | --- | --- |
 | Announcements | `/announcements` |
-| Czat zamówień | `/chat/orders` |
+| Order chat | `/chat/orders` |
 | Lasers | `/lasers` |
 | Notifications | `/notifications` |
 | Projects | `/projects` |
@@ -61,21 +133,33 @@ both its Zod request schema and controller response type.
 | Tickets | `/tickets` |
 | User settings | `/user-settings` |
 
-Do not treat this table as an API contract. Before using one of these modules
-outside the web application, document its request Zod schema and controller
-response in `openapi.yaml`.
+The Swagger UI endpoints and the Prometheus `/metrics` endpoint are infrastructure
+routes and are not included in the domain contract.
 
-## Conventions confirmed by the backend
+## Local backend configuration
 
-- Identifiers in path parameters are positive integers unless a module's Zod
-  schema says otherwise.
-- Invalid request data returns `422` with `{ error: [{ path, message, code }] }`.
-- Application errors return `{ error: { message, name, details? } }`.
-- File uploads use `multipart/form-data`; the upload field name is declared in
-  the OpenAPI operation.
-- The server exposes no `/api/v1` prefix today. Do not invent one in a mobile
-  client; versioning needs a separate migration decision.
-- Every router is mounted automatically at `/<module-name>` from its
-  `*.routes.ts` filename. Nested routers may add segments beneath that path;
-  Swagger remains the source of truth only for routes explicitly present in
-  `openapi.yaml`.
+Install dependencies with `npm install` and copy `.env.example` to `.env`.
+Configure PostgreSQL (`DATABASE_URL`), Redis sessions (`REDIS_URL`), BullMQ
+(`BULLMQ_REDIS_URL`), the session secret, API addresses/ports, SMTP settings,
+notification recipients and `GEOAPIFY_API_KEY`. `src/config/env.ts` is the complete
+validated configuration; missing required values prevent startup.
+
+The external product catalog uses the separate `EXTERNAL_PRODUCTS_CATALOG_MYSQL_*`
+configuration in `src/cron/externalProductsSync/externalProductsSync.config.ts`.
+Its synchronization is enabled and runs on startup as well as on its schedule.
+`BASELINKER_API_TOKEN` and `BASELINKER_INVENTORY_ID` configure outbound BaseLinker
+calls; `BASELINKER_RETAIL_TOKEN` is the separate inbound retail credential.
+
+Relevant commands (listed here for manual use):
+
+| Command | Purpose |
+| --- | --- |
+| `npm run prisma:full` | Deploy existing Prisma migrations and generate the client |
+| `npm run dev` | Start the backend with automatic restart |
+| `npm run build` | Compile TypeScript and copy email templates |
+| `npm start` | Run the built backend |
+
+Allowed browser origins are declared in `src/config/cors.ts`; setting
+`DEV_FRONTEND_URL` alone does not change CORS. For the current local frontend use
+`http://localhost:5173`. Production sessions use secure cookies, so production
+traffic must reach the application through HTTPS. Socket.IO uses `/socket.io/`.
