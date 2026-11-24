@@ -5,7 +5,7 @@ import {
     createPalletSchema,
     finalizeWarehouseNoPalletsTransportSchema,
     finalizeWarehousePalletsTransportSchema,
-    patchPalletSchema,
+    patchWarehousePalletSchema,
     patchPalletStatusSchema,
     warehouseOrderPalletIdSchema,
     warehouseOrderPalletsOrderIdSchema,
@@ -14,10 +14,20 @@ import {
 } from '../schemas/pallets.schema.js';
 import { WarehousePalletsService } from '../services/warehousePallets.service.js';
 import type { DeletePalletResponse, PalletItemResponse, PalletResponse } from '../types/responses/pallets.response.types.js';
+import type { StatusResponse } from '../../statuses/types/responses/statuses.response.types.js';
 
 const warehousePalletsService = new WarehousePalletsService();
 
 export class WarehousePalletsController {
+    async getStatuses(req: Request, res: Response<StatusResponse[]>, next: NextFunction): Promise<void> {
+        try {
+            const params = warehouseOrderPalletsOrderIdSchema.parse(req.params);
+            res.json(await warehousePalletsService.getStatuses(params.id));
+        } catch (error) {
+            next(error);
+        }
+    }
+
     async getPallets(req: Request, res: Response<PalletResponse[]>, next: NextFunction): Promise<void> {
         try {
             const params = warehouseOrderPalletsOrderIdSchema.parse(req.params);
@@ -55,7 +65,7 @@ export class WarehousePalletsController {
     async patchPallet(req: Request, res: Response<PalletResponse>, next: NextFunction): Promise<void> {
         try {
             const params = warehouseOrderPalletIdSchema.parse(req.params);
-            const input = patchPalletSchema.parse(req.body);
+            const input = patchWarehousePalletSchema.parse(req.body);
             const pallet = await warehousePalletsService.patchPallet(params.id, params.palletId, input, req.session.user, req.header('x-client-id'));
 
             res.json(pallet);

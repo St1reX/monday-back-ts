@@ -9,12 +9,14 @@ import type {
     finalizeWarehousePalletsTransportSchema,
     importOrderPalletSchema,
     patchPalletSchema,
+    patchWarehousePalletSchema,
     patchPalletStatusSchema,
 } from '../../schemas/pallets.schema.js';
 
 export type CreatePalletRequest = z.infer<typeof createPalletSchema>;
 export type CreateOrderPalletRequest = z.infer<typeof createOrderPalletSchema>;
 export type PatchPalletRequest = z.infer<typeof patchPalletSchema>;
+export type PatchWarehousePalletRequest = z.infer<typeof patchWarehousePalletSchema>;
 export type PatchPalletStatusRequest = z.infer<typeof patchPalletStatusSchema>;
 export type AssignOrderItemPalletRequest = z.infer<typeof assignOrderItemPalletSchema>;
 export type AssignOrderPalletItemsRequest = z.infer<typeof assignOrderPalletItemsSchema>;

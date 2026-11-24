@@ -148,6 +148,10 @@ type PatchPalletData = PatchPalletRequest & {
     ready?: boolean;
     readyForTransportAt?: Date | null;
     finishedAt?: Date | null;
+    pickedUpAt?: Date | null;
+    pickedUpById?: number | null;
+    deliveredAt?: Date | null;
+    deliveredById?: number | null;
 };
 
 export class PalletsRepository {

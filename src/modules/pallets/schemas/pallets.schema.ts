@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { palletStatusCodes } from '../constants/pallets.const.js';
 import {
     nonEmptyPatchSchema,
+    nonEmptyStringSchema,
     expectedUpdatedAtSchema,
     idParamSchema,
     nonNegativeNumberSchema,
@@ -59,6 +60,10 @@ export const createOrderPalletSchema = palletDataSchema.extend({
 export const createPalletSchema = palletDataSchema;
 
 export const patchPalletSchema = nonEmptyPatchSchema(palletDataSchema);
+
+export const patchWarehousePalletSchema = nonEmptyPatchSchema(palletDataSchema.extend({
+    status: nonEmptyStringSchema,
+}));
 
 export const patchPalletStatusSchema = z.object({
     status: z.literal(palletStatusCodes.waitingForDriverPickup),

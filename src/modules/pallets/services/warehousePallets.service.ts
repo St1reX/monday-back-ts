@@ -15,22 +15,33 @@ import {
     type PalletWithDetails,
     type WarehousePalletContext,
 } from '../repository/pallets.repository.js';
-import { palletItemSourceTypes, palletStatusCodes } from '../constants/pallets.const.js';
+import { palletItemSourceTypes, palletStatusCodes, palletStatusScope } from '../constants/pallets.const.js';
 import type {
     AddWarehousePalletItemRequest,
     CreatePalletRequest,
     FinalizeWarehouseNoPalletsTransportRequest,
     FinalizeWarehousePalletsTransportRequest,
-    PatchPalletRequest,
+    PatchWarehousePalletRequest,
     PatchPalletStatusRequest,
 } from '../types/requests/pallets.request.types.js';
 import type { DeletePalletResponse, PalletItemResponse, PalletResponse } from '../types/responses/pallets.response.types.js';
 import { broadcastWarehouseChange } from '../../warehouse/sockets/warehouseSockets.js';
+import { StatusesRepository } from '../../statuses/repository/statuses.repository.js';
+import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
+import type { StatusResponse } from '../../statuses/types/responses/statuses.response.types.js';
 
 const palletsRepository = new PalletsRepository();
 const warehouseOrdersRepository = new WarehouseOrdersRepository();
+const statusesRepository = new StatusesRepository();
 
 export class WarehousePalletsService {
+    async getStatuses(orderId: number): Promise<StatusResponse[]> {
+        await this.ensureWarehouseOrderCanUsePallets(orderId);
+        const statuses = await statusesRepository.findStatuses({ scope: palletStatusScope, departmentId: null, active: true });
+
+        return statuses.map(toStatusResponse);
+    }
+
     async getPallets(orderId: number): Promise<PalletResponse[]> {
         await this.ensureWarehouseOrderCanUsePallets(orderId);
         const pallets = await palletsRepository.findPalletsForWarehouseOrder(orderId);
@@ -57,16 +68,34 @@ export class WarehousePalletsService {
     async patchPallet(
         orderId: number,
         palletId: number,
-        input: PatchPalletRequest,
+        input: PatchWarehousePalletRequest,
         user: AppUser | undefined,
         sourceClientId?: string,
     ): Promise<PalletResponse> {
         this.ensureWarehousePalletManagementAllowed(await this.ensureWarehouseOrderCanUsePallets(orderId));
         const pallet = await this.ensurePalletExists(orderId, palletId);
-        this.ensurePalletUnlocked(pallet.workflowStatus);
+        const { status: statusCode, ...data } = input;
+        const status = statusCode !== undefined && statusCode !== pallet.workflowStatus.code
+            ? await this.ensureStatusExists(statusCode)
+            : null;
+        const ready = statusCode !== palletStatusCodes.inProgress;
+        const delivered = statusCode === palletStatusCodes.deliveredByDriver;
+        const pickedUp = statusCode === palletStatusCodes.pickedUpByDriver || delivered;
+        const now = new Date();
+        const updatedPallet = await palletsRepository.updatePallet(palletId, {
+            ...data,
+            ...(status ? {
+                statusId: status.id,
+                ready,
+                readyForTransportAt: ready ? (pallet.readyForTransportAt ?? now) : null,
+                finishedAt: ready ? (pallet.finishedAt ?? now) : null,
+                pickedUpAt: pickedUp ? (pallet.pickedUpAt ?? now) : null,
+                pickedUpById: pickedUp ? (pallet.pickedUpById ?? user?.id ?? null) : null,
+                deliveredAt: delivered ? (pallet.deliveredAt ?? now) : null,
+                deliveredById: delivered ? (pallet.deliveredById ?? user?.id ?? null) : null,
+            } : {}),
+        });
         broadcastWarehouseChange({ eventName: 'pallets_changed', warehouseOrderId: orderId, palletId, actor: toSocketActor(user), sourceClientId, departmentOrderIds: pallet.assignments.map((assignment) => assignment.orderId) });
-        const updatedPallet = await palletsRepository.updatePallet(palletId, input);
-
 
         return toPalletResponse(updatedPallet);
     }

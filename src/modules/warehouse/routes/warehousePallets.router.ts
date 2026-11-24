@@ -7,6 +7,7 @@ const warehousePalletsController = new WarehousePalletsController();
 
 warehousePalletsRouter.get('/', canReadWarehouse, warehousePalletsController.getPallets);
 warehousePalletsRouter.post('/', canWriteWarehouse, warehousePalletsController.addPallet);
+warehousePalletsRouter.get('/statuses', canReadWarehouse, warehousePalletsController.getStatuses);
 warehousePalletsRouter.get('/:palletId', canReadWarehouse, warehousePalletsController.getPallet);
 warehousePalletsRouter.patch('/:palletId/status', canWriteWarehouse, warehousePalletsController.patchPalletStatus);
 warehousePalletsRouter.patch('/:palletId', canWriteWarehouse, warehousePalletsController.patchPallet);
