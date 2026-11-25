@@ -571,15 +571,7 @@ export class PackageService {
             const heightCm = Number(product.heightCm) > 0 ? product.heightCm! : baseLinkerProduct.heightCm;
             const weightKg = hasWeight ? product.weightKg! : baseLinkerProduct.weightKg;
 
-            if (Number(lengthCm) <= 0 || Number(widthCm) <= 0 || Number(heightCm) <= 0) {
-                throw new AppError(
-                    ErrorNames.CONFLICT,
-                    409,
-                    `Produkt ${product.skuCode} nie ma kompletnych wymiarów w BaseLinkerze.`,
-                );
-            }
-
-            if (!hasManualPackageWeight && Number(weightKg) <= 0) {
+            if (!hasManualPackageWeight && (!Number.isFinite(weightKg) || weightKg <= 0)) {
                 throw new AppError(
                     ErrorNames.CONFLICT,
                     409,
@@ -588,9 +580,9 @@ export class PackageService {
             }
 
             await packageRepository.updateProductShippingData(product.id, {
-                lengthCm,
-                widthCm,
-                heightCm,
+                ...(Number.isFinite(lengthCm) && lengthCm > 0 ? { lengthCm } : {}),
+                ...(Number.isFinite(widthCm) && widthCm > 0 ? { widthCm } : {}),
+                ...(Number.isFinite(heightCm) && heightCm > 0 ? { heightCm } : {}),
                 ...(!hasManualPackageWeight ? { weightKg } : {}),
             });
         }

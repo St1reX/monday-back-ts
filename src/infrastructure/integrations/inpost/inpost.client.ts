@@ -6,7 +6,7 @@ import {
     readIntegrationJsonResponse,
 } from '../../../errors/integrations.error.js';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
-import { inpostLabelFormats } from './inpost.const.js';
+import { inpostFallbackDimensionsCm, inpostLabelFormats } from './inpost.const.js';
 import type {
     InpostLabelOptions,
     InpostShipmentInput,
@@ -66,25 +66,30 @@ export class InpostClient {
             );
         }
 
-        const dimensions = shipmentPackage.items.reduce(
+        const hasCompleteDimensions = shipmentPackage.items.length > 0 && shipmentPackage.items.every(
+            ({ product }) => [product.lengthCm, product.widthCm, product.heightCm].every(
+                (dimension) => dimension !== null && Number.isFinite(dimension) && dimension > 0,
+            ),
+        );
+        const dimensions = hasCompleteDimensions ? shipmentPackage.items.reduce(
             (current, item) => ({
                 lengthCm: Math.max(current.lengthCm, item.product.lengthCm || 0),
                 widthCm: Math.max(current.widthCm, item.product.widthCm || 0),
                 heightCm: Math.max(current.heightCm, item.product.heightCm || 0),
             }),
             { lengthCm: 0, widthCm: 0, heightCm: 0 },
-        );
+        ) : inpostFallbackDimensionsCm;
         const productsWeightKg = shipmentPackage.items.reduce(
             (sum, item) => sum + (item.product.weightKg || 0) * item.quantity,
             0,
         );
         const weightKg = shipmentPackage.weightKg ?? productsWeightKg;
 
-        if (!weightKg || !dimensions.lengthCm || !dimensions.widthCm || !dimensions.heightCm) {
+        if (!Number.isFinite(weightKg) || weightKg <= 0) {
             throw new AppError(
                 ErrorNames.CONFLICT,
                 409,
-                'Paczka nie ma kompletnej wagi i wymiarów dla InPost.',
+                'Paczka nie ma poprawnej wagi dla InPost.',
             );
         }
 
@@ -114,7 +119,8 @@ export class InpostClient {
                         amount: String(Math.min(weightKg, 25)),
                         unit: 'kg',
                     },
-                    is_non_standard: false,
+                    is_non_standard: Math.max(dimensions.lengthCm, dimensions.widthCm, dimensions.heightCm) > 120
+                        || dimensions.lengthCm + dimensions.widthCm + dimensions.heightCm > 220,
                 },
             ],
             service: this.service,
