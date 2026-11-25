@@ -126,7 +126,7 @@ adding them to OpenAPI.
 | Order chat | `/chat/orders` |
 | Lasers | `/lasers` |
 | Notifications | `/notifications` |
-| Projects | `/projects` |
+| Todo list | `/todo-list` |
 | Schedule | `/schedule` |
 | Statistics | `/statistics` |
 | Statuses | `/statuses` |

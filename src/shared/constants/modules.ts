@@ -41,10 +41,10 @@ export const moduleDefinitions = {
         description: 'Ogloszenia i komunikaty',
         sortOrder: 70,
     },
-    projects: {
-        slug: 'projects',
-        name: 'Projekty',
-        description: 'Zadania, projekty i przypisania',
+    todoList: {
+        slug: 'todo-list',
+        name: 'Lista zadań',
+        description: 'Zadania do zrobienia i przypisania',
         sortOrder: 80,
     },
     tickets: {
