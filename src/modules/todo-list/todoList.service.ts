@@ -4,6 +4,7 @@ import { hasModuleAccess } from '../../shared/access/access.service.js';
 import { accessLevels } from '../../shared/constants/accessLevels.js';
 import { modules } from '../../shared/constants/modules.js';
 import type { AppUser } from '../../types/appUser.types.js';
+import { NotificationsService } from '../notifications/services/notifications.service.js';
 import { toTodoTaskResponse } from './mappers/todoTask.mapper.js';
 import { TodoListRepository } from './repository/todoList.repository.js';
 import type {
@@ -14,6 +15,7 @@ import type {
 import type { TodoTaskResponse, TodoUserResponse } from './types/todoList.response.types.js';
 
 const repository = new TodoListRepository();
+const notificationsService = new NotificationsService();
 
 export class TodoListService {
     async getUsers(): Promise<TodoUserResponse[]> {
@@ -42,6 +44,14 @@ export class TodoListService {
             userId: user.id,
             data: input,
         });
+
+        await notificationsService.createNotification({
+            userIds: task.assignees.map((assignee) => assignee.userId),
+            title: 'Nowe przypisanie zadania',
+            message: `Przypisano do Ciebie nowe zadanie: ${task.text}`,
+            link: '/lista-zadan',
+        });
+
         return toTodoTaskResponse(task);
     }
 
@@ -80,6 +90,19 @@ export class TodoListService {
                 409,
                 'Zadanie zostało zmienione. Odśwież listę i spróbuj ponownie.',
             );
+        }
+
+        if (input.assignees !== undefined) {
+            const previousAssigneeIds = new Set(task.assignees.map((assignee) => assignee.userId));
+
+            await notificationsService.createNotification({
+                userIds: updatedTask.assignees
+                    .filter((assignee) => !previousAssigneeIds.has(assignee.userId))
+                    .map((assignee) => assignee.userId),
+                title: 'Nowe przypisanie zadania',
+                message: `Przypisano do Ciebie nowe zadanie: ${updatedTask.text}`,
+                link: '/lista-zadan',
+            });
         }
 
         return toTodoTaskResponse(updatedTask);
