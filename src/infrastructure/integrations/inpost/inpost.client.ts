@@ -35,12 +35,14 @@ export class InpostClient {
             );
         }
 
+        const labelBase64 = await this.getLabel(shipmentResponse.id, { format: 'pdf' });
+        const trackingNumber = shipmentResponse.tracking_number?.trim()
+            || await this.getTrackingNumber(shipmentResponse.id);
+
         return {
             shipmentId: String(shipmentResponse.id),
-            trackingNumber: shipmentResponse.tracking_number
-                ? String(shipmentResponse.tracking_number)
-                : null,
-            labelBase64: await this.getLabel(shipmentResponse.id, { format: 'pdf' }),
+            trackingNumber,
+            labelBase64,
         };
     }
 
@@ -148,6 +150,40 @@ export class InpostClient {
         }
 
         return payload;
+    }
+
+    private async getTrackingNumber(shipmentId: string | number): Promise<string> {
+        const response = await fetch(
+            `${this.apiUrl}/shipments/${encodeURIComponent(shipmentId)}`,
+            {
+                method: 'GET',
+                headers: {
+                    Authorization: `Bearer ${this.token}`,
+                },
+            },
+        );
+        const payload = await readIntegrationJsonResponse(response) as InpostShipmentResponse | null;
+
+        if (!response.ok) {
+            throw createIntegrationResponseError({
+                provider: integrationProviders.inpost,
+                providerStatus: response.status,
+                payload,
+                fallbackMessage: 'InPost nie zwrócił danych przesyłki.',
+            });
+        }
+
+        const trackingNumber = payload?.tracking_number?.trim();
+
+        if (!trackingNumber) {
+            throw new AppError(
+                ErrorNames.INTERNAL_SERVER_ERROR,
+                502,
+                'InPost nie zwrócił numeru śledzenia przesyłki po pobraniu etykiety.',
+            );
+        }
+
+        return trackingNumber;
     }
 
     private async getLabel(

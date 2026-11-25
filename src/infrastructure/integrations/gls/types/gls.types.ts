@@ -31,9 +31,14 @@ export type GlsPreparingBoxResponse = {
     };
 };
 
+export type GlsLabel = {
+    number?: string;
+    file?: string;
+};
+
 export type GlsLabelResponse = {
     return?: {
-        labels?: string;
+        items?: GlsLabel | GlsLabel[];
     };
 };
 
@@ -47,7 +52,7 @@ export type GlsSoapClient = {
         user_password: string;
     }): Promise<[GlsLoginResponse]>;
     adePreparingBox_InsertAsync(input: Record<string, unknown>): Promise<[GlsPreparingBoxResponse]>;
-    adePreparingBox_GetConsignLabelsAsync(input: {
+    adePreparingBox_GetConsignLabelsExtAsync(input: {
         session: string;
         id: string | number;
         mode: string;

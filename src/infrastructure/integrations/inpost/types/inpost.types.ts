@@ -33,7 +33,7 @@ export type InpostShipmentInput = {
 export type InpostShipmentResponse = {
     id?: string | number;
     status?: string;
-    tracking_number?: string;
+    tracking_number?: string | null;
     message?: string;
     details?: unknown;
     [key: string]: unknown;
@@ -41,7 +41,7 @@ export type InpostShipmentResponse = {
 
 export type InpostShipmentResult = {
     shipmentId: string;
-    trackingNumber: string | null;
+    trackingNumber: string;
     labelBase64: string;
 };
 

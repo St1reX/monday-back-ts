@@ -35,16 +35,15 @@ export class GlsClient {
         const sessionId = await this.loginUser();
 
         try {
-            const parcelId = await this.insertPreparingBox({
+            const shipmentId = await this.insertPreparingBox({
                 ...this.createPreparingBoxRequest(input),
                 session: sessionId,
             });
-            const labelBase64 = await this.getConsignLabel(sessionId, parcelId);
+            const label = await this.getConsignLabel(sessionId, shipmentId);
 
             return {
-                shipmentId: String(parcelId),
-                trackingNumber: String(parcelId),
-                labelBase64,
+                shipmentId: String(shipmentId),
+                ...label,
             };
         } finally {
             await this.logoutUser(sessionId);
@@ -78,20 +77,32 @@ export class GlsClient {
         return parcelId;
     }
 
-    async getConsignLabel(sessionId: string, parcelId: string | number): Promise<string> {
+    private async getConsignLabel(
+        sessionId: string,
+        shipmentId: string | number,
+    ): Promise<Pick<GlsShipmentResult, 'trackingNumber' | 'labelBase64'>> {
         const client = await this.getClient();
-        const [response] = await client.adePreparingBox_GetConsignLabelsAsync({
+        const [response] = await client.adePreparingBox_GetConsignLabelsExtAsync({
             session: sessionId,
-            id: parcelId,
+            id: shipmentId,
             mode: 'roll_160x100_vertical_pdf',
         });
-        const labelBase64 = response.return?.labels;
+        const items = response.return?.items;
+        const labels = Array.isArray(items) ? items : items ? [items] : [];
+        const label = labels[0];
 
-        if (!labelBase64) {
+        if (!label?.file) {
             throw new AppError(ErrorNames.INTERNAL_SERVER_ERROR, 502, 'GLS nie zwrócił etykiety.');
         }
 
-        return labelBase64;
+        if (labels.length !== 1 || !label.number?.trim()) {
+            throw new AppError(ErrorNames.INTERNAL_SERVER_ERROR, 502, 'GLS nie zwrócił jednoznacznego numeru paczki.');
+        }
+
+        return {
+            trackingNumber: label.number.trim(),
+            labelBase64: label.file,
+        };
     }
 
     async getSenderAddressDictionary(sessionId: string): Promise<unknown[]> {
