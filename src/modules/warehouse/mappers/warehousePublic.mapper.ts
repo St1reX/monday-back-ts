@@ -86,6 +86,8 @@ export function toPublicWarehouseOrderResponse(
                 warehousePackage.workflowStatus.code ===
                 warehousePackageStatusCodes.ready,
             trackingNumber: warehousePackage.trackingNumber,
+            labelProvider: warehousePackage.labelProvider,
+            hasLabel: Boolean(warehousePackage.labelPath),
             totalWeightKg:
                 warehousePackage.weightKg ??
                 warehousePackage.items.reduce(

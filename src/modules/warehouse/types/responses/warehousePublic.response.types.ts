@@ -1,3 +1,4 @@
+import type { OrderContractorCourier } from '@prisma/client';
 import type { PublicWarehouseItemReadiness } from '../../constants/warehouse.const.js';
 
 export type PublicWarehouseOrderResponse = {
@@ -46,6 +47,8 @@ export type PublicWarehouseOrderResponse = {
         statusLabel: string;
         ready: boolean;
         trackingNumber: string | null;
+        labelProvider: OrderContractorCourier | null;
+        hasLabel: boolean;
         totalWeightKg: number;
     }>;
 };
