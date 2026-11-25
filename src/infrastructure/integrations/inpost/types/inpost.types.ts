@@ -48,3 +48,9 @@ export type InpostShipmentResult = {
 export type InpostLabelOptions = {
     format?: InpostLabelFormat;
 };
+
+export type InpostTrackingResponse = {
+    tracking_number?: string;
+    status?: string;
+    tracking_details?: Array<{ status?: string }>;
+};

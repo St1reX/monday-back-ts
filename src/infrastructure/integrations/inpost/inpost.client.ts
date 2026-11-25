@@ -6,13 +6,14 @@ import {
     readIntegrationJsonResponse,
 } from '../../../errors/integrations.error.js';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
-import { inpostFallbackDimensionsCm, inpostLabelFormats } from './inpost.const.js';
+import { inpostCarrierPickupStatuses, inpostFallbackDimensionsCm, inpostLabelFormats } from './inpost.const.js';
 import type {
     InpostLabelOptions,
     InpostShipmentInput,
     InpostShipmentResult,
     InpostShipmentRequest,
     InpostShipmentResponse,
+    InpostTrackingResponse,
 } from './types/inpost.types.js';
 
 export class InpostClient {
@@ -22,6 +23,33 @@ export class InpostClient {
     readonly service = env.INPOST_SERVICE;
     readonly labelRetryAttempts = env.INPOST_LABEL_RETRY_ATTEMPTS;
     readonly labelRetryDelayMs = env.INPOST_LABEL_RETRY_DELAY_MS;
+
+    async hasBeenPickedUpByCarrier(trackingNumber: string): Promise<boolean> {
+        if (!this.apiUrl) {
+            throw new AppError(ErrorNames.INTERNAL_SERVER_ERROR, 503, 'Brakuje INPOST_API_URL.');
+        }
+
+        const response = await fetch(
+            `${this.apiUrl}/tracking/${encodeURIComponent(trackingNumber)}`,
+            { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(15000) },
+        );
+        if (response.status === 404) return false;
+        const payload = await readIntegrationJsonResponse(response) as InpostTrackingResponse | null;
+        if (!response.ok) {
+            throw createIntegrationResponseError({
+                provider: integrationProviders.inpost,
+                providerStatus: response.status,
+                payload,
+                fallbackMessage: 'InPost nie zwrócił trackingu przesyłki.',
+            });
+        }
+        if (payload?.tracking_number !== trackingNumber) {
+            throw new AppError(ErrorNames.INTERNAL_SERVER_ERROR, 502, 'InPost zwrócił tracking innej przesyłki lub niepełną odpowiedź.');
+        }
+
+        const statuses = [payload.status, ...(payload.tracking_details ?? []).map((event) => event.status)];
+        return statuses.some((status) => typeof status === 'string' && inpostCarrierPickupStatuses.includes(status));
+    }
 
     async createShipment(input: InpostShipmentInput): Promise<InpostShipmentResult> {
         const shipment = await this.createShipmentRequest(input);

@@ -53,6 +53,7 @@ export function toWarehousePackageResponse(
         labelProvider: warehousePackage.labelProvider,
         shipmentId: warehousePackage.shipmentId,
         trackingNumber: warehousePackage.trackingNumber,
+        pickedUpByCarrierAt: warehousePackage.pickedUpByCarrierAt?.toISOString().slice(0, 10) ?? null,
         labelPath: warehousePackage.labelPath,
         labelCreatedAt: warehousePackage.labelCreatedAt
             ? moment(warehousePackage.labelCreatedAt).toISOString()

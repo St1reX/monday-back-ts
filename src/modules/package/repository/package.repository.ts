@@ -332,6 +332,7 @@ export class PackageRepository {
                 labelProvider: input.labelProvider,
                 shipmentId: input.shipmentId,
                 trackingNumber: input.trackingNumber,
+                pickedUpByCarrierAt: null,
                 labelPath: input.labelPath,
                 labelCreatedAt: new Date(),
                 errors: [],

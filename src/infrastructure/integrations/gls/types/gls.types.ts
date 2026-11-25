@@ -4,6 +4,13 @@ export type GlsLoginResponse = {
     };
 };
 
+export type GlsTrackingResponse = {
+    tuStatus?: Array<{
+        tuNo?: string;
+        progressBar?: { evtNos?: string[] };
+    }>;
+};
+
 export type GlsShipmentInput = {
     receiver: {
         name: string;

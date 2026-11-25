@@ -923,6 +923,7 @@ model WarehouseOrderPackage {
   labelProvider    OrderContractorCourier? @map("label_provider")
   shipmentId       String?              @map("shipment_id")
   trackingNumber   String?              @map("tracking_number")
+  pickedUpByCarrierAt DateTime?         @map("picked_up_by_carrier_at") @db.Date
   labelPath        String?              @map("label_path")
   labelCreatedAt   DateTime?            @map("label_created_at")
   errors           Json                 @default("[]")

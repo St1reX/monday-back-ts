@@ -16,8 +16,10 @@ import {
 } from './dataDump/dataDump.cron.js';
 
 import { startDailyMemeCron, stopDailyMemeCron } from './dailyMeme/dailyMeme.cron.js';
+import { startPackageCarrierPickupCron, stopPackageCarrierPickupCron } from './packageCarrierPickup/packageCarrierPickup.cron.js';
 
 const cronJobs = [
+    { start: startPackageCarrierPickupCron, stop: stopPackageCarrierPickupCron },
     { start: startDailyMemeCron, stop: stopDailyMemeCron },
     {
         start: startExternalProductsSyncCron,

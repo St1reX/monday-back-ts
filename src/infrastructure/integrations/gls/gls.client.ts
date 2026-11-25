@@ -2,14 +2,18 @@ import soap from 'soap';
 import { env } from '../../../config/env.js';
 import {
     createIntegrationExceptionError,
+    createIntegrationResponseError,
     integrationProviders,
+    readIntegrationJsonResponse,
 } from '../../../errors/integrations.error.js';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
+import { glsCarrierPickupEventCodes, glsCarrierPickupEventGroups, glsPublicTrackingUrl } from './gls.const.js';
 import type {
     GlsLoginResponse,
     GlsShipmentInput,
     GlsShipmentResult,
     GlsSoapClient,
+    GlsTrackingResponse,
 } from './types/gls.types.js';
 
 export class GlsClient {
@@ -18,6 +22,54 @@ export class GlsClient {
     readonly password = env.GLS_PASSWORD;
 
     private soapClient: GlsSoapClient | null = null;
+
+    async hasBeenPickedUpByCarrier(trackingNumber: string): Promise<boolean> {
+        const params = new URLSearchParams({
+            match: trackingNumber,
+            type: '',
+            caller: 'witt002',
+            millis: String(Date.now()),
+        });
+        const response = await fetch(
+            `${glsPublicTrackingUrl}?${params.toString()}`,
+            {
+                headers: { Accept: 'application/json' },
+                signal: AbortSignal.timeout(15000),
+            },
+        );
+        if (response.status === 404) return false;
+        const payload = await readIntegrationJsonResponse(response) as GlsTrackingResponse | null;
+        if (!response.ok) {
+            throw createIntegrationResponseError({
+                provider: integrationProviders.gls,
+                providerStatus: response.status,
+                payload,
+                fallbackMessage: 'GLS nie zwrócił trackingu przesyłki.',
+            });
+        }
+
+        const parcels = payload?.tuStatus;
+        if (!Array.isArray(parcels)) {
+            throw new AppError(ErrorNames.INTERNAL_SERVER_ERROR, 502, 'GLS zwrócił niepełną odpowiedź trackingową.');
+        }
+        if (parcels.length === 0) return false;
+        const parcel = parcels.find((item) => item.tuNo === trackingNumber);
+        if (!parcel) {
+            throw new AppError(ErrorNames.INTERNAL_SERVER_ERROR, 502, 'GLS nie zwrócił trackingu wskazanej paczki.');
+        }
+
+        const eventCodes = parcel.progressBar?.evtNos;
+        if (!Array.isArray(eventCodes)) {
+            throw new AppError(ErrorNames.INTERNAL_SERVER_ERROR, 502, 'GLS nie zwrócił kodów zdarzeń paczki.');
+        }
+
+        return eventCodes.some((code) => {
+            if (typeof code !== 'string') return false;
+            if (glsCarrierPickupEventCodes.includes(code)) return true;
+            const [group, reason] = code.split('.');
+            return !!group && !!reason && /^\d+$/.test(reason) && glsCarrierPickupEventGroups.includes(group);
+        });
+    }
 
     async createShipment(input: GlsShipmentInput): Promise<GlsShipmentResult> {
         try {

@@ -39,6 +39,7 @@ export type WarehousePackageResponse = {
     labelProvider: OrderContractorCourier | null;
     shipmentId: string | null;
     trackingNumber: string | null;
+    pickedUpByCarrierAt: string | null;
     labelPath: string | null;
     labelCreatedAt: string | null;
     errors: string[];
