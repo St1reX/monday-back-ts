@@ -23,7 +23,7 @@ export class TodoListService {
     async getTasks(user: AppUser, query: GetTodoTasksQuery): Promise<TodoTaskResponse[]> {
         const tasks = await repository.findTasks({
             userId: user.id,
-            canManage: this.hasManageAccess(user),
+            canManage: this.canManageTodoList(user),
             query,
         });
 
@@ -53,7 +53,7 @@ export class TodoListService {
         const task = await this.ensureUserCanAccessTask(id, user);
 
         if (input.assignees !== undefined) {
-            if (!this.canManageTask(user, task.createdBy)) {
+            if (task.createdBy !== user.id && !this.canManageTodoList(user)) {
                 throw new AppError(
                     ErrorNames.FORBIDDEN,
                     403,
@@ -87,7 +87,7 @@ export class TodoListService {
 
     async deleteTask(id: string, user: AppUser): Promise<void> {
         const task = await this.ensureUserCanAccessTask(id, user);
-        if (!this.canManageTask(user, task.createdBy)) {
+        if (task.createdBy !== user.id && !this.canManageTodoList(user)) {
             throw new AppError(ErrorNames.FORBIDDEN, 403, 'Brak uprawnień do usunięcia zadania.');
         }
 
@@ -101,17 +101,13 @@ export class TodoListService {
         }
 
         const isAssignee = task.assignees.some((assignee) => assignee.userId === user.id);
-        if (this.canManageTask(user, task.createdBy) || isAssignee) return task;
+        if (task.createdBy === user.id || isAssignee || this.canManageTodoList(user)) return task;
 
         throw new AppError(ErrorNames.FORBIDDEN, 403, 'Brak dostępu do tego zadania.');
     }
 
-    private hasManageAccess(user: AppUser): boolean {
+    private canManageTodoList(user: AppUser): boolean {
         return hasModuleAccess(user, { module: modules.todoList, level: accessLevels.manage });
-    }
-
-    private canManageTask(user: AppUser, createdBy: number): boolean {
-        return this.hasManageAccess(user) || createdBy === user.id;
     }
 
     private async ensureUsersExist(userIds: number[]): Promise<void> {
