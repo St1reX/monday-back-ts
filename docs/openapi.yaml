@@ -2127,6 +2127,18 @@ paths:
                         },
                 }
             responses: { '201': { $ref: '#/components/responses/Pallet' } }
+    /warehouse/orders/{id}/pallets/statuses:
+        get:
+            tags: [Warehouse, Pallets]
+            summary: List active pallet statuses for manual warehouse editing
+            description: >-
+                Requires warehouse:read and a standard warehouse order supporting
+                pallets. Returns database statuses with scope pallet, no department
+                and active true, ordered by sortOrder and id. Use label for display
+                and code as the status value in the warehouse pallet PATCH request.
+            security: [{ sessionCookie: [] }]
+            parameters: [{ $ref: '#/components/parameters/PositiveId' }]
+            responses: { '200': { $ref: '#/components/responses/StatusList' } }
     /warehouse/orders/{id}/pallets/{palletId}:
         parameters:
             [
@@ -2141,6 +2153,17 @@ paths:
         patch:
             tags: [Warehouse, Pallets]
             summary: Update a warehouse pallet
+            description: >-
+                Requires warehouse:write. Available during COLLECTING or
+                IN_PRODUCTION_SHORTAGES for warehouse-owned and department-owned
+                pallets, including picked-up or delivered pallets. Allows manual
+                status changes in either direction without item-completion checks.
+                A changed status must be an active global pallet status in the
+                database. Updates readiness and applicable completion, pickup and
+                delivery timestamps/users; reversing clears fields for later stages.
+                Omitting status or sending the current code preserves these fields.
+                Broadcasts pallets_changed after saving. Does not update a linked
+                driver transport's status.
             security: [{ sessionCookie: [] }]
             requestBody:
                 {
@@ -2148,7 +2171,7 @@ paths:
                     content:
                         {
                             application/json:
-                                { schema: { $ref: '#/components/schemas/PalletPatchRequest' } },
+                                { schema: { $ref: '#/components/schemas/WarehousePalletPatchRequest' } },
                         },
                 }
             responses: { '200': { $ref: '#/components/responses/Pallet' } }
@@ -2160,7 +2183,12 @@ paths:
     /warehouse/orders/{id}/pallets/{palletId}/status:
         patch:
             tags: [Warehouse, Pallets]
-            summary: Change a warehouse pallet status
+            summary: Mark a warehouse-owned pallet ready for driver pickup
+            description: >-
+                Requires warehouse:write during COLLECTING or
+                IN_PRODUCTION_SHORTAGES. The pallet must be unlocked,
+                warehouse-owned and contain only completed items. For unrestricted
+                manual status editing, use PATCH /warehouse/orders/{id}/pallets/{palletId}.
             security: [{ sessionCookie: [] }]
             parameters:
                 [
@@ -2173,7 +2201,7 @@ paths:
                     content:
                         {
                             application/json:
-                                { schema: { $ref: '#/components/schemas/StatusPatchRequest' } },
+                                { schema: { type: object, required: [status], properties: { status: { type: string, const: waiting_for_driver_pickup } } } },
                         },
                 }
             responses: { '200': { $ref: '#/components/responses/Pallet' } }
@@ -4946,6 +4974,22 @@ components:
                 extraWeight: { type: [ number, 'null' ] }
                 manualWeightKg: { type: [ number, 'null' ] }
                 sortOrder: { type: [ integer, 'null' ] }
+            additionalProperties: false
+            minProperties: 1
+        WarehousePalletPatchRequest:
+            type: object
+            description: Send at least one property. Status options come from the warehouse pallet statuses endpoint.
+            properties:
+                type: { type: string, enum: [ EuPaleta, Skrzynia ] }
+                weight: { type: [ number, 'null' ] }
+                extraWeight: { type: [ number, 'null' ] }
+                manualWeightKg: { type: [ number, 'null' ] }
+                sortOrder: { type: [ integer, 'null' ] }
+                status:
+                    type: string
+                    minLength: 1
+                    description: Trimmed code of an active global pallet status from the database; not a fixed enum.
+                    example: waiting_for_driver_pickup
             additionalProperties: false
             minProperties: 1
         WarehouseOrderRequest:
