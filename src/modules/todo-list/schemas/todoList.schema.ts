@@ -7,12 +7,14 @@ import {
 } from '../../../shared/schemas/common.schema.js';
 
 export const todoTaskIdSchema = z.object({ id: nonEmptyStringSchema });
-export const getTodoTasksQuerySchema = z.object({ isArchived: queryBooleanSchema });
+export const getTodoTasksQuerySchema = z.object({
+    isArchived: queryBooleanSchema,
+    source: z.enum(['users', 'departments']).default('users'),
+});
 
-const assigneesSchema = z
+const assignmentIdsSchema = z
     .array(positiveIntSchema)
-    .min(1, 'Przypisz zadanie przynajmniej jednej osobie.')
-    .transform((userIds) => [...new Set(userIds)]);
+    .transform((ids) => [...new Set(ids)]);
 
 const prioritySchema = z.number().int().min(1).max(5);
 
@@ -20,18 +22,30 @@ export const createTodoTaskSchema = z
     .object({
         text: nonEmptyStringSchema,
         priority: prioritySchema.default(1),
-        assignees: assigneesSchema,
+        assignees: assignmentIdsSchema.default([]),
+        departmentIds: assignmentIdsSchema.default([]),
     })
-    .strict();
+    .strict()
+    .refine((input) => Boolean(input.assignees.length) !== Boolean(input.departmentIds.length), {
+        message: 'Przypisz zadanie do osób albo działów — wybierz przynajmniej jedną pozycję.',
+    });
 
 export const patchTodoTaskSchema = nonEmptyPatchSchema(
     z
         .object({
             text: nonEmptyStringSchema,
             priority: prioritySchema,
-            assignees: assigneesSchema,
+            assignees: assignmentIdsSchema,
+            departmentIds: assignmentIdsSchema,
             isDone: z.boolean(),
             isArchived: z.boolean(),
         })
         .strict(),
+).refine(
+    (input) => {
+        if (input.assignees === undefined && input.departmentIds === undefined) return true;
+        if (input.assignees === undefined || input.departmentIds === undefined) return false;
+        return Boolean(input.assignees.length) !== Boolean(input.departmentIds.length);
+    },
+    { message: 'Przy zmianie przypisania podaj osoby i działy, wypełniając tylko jedną z list.' },
 );

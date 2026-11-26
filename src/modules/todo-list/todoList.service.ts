@@ -26,6 +26,7 @@ export class TodoListService {
         const tasks = await repository.findTasks({
             userId: user.id,
             canManage: this.canManageTodoList(user),
+            departmentIds: user.access.departments.map((department) => department.departmentId),
             query,
         });
 
@@ -38,6 +39,7 @@ export class TodoListService {
 
     async createTask(input: CreateTodoTaskRequest, user: AppUser): Promise<TodoTaskResponse> {
         await this.ensureUsersExist(input.assignees);
+        await this.ensureDepartmentsExist(input.departmentIds);
 
         const task = await repository.createTask({
             id: randomUUID(),
@@ -45,12 +47,23 @@ export class TodoListService {
             data: input,
         });
 
-        await notificationsService.createNotification({
-            userIds: task.assignees.map((assignee) => assignee.userId),
+        const notification = {
+            excludeUserId: user.id,
             title: 'Nowe przypisanie zadania',
             message: `Przypisano do Ciebie nowe zadanie: ${task.text}`,
-            link: '/lista-zadan',
-        });
+            link: task.departments.length ? '/lista-zadan?source=departments' : '/lista-zadan',
+        };
+        if (task.departments.length) {
+            await notificationsService.createForDepartments({
+                ...notification,
+                departmentIds: task.departments.map((assignment) => assignment.departmentId),
+            });
+        } else {
+            await notificationsService.createNotification({
+                ...notification,
+                userIds: task.assignees.map((assignee) => assignee.userId),
+            });
+        }
 
         return toTodoTaskResponse(task);
     }
@@ -62,7 +75,7 @@ export class TodoListService {
     ): Promise<TodoTaskResponse> {
         const task = await this.ensureUserCanAccessTask(id, user);
 
-        if (input.assignees !== undefined) {
+        if (input.assignees !== undefined && input.departmentIds !== undefined) {
             if (task.createdBy !== user.id && !this.canManageTodoList(user)) {
                 throw new AppError(
                     ErrorNames.FORBIDDEN,
@@ -72,6 +85,7 @@ export class TodoListService {
             }
 
             await this.ensureUsersExist(input.assignees);
+            await this.ensureDepartmentsExist(input.departmentIds);
         }
 
         if (input.isArchived === true && !(input.isDone ?? task.isDone)) {
@@ -90,19 +104,6 @@ export class TodoListService {
                 409,
                 'Zadanie zostało zmienione. Odśwież listę i spróbuj ponownie.',
             );
-        }
-
-        if (input.assignees !== undefined) {
-            const previousAssigneeIds = new Set(task.assignees.map((assignee) => assignee.userId));
-
-            await notificationsService.createNotification({
-                userIds: updatedTask.assignees
-                    .filter((assignee) => !previousAssigneeIds.has(assignee.userId))
-                    .map((assignee) => assignee.userId),
-                title: 'Nowe przypisanie zadania',
-                message: `Przypisano do Ciebie nowe zadanie: ${updatedTask.text}`,
-                link: '/lista-zadan',
-            });
         }
 
         return toTodoTaskResponse(updatedTask);
@@ -124,7 +125,17 @@ export class TodoListService {
         }
 
         const isAssignee = task.assignees.some((assignee) => assignee.userId === user.id);
-        if (task.createdBy === user.id || isAssignee || this.canManageTodoList(user)) return task;
+        const isDepartmentMember = task.departments.some((assignment) =>
+            user.access.departments.some(
+                (department) => department.departmentId === assignment.departmentId,
+            ),
+        );
+        if (
+            task.createdBy === user.id ||
+            isAssignee ||
+            isDepartmentMember ||
+            this.canManageTodoList(user)
+        ) return task;
 
         throw new AppError(ErrorNames.FORBIDDEN, 403, 'Brak dostępu do tego zadania.');
     }
@@ -134,8 +145,16 @@ export class TodoListService {
     }
 
     private async ensureUsersExist(userIds: number[]): Promise<void> {
+        if (!userIds.length) return;
         if ((await repository.countUsers(userIds)) === userIds.length) return;
 
         throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Przypisany użytkownik nie istnieje.');
+    }
+
+    private async ensureDepartmentsExist(departmentIds: number[]): Promise<void> {
+        if (!departmentIds.length) return;
+        if ((await repository.countDepartments(departmentIds)) === departmentIds.length) return;
+
+        throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Przypisany dział nie istnieje.');
     }
 }

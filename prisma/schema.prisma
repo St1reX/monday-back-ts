@@ -356,6 +356,7 @@ model Department {
   cuttingPallets                  CuttingPallet[]
   productionScheduleEntries       ProductionScheduleEntry[]
   userAccesses                    UserDepartmentAccess[]
+  todoTasks                       TodoTaskDepartment[]
   workflowStatuses                WorkflowStatus[] @relation("DepartmentWorkflowStatuses")
   tickets                         Ticket[]
   driverTriggers                  DriverTrigger[]
@@ -561,9 +562,21 @@ model TodoTask {
   updatedAt  DateTime           @default(now()) @updatedAt @map("updated_at")
   creator    AppUser            @relation("TodoTaskCreator", fields: [createdBy], references: [id], onDelete: Cascade)
   assignees  TodoTaskAssignee[]
+  departments TodoTaskDepartment[]
 
   @@index([isArchived, isDone, createdAt])
   @@map("todo_tasks")
+}
+
+model TodoTaskDepartment {
+  taskId       String     @map("task_id")
+  departmentId Int        @map("department_id")
+  task         TodoTask   @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  department   Department @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+
+  @@id([taskId, departmentId])
+  @@index([departmentId])
+  @@map("todo_task_departments")
 }
 
 model TodoTaskAssignee {

@@ -16,6 +16,7 @@ export function toTodoTaskResponse(task: TodoTaskWithDetails): TodoTaskResponse 
             avatar: assignee.user.avatar,
         })),
         createdAt: task.createdAt.toISOString(),
+        departments: task.departments.map((assignment) => assignment.department),
         updatedAt: task.updatedAt.toISOString(),
     };
 }

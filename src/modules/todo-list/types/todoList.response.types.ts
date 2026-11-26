@@ -4,6 +4,14 @@ export type TodoUserResponse = {
     avatar: string | null;
 };
 
+export type TodoDepartmentResponse = {
+    id: number;
+    slug: string;
+    name: string;
+    shortcut: string | null;
+    color: string | null;
+};
+
 export type TodoTaskResponse = {
     id: string;
     text: string;
@@ -13,6 +21,7 @@ export type TodoTaskResponse = {
     createdBy: number;
     creatorName: string;
     assignees: TodoUserResponse[];
+    departments: TodoDepartmentResponse[];
     createdAt: string;
     updatedAt: string;
 };
