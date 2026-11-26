@@ -553,6 +553,7 @@ model PrintJob {
 model TodoTask {
   id         String             @id
   text       String
+  priority   Int                @default(1)
   isDone     Boolean            @default(false) @map("is_done")
   isArchived Boolean            @default(false) @map("is_archived")
   createdBy  Int                @map("created_by")

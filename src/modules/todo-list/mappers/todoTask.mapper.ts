@@ -5,6 +5,7 @@ export function toTodoTaskResponse(task: TodoTaskWithDetails): TodoTaskResponse 
     return {
         id: task.id,
         text: task.text,
+        priority: task.priority,
         isDone: task.isDone,
         isArchived: task.isArchived,
         createdBy: task.createdBy,

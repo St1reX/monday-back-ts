@@ -7,6 +7,7 @@ export type TodoUserResponse = {
 export type TodoTaskResponse = {
     id: string;
     text: string;
+    priority: number;
     isDone: boolean;
     isArchived: boolean;
     createdBy: number;

@@ -63,6 +63,7 @@ export class TodoListRepository {
             data: {
                 id: input.id,
                 text: input.data.text,
+                priority: input.data.priority,
                 createdBy: input.userId,
                 assignees: {
                     create: input.data.assignees.map((userId) => ({
@@ -91,6 +92,7 @@ export class TodoListRepository {
                 },
                 data: {
                     text: input.data.text,
+                    priority: input.data.priority,
                     isDone: input.data.isDone,
                     isArchived: input.data.isArchived,
                 },
