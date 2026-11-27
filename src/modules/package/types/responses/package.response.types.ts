@@ -25,6 +25,7 @@ export type WarehousePackageItemResponse = {
     status: StatusResponse;
     errorReason: string | null;
     quantity: number;
+    totalWeightKg: number;
     sortOrder: number | null;
     createdAt: string;
     updatedAt: string;

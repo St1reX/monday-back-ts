@@ -23,6 +23,7 @@ export function toWarehousePackageItemResponse(
         status: toStatusResponse(item.workflowStatus),
         errorReason: item.errorReason,
         quantity: item.quantity,
+        totalWeightKg: (item.product.weightKg ?? 0) * item.quantity,
         sortOrder: item.sortOrder,
         createdAt: moment(item.createdAt).toISOString(),
         updatedAt: moment(item.updatedAt).toISOString(),
@@ -36,11 +37,10 @@ export function toWarehousePackageResponse(
     const availableItems = (warehousePackage.availableItems || []).map(
         toWarehousePackageItemResponse,
     );
-    const productsWeightKg = warehousePackage.items.reduce((sum, item) => {
-        const weight = item.product.weightKg || 0;
-
-        return sum + weight * item.quantity;
-    }, 0);
+    const productsWeightKg = items.reduce(
+        (sum, item) => sum + item.totalWeightKg,
+        0,
+    );
     const manualWeightKg = warehousePackage.weightKg;
     const totalWeightKg = manualWeightKg ?? productsWeightKg;
 
