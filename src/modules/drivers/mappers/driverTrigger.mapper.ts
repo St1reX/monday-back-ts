@@ -5,6 +5,8 @@ import type { DriverTriggerResponse } from '../types/responses/driverTriggers.re
 export function toDriverTriggerResponse(trigger: DriverTriggerWithDetails): DriverTriggerResponse {
     return {
         id: trigger.id,
+        type: trigger.type,
+        isCronTrigger: trigger.isCronTrigger,
         name: trigger.name,
         active: trigger.active,
         priority: trigger.priority,

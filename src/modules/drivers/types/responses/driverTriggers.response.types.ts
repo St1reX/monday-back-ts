@@ -1,3 +1,5 @@
+import type { DriverTransportType } from '@prisma/client';
+
 type DriverTriggerLocationResponse = {
     id: number;
     slug: string;
@@ -6,6 +8,8 @@ type DriverTriggerLocationResponse = {
 
 export type DriverTriggerResponse = {
     id: number;
+    type: DriverTransportType;
+    isCronTrigger: boolean;
     name: string;
     active: boolean;
     priority: number;

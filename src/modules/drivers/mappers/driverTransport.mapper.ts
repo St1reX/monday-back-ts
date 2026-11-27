@@ -8,6 +8,7 @@ export function toDriverTransportResponse(transport: DriverTransportWithDetails)
     return {
         id: transport.id,
         source: transport.source,
+        type: transport.type,
         departmentId: transport.departmentId,
         department: transport.department,
         triggerId: transport.triggerId,
@@ -26,8 +27,18 @@ export function toDriverTransportResponse(transport: DriverTransportWithDetails)
         deliveryProductionSite: transport.deliveryProductionSite ? toLocationResponse(transport.deliveryProductionSite) : null,
         notes: transport.notes,
         weightKg: transport.weightKg,
-        pallets: transport.pallets.map(({ pallet, weightKg }) => ({
+        pallets: transport.pallets.map(({ pallet, weightKg, releasedAt }) => ({
             id: pallet.id, name: pallet.name, type: pallet.type, weightKg, status: toStatusResponse(pallet.workflowStatus),
+            releasedAt: releasedAt?.toISOString() ?? null,
+        })),
+        orderItems: transport.orderItems.map(({ orderItemId, orderItem, quantity, releasedAt }) => ({
+            id: orderItemId, orderId: orderItem.orderId, skuCode: orderItem.product.skuCode,
+            name: orderItem.product.model, quantity, releasedAt: releasedAt?.toISOString() ?? null,
+        })),
+        shortages: transport.shortages.map(({ shortageId, shortage, transportType, quantity, releasedAt }) => ({
+            id: shortageId, departmentId: shortage.departmentId, skuCode: shortage.product?.skuCode ?? null,
+            name: shortage.product?.model ?? shortage.productName, quantity, stage: transportType,
+            releasedAt: releasedAt?.toISOString() ?? null,
         })),
         acceptedAt: transport.acceptedAt ? moment(transport.acceptedAt).toISOString() : null,
         pickedUpAt: transport.pickedUpAt ? moment(transport.pickedUpAt).toISOString() : null,
@@ -40,6 +51,7 @@ export function toActiveDriverTransportResponse(transport: ActiveDriverTransport
     return {
         id: transport.id,
         source: transport.source,
+        type: transport.type,
         pickup: transport.pickupWarehouse
             ? { ...transport.pickupWarehouse, kind: 'warehouse' }
             : transport.pickupProductionSite ? { ...transport.pickupProductionSite, kind: 'production-site' } : null,
@@ -48,6 +60,8 @@ export function toActiveDriverTransportResponse(transport: ActiveDriverTransport
             : transport.deliveryProductionSite ? { ...transport.deliveryProductionSite, kind: 'production-site' } : null,
         notes: transport.notes,
         palletCount: transport._count.pallets,
+        orderItemCount: transport._count.orderItems,
+        shortageCount: transport._count.shortages,
         status: transport.workflowStatus,
         createdAt: transport.createdAt.toISOString(),
     };

@@ -1,5 +1,7 @@
 import type { Prisma } from '@prisma/client';
-import { validateDriverRoute } from './driverRouteValidation.js';
+import { DriverTransportCreationService } from './driverTransportCreation.service.js';
+import { DriverTransportCargoRepository } from '../repository/driverTransportCargo.repository.js';
+import { validateDriverRoute } from '../utils/driverRouteValidation.js';
 import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
 import type { StatusResponse } from '../../statuses/types/responses/statuses.response.types.js';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
@@ -22,6 +24,8 @@ import type {
 import type { ActiveDriverTransportResponse, DriverTransportLocationResponse, DriverTransportResponse, DriverTransportUserResponse } from '../types/responses/driverTransports.response.types.js';
 
 const driverTransportsRepository = new DriverTransportsRepository();
+const transportCreationService = new DriverTransportCreationService();
+const transportCargoRepository = new DriverTransportCargoRepository();
 
 export class DriverTransportsService {
     async getTransportLocations(): Promise<DriverTransportLocationResponse[]> {
@@ -68,8 +72,11 @@ export class DriverTransportsService {
         if ((department && department.active !== 1) || warehouses.some((warehouse) => warehouse.active !== 1)) {
             throw new AppError(ErrorNames.CONFLICT, 409, 'Wybierz aktywny dział i aktywne lokalizacje.');
         }
-        const transport = await driverTransportsRepository.createManualTransport(input, user.id);
-        if (!transport) throw new AppError(ErrorNames.CONFLICT, 409, 'Brakuje aktywnego statusu pending dla transportów.');
+        const { palletIds, orderItemIds, shortageIds, ...data } = input;
+        const transport = await driverTransportsRepository.withCreationTransaction((transaction) =>
+            transportCreationService.createTransport(transaction, {
+                ...data, source: 'manual', triggerId: null, createdById: user.id,
+            }, { palletIds, orderItemIds, shortageIds }, user));
         broadcastDriverTransportChange(driverTransportSocketEvents.created, transport, toSocketActor(user));
         return toDriverTransportResponse(transport);
     }
@@ -107,6 +114,7 @@ export class DriverTransportsService {
                 throw new AppError(ErrorNames.CONFLICT, 409, 'Najpierw przyjmij transport.');
             }
             this.ensureTransportContentsValid(current);
+            await transportCreationService.ensureTransportCargoAvailable(transaction, current, true);
             const status = await this.ensureStatusExists(transaction, driverTransportStatusScope, driverTransportStatusCodes.pickedUp);
             const now = new Date();
             if (current.pallets.length > 0) {
@@ -164,6 +172,7 @@ export class DriverTransportsService {
             if (current.workflowStatus.code === driverTransportStatusCodes.cancelled) return { transport: current, changed: false };
             this.ensureTransportCanBeCancelled(current);
             const status = await this.ensureStatusExists(transaction, driverTransportStatusScope, driverTransportStatusCodes.cancelled);
+            await transportCargoRepository.releaseCargo(transaction, id);
             const transport = await driverTransportsRepository.updateTransport(transaction, id, { statusId: status.id });
             return { transport, changed: true };
         });
@@ -173,12 +182,13 @@ export class DriverTransportsService {
 
     async patchTransportStatus(id: number, input: PatchDriverTransportStatusRequest, user: AppUser): Promise<DriverTransportResponse> {
         const { transport, changed } = await driverTransportsRepository.withTransportTransaction(id, async (transaction) => {
-            const current = await this.ensureTransportExists(id, transaction);
+            let current = await this.ensureTransportExists(id, transaction);
             const code = input.status;
             if (code === driverTransportStatusCodes.cancelled) {
                 if (current.workflowStatus.code === code) return { transport: current, changed: false };
                 this.ensureTransportCanBeCancelled(current);
                 const status = await this.ensureStatusExists(transaction, driverTransportStatusScope, code);
+                await transportCargoRepository.releaseCargo(transaction, id);
                 const transport = await driverTransportsRepository.updateTransport(transaction, id, { statusId: status.id });
                 return { transport, changed: true };
             }
@@ -187,6 +197,10 @@ export class DriverTransportsService {
             if (driverId !== null && !await driverTransportsRepository.findDriver(transaction, driverId)) {
                 throw new AppError(ErrorNames.CONFLICT, 409, 'Wybrany użytkownik nie jest kierowcą.');
             }
+            if (current.workflowStatus.code === driverTransportStatusCodes.cancelled) {
+                await transportCreationService.restoreTransportCargo(transaction, current);
+                current = await this.ensureTransportExists(id, transaction);
+            }
             this.ensureTransportContentsValid(current);
             const status = await this.ensureStatusExists(transaction, driverTransportStatusScope, code);
             const now = new Date();
@@ -194,6 +208,9 @@ export class DriverTransportsService {
             const pickedUpAt = code === driverTransportStatusCodes.pickedUp || code === driverTransportStatusCodes.delivered
                 ? current.pickedUpAt ?? now : null;
             const deliveredAt = code === driverTransportStatusCodes.delivered ? current.deliveredAt ?? now : null;
+            if (pickedUpAt && !current.pickedUpAt) {
+                await transportCreationService.ensureTransportCargoAvailable(transaction, current, true);
+            }
             if (current.pallets.length > 0) {
                 const expectedCode = current.deliveredAt ? palletStatusCodes.deliveredByDriver
                     : current.pickedUpAt ? palletStatusCodes.pickedUpByDriver : palletStatusCodes.waitingForDriverPickup;
@@ -238,9 +255,19 @@ export class DriverTransportsService {
     }
 
     private ensureTransportContentsValid(transport: DriverTransportWithDetails): void {
-        if ((transport.source === 'automatic' && transport.pallets.length === 0) ||
-            (transport.source === 'manual' && transport.pallets.length !== 0)) {
-            throw new AppError(ErrorNames.CONFLICT, 409, 'Skład transportu jest nieprawidłowy.');
+        const pallets = transport.pallets.length;
+        const items = transport.orderItems.length;
+        const shortages = transport.shortages.length;
+        const validByType = {
+            custom: pallets === 0 && items === 0 && shortages === 0,
+            container: pallets > 0 && items === 0 && shortages === 0,
+            cut_parts: pallets === 0 && items + shortages > 0,
+            finished_shortages: pallets === 0 && items === 0 && shortages > 0,
+        };
+        const valid = validByType[transport.type];
+        const released = [...transport.pallets, ...transport.orderItems, ...transport.shortages].some((item) => item.releasedAt !== null);
+        if (!valid || released) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Skład transportu jest nieprawidłowy lub jego rezerwacja została zwolniona.');
         }
     }
 

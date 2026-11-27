@@ -68,6 +68,10 @@ paths:
             security:
                 - sessionCookie: []
             parameters:
+                - name: type
+                  in: query
+                  schema:
+                      $ref: "#/components/schemas/DriverTransportType"
                 - name: status
                   in: query
                   schema:
@@ -419,7 +423,7 @@ paths:
         patch:
             tags: [Drivers]
             summary: Manually edit transport status and driver
-            description: Requires drivers:manage. Updates transport dates and associated pallet statuses atomically. Accepted, picked_up and delivered require a driver. Pending clears driver and execution dates. Cancellation is allowed only before pickup and preserves the assignment. Cancelled automatic transports retain pallet links to prevent automatic recreation; an administrator can reopen them by changing status.
+            description: Requires drivers:manage. Updates transport dates and associated pallet statuses atomically. Accepted, picked_up and delivered require a driver. Pending clears driver and execution dates. Cancellation is allowed only before pickup and preserves the assignment. Cancellation releases cargo reservations while preserving historical links. Reopening revalidates cargo availability and quantities and reserves it again; a conflict returns 409.
             security:
                 - sessionCookie: []
             parameters:
@@ -3579,8 +3583,12 @@ components:
                 kind: { type: string, enum: [warehouse, production-site] }
         ActiveDriverTransport:
             type: object
-            required: [id, source, pickup, delivery, notes, palletCount, status, createdAt]
+            required: [id, source, type, pickup, delivery, notes, palletCount, orderItemCount, shortageCount, status, createdAt]
             properties:
+                type:
+                    $ref: "#/components/schemas/DriverTransportType"
+                orderItemCount: { type: integer, minimum: 0 }
+                shortageCount: { type: integer, minimum: 0 }
                 id: { type: integer, minimum: 1 }
                 source: { type: string, enum: [manual, automatic] }
                 pickup:
@@ -3605,10 +3613,31 @@ components:
             type: object
             additionalProperties: false
             description: Provide exactly one non-null pickup id and exactly one non-null delivery id. Pickup and delivery must identify different
-                company locations.
+                company locations. Typed requests reserve full quantities atomically. container accepts only palletIds; cut_parts accepts orderItemIds and/or shortageIds and requires pickupProductionSiteId matching each laser; finished_shortages accepts only shortageIds and requires departmentId. The selected cargo must be ready and unreserved at this stage. custom is a manual description-only request and cannot include cargo IDs. Omitted type defaults to custom; null is not accepted.
             required:
                 - notes
             properties:
+                type:
+                    $ref: "#/components/schemas/DriverTransportType"
+                    default: custom
+                palletIds:
+                    type: array
+                    maxItems: 10000
+                    uniqueItems: true
+                    default: []
+                    items: { type: integer, minimum: 1, maximum: 2147483647 }
+                orderItemIds:
+                    type: array
+                    maxItems: 10000
+                    uniqueItems: true
+                    default: []
+                    items: { type: integer, minimum: 1, maximum: 2147483647 }
+                shortageIds:
+                    type: array
+                    maxItems: 10000
+                    uniqueItems: true
+                    default: []
+                    items: { type: integer, minimum: 1, maximum: 2147483647 }
                 departmentId:
                     type: [integer, "null"]
                     default: null
@@ -3656,11 +3685,15 @@ components:
             type: object
             additionalProperties: false
             description: Provide exactly one non-null pickup id and exactly one non-null delivery id. Pickup and delivery must identify different
-                company locations. At least one positive limit is required. Higher priority wins; ties use lower id.
+                company locations. Non-scheduled triggers must use container and require at least one positive limit. Higher priority wins; ties use lower id.
             required:
                 - name
                 - departmentId
             properties:
+                type:
+                    type: string
+                    enum: [container, cut_parts, finished_shortages]
+                isCronTrigger: { type: boolean, default: false, description: Scheduled triggers are excluded from pallet/order confirmation. Scheduling is implemented separately. }
                 name:
                     type: string
                     minLength: 1
@@ -3731,6 +3764,10 @@ components:
             additionalProperties: false
             minProperties: 1
             properties:
+                type:
+                    type: string
+                    enum: [container, cut_parts, finished_shortages]
+                isCronTrigger: { type: boolean, default: false, description: Scheduled triggers are excluded from pallet/order confirmation. Scheduling is implemented separately. }
                 name:
                     type: string
                     minLength: 1
@@ -3790,6 +3827,8 @@ components:
         DriverTrigger:
             type: object
             required:
+                - type
+                - isCronTrigger
                 - id
                 - name
                 - active
@@ -3811,6 +3850,10 @@ components:
                 - createdAt
                 - updatedAt
             properties:
+                type:
+                    type: string
+                    enum: [container, cut_parts, finished_shortages]
+                isCronTrigger: { type: boolean, default: false, description: Scheduled triggers are excluded from pallet/order confirmation. Scheduling is implemented separately. }
                 id:
                     type: integer
                     minimum: 1
@@ -3909,15 +3952,41 @@ components:
                 updatedAt:
                     type: string
                     format: date-time
+        DriverTransportType:
+            type: string
+            enum: [container, cut_parts, finished_shortages, custom]
+        DriverTransportOrderItem:
+            type: object
+            required: [id, orderId, skuCode, name, quantity, releasedAt]
+            properties:
+                id: { type: integer, minimum: 1 }
+                orderId: { type: integer, minimum: 1 }
+                skuCode: { type: string }
+                name: { type: string }
+                quantity: { type: integer, minimum: 1, description: Full quantity captured when the transport was created. }
+                releasedAt: { type: [string, "null"], format: date-time, description: Reservation released on cancellation; null also after delivery. }
+        DriverTransportShortage:
+            type: object
+            required: [id, departmentId, skuCode, name, quantity, stage, releasedAt]
+            properties:
+                id: { type: integer, minimum: 1 }
+                departmentId: { type: integer, minimum: 1 }
+                skuCode: { type: [string, "null"] }
+                name: { type: [string, "null"] }
+                quantity: { type: integer, minimum: 1, description: Full quantity captured when the transport was created. }
+                stage: { type: string, enum: [cut_parts, finished_shortages] }
+                releasedAt: { type: [string, "null"], format: date-time, description: Reservation released on cancellation; null also after delivery. }
         DriverTransportPallet:
             type: object
             required:
+                - releasedAt
                 - id
                 - name
                 - type
                 - weightKg
                 - status
             properties:
+                releasedAt: { type: [string, "null"], format: date-time, description: Reservation released on cancellation; null also after delivery. }
                 id:
                     type: integer
                     minimum: 1
@@ -3942,6 +4011,9 @@ components:
         DriverTransport:
             type: object
             required:
+                - type
+                - orderItems
+                - shortages
                 - id
                 - source
                 - departmentId
@@ -3968,9 +4040,18 @@ components:
                 - deliveredAt
                 - createdAt
                 - updatedAt
-            description: Transport statuses use scope driver_transport and codes pending, accepted, picked_up, delivered, cancelled. Manual transports have
-                pallets=[] and triggerId=null. Snapshot load weights are separate from current pallet statuses.
+            description: Transport statuses use scope driver_transport and codes pending, accepted, picked_up, delivered, cancelled. Description-only manual transports use type=custom and empty cargo arrays. Custom transports require a description and cannot be created by triggers. Typed transports keep their cargo IDs and quantities after cancellation, with releasedAt set on each reservation. Each shortage can be transported once as cut_parts and once as finished_shortages. Snapshot load weights are separate from current pallet statuses.
             properties:
+                type:
+                    $ref: "#/components/schemas/DriverTransportType"
+                orderItems:
+                    type: array
+                    items:
+                        $ref: "#/components/schemas/DriverTransportOrderItem"
+                shortages:
+                    type: array
+                    items:
+                        $ref: "#/components/schemas/DriverTransportShortage"
                 id:
                     type: integer
                     minimum: 1
@@ -4092,6 +4173,9 @@ components:
         DriverTransportSocketEvent:
             type: object
             required:
+                - type
+                - orderItemIds
+                - shortageIds
                 - transportId
                 - departmentId
                 - source
@@ -4103,6 +4187,10 @@ components:
             description: Socket.IO invalidation hint emitted after commit to the drivers presence page. Subscribe with page_presence (page=drivers). Refetch HTTP state; event delivery/replay is not guaranteed and concurrent
                 events can arrive out of order.
             properties:
+                type:
+                    $ref: "#/components/schemas/DriverTransportType"
+                orderItemIds: { type: array, items: { type: integer, minimum: 1 } }
+                shortageIds: { type: array, items: { type: integer, minimum: 1 } }
                 transportId:
                     type: integer
                     minimum: 1

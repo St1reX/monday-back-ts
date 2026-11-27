@@ -47,6 +47,15 @@ enum PrintSize {
   large
 }
 
+enum DriverTransportType {
+  container
+  cut_parts
+  finished_shortages
+  custom
+
+  @@map("driver_transport_type")
+}
+
 enum DriverTransportSource {
   manual
   automatic
@@ -118,6 +127,7 @@ model BrakiShortage {
   assignedTo                 AppUser?            @relation("ShortageAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
   workflowStatus             WorkflowStatus      @relation("BrakiShortageWorkflowStatus", fields: [statusId], references: [id])
   printJob                   PrintJob?
+  driverTransportShortages   DriverTransportShortage[]
 
   @@index([cutAt])
   @@index([finishedAt])
@@ -842,6 +852,7 @@ model OrderItem {
   laserWorkflowStatus        WorkflowStatus      @relation("OrderItemLaserWorkflowStatus", fields: [laserStatusId], references: [id])
   assignedTo                 AppUser?            @relation("OrderItemAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
   finishedBy                 AppUser?            @relation("OrderItemFinishedBy", fields: [finishedById], references: [id], onDelete: SetNull)
+  driverTransportOrderItems  DriverTransportOrderItem[]
   cuttingPalletItems         CuttingPalletItem[]
 
   @@index([cutAt])
@@ -989,7 +1000,7 @@ model Pallet {
   assignments         PalletOrderAssignment[]
   items               OrderItem[]
   warehouseItems      WarehouseOrderItem[]
-  driverTransportPallet DriverTransportPallet?
+  driverTransportPallets DriverTransportPallet[]
 
   @@index([warehouseOrderId])
   @@index([ownerDepartmentId])
@@ -1072,6 +1083,8 @@ model ProductionScheduleEntry {
 // SQL CHECK constraints require exactly one location per endpoint.
 model DriverTrigger {
   id                       Int               @id @default(autoincrement())
+  type                     DriverTransportType @default(container)
+  isCronTrigger            Boolean           @default(false) @map("is_cron_trigger")
   name                     String
   active                   Boolean           @default(true)
   priority                 Int               @default(0)
@@ -1104,6 +1117,7 @@ model DriverTrigger {
 
 model DriverTransport {
   id                       Int                     @id @default(autoincrement())
+  type                     DriverTransportType @default(custom)
   source                   DriverTransportSource
   departmentId             Int?                    @map("department_id")
   triggerId                Int?                    @map("trigger_id")
@@ -1131,7 +1145,10 @@ model DriverTransport {
   deliveryWarehouse        Warehouse?              @relation("DriverTransportDeliveryWarehouse", fields: [deliveryWarehouseId], references: [id], onDelete: Restrict)
   deliveryProductionSite   ProductionSite?         @relation("DriverTransportDeliveryProductionSite", fields: [deliveryProductionSiteId], references: [id], onDelete: Restrict)
   pallets                  DriverTransportPallet[]
+  orderItems               DriverTransportOrderItem[]
+  shortages                DriverTransportShortage[]
 
+  @@unique([id, type])
   @@index([statusId, createdAt])
   @@index([driverId, statusId])
   @@index([departmentId])
@@ -1145,12 +1162,46 @@ model DriverTransport {
 }
 
 model DriverTransportPallet {
-  transportId Int             @map("transport_id")
-  palletId    Int             @unique @map("pallet_id")
-  weightKg    Float?          @map("weight_kg")
-  transport   DriverTransport @relation(fields: [transportId], references: [id], onDelete: Restrict)
-  pallet      Pallet          @relation(fields: [palletId], references: [id], onDelete: Restrict)
+  transportId   Int                 @map("transport_id")
+  transportType DriverTransportType @default(container) @map("transport_type")
+  palletId      Int                 @map("pallet_id")
+  weightKg      Float?              @map("weight_kg")
+  releasedAt    DateTime?           @map("released_at")
+  transport     DriverTransport     @relation(fields: [transportId, transportType], references: [id, type], onDelete: Restrict)
+  pallet        Pallet              @relation(fields: [palletId], references: [id], onDelete: Restrict)
 
+  // Partial unique index on pallet_id WHERE released_at IS NULL is defined in SQL.
   @@id([transportId, palletId])
+  @@index([palletId])
   @@map("driver_transport_pallets")
+}
+
+model DriverTransportOrderItem {
+  transportId   Int                 @map("transport_id")
+  transportType DriverTransportType @default(cut_parts) @map("transport_type")
+  orderItemId   Int                 @map("order_item_id")
+  quantity      Int
+  releasedAt    DateTime?           @map("released_at")
+  transport     DriverTransport     @relation(fields: [transportId, transportType], references: [id, type], onDelete: Restrict)
+  orderItem     OrderItem           @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
+
+  // Partial unique index on order_item_id WHERE released_at IS NULL is defined in SQL.
+  @@id([transportId, orderItemId])
+  @@index([orderItemId])
+  @@map("driver_transport_order_items")
+}
+
+model DriverTransportShortage {
+  transportId   Int                 @map("transport_id")
+  transportType DriverTransportType @map("transport_type")
+  shortageId    Int                 @map("shortage_id")
+  quantity      Int
+  releasedAt    DateTime?           @map("released_at")
+  transport     DriverTransport     @relation(fields: [transportId, transportType], references: [id, type], onDelete: Restrict)
+  shortage      BrakiShortage       @relation(fields: [shortageId], references: [id], onDelete: Restrict)
+
+  // Partial unique index on (shortage_id, transport_type) WHERE released_at IS NULL is defined in SQL.
+  @@id([transportId, shortageId])
+  @@index([shortageId, transportType])
+  @@map("driver_transport_shortages")
 }

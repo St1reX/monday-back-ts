@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { idParamSchema, nonEmptyStringSchema, queryBooleanSchema } from '../../../shared/schemas/common.schema.js';
-import { driverTransportStatusCodes } from '../constants/drivers.const.js';
+import { driverTransportStatusCodes, driverTransportTypes } from '../constants/drivers.const.js';
 import { databaseIdSchema, queryDatabaseIdSchema } from './drivers.schema.js';
 
 export const driverTransportIdSchema = idParamSchema.extend({ id: queryDatabaseIdSchema });
@@ -16,6 +16,7 @@ export const patchDriverTransportStatusSchema = z.object({
 export const getDriverTransportsQuerySchema = z.object({
     status: z.enum(driverTransportStatusCodes).optional(),
     source: z.enum(['manual', 'automatic']).optional(),
+    type: z.enum(driverTransportTypes).optional(),
     departmentId: queryDatabaseIdSchema.optional(),
     driverId: queryDatabaseIdSchema.optional(),
     mine: queryBooleanSchema,
@@ -26,6 +27,10 @@ export const getDriverTransportsQuerySchema = z.object({
 });
 
 export const addManualDriverTransportSchema = z.object({
+    type: z.enum(driverTransportTypes).default('custom'),
+    palletIds: z.array(databaseIdSchema).max(10000).default([]),
+    orderItemIds: z.array(databaseIdSchema).max(10000).default([]),
+    shortageIds: z.array(databaseIdSchema).max(10000).default([]),
     departmentId: databaseIdSchema.nullable().default(null),
     pickupWarehouseId: databaseIdSchema.nullable().default(null),
     pickupProductionSiteId: databaseIdSchema.nullable().default(null),

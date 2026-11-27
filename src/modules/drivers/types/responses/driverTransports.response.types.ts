@@ -1,4 +1,4 @@
-import type { DriverTransportSource, PalletType } from '@prisma/client';
+import type { DriverTransportSource, DriverTransportType, PalletType } from '@prisma/client';
 import type { LocationResponse } from '../../../locations/types/responses/locations.response.types.js';
 import type { StatusResponse } from '../../../statuses/types/responses/statuses.response.types.js';
 
@@ -13,10 +13,13 @@ export type DriverTransportLocationResponse = {
 export type ActiveDriverTransportResponse = {
     id: number;
     source: DriverTransportSource;
+    type: DriverTransportType;
     pickup: DriverTransportLocationResponse | null;
     delivery: DriverTransportLocationResponse | null;
     notes: string | null;
     palletCount: number;
+    orderItemCount: number;
+    shortageCount: number;
     status: { code: string; label: string; color: string | null };
     createdAt: string;
 };
@@ -24,6 +27,7 @@ export type ActiveDriverTransportResponse = {
 export type DriverTransportResponse = {
     id: number;
     source: DriverTransportSource;
+    type: DriverTransportType;
     departmentId: number | null;
     department: { id: number; slug: string; name: string } | null;
     triggerId: number | null;
@@ -42,7 +46,9 @@ export type DriverTransportResponse = {
     deliveryProductionSite: LocationResponse | null;
     notes: string | null;
     weightKg: number | null;
-    pallets: Array<{ id: number; name: string; type: PalletType | null; weightKg: number | null; status: StatusResponse }>;
+    pallets: Array<{ id: number; name: string; type: PalletType | null; weightKg: number | null; status: StatusResponse; releasedAt: string | null }>;
+    orderItems: Array<{ id: number; orderId: number; skuCode: string; name: string; quantity: number; releasedAt: string | null }>;
+    shortages: Array<{ id: number; departmentId: number; skuCode: string | null; name: string | null; quantity: number; stage: DriverTransportType; releasedAt: string | null }>;
     acceptedAt: string | null;
     pickedUpAt: string | null;
     deliveredAt: string | null;

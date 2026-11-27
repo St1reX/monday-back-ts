@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import type { DriverTransportSocketData } from '../repository/driverTransports.repository.js';
+import { DriverTransportCreationService } from './driverTransportCreation.service.js';
 import { getPalletTotalWeightKg } from '../../pallets/utils/palletWeight.js';
 import {
     DriverAutomationRepository,
@@ -12,6 +13,7 @@ type TransportGroupPallet = AutomaticTransportPallet & { orderIds: number[] };
 type ActiveTrigger = Awaited<ReturnType<DriverAutomationRepository['findActiveTriggers']>>[number];
 
 const driverAutomationRepository = new DriverAutomationRepository();
+const transportCreationService = new DriverTransportCreationService();
 
 export class DriverAutomationService {
     // Called only inside a department confirmation transaction, never by warehouse operations.
@@ -70,15 +72,17 @@ export class DriverAutomationService {
         }
         if (transports.length === 0) return [];
 
-        const status = await driverAutomationRepository.findPendingTransportStatus(transaction);
-        if (!status) {
-            throw new AppError(ErrorNames.CONFLICT, 409, 'Brakuje aktywnego statusu pending dla transportów kierowców.');
-        }
         const createdTransports: DriverTransportSocketData[] = [];
-        for (const transport of transports) {
-            createdTransports.push(await driverAutomationRepository.createTransport(transaction, {
-                ...transport, statusId: status.id, createdById: input.createdById,
-            }));
+        for (const { trigger, pallets } of transports) {
+            createdTransports.push(await transportCreationService.createTransport(transaction, {
+                type: 'container', source: 'automatic', triggerId: trigger.id,
+                departmentId: trigger.departmentId, createdById: input.createdById,
+                pickupWarehouseId: trigger.pickupWarehouseId,
+                pickupProductionSiteId: trigger.pickupProductionSiteId,
+                deliveryWarehouseId: trigger.deliveryWarehouseId,
+                deliveryProductionSiteId: trigger.deliveryProductionSiteId,
+                notes: null, weightKg: null,
+            }, { palletIds: pallets.map((pallet) => pallet.id), orderItemIds: [], shortageIds: [] }));
         }
         return createdTransports;
     }

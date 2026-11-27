@@ -1,25 +1,8 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../../../config/prisma.js';
-import { driverTransportStatusCodes, driverTransportStatusScope } from '../constants/drivers.const.js';
+import { driverTransportStatusScope } from '../constants/drivers.const.js';
 import type { AddManualDriverTransportRequest, GetDriverTransportsQuery } from '../types/requests/driverTransports.request.types.js';
 import { lockDriverTransport } from './driverTransport.lock.js';
-
-export const driverTransportSocketSelect = {
-    id: true,
-    source: true,
-    departmentId: true,
-    driverId: true,
-    updatedAt: true,
-    workflowStatus: { select: { code: true } },
-    pallets: {
-        select: {
-            palletId: true,
-            pallet: { select: { warehouseOrderId: true, assignments: { select: { orderId: true } } } },
-        },
-    },
-} satisfies Prisma.DriverTransportSelect;
-
-export type DriverTransportSocketData = Prisma.DriverTransportGetPayload<{ select: typeof driverTransportSocketSelect }>;
 
 const transportInclude = {
     department: { select: { id: true, slug: true, name: true } },
@@ -30,6 +13,14 @@ const transportInclude = {
     pickupProductionSite: true,
     deliveryWarehouse: true,
     deliveryProductionSite: true,
+    orderItems: {
+        include: { orderItem: { select: { orderId: true, product: { select: { skuCode: true, model: true } } } } },
+        orderBy: { orderItemId: 'asc' },
+    },
+    shortages: {
+        include: { shortage: { select: { departmentId: true, productName: true, product: { select: { skuCode: true, model: true } } } } },
+        orderBy: { shortageId: 'asc' },
+    },
     pallets: {
         include: {
             pallet: {
@@ -45,10 +36,13 @@ const transportInclude = {
 } satisfies Prisma.DriverTransportInclude;
 
 export type DriverTransportWithDetails = Prisma.DriverTransportGetPayload<{ include: typeof transportInclude }>;
+export type DriverTransportSocketData = Pick<DriverTransportWithDetails,
+    'id' | 'source' | 'type' | 'departmentId' | 'driverId' | 'updatedAt' | 'workflowStatus' | 'pallets' | 'orderItems' | 'shortages'>;
 
 const activeTransportSelect = {
     id: true,
     source: true,
+    type: true,
     notes: true,
     createdAt: true,
     workflowStatus: { select: { code: true, label: true, color: true } },
@@ -56,7 +50,7 @@ const activeTransportSelect = {
     pickupProductionSite: { select: { id: true, name: true } },
     deliveryWarehouse: { select: { id: true, name: true } },
     deliveryProductionSite: { select: { id: true, name: true } },
-    _count: { select: { pallets: true } },
+    _count: { select: { pallets: true, orderItems: true, shortages: true } },
 } satisfies Prisma.DriverTransportSelect;
 
 export type ActiveDriverTransport = Prisma.DriverTransportGetPayload<{ select: typeof activeTransportSelect }>;
@@ -120,6 +114,7 @@ export class DriverTransportsRepository {
                 departmentId: query.departmentId,
                 driverId: query.mine ? userId : query.driverId,
                 source: query.source,
+                type: query.type,
                 ...(query.status ? { workflowStatus: { code: query.status } } : {}),
             },
             include: transportInclude,
@@ -152,7 +147,7 @@ export class DriverTransportsRepository {
 
     async updateTransportPallets(transaction: Prisma.TransactionClient, transportId: number, expectedStatusId: number, data: TransportPalletStateUpdate): Promise<number> {
         const result = await transaction.pallet.updateMany({
-            where: { driverTransportPallet: { transportId }, statusId: expectedStatusId },
+            where: { driverTransportPallets: { some: { transportId, releasedAt: null } }, statusId: expectedStatusId },
             data,
         });
         return result.count;
@@ -171,14 +166,11 @@ export class DriverTransportsRepository {
         return { department, warehouses, productionSites };
     }
 
-    async createManualTransport(input: AddManualDriverTransportRequest, createdById: number): Promise<DriverTransportWithDetails | null> {
-        return prisma.$transaction(async (transaction) => {
-            const status = await this.findStatus(transaction, driverTransportStatusScope, driverTransportStatusCodes.pending);
-            if (!status) return null;
-            return transaction.driverTransport.create({
-                data: { ...input, source: 'manual', createdById, statusId: status.id },
-                include: transportInclude,
-            });
-        });
+    async withCreationTransaction<T>(operation: (transaction: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+        return prisma.$transaction(operation, { maxWait: 10_000, timeout: 30_000 });
+    }
+
+    async createTransport(transaction: Prisma.TransactionClient, data: Prisma.DriverTransportUncheckedCreateInput): Promise<DriverTransportWithDetails> {
+        return transaction.driverTransport.create({ data, include: transportInclude });
     }
 }

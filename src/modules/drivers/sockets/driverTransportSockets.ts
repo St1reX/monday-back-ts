@@ -16,9 +16,12 @@ export function broadcastDriverTransportChange(
         transportId: transport.id,
         departmentId: transport.departmentId,
         source: transport.source,
+        type: transport.type,
         driverId: transport.driverId,
         statusCode: transport.workflowStatus.code,
         palletIds: transport.pallets.map((item) => item.palletId),
+        orderItemIds: transport.orderItems.map((item) => item.orderItemId),
+        shortageIds: transport.shortages.map((item) => item.shortageId),
         updatedAt: transport.updatedAt.toISOString(),
         actor,
     };

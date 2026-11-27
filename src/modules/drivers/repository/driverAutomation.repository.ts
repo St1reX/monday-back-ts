@@ -1,8 +1,6 @@
-import type { DriverTrigger, Prisma } from '@prisma/client';
-import { driverTransportSocketSelect, type DriverTransportSocketData } from './driverTransports.repository.js';
+import type { Prisma } from '@prisma/client';
 import { prisma } from '../../../config/prisma.js';
 import { palletStatusCodes, palletStatusScope } from '../../pallets/constants/pallets.const.js';
-import { driverTransportStatusCodes, driverTransportStatusScope } from '../constants/drivers.const.js';
 import { lockDepartmentDriverAutomation } from './driverAutomation.lock.js';
 
 const pendingPalletSelect = {
@@ -40,6 +38,8 @@ export class DriverAutomationRepository {
             where: {
                 departmentId,
                 active: true,
+                type: 'container',
+                isCronTrigger: false,
                 department: { active: 1 },
                 AND: [
                     { OR: [{ contractorId: null }, { contractor: { active: true } }] },
@@ -53,13 +53,17 @@ export class DriverAutomationRepository {
     }
 
     async findPendingPallets(transaction: Prisma.TransactionClient, departmentId: number): Promise<PendingDriverPallet[]> {
+        await transaction.$queryRaw`SELECT p.id FROM order_pallets p
+            WHERE p.owner_department_id = ${departmentId} AND p.ready = true AND p.ready_for_transport_at IS NOT NULL
+                AND NOT EXISTS (SELECT 1 FROM driver_transport_pallets cargo WHERE cargo.pallet_id = p.id AND cargo.released_at IS NULL)
+            ORDER BY p.id FOR UPDATE`;
         return transaction.pallet.findMany({
             where: {
                 ownerDepartmentId: departmentId,
                 ready: true,
                 readyForTransportAt: { not: null },
                 workflowStatus: { scope: palletStatusScope, code: palletStatusCodes.waitingForDriverPickup },
-                driverTransportPallet: null,
+                driverTransportPallets: { none: { releasedAt: null } },
                 assignments: { some: { order: { departmentId, isArchived: false } } },
                 OR: [{ items: { some: {} } }, { warehouseItems: { some: {} } }],
                 items: { every: { workflowStatus: { isTerminal: true } } },
@@ -67,38 +71,6 @@ export class DriverAutomationRepository {
             },
             select: pendingPalletSelect,
             orderBy: [{ readyForTransportAt: 'asc' }, { id: 'asc' }],
-        });
-    }
-
-    async findPendingTransportStatus(transaction: Prisma.TransactionClient) {
-        return transaction.workflowStatus.findFirst({
-            where: { scope: driverTransportStatusScope, code: driverTransportStatusCodes.pending, departmentId: null, active: true },
-            select: { id: true },
-        });
-    }
-
-    async createTransport(
-        transaction: Prisma.TransactionClient,
-        input: { trigger: DriverTrigger; statusId: number; createdById: number | null; pallets: AutomaticTransportPallet[] },
-    ): Promise<DriverTransportSocketData> {
-        const { trigger, pallets } = input;
-        return transaction.driverTransport.create({
-            data: {
-                source: 'automatic',
-                departmentId: trigger.departmentId,
-                triggerId: trigger.id,
-                statusId: input.statusId,
-                createdById: input.createdById,
-                pickupWarehouseId: trigger.pickupWarehouseId,
-                pickupProductionSiteId: trigger.pickupProductionSiteId,
-                deliveryWarehouseId: trigger.deliveryWarehouseId,
-                deliveryProductionSiteId: trigger.deliveryProductionSiteId,
-                weightKg: pallets.reduce((sum, pallet) => sum + pallet.weightKg, 0),
-                pallets: {
-                    create: pallets.map((pallet) => ({ palletId: pallet.id, weightKg: pallet.weightKg })),
-                },
-            },
-            select: driverTransportSocketSelect,
         });
     }
 }

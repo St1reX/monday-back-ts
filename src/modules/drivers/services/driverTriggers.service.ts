@@ -1,4 +1,4 @@
-import { validateDriverRoute } from './driverRouteValidation.js';
+import { validateDriverRoute } from '../utils/driverRouteValidation.js';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import { toDriverTriggerResponse } from '../mappers/driverTrigger.mapper.js';
 import { DriverTriggersRepository } from '../repository/driverTriggers.repository.js';
@@ -44,7 +44,13 @@ export class DriverTriggersService {
 
     private async ensureTriggerIsValid(input: AddDriverTriggerRequest): Promise<void> {
         validateDriverRoute(input);
-        if (input.maxPallets === null && input.maxWeightKg === null) {
+        if (input.type === 'custom') {
+            throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Transport custom można zlecić wyłącznie ręcznie, bez triggera.');
+        }
+        if (!input.isCronTrigger && input.type !== 'container') {
+            throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Przy zatwierdzaniu palet można uruchamiać wyłącznie triggery typu container.');
+        }
+        if (input.type === 'container' && !input.isCronTrigger && input.maxPallets === null && input.maxWeightKg === null) {
             throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Podaj limit liczby palet lub wagi.');
         }
 
