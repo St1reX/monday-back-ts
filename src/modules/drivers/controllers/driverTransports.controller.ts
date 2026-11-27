@@ -4,6 +4,7 @@ import {
     driverTransportActionBodySchema,
     driverTransportIdSchema,
     getDriverTransportsQuerySchema,
+    patchDriverTransportStatusSchema,
 } from '../schemas/driverTransports.schema.js';
 import { DriverTransportsService } from '../services/driverTransports.service.js';
 import type { ActiveDriverTransportResponse, DriverTransportLocationResponse, DriverTransportResponse, DriverTransportUserResponse } from '../types/responses/driverTransports.response.types.js';
@@ -12,6 +13,26 @@ import type { StatusResponse } from '../../statuses/types/responses/statuses.res
 const driverTransportsService = new DriverTransportsService();
 
 export class DriverTransportsController {
+    async cancelTransport(req: Request, res: Response<DriverTransportResponse>, next: NextFunction): Promise<void> {
+        try {
+            const { id } = driverTransportIdSchema.parse(req.params);
+            driverTransportActionBodySchema.parse(req.body ?? {});
+            res.json(await driverTransportsService.cancelTransport(id, req.session.user!));
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async patchTransportStatus(req: Request, res: Response<DriverTransportResponse>, next: NextFunction): Promise<void> {
+        try {
+            const { id } = driverTransportIdSchema.parse(req.params);
+            const input = patchDriverTransportStatusSchema.parse(req.body);
+            res.json(await driverTransportsService.patchTransportStatus(id, input, req.session.user!));
+        } catch (error) {
+            next(error);
+        }
+    }
+
     async getTransportLocations(_req: Request, res: Response<DriverTransportLocationResponse[]>, next: NextFunction): Promise<void> {
         try {
             res.json(await driverTransportsService.getTransportLocations());

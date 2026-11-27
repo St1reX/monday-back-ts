@@ -39,6 +39,7 @@ export function toDriverTransportResponse(transport: DriverTransportWithDetails)
 export function toActiveDriverTransportResponse(transport: ActiveDriverTransport): ActiveDriverTransportResponse {
     return {
         id: transport.id,
+        source: transport.source,
         pickup: transport.pickupWarehouse
             ? { ...transport.pickupWarehouse, kind: 'warehouse' }
             : transport.pickupProductionSite ? { ...transport.pickupProductionSite, kind: 'production-site' } : null,

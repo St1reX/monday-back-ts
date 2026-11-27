@@ -17,6 +17,7 @@ import { DriverTransportsRepository, type DriverTransportWithDetails } from '../
 import type {
     AddManualDriverTransportRequest,
     GetDriverTransportsQuery,
+    PatchDriverTransportStatusRequest,
 } from '../types/requests/driverTransports.request.types.js';
 import type { ActiveDriverTransportResponse, DriverTransportLocationResponse, DriverTransportResponse, DriverTransportUserResponse } from '../types/responses/driverTransports.response.types.js';
 
@@ -152,6 +153,76 @@ export class DriverTransportsService {
         });
         if (changed) broadcastDriverTransportChange(driverTransportSocketEvents.delivered, transport, toSocketActor(user));
         return toDriverTransportResponse(transport);
+    }
+
+    async cancelTransport(id: number, user: AppUser): Promise<DriverTransportResponse> {
+        const { transport, changed } = await driverTransportsRepository.withTransportTransaction(id, async (transaction) => {
+            const current = await this.ensureTransportExists(id, transaction);
+            if (current.source !== 'manual') {
+                throw new AppError(ErrorNames.CONFLICT, 409, 'W panelu użytkownika można anulować tylko transport ręczny.');
+            }
+            if (current.workflowStatus.code === driverTransportStatusCodes.cancelled) return { transport: current, changed: false };
+            this.ensureTransportCanBeCancelled(current);
+            const status = await this.ensureStatusExists(transaction, driverTransportStatusScope, driverTransportStatusCodes.cancelled);
+            const transport = await driverTransportsRepository.updateTransport(transaction, id, { statusId: status.id });
+            return { transport, changed: true };
+        });
+        if (changed) broadcastDriverTransportChange(driverTransportSocketEvents.cancelled, transport, toSocketActor(user));
+        return toDriverTransportResponse(transport);
+    }
+
+    async patchTransportStatus(id: number, input: PatchDriverTransportStatusRequest, user: AppUser): Promise<DriverTransportResponse> {
+        const { transport, changed } = await driverTransportsRepository.withTransportTransaction(id, async (transaction) => {
+            const current = await this.ensureTransportExists(id, transaction);
+            const code = input.status;
+            if (code === driverTransportStatusCodes.cancelled) {
+                if (current.workflowStatus.code === code) return { transport: current, changed: false };
+                this.ensureTransportCanBeCancelled(current);
+                const status = await this.ensureStatusExists(transaction, driverTransportStatusScope, code);
+                const transport = await driverTransportsRepository.updateTransport(transaction, id, { statusId: status.id });
+                return { transport, changed: true };
+            }
+            const driverId = code === driverTransportStatusCodes.pending ? null : input.driverId;
+            if (current.workflowStatus.code === code && current.driverId === driverId) return { transport: current, changed: false };
+            if (driverId !== null && !await driverTransportsRepository.findDriver(transaction, driverId)) {
+                throw new AppError(ErrorNames.CONFLICT, 409, 'Wybrany użytkownik nie jest kierowcą.');
+            }
+            this.ensureTransportContentsValid(current);
+            const status = await this.ensureStatusExists(transaction, driverTransportStatusScope, code);
+            const now = new Date();
+            const acceptedAt = driverId === null ? null : current.acceptedAt ?? now;
+            const pickedUpAt = code === driverTransportStatusCodes.pickedUp || code === driverTransportStatusCodes.delivered
+                ? current.pickedUpAt ?? now : null;
+            const deliveredAt = code === driverTransportStatusCodes.delivered ? current.deliveredAt ?? now : null;
+            if (current.pallets.length > 0) {
+                const expectedCode = current.deliveredAt ? palletStatusCodes.deliveredByDriver
+                    : current.pickedUpAt ? palletStatusCodes.pickedUpByDriver : palletStatusCodes.waitingForDriverPickup;
+                const nextCode = deliveredAt ? palletStatusCodes.deliveredByDriver
+                    : pickedUpAt ? palletStatusCodes.pickedUpByDriver : palletStatusCodes.waitingForDriverPickup;
+                const expectedStatus = await this.ensureStatusExists(transaction, palletStatusScope, expectedCode);
+                const nextStatus = await this.ensureStatusExists(transaction, palletStatusScope, nextCode);
+                const changedPallets = await driverTransportsRepository.updateTransportPallets(transaction, id, expectedStatus.id, {
+                    statusId: nextStatus.id,
+                    pickedUpAt, pickedUpById: pickedUpAt ? driverId : null,
+                    deliveredAt, deliveredById: deliveredAt ? driverId : null,
+                });
+                this.ensureAllPalletsUpdated(changedPallets, current.pallets.length);
+            }
+            const transport = await driverTransportsRepository.updateTransport(transaction, id, {
+                statusId: status.id, driverId, acceptedAt, pickedUpAt, deliveredAt,
+            });
+            return { transport, changed: true };
+        });
+        if (changed) broadcastDriverTransportChange(driverTransportSocketEvents.statusChanged, transport, toSocketActor(user));
+        return toDriverTransportResponse(transport);
+    }
+
+    private ensureTransportCanBeCancelled(transport: DriverTransportWithDetails): void {
+        const code = transport.workflowStatus.code;
+        if (transport.pickedUpAt !== null ||
+            (code !== driverTransportStatusCodes.pending && code !== driverTransportStatusCodes.accepted)) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Anulować można tylko transport oczekujący lub przyjęty, przed odbiorem.');
+        }
     }
 
     private ensureDriver(user: AppUser): void {

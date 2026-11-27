@@ -32,5 +32,7 @@ driversRouter.post('/transports', canWriteDrivers, driverTransportsController.ad
 driversRouter.post('/transports/:id/accept', canWriteDrivers, driverTransportsController.acceptTransport);
 driversRouter.post('/transports/:id/pickup', canWriteDrivers, driverTransportsController.pickupTransport);
 driversRouter.post('/transports/:id/deliver', canWriteDrivers, driverTransportsController.deliverTransport);
+driversRouter.post('/transports/:id/cancel', canWriteDrivers, driverTransportsController.cancelTransport);
+driversRouter.patch('/transports/:id/status', canManageDrivers, driverTransportsController.patchTransportStatus);
 
 export default driversRouter;

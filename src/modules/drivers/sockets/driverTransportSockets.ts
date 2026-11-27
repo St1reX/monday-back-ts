@@ -23,7 +23,7 @@ export function broadcastDriverTransportChange(
         actor,
     };
     socketClient?.broadcastToPage(driversSocketPage, eventName, event);
-    if (actor && (eventName === driverTransportSocketEvents.pickedUp || eventName === driverTransportSocketEvents.delivered)) {
+    if (actor && (eventName === driverTransportSocketEvents.pickedUp || eventName === driverTransportSocketEvents.delivered || eventName === driverTransportSocketEvents.statusChanged)) {
         broadcastPalletStatusChanges(transport, actor);
     }
 }

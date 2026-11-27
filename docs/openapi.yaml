@@ -77,6 +77,7 @@ paths:
                           - accepted
                           - picked_up
                           - delivered
+                          - cancelled
                 - name: source
                   in: query
                   schema:
@@ -233,7 +234,7 @@ paths:
             summary: Accept transport
             description: "Requires drivers:write and role slug driver. Transition: pending -> accepted. Pickup/delivery require the assigned driver and
                 update all pallets atomically. Repeating an already completed action by the same driver returns the current transport without
-                changing timestamps or emitting another event. There is no cancellation or partial confirmation."
+                changing timestamps or emitting another event. Partial confirmation is not supported. Cancellation before pickup uses the cancel endpoint."
             security:
                 - sessionCookie: []
             parameters:
@@ -285,7 +286,7 @@ paths:
             summary: Confirm pickup
             description: "Requires drivers:write and role slug driver. Transition: accepted -> picked_up. Pickup/delivery require the assigned driver
                 and update all pallets atomically. Repeating an already completed action by the same driver returns the current transport
-                without changing timestamps or emitting another event. There is no cancellation or partial confirmation."
+                without changing timestamps or emitting another event. Partial confirmation is not supported. Cancellation before pickup uses the cancel endpoint."
             security:
                 - sessionCookie: []
             parameters:
@@ -337,7 +338,7 @@ paths:
             summary: Confirm delivery
             description: "Requires drivers:write and role slug driver. Transition: picked_up -> delivered. Pickup/delivery require the assigned driver
                 and update all pallets atomically. Repeating an already completed action by the same driver returns the current transport
-                without changing timestamps or emitting another event. There is no cancellation or partial confirmation."
+                without changing timestamps or emitting another event. Partial confirmation is not supported. Cancellation before pickup uses the cancel endpoint."
             security:
                 - sessionCookie: []
             parameters:
@@ -382,6 +383,76 @@ paths:
                                 oneOf:
                                     - $ref: "#/components/schemas/ValidationError"
                                     - $ref: "#/components/schemas/AppError"
+    /drivers/transports/{id}/cancel:
+        post:
+            tags: [Drivers]
+            summary: Cancel a manual transport before pickup
+            description: Requires drivers:write. Only pending or accepted manual transports can be cancelled. Repeated cancellation returns the current transport without emitting another event.
+            security:
+                - sessionCookie: []
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema: { type: integer, minimum: 1, maximum: 2147483647 }
+            requestBody:
+                required: false
+                content:
+                    application/json:
+                        schema: { type: object, additionalProperties: false }
+            responses:
+                "200":
+                    description: Cancelled transport
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/DriverTransport"
+                "401":
+                    $ref: "#/components/responses/Unauthorized"
+                "403":
+                    description: Insufficient module access.
+                "404":
+                    $ref: "#/components/responses/NotFound"
+                "409":
+                    $ref: "#/components/responses/Conflict"
+    /drivers/transports/{id}/status:
+        patch:
+            tags: [Drivers]
+            summary: Manually edit transport status and driver
+            description: Requires drivers:manage. Updates transport dates and associated pallet statuses atomically. Accepted, picked_up and delivered require a driver. Pending clears driver and execution dates. Cancellation is allowed only before pickup and preserves the assignment. Cancelled automatic transports retain pallet links to prevent automatic recreation; an administrator can reopen them by changing status.
+            security:
+                - sessionCookie: []
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema: { type: integer, minimum: 1, maximum: 2147483647 }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required: [status, driverId]
+                            properties:
+                                status: { type: string, enum: [pending, accepted, picked_up, delivered, cancelled] }
+                                driverId: { type: [integer, "null"], minimum: 1, maximum: 2147483647 }
+            responses:
+                "200":
+                    description: Updated transport
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/DriverTransport"
+                "401":
+                    $ref: "#/components/responses/Unauthorized"
+                "403":
+                    description: Insufficient module access.
+                "404":
+                    $ref: "#/components/responses/NotFound"
+                "409":
+                    $ref: "#/components/responses/Conflict"
     /drivers/triggers:
         get:
             tags:
@@ -3508,9 +3579,10 @@ components:
                 kind: { type: string, enum: [warehouse, production-site] }
         ActiveDriverTransport:
             type: object
-            required: [id, pickup, delivery, notes, palletCount, status, createdAt]
+            required: [id, source, pickup, delivery, notes, palletCount, status, createdAt]
             properties:
                 id: { type: integer, minimum: 1 }
+                source: { type: string, enum: [manual, automatic] }
                 pickup:
                     oneOf:
                         - $ref: "#/components/schemas/DriverTransportLocation"
@@ -3896,7 +3968,7 @@ components:
                 - deliveredAt
                 - createdAt
                 - updatedAt
-            description: Transport statuses use scope driver_transport and codes pending, accepted, picked_up, delivered. Manual transports have
+            description: Transport statuses use scope driver_transport and codes pending, accepted, picked_up, delivered, cancelled. Manual transports have
                 pallets=[] and triggerId=null. Snapshot load weights are separate from current pallet statuses.
             properties:
                 id:
@@ -4057,6 +4129,7 @@ components:
                         - accepted
                         - picked_up
                         - delivered
+                        - cancelled
                 palletIds:
                     type: array
                     items:
@@ -6843,5 +6916,13 @@ x-socket-events:
             $ref: "#/components/schemas/DriverTransportSocketEvent"
     drivers:transport_delivered:
         description: Entire transport delivered; associated pallets updated.
+        payload:
+            $ref: "#/components/schemas/DriverTransportSocketEvent"
+    drivers:transport_cancelled:
+        description: Manual transport cancelled before pickup. Refresh transport lists and details.
+        payload:
+            $ref: "#/components/schemas/DriverTransportSocketEvent"
+    drivers:transport_status_changed:
+        description: Administrator changed transport status or driver. Associated pallet updates are broadcast to order and warehouse pages.
         payload:
             $ref: "#/components/schemas/DriverTransportSocketEvent"

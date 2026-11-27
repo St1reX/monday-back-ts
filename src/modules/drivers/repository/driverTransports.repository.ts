@@ -48,6 +48,7 @@ export type DriverTransportWithDetails = Prisma.DriverTransportGetPayload<{ incl
 
 const activeTransportSelect = {
     id: true,
+    source: true,
     notes: true,
     createdAt: true,
     workflowStatus: { select: { code: true, label: true, color: true } },
@@ -62,21 +63,25 @@ export type ActiveDriverTransport = Prisma.DriverTransportGetPayload<{ select: t
 
 type TransportStateUpdate = {
     statusId: number;
-    driverId?: number;
-    acceptedAt?: Date;
-    pickedUpAt?: Date;
-    deliveredAt?: Date;
+    driverId?: number | null;
+    acceptedAt?: Date | null;
+    pickedUpAt?: Date | null;
+    deliveredAt?: Date | null;
 };
 
 type TransportPalletStateUpdate = {
     statusId: number;
-    pickedUpAt?: Date;
-    pickedUpById?: number;
-    deliveredAt?: Date;
-    deliveredById?: number;
+    pickedUpAt?: Date | null;
+    pickedUpById?: number | null;
+    deliveredAt?: Date | null;
+    deliveredById?: number | null;
 };
 
 export class DriverTransportsRepository {
+    async findDriver(transaction: Prisma.TransactionClient, id: number) {
+        return transaction.appUser.findFirst({ where: { id, role: { slug: 'driver' } }, select: { id: true } });
+    }
+
     async findTransportLocations() {
         const [warehouses, productionSites] = await Promise.all([
             prisma.warehouse.findMany({ where: { active: 1 }, select: { id: true, name: true }, orderBy: { name: 'asc' } }),

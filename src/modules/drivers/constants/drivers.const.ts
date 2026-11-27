@@ -4,4 +4,5 @@ export const driverTransportStatusCodes = {
     accepted: 'accepted',
     pickedUp: 'picked_up',
     delivered: 'delivered',
+    cancelled: 'cancelled',
 } as const;

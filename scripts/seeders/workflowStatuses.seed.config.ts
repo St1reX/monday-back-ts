@@ -560,4 +560,15 @@ export const workflowStatusSeeds: readonly WorkflowStatusSeed[] = [
         isTerminal: true,
         active: true,
     },
+    {
+        scope: 'driver_transport',
+        code: 'cancelled',
+        label: 'Anulowany',
+        color: '#ef4444',
+        icon: 'circle-x',
+        sortOrder: 50,
+        isDefault: false,
+        isTerminal: true,
+        active: true,
+    },
 ];

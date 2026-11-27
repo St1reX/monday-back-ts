@@ -5,6 +5,13 @@ import { databaseIdSchema, queryDatabaseIdSchema } from './drivers.schema.js';
 
 export const driverTransportIdSchema = idParamSchema.extend({ id: queryDatabaseIdSchema });
 export const driverTransportActionBodySchema = z.object({}).strict();
+export const patchDriverTransportStatusSchema = z.object({
+    status: z.enum(driverTransportStatusCodes),
+    driverId: databaseIdSchema.nullable(),
+}).strict().refine((input) => !['accepted', 'picked_up', 'delivered'].includes(input.status) || input.driverId !== null, {
+    message: 'Wybierz kierowcę dla tego statusu.',
+    path: ['driverId'],
+});
 
 export const getDriverTransportsQuerySchema = z.object({
     status: z.enum(driverTransportStatusCodes).optional(),
