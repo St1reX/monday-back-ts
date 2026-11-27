@@ -113,6 +113,8 @@ export class OrderItemsService {
         const currentItem = await this.ensureItemExists(orderId, itemId);
         this.ensureItemVersion(currentItem.updatedAt, input.expectedUpdatedAt);
 
+        const laserId = input.laserId === undefined ? currentItem.laserId : input.laserId;
+
         if (input.laserId) {
             await this.ensureLaserExists(input.laserId);
         }
@@ -122,7 +124,7 @@ export class OrderItemsService {
             ? await this.ensureStatusExists(input.status, order.departmentId)
             : null;
         const workflowData = status
-            ? await this.getStatusWorkflowData(status, currentItem, user.id)
+            ? await this.getStatusWorkflowData(status, { ...currentItem, laserId }, user.id)
             : input.status === null
               ? { finishedAt: null, finishedById: null }
               : null;
@@ -372,7 +374,7 @@ export class OrderItemsService {
 
     private async getStatusWorkflowData(
         status: WorkflowStatus,
-        item: { laserId: number | null; cutAt: Date | null; workflowStatus: WorkflowStatus | null },
+        item: { laserId: number | null; cutAt: Date | null },
         userId: number,
     ): Promise<{
         laserStatusId?: number;
@@ -380,13 +382,16 @@ export class OrderItemsService {
         finishedAt: Date | null;
         finishedById: number | null;
     }> {
-        const statusChanged = status.code !== item.workflowStatus?.code;
+        if (status.isCutStatus && !item.laserId) {
+            throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Przed ustawieniem statusu „wycięte” przypisz laser.');
+        }
+
         const laserCutStatus =
-            item.laserId && !item.cutAt && statusChanged
+            status.isCutStatus && item.laserId && !item.cutAt
                 ? await this.ensureLaserStatusExists(laserStatusCodes.cut)
                 : null;
         const cutAt =
-            status.isCutStatus || laserCutStatus ? new Date() : undefined;
+            status.isCutStatus ? new Date() : undefined;
         const isFinished = status.isTerminal;
 
         return {
