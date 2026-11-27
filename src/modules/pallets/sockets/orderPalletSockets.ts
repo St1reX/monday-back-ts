@@ -1,4 +1,5 @@
 import { socketClient } from '../../../sockets/socketClientInstance.js';
+import { broadcastDriverTransportCargoChanged } from '../../drivers/sockets/driverTransportCargoSockets.js';
 import type { SocketActor } from '../../../types/socket.types.js';
 import type {
     OrderPalletContentsUpdatedSocketEvent,
@@ -30,6 +31,7 @@ export function broadcastOrderPalletContentsUpdated(
     actor: SocketActor,
     sourceClientId?: string,
 ): void {
+    broadcastDriverTransportCargoChanged();
     const event: OrderPalletContentsUpdatedSocketEvent = {
         orderId,
         palletIds: [...new Set(palletIds.filter((palletId) => palletId > 0))],
@@ -73,6 +75,7 @@ function broadcastOrderPalletChange(
     sourceClientId?: string,
 ): void {
     const event: OrderPalletSocketEvent = { orderId, palletId, actor };
+    broadcastDriverTransportCargoChanged();
 
     socketClient?.broadcastToPages(orderPalletSocketPages, eventName, event, { excludeClientId: sourceClientId });
 }

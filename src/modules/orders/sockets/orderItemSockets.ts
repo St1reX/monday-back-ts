@@ -1,4 +1,5 @@
 import { socketClient } from '../../../sockets/socketClientInstance.js';
+import { broadcastDriverTransportCargoChanged } from '../../drivers/sockets/driverTransportCargoSockets.js';
 import type { SocketActor } from '../../../types/socket.types.js';
 import type { OrderItemsSocketEvent } from '../types/sockets/orders.socket.types.js';
 import { orderDetailsSocketPage, ordersMenuSocketPage } from './orderSocketPages.js';
@@ -13,6 +14,7 @@ function broadcastOrderItemChange(
     actor: SocketActor | null,
     options: OrderItemSocketOptions = {},
 ): void {
+    broadcastDriverTransportCargoChanged();
     socketClient?.broadcastToView(
         orderDetailsSocketPage,
         String(orderId),
@@ -45,6 +47,7 @@ export function broadcastOrderItemCompleted(
     actor: SocketActor,
     sourceClientId?: string,
 ): void {
+    broadcastDriverTransportCargoChanged();
     socketClient?.broadcastToPage(
         ordersMenuSocketPage(departmentSlug),
         'orders_items_changed',

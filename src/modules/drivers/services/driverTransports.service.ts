@@ -72,11 +72,11 @@ export class DriverTransportsService {
         if ((department && department.active !== 1) || warehouses.some((warehouse) => warehouse.active !== 1)) {
             throw new AppError(ErrorNames.CONFLICT, 409, 'Wybierz aktywny dział i aktywne lokalizacje.');
         }
-        const { palletIds, orderItemIds, shortageIds, ...data } = input;
+        const { palletIds, orderItemIds, shortageIds, expectedCargo, ...data } = input;
         const transport = await driverTransportsRepository.withCreationTransaction((transaction) =>
             transportCreationService.createTransport(transaction, {
                 ...data, source: 'manual', triggerId: null, createdById: user.id,
-            }, { palletIds, orderItemIds, shortageIds }, user));
+            }, { palletIds, orderItemIds, shortageIds }, user, expectedCargo));
         broadcastDriverTransportChange(driverTransportSocketEvents.created, transport, toSocketActor(user));
         return toDriverTransportResponse(transport);
     }

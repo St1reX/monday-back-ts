@@ -4,6 +4,7 @@ import { accessLevels } from '../../shared/constants/accessLevels.js';
 import { modules } from '../../shared/constants/modules.js';
 import { DriverTriggersController } from './controllers/driverTriggers.controller.js';
 import { DriverTransportsController } from './controllers/driverTransports.controller.js';
+import { DriverTransportCargoController } from './controllers/driverTransportCargo.controller.js';
 
 const canReadDrivers = requireModule([{ module: modules.drivers, level: accessLevels.read }]);
 const canWriteDrivers = requireModule([{ module: modules.drivers, level: accessLevels.write }]);
@@ -14,6 +15,12 @@ const canManageDrivers = requireModule([
 const driversRouter = Router();
 const driverTriggersController = new DriverTriggersController();
 const driverTransportsController = new DriverTransportsController();
+const driverTransportCargoController = new DriverTransportCargoController();
+
+driversRouter.get('/cargo/orders', canWriteDrivers, driverTransportCargoController.getOrders);
+driversRouter.get('/cargo/lasers', canWriteDrivers, driverTransportCargoController.getLasers);
+driversRouter.get('/cargo/departments', canWriteDrivers, driverTransportCargoController.getDepartments);
+driversRouter.get('/cargo', canWriteDrivers, driverTransportCargoController.getCargo);
 
 // Triggers configure department automation; drivers:write cannot access them.
 driversRouter.get('/triggers', canManageDrivers, driverTriggersController.getTriggers);

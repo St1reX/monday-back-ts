@@ -26,6 +26,89 @@ tags:
     - name: Departments
     - name: Contractors
 paths:
+    /drivers/cargo/orders:
+        get:
+            tags: [Drivers]
+            summary: List accessible orders with available ready pallets
+            description: Requires drivers:write. Department access is enforced; drivers:manage can access all departments.
+            security:
+                - sessionCookie: []
+            responses:
+                "200":
+                    description: Orders available for manual container transport
+                    content:
+                        application/json:
+                            schema:
+                                type: array
+                                items:
+                                    $ref: "#/components/schemas/DriverCargoOrder"
+    /drivers/cargo/lasers:
+        get:
+            tags: [Drivers]
+            summary: List active lasers assigned to a company production site
+            description: Requires drivers:write. Cargo contents are separately restricted by department access.
+            security:
+                - sessionCookie: []
+            responses:
+                "200":
+                    description: Lasers and their pickup sites
+                    content:
+                        application/json:
+                            schema:
+                                type: array
+                                items:
+                                    $ref: "#/components/schemas/DriverCargoLaser"
+    /drivers/cargo/departments:
+        get:
+            tags: [Drivers]
+            summary: List active accessible departments for manual transport
+            description: Requires drivers:write. drivers:manage can access all departments.
+            security:
+                - sessionCookie: []
+            responses:
+                "200":
+                    description: Departments available to the current user
+                    content:
+                        application/json:
+                            schema:
+                                type: array
+                                items:
+                                    $ref: "#/components/schemas/DriverCargoDepartment"
+    /drivers/cargo:
+        get:
+            tags: [Drivers]
+            summary: List all available cargo for the selected orders, laser or department
+            description: Requires drivers:write. Select exactly one scope. container requires orderIds, cut_parts requires laserId and finished_shortages requires departmentId. Other selectors are rejected. Returns full quantities of ready, unreserved cargo; pallets shared by several selected orders appear once. Department access is enforced. This read does not reserve cargo; POST /drivers/transports rechecks availability and expected quantities within the reservation transaction.
+            security:
+                - sessionCookie: []
+            parameters:
+                - name: type
+                  in: query
+                  required: true
+                  schema: { type: string, enum: [container, cut_parts, finished_shortages] }
+                - name: orderIds
+                  in: query
+                  description: Comma-separated order IDs; required only for container.
+                  schema: { type: string, example: "12,15" }
+                - name: laserId
+                  in: query
+                  schema: { type: integer, minimum: 1 }
+                - name: departmentId
+                  in: query
+                  schema: { type: integer, minimum: 1 }
+            responses:
+                "200":
+                    description: Available cargo, possibly an empty list
+                    content:
+                        application/json:
+                            schema:
+                                type: array
+                                items:
+                                    $ref: "#/components/schemas/DriverTransportCargo"
+                "403":
+                    description: Department access denied
+                "422":
+                    description: Missing, invalid or mixed cargo selectors
     /drivers/locations:
         get:
             tags: [Drivers]
@@ -3614,9 +3697,19 @@ components:
             additionalProperties: false
             description: Provide exactly one non-null pickup id and exactly one non-null delivery id. Pickup and delivery must identify different
                 company locations. Typed requests reserve full quantities atomically. container accepts only palletIds; cut_parts accepts orderItemIds and/or shortageIds and requires pickupProductionSiteId matching each laser; finished_shortages accepts only shortageIds and requires departmentId. The selected cargo must be ready and unreserved at this stage. custom is a manual description-only request and cannot include cargo IDs. Omitted type defaults to custom; null is not accepted.
-            required:
-                - notes
             properties:
+                expectedCargo:
+                    type: array
+                    maxItems: 10000
+                    description: Optional reviewed contents. Any quantity or cargo ID mismatch returns 409 without reserving cargo.
+                    items:
+                        type: object
+                        additionalProperties: false
+                        required: [kind, id, quantity]
+                        properties:
+                            kind: { type: string, enum: [pallet, order_item, shortage] }
+                            id: { type: integer, minimum: 1 }
+                            quantity: { type: integer, minimum: 1 }
                 type:
                     $ref: "#/components/schemas/DriverTransportType"
                     default: custom
@@ -3672,7 +3765,9 @@ components:
                     maximum: 2147483647
                     default: null
                 notes:
-                    type: string
+                    type: [string, "null"]
+                    default: null
+                    description: Required and non-empty for custom; optional for system cargo.
                     minLength: 1
                     maxLength: 5000
                 weightKg:
@@ -3952,6 +4047,39 @@ components:
                 updatedAt:
                     type: string
                     format: date-time
+        DriverCargoDepartment:
+            type: object
+            required: [id, name]
+            properties:
+                id: { type: integer, minimum: 1 }
+                name: { type: string }
+        DriverCargoOrder:
+            type: object
+            required: [id, name, department]
+            properties:
+                id: { type: integer, minimum: 1 }
+                name: { type: [string, "null"] }
+                department:
+                    $ref: "#/components/schemas/DriverCargoDepartment"
+        DriverCargoLaser:
+            type: object
+            required: [id, name, productionSiteId, productionSiteName]
+            properties:
+                id: { type: integer, minimum: 1 }
+                name: { type: string }
+                productionSiteId: { type: [integer, "null"] }
+                productionSiteName: { type: [string, "null"] }
+        DriverTransportCargo:
+            type: object
+            required: [kind, id, name, skuCode, quantity, orderId, weightKg]
+            properties:
+                kind: { type: string, enum: [pallet, order_item, shortage] }
+                id: { type: integer, minimum: 1 }
+                name: { type: [string, "null"] }
+                skuCode: { type: [string, "null"] }
+                quantity: { type: integer, minimum: 1 }
+                orderId: { type: [integer, "null"] }
+                weightKg: { type: [number, "null"] }
         DriverTransportType:
             type: string
             enum: [container, cut_parts, finished_shortages, custom]
@@ -7014,3 +7142,5 @@ x-socket-events:
         description: Administrator changed transport status or driver. Associated pallet updates are broadcast to order and warehouse pages.
         payload:
             $ref: "#/components/schemas/DriverTransportSocketEvent"
+    drivers:cargo_changed:
+        description: Available cargo may have changed following an order, shortage or pallet update. Refresh open manual transport selectors and the cargo list. No payload.

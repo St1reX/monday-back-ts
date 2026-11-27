@@ -1,6 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../../../config/prisma.js';
-import { palletStatusCodes, palletStatusScope } from '../../pallets/constants/pallets.const.js';
+import { availableTransportPalletWhere } from './driverTransportCargo.repository.js';
 import { lockDepartmentDriverAutomation } from './driverAutomation.lock.js';
 
 const pendingPalletSelect = {
@@ -59,15 +59,9 @@ export class DriverAutomationRepository {
             ORDER BY p.id FOR UPDATE`;
         return transaction.pallet.findMany({
             where: {
+                ...availableTransportPalletWhere,
                 ownerDepartmentId: departmentId,
-                ready: true,
-                readyForTransportAt: { not: null },
-                workflowStatus: { scope: palletStatusScope, code: palletStatusCodes.waitingForDriverPickup },
-                driverTransportPallets: { none: { releasedAt: null } },
                 assignments: { some: { order: { departmentId, isArchived: false } } },
-                OR: [{ items: { some: {} } }, { warehouseItems: { some: {} } }],
-                items: { every: { workflowStatus: { isTerminal: true } } },
-                warehouseItems: { every: { workflowStatus: { isTerminal: true } } },
             },
             select: pendingPalletSelect,
             orderBy: [{ readyForTransportAt: 'asc' }, { id: 'asc' }],

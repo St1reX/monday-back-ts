@@ -4,6 +4,7 @@ import { assertDepartmentAccess, hasModuleAccess } from '../../../shared/access/
 import { accessLevels } from '../../../shared/constants/accessLevels.js';
 import { modules } from '../../../shared/constants/modules.js';
 import type { AppUser } from '../../../types/appUser.types.js';
+import type { AddManualDriverTransportRequest } from '../types/requests/driverTransports.request.types.js';
 import { getPalletTotalWeightKg } from '../../pallets/utils/palletWeight.js';
 import { driverTransportStatusCodes, driverTransportStatusScope } from '../constants/drivers.const.js';
 import {
@@ -39,11 +40,35 @@ export class DriverTransportCreationService {
         data: TransportCreationData,
         ids: CargoIds,
         user?: AppUser,
+        expectedCargo?: AddManualDriverTransportRequest['expectedCargo'],
     ): Promise<DriverTransportWithDetails> {
         if (data.type === 'custom' && (data.source !== 'manual' || !data.notes?.trim())) {
-            throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Transport custom wymaga ręcznego zgłoszenia i opisu ładunku.');
+            throw new AppError(
+                ErrorNames.VALIDATION_ERROR,
+                422,
+                'Transport custom wymaga ręcznego zgłoszenia i opisu ładunku.',
+            );
         }
         const cargo = await this.prepareCargo(transaction, data, ids, user);
+        if (expectedCargo) {
+            const quantities = new Map([
+                ...cargo.pallets.map((item) => [`pallet:${item.palletId}`, 1] as const),
+                ...cargo.orderItems.map((item) => [`order_item:${item.orderItemId}`, item.quantity] as const),
+                ...cargo.shortages.map((item) => [`shortage:${item.shortageId}`, item.quantity] as const),
+            ]);
+            const expectedKeys = new Set(expectedCargo.map((item) => `${item.kind}:${item.id}`));
+            if (
+                expectedCargo.length !== quantities.size ||
+                expectedKeys.size !== quantities.size ||
+                expectedCargo.some((item) => quantities.get(`${item.kind}:${item.id}`) !== item.quantity)
+            ) {
+                throw new AppError(
+                    ErrorNames.CONFLICT,
+                    409,
+                    'Ilości ładunku zmieniły się. Sprawdź aktualne podsumowanie i zapisz zlecenie ponownie.',
+                );
+            }
+        }
         const status = await transportsRepository.findStatus(
             transaction,
             driverTransportStatusScope,

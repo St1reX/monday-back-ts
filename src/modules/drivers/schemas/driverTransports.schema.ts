@@ -5,6 +5,21 @@ import { databaseIdSchema, queryDatabaseIdSchema } from './drivers.schema.js';
 
 export const driverTransportIdSchema = idParamSchema.extend({ id: queryDatabaseIdSchema });
 export const driverTransportActionBodySchema = z.object({}).strict();
+export const getDriverTransportCargoQuerySchema = z.discriminatedUnion('type', [
+    z.object({
+        type: z.literal('container'),
+        orderIds: z.preprocess((value) => typeof value === 'string' ? value.split(',') : value,
+            z.array(queryDatabaseIdSchema).min(1).max(500)),
+    }).strict(),
+    z.object({ type: z.literal('cut_parts'), laserId: queryDatabaseIdSchema }).strict(),
+    z.object({ type: z.literal('finished_shortages'), departmentId: queryDatabaseIdSchema }).strict(),
+]);
+
+const expectedCargoSchema = z.array(z.object({
+    kind: z.enum(['pallet', 'order_item', 'shortage']),
+    id: databaseIdSchema,
+    quantity: z.number().int().positive(),
+}).strict()).max(10000);
 export const patchDriverTransportStatusSchema = z.object({
     status: z.enum(driverTransportStatusCodes),
     driverId: databaseIdSchema.nullable(),
@@ -27,6 +42,7 @@ export const getDriverTransportsQuerySchema = z.object({
 });
 
 export const addManualDriverTransportSchema = z.object({
+    expectedCargo: expectedCargoSchema.optional(),
     type: z.enum(driverTransportTypes).default('custom'),
     palletIds: z.array(databaseIdSchema).max(10000).default([]),
     orderItemIds: z.array(databaseIdSchema).max(10000).default([]),
@@ -36,6 +52,6 @@ export const addManualDriverTransportSchema = z.object({
     pickupProductionSiteId: databaseIdSchema.nullable().default(null),
     deliveryWarehouseId: databaseIdSchema.nullable().default(null),
     deliveryProductionSiteId: databaseIdSchema.nullable().default(null),
-    notes: nonEmptyStringSchema.max(5000),
+    notes: nonEmptyStringSchema.max(5000).nullable().default(null),
     weightKg: z.number().finite().nonnegative().nullable().default(null),
 }).strict();

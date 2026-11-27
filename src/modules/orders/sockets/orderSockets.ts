@@ -1,4 +1,5 @@
 import { socketClient } from '../../../sockets/socketClientInstance.js';
+import { broadcastDriverTransportCargoChanged } from '../../drivers/sockets/driverTransportCargoSockets.js';
 import type { SocketActor } from '../../../types/socket.types.js';
 import type { OrderSocketEvent } from '../types/sockets/orders.socket.types.js';
 import {
@@ -13,6 +14,7 @@ export function broadcastOrderUpdated(
     sourceClientId?: string,
 ): void {
     const event = createOrderSocketEvent(orderId, actor);
+    broadcastDriverTransportCargoChanged();
 
     socketClient?.broadcastToPage(
         ordersMenuSocketPage(departmentSlug),

@@ -1,4 +1,5 @@
 import { socketClient } from '../../../sockets/socketClientInstance.js';
+import { broadcastDriverTransportCargoChanged } from '../../drivers/sockets/driverTransportCargoSockets.js';
 import type { SocketActor } from '../../../types/socket.types.js';
 import type { ShortageSocketEvent } from '../types/sockets/shortages.socket.types.js';
 import { shortageSocketPage } from './shortageSocketPages.js';
@@ -42,6 +43,7 @@ function broadcastShortageChange(
     options: ShortageSocketOptions,
 ): void {
     const event: ShortageSocketEvent = { shortageId, actor };
+    broadcastDriverTransportCargoChanged();
 
     socketClient?.broadcastToPage(
         shortageSocketPage(departmentSlug),
