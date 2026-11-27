@@ -107,7 +107,7 @@ export class ShortagesService {
             status = initialStatus;
         }
 
-        this.ensureStatusCanBeSetManually(status);
+        this.ensureStatusCanBeSetManually(status, input.laserId);
         await this.ensureLaserExists(input.laserId);
         await this.ensureUserExists(input.assignedToId);
 
@@ -225,7 +225,8 @@ export class ShortagesService {
             throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Nie można edytować zarchiwizowanego braku.');
         }
 
-        if (status) this.ensureStatusCanBeSetManually(status);
+        const laserId = input.laserId === undefined ? shortage.laserId : input.laserId;
+        if (status) this.ensureStatusCanBeSetManually(status, laserId);
         await this.ensureLaserExists(input.laserId);
         await this.ensureUserExists(input.assignedToId);
 
@@ -399,14 +400,18 @@ export class ShortagesService {
         throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Brakuje aktywnego statusu archiwalnego dla braków.');
     }
 
-    private ensureStatusCanBeSetManually(status: WorkflowStatus): void {
-        if (!status.isArchiveStatus) return;
+    private ensureStatusCanBeSetManually(status: WorkflowStatus, laserId: number | null | undefined): void {
+        if (status.isArchiveStatus) {
+            throw new AppError(
+                ErrorNames.BAD_REQUEST,
+                400,
+                'Do archiwizacji użyj endpointu archive.',
+            );
+        }
 
-        throw new AppError(
-            ErrorNames.BAD_REQUEST,
-            400,
-            'Do archiwizacji użyj endpointu archive.',
-        );
+        if (status.isCutStatus && !laserId) {
+            throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Przed ustawieniem statusu „wycięte” przypisz laser.');
+        }
     }
 
     private async ensureLaserExists(id?: number | null): Promise<void> {
