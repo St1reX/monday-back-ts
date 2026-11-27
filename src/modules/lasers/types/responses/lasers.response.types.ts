@@ -1,8 +1,11 @@
 import type { LaserQueueItemSource } from '../../constants/lasers.const.js';
+import type { LocationResponse } from '../../../locations/types/responses/locations.response.types.js';
 
 export type LaserResponse = {
     id: number;
     name: string;
+    productionSiteId: number | null;
+    productionSite: LocationResponse | null;
     description: string | null;
     color: string | null;
     active: boolean;

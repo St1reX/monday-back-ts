@@ -133,18 +133,21 @@ model BrakiShortage {
 }
 
 model Laser {
-  id             Int             @id @default(autoincrement())
-  name           String          @unique
-  description    String?
-  color          String?
-  active         Boolean         @default(true)
-  sortOrder      Int             @default(0) @map("sort_order")
-  createdAt      DateTime        @default(now()) @map("created_at")
-  updatedAt      DateTime        @default(now()) @updatedAt @map("updated_at")
-  orderItems     OrderItem[]
-  brakiShortages BrakiShortage[]
-  sheetRolls     SheetRoll[]
+  id               Int             @id @default(autoincrement())
+  productionSiteId Int?            @map("production_site_id")
+  productionSite   ProductionSite? @relation(fields: [productionSiteId], references: [id], onDelete: Restrict)
+  name             String          @unique
+  description      String?
+  color            String?
+  active           Boolean         @default(true)
+  sortOrder        Int             @default(0) @map("sort_order")
+  createdAt        DateTime        @default(now()) @map("created_at")
+  updatedAt        DateTime        @default(now()) @updatedAt @map("updated_at")
+  orderItems       OrderItem[]
+  brakiShortages   BrakiShortage[]
+  sheetRolls       SheetRoll[]
 
+  @@index([productionSiteId])
   @@map("lasers")
 }
 
@@ -434,6 +437,7 @@ model ProductionSite {
   createdAt      DateTime      @default(now()) @map("created_at")
   updatedAt      DateTime      @default(now()) @updatedAt @map("updated_at")
   printClients   PrintClient[]
+  lasers         Laser[]
 
   pickupDriverTriggers     DriverTrigger[]   @relation("DriverTriggerPickupProductionSite")
   deliveryDriverTriggers   DriverTrigger[]   @relation("DriverTriggerDeliveryProductionSite")

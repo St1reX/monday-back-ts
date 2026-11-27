@@ -117,4 +117,8 @@ export class LocationsRepository {
     async deleteProductionSite(id: number): Promise<void> {
         await prisma.productionSite.delete({ where: { id } });
     }
+
+    async countProductionSiteLasers(id: number): Promise<number> {
+        return prisma.laser.count({ where: { productionSiteId: id } });
+    }
 }

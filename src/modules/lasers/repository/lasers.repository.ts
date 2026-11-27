@@ -69,16 +69,22 @@ export type LaserShortageWithDetails = Prisma.BrakiShortageGetPayload<{
     include: typeof laserShortageInclude;
 }>;
 
+export type LaserWithProductionSite = Prisma.LaserGetPayload<{
+    include: { productionSite: true };
+}>;
+
 export class LasersRepository {
-    async findLasers(): Promise<Laser[]> {
+    async findLasers(): Promise<LaserWithProductionSite[]> {
         return prisma.laser.findMany({
+            include: { productionSite: true },
             orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
         });
     }
 
-    async findLaserById(id: number): Promise<Laser | null> {
+    async findLaserById(id: number): Promise<LaserWithProductionSite | null> {
         return prisma.laser.findUnique({
             where: { id },
+            include: { productionSite: true },
         });
     }
 
@@ -88,10 +94,12 @@ export class LasersRepository {
         });
     }
 
-    async createLaser(data: AddLaserRequest): Promise<Laser> {
+    async createLaser(data: AddLaserRequest): Promise<LaserWithProductionSite> {
         return prisma.laser.create({
+            include: { productionSite: true },
             data: {
                 name: data.name,
+                productionSiteId: data.productionSiteId,
                 description: data.description || null,
                 active: data.active ?? true,
                 sortOrder: data.sortOrder ?? 0,
@@ -99,9 +107,10 @@ export class LasersRepository {
         });
     }
 
-    async updateLaser(id: number, data: PatchLaserRequest): Promise<Laser> {
+    async updateLaser(id: number, data: PatchLaserRequest): Promise<LaserWithProductionSite> {
         return prisma.laser.update({
             where: { id },
+            include: { productionSite: true },
             data,
         });
     }

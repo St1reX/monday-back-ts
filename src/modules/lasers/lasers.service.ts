@@ -1,4 +1,3 @@
-import type { Laser } from '@prisma/client';
 import { AppError, ErrorNames } from '../../errors/errors.js';
 import moment from '../../shared/utils/date/formatDate.js';
 import { toLaserResponse } from './mappers/laser.mapper.js';
@@ -6,7 +5,8 @@ import {
     toLaserOrderItemQueueResponse,
     toLaserShortageQueueResponse,
 } from './mappers/laserQueue.mapper.js';
-import { LasersRepository } from './repository/lasers.repository.js';
+import { LasersRepository, type LaserWithProductionSite } from './repository/lasers.repository.js';
+import { LocationsRepository } from '../locations/repository/locations.repository.js';
 import type {
     AddLaserRequest,
     PatchLaserRequest,
@@ -17,6 +17,7 @@ import type {
 } from './types/responses/lasers.response.types.js';
 
 const lasersRepository = new LasersRepository();
+const locationsRepository = new LocationsRepository();
 
 export class LasersService {
     async getLasers(): Promise<LaserResponse[]> {
@@ -32,6 +33,7 @@ export class LasersService {
     }
 
     async addLaser(input: AddLaserRequest): Promise<LaserResponse> {
+        await this.ensureProductionSiteExists(input.productionSiteId);
         const existingLaser = await lasersRepository.findLaserByName(
             input.name,
         );
@@ -53,6 +55,7 @@ export class LasersService {
         input: PatchLaserRequest,
     ): Promise<LaserResponse> {
         const currentLaser = await this.ensureLaserExists(id);
+        await this.ensureProductionSiteExists(input.productionSiteId);
 
         if (Object.keys(input).length === 0) {
             throw new AppError(
@@ -124,7 +127,7 @@ export class LasersService {
         );
     }
 
-    private async ensureActiveLaserExists(id: number): Promise<Laser> {
+    private async ensureActiveLaserExists(id: number): Promise<LaserWithProductionSite> {
         const laser = await this.ensureLaserExists(id);
         if (laser.active) return laser;
 
@@ -135,7 +138,16 @@ export class LasersService {
         );
     }
 
-    private async ensureLaserExists(id: number): Promise<Laser> {
+    private async ensureProductionSiteExists(id: number | null | undefined): Promise<void> {
+        if (id === null || id === undefined) return;
+
+        const productionSite = await locationsRepository.findProductionSiteById(id);
+        if (productionSite) return;
+
+        throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Oddział produkcji nie istnieje.');
+    }
+
+    private async ensureLaserExists(id: number): Promise<LaserWithProductionSite> {
         const laser = await lasersRepository.findLaserById(id);
         if (laser) return laser;
 

@@ -4,6 +4,7 @@ import {
     nonEmptyPatchSchema,
     nonNegativeIntSchema,
     idParamSchema,
+    positiveIntSchema,
 } from '../../../shared/schemas/common.schema.js';
 
 export const laserIdSchema = idParamSchema;
@@ -14,6 +15,7 @@ export const laserHistoryQuerySchema = z.object({
 
 export const addLaserSchema = z.object({
     name: nonEmptyStringSchema,
+    productionSiteId: positiveIntSchema.nullable().optional(),
     description: nonEmptyStringSchema.nullable().optional(),
     color: z.string().trim().regex(/^#[0-9a-fA-F]{6}$/).nullable().optional(),
     active: z.boolean().optional(),
