@@ -26,6 +26,38 @@ tags:
     - name: Departments
     - name: Contractors
 paths:
+    /drivers/locations:
+        get:
+            tags: [Drivers]
+            summary: List active company locations for requesting transport
+            description: Requires drivers:read. Returns only location id, name and kind.
+            security:
+                - sessionCookie: []
+            responses:
+                "200":
+                    description: Active warehouses and production sites
+                    content:
+                        application/json:
+                            schema:
+                                type: array
+                                items:
+                                    $ref: "#/components/schemas/DriverTransportLocation"
+    /drivers/transports/active:
+        get:
+            tags: [Drivers]
+            summary: List active transports for employees
+            description: Requires drivers:read. Returns all transports with non-terminal statuses, oldest first, with limited operational data.
+            security:
+                - sessionCookie: []
+            responses:
+                "200":
+                    description: Active transport requests
+                    content:
+                        application/json:
+                            schema:
+                                type: array
+                                items:
+                                    $ref: "#/components/schemas/ActiveDriverTransport"
     /drivers/transports:
         get:
             tags:
@@ -114,7 +146,7 @@ paths:
             tags:
                 - Drivers
             summary: Create a manual driver transport
-            description: Requires drivers:write and access to the selected department; drivers:manage bypasses the department restriction. Creates
+            description: Requires drivers:write. Department is optional; when provided, access to that department is required, unless the user has drivers:manage. Creates
                 pending transport with no pallets. This POST has no idempotency key; do not retry it blindly after a network timeout.
             security:
                 - sessionCookie: []
@@ -3467,17 +3499,47 @@ components:
                     type: string
                 name:
                     type: string
+        DriverTransportLocation:
+            type: object
+            required: [id, name, kind]
+            properties:
+                id: { type: integer, minimum: 1 }
+                name: { type: string }
+                kind: { type: string, enum: [warehouse, production-site] }
+        ActiveDriverTransport:
+            type: object
+            required: [id, pickup, delivery, notes, palletCount, status, createdAt]
+            properties:
+                id: { type: integer, minimum: 1 }
+                pickup:
+                    oneOf:
+                        - $ref: "#/components/schemas/DriverTransportLocation"
+                        - type: "null"
+                delivery:
+                    oneOf:
+                        - $ref: "#/components/schemas/DriverTransportLocation"
+                        - type: "null"
+                notes: { type: [string, "null"] }
+                palletCount: { type: integer, minimum: 0 }
+                status:
+                    type: object
+                    required: [code, label, color]
+                    properties:
+                        code: { type: string }
+                        label: { type: string }
+                        color: { type: [string, "null"] }
+                createdAt: { type: string, format: date-time }
         ManualDriverTransportRequest:
             type: object
             additionalProperties: false
             description: Provide exactly one non-null pickup id and exactly one non-null delivery id. Pickup and delivery must identify different
                 company locations.
             required:
-                - departmentId
                 - notes
             properties:
                 departmentId:
-                    type: integer
+                    type: [integer, "null"]
+                    default: null
                     minimum: 1
                     maximum: 2147483647
                 pickupWarehouseId:
@@ -3847,11 +3909,13 @@ components:
                         - manual
                         - automatic
                 departmentId:
-                    type: integer
+                    type: [integer, "null"]
                     minimum: 1
                     maximum: 2147483647
                 department:
-                    $ref: "#/components/schemas/DriverLocationSummary"
+                    oneOf:
+                        - $ref: "#/components/schemas/DriverLocationSummary"
+                        - type: "null"
                 triggerId:
                     type:
                         - integer

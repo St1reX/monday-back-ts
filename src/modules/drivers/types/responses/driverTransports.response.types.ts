@@ -4,11 +4,27 @@ import type { StatusResponse } from '../../../statuses/types/responses/statuses.
 
 export type DriverTransportUserResponse = { id: number; username: string };
 
+export type DriverTransportLocationResponse = {
+    id: number;
+    name: string;
+    kind: 'warehouse' | 'production-site';
+};
+
+export type ActiveDriverTransportResponse = {
+    id: number;
+    pickup: DriverTransportLocationResponse | null;
+    delivery: DriverTransportLocationResponse | null;
+    notes: string | null;
+    palletCount: number;
+    status: { code: string; label: string; color: string | null };
+    createdAt: string;
+};
+
 export type DriverTransportResponse = {
     id: number;
     source: DriverTransportSource;
-    departmentId: number;
-    department: { id: number; slug: string; name: string };
+    departmentId: number | null;
+    department: { id: number; slug: string; name: string } | null;
     triggerId: number | null;
     status: StatusResponse;
     createdById: number | null;

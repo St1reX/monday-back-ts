@@ -1,8 +1,8 @@
 import moment from '../../../shared/utils/date/formatDate.js';
 import { toLocationResponse } from '../../locations/mappers/location.mapper.js';
 import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
-import type { DriverTransportWithDetails } from '../repository/driverTransports.repository.js';
-import type { DriverTransportResponse } from '../types/responses/driverTransports.response.types.js';
+import type { ActiveDriverTransport, DriverTransportWithDetails } from '../repository/driverTransports.repository.js';
+import type { ActiveDriverTransportResponse, DriverTransportResponse } from '../types/responses/driverTransports.response.types.js';
 
 export function toDriverTransportResponse(transport: DriverTransportWithDetails): DriverTransportResponse {
     return {
@@ -34,5 +34,20 @@ export function toDriverTransportResponse(transport: DriverTransportWithDetails)
         deliveredAt: transport.deliveredAt ? moment(transport.deliveredAt).toISOString() : null,
         createdAt: moment(transport.createdAt).toISOString(),
         updatedAt: moment(transport.updatedAt).toISOString(),
+    };
+}
+export function toActiveDriverTransportResponse(transport: ActiveDriverTransport): ActiveDriverTransportResponse {
+    return {
+        id: transport.id,
+        pickup: transport.pickupWarehouse
+            ? { ...transport.pickupWarehouse, kind: 'warehouse' }
+            : transport.pickupProductionSite ? { ...transport.pickupProductionSite, kind: 'production-site' } : null,
+        delivery: transport.deliveryWarehouse
+            ? { ...transport.deliveryWarehouse, kind: 'warehouse' }
+            : transport.deliveryProductionSite ? { ...transport.deliveryProductionSite, kind: 'production-site' } : null,
+        notes: transport.notes,
+        palletCount: transport._count.pallets,
+        status: transport.workflowStatus,
+        createdAt: transport.createdAt.toISOString(),
     };
 }

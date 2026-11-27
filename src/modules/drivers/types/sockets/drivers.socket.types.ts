@@ -6,7 +6,7 @@ export type DriverTransportSocketEventName = typeof driverTransportSocketEvents[
 
 export type DriverTransportSocketEvent = SocketChangeEvent & {
     transportId: number;
-    departmentId: number;
+    departmentId: number | null;
     source: DriverTransportSource;
     driverId: number | null;
     statusCode: string;

@@ -12,17 +12,29 @@ import { driverTransportStatusCodes, driverTransportStatusScope } from '../const
 import { toSocketActor } from '../../../sockets/socketActor.js';
 import { broadcastDriverTransportChange } from '../sockets/driverTransportSockets.js';
 import { driverTransportSocketEvents } from '../sockets/driverTransportSocketEvents.js';
-import { toDriverTransportResponse } from '../mappers/driverTransport.mapper.js';
+import { toActiveDriverTransportResponse, toDriverTransportResponse } from '../mappers/driverTransport.mapper.js';
 import { DriverTransportsRepository, type DriverTransportWithDetails } from '../repository/driverTransports.repository.js';
 import type {
     AddManualDriverTransportRequest,
     GetDriverTransportsQuery,
 } from '../types/requests/driverTransports.request.types.js';
-import type { DriverTransportResponse, DriverTransportUserResponse } from '../types/responses/driverTransports.response.types.js';
+import type { ActiveDriverTransportResponse, DriverTransportLocationResponse, DriverTransportResponse, DriverTransportUserResponse } from '../types/responses/driverTransports.response.types.js';
 
 const driverTransportsRepository = new DriverTransportsRepository();
 
 export class DriverTransportsService {
+    async getTransportLocations(): Promise<DriverTransportLocationResponse[]> {
+        const { warehouses, productionSites } = await driverTransportsRepository.findTransportLocations();
+        return [
+            ...warehouses.map((location) => ({ ...location, kind: 'warehouse' as const })),
+            ...productionSites.map((location) => ({ ...location, kind: 'production-site' as const })),
+        ];
+    }
+
+    async getActiveTransports(): Promise<ActiveDriverTransportResponse[]> {
+        return (await driverTransportsRepository.findActiveTransports()).map(toActiveDriverTransportResponse);
+    }
+
     async getStatuses(): Promise<StatusResponse[]> {
         return (await driverTransportsRepository.findStatuses()).map(toStatusResponse);
     }
@@ -42,8 +54,8 @@ export class DriverTransportsService {
     async addManualTransport(input: AddManualDriverTransportRequest, user: AppUser): Promise<DriverTransportResponse> {
         validateDriverRoute(input);
         const { department, warehouses, productionSites } = await driverTransportsRepository.findManualTransportReferences(input);
-        if (!department) throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Dział nie istnieje.');
-        if (!hasModuleAccess(user, { module: modules.drivers, level: accessLevels.manage })) {
+        if (input.departmentId !== null && !department) throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Dział nie istnieje.');
+        if (department && !hasModuleAccess(user, { module: modules.drivers, level: accessLevels.manage })) {
             assertDepartmentAccess(user, { department: department.slug });
         }
         const warehouseIds = [input.pickupWarehouseId, input.deliveryWarehouseId].filter((id) => id !== null);
@@ -52,7 +64,7 @@ export class DriverTransportsService {
             siteIds.some((id) => !productionSites.some((site) => site.id === id))) {
             throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Lokalizacja odbioru lub dostawy nie istnieje.');
         }
-        if (department.active !== 1 || warehouses.some((warehouse) => warehouse.active !== 1)) {
+        if ((department && department.active !== 1) || warehouses.some((warehouse) => warehouse.active !== 1)) {
             throw new AppError(ErrorNames.CONFLICT, 409, 'Wybierz aktywny dział i aktywne lokalizacje.');
         }
         const transport = await driverTransportsRepository.createManualTransport(input, user.id);

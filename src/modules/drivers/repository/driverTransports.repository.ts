@@ -46,6 +46,20 @@ const transportInclude = {
 
 export type DriverTransportWithDetails = Prisma.DriverTransportGetPayload<{ include: typeof transportInclude }>;
 
+const activeTransportSelect = {
+    id: true,
+    notes: true,
+    createdAt: true,
+    workflowStatus: { select: { code: true, label: true, color: true } },
+    pickupWarehouse: { select: { id: true, name: true } },
+    pickupProductionSite: { select: { id: true, name: true } },
+    deliveryWarehouse: { select: { id: true, name: true } },
+    deliveryProductionSite: { select: { id: true, name: true } },
+    _count: { select: { pallets: true } },
+} satisfies Prisma.DriverTransportSelect;
+
+export type ActiveDriverTransport = Prisma.DriverTransportGetPayload<{ select: typeof activeTransportSelect }>;
+
 type TransportStateUpdate = {
     statusId: number;
     driverId?: number;
@@ -63,6 +77,22 @@ type TransportPalletStateUpdate = {
 };
 
 export class DriverTransportsRepository {
+    async findTransportLocations() {
+        const [warehouses, productionSites] = await Promise.all([
+            prisma.warehouse.findMany({ where: { active: 1 }, select: { id: true, name: true }, orderBy: { name: 'asc' } }),
+            prisma.productionSite.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } }),
+        ]);
+        return { warehouses, productionSites };
+    }
+
+    async findActiveTransports(): Promise<ActiveDriverTransport[]> {
+        return prisma.driverTransport.findMany({
+            where: { workflowStatus: { isTerminal: false } },
+            select: activeTransportSelect,
+            orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        });
+    }
+
     async findStatuses() {
         return prisma.workflowStatus.findMany({
             where: { scope: driverTransportStatusScope, departmentId: null, active: true },
@@ -127,7 +157,9 @@ export class DriverTransportsRepository {
         const warehouseIds = [input.pickupWarehouseId, input.deliveryWarehouseId].filter((id) => id !== null);
         const siteIds = [input.pickupProductionSiteId, input.deliveryProductionSiteId].filter((id) => id !== null);
         const [department, warehouses, productionSites] = await Promise.all([
-            prisma.department.findUnique({ where: { id: input.departmentId }, select: { id: true, slug: true, active: true } }),
+            input.departmentId === null ? Promise.resolve(null) : prisma.department.findUnique({
+                where: { id: input.departmentId }, select: { id: true, slug: true, active: true },
+            }),
             prisma.warehouse.findMany({ where: { id: { in: warehouseIds } }, select: { id: true, active: true } }),
             prisma.productionSite.findMany({ where: { id: { in: siteIds } }, select: { id: true } }),
         ]);

@@ -19,7 +19,7 @@ export const getDriverTransportsQuerySchema = z.object({
 });
 
 export const addManualDriverTransportSchema = z.object({
-    departmentId: databaseIdSchema,
+    departmentId: databaseIdSchema.nullable().default(null),
     pickupWarehouseId: databaseIdSchema.nullable().default(null),
     pickupProductionSiteId: databaseIdSchema.nullable().default(null),
     deliveryWarehouseId: databaseIdSchema.nullable().default(null),
