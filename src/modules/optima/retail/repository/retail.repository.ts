@@ -1,8 +1,8 @@
 import { prisma } from '../../../../config/prisma.js';
-import type { RetailStockRequest } from '../types/retail.request.types.js';
+import type { RetailStockProduct } from '../types/retail.request.types.js';
 
 export class RetailRepository {
-    async subtractStock(products: RetailStockRequest['products']): Promise<void> {
+    async subtractStock(products: RetailStockProduct[]): Promise<void> {
         await prisma.$transaction(async (transaction) => {
             const stockChanges = [];
 

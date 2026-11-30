@@ -112,15 +112,24 @@ Stored status remains available after restart, but polling is not resumed.
 BaseLinker retail uses this compatibility endpoint:
 
 ```text
-HEAD /optima/retail?token=YOUR_TOKEN&products=[SKU1|2,SKU2|3]
+HEAD /optima/retail?token=YOUR_TOKEN&order=12345678
 ```
 
-URL-encode query parameter values when constructing the request. Quantities must
-be positive 32-bit integers and each SKU may occur only once. Known products are
-updated in one transaction; unknown SKUs are skipped. A request containing only
-unknown SKUs also succeeds. An unset stock is treated as zero, and negative
-resulting stock is allowed. Success returns `204` with no response body; invalid
-authentication returns `401`, and invalid input or stock overflow returns `422`.
+`order` is the positive integer BaseLinker order ID. Monday fetches the confirmed
+order using `getOrders` with `order_id` and reads each product's SKU and quantity.
+The legacy `products` query parameter is no longer accepted as the order input.
+Outbound requests require `BASELINKER_API_TOKEN`; this method does not require
+`BASELINKER_INVENTORY_ID`. Repeated SKU lines are summed before subtracting stock.
+Quantities must be positive 32-bit integers and SKU values must not be empty.
+Invalid order data from BaseLinker is rejected without changing local stock.
+
+Known products are updated in one transaction; unknown SKUs are skipped. An order
+containing only unknown SKUs also succeeds. An unset stock is treated as zero,
+and negative resulting stock is allowed. Success returns `204` with no response
+body; invalid authentication returns `401`, a missing or unconfirmed order returns
+`404`, and invalid order ID, an empty order or stock/quantity overflow returns
+`422`. BaseLinker failures or invalid response data return `502`; missing outbound
+API configuration returns `503`.
 
 This endpoint intentionally changes data through `HEAD` to support BaseLinker
 automatic actions. Every successful repeat subtracts again; there is no request

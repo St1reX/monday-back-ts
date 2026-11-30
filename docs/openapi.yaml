@@ -3246,24 +3246,32 @@ paths:
             tags: [ Optima ]
             summary: Subtract retail sales from product stock
             description: >-
-                BaseLinker compatibility endpoint. Changes stock despite using HEAD. Every successful request subtracts again, including repeated requests. Known SKUs are updated in one transaction; unknown SKUs are skipped. A request containing only unknown SKUs also succeeds without changing stock. Unset stock is treated as zero; negative resulting stock is allowed. No session or department restriction applies; access requires BASELINKER_RETAIL_TOKEN. An empty or missing configured token disables access. Responses have no body and use no-store.
+                BaseLinker compatibility endpoint. Fetches a confirmed order using getOrders and subtracts its SKU quantities. Repeated SKU lines are summed. Changes stock despite using HEAD. Every successful request subtracts again, including repeated order IDs. Known SKUs are updated in one transaction; unknown SKUs are skipped. An order containing only unknown SKUs also succeeds without changing stock. Unset stock is treated as zero; negative resulting stock is allowed. No session or department restriction applies; access requires BASELINKER_RETAIL_TOKEN. Outbound calls require BASELINKER_API_TOKEN, without BASELINKER_INVENTORY_ID. An empty or missing configured inbound token disables access. Responses have no body and use no-store.
             security:
                 - optimaRetailToken: []
             parameters:
-                - name: products
+                - name: order
                   in: query
                   required: true
-                  description: Unique SKUs with positive integer quantities, in brackets.
+                  description: BaseLinker order ID. Replaces the former products parameter.
                   schema:
-                      type: string
-                      example: '[SKU1|2,SKU2|3]'
+                      type: integer
+                      minimum: 1
+                      maximum: 9007199254740991
+                      example: 12345678
             responses:
                 "204":
                     description: Stock subtracted successfully.
                 "401":
                     description: Missing, invalid, or unconfigured token.
+                "404":
+                    description: Confirmed BaseLinker order not found.
                 "422":
-                    description: Invalid product list, duplicate SKU, or resulting stock outside the supported integer range.
+                    description: Invalid order ID, empty order, aggregate quantity overflow, resulting stock outside the supported integer range, or upstream HTTP client error.
+                "502":
+                    description: BaseLinker request failed or returned invalid order/product data.
+                "503":
+                    description: Missing BASELINKER_API_TOKEN.
     /permissions/roles:
         get:
             tags:
