@@ -1,6 +1,17 @@
 import type { Prisma } from '@prisma/client';
 import { DriverTransportCreationService } from './driverTransportCreation.service.js';
 import { DriverTransportCargoRepository } from '../repository/driverTransportCargo.repository.js';
+import {
+    toDriverCargoLaserResponse,
+    toDriverCargoOrderResponse,
+    toDriverTransportCargoResponse,
+} from '../mappers/driverTransportCargo.mapper.js';
+import type {
+    DriverCargoOrderResponse,
+    DriverCargoLaserResponse,
+    DriverCargoDepartmentResponse,
+    DriverTransportCargoResponse,
+} from '../types/responses/driverTransportCargo.response.types.js';
 import { validateDriverRoute } from '../utils/driverRouteValidation.js';
 import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
 import type { StatusResponse } from '../../statuses/types/responses/statuses.response.types.js';
@@ -18,6 +29,7 @@ import { DriverTransportsRepository, type DriverTransportWithDetails } from '../
 import type {
     AddManualDriverTransportRequest,
     GetDriverTransportsQuery,
+    GetDriverTransportCargoQuery,
     PatchDriverTransportStatusRequest,
 } from '../types/requests/driverTransports.request.types.js';
 import type { ActiveDriverTransportResponse, DriverTransportLocationResponse, DriverTransportResponse, DriverTransportUserResponse } from '../types/responses/driverTransports.response.types.js';
@@ -27,6 +39,28 @@ const transportCreationService = new DriverTransportCreationService();
 const transportCargoRepository = new DriverTransportCargoRepository();
 
 export class DriverTransportsService {
+    async getCargoOrders(user: AppUser): Promise<DriverCargoOrderResponse[]> {
+        return (await transportCargoRepository.findSelectableOrders(this.getAccessibleDepartmentIds(user))).map(
+            toDriverCargoOrderResponse,
+        );
+    }
+
+    async getCargoLasers(): Promise<DriverCargoLaserResponse[]> {
+        return (await transportCargoRepository.findSelectableLasers()).map(toDriverCargoLaserResponse);
+    }
+
+    async getCargoDepartments(user: AppUser): Promise<DriverCargoDepartmentResponse[]> {
+        return transportCargoRepository.findSelectableDepartments(this.getAccessibleDepartmentIds(user));
+    }
+
+    async getCargo(query: GetDriverTransportCargoQuery, user: AppUser): Promise<DriverTransportCargoResponse[]> {
+        const departmentIds = this.getAccessibleDepartmentIds(user);
+        if (query.type === 'finished_shortages' && departmentIds && !departmentIds.includes(query.departmentId)) {
+            throw new AppError(ErrorNames.FORBIDDEN, 403, 'Brak uprawnień do tego działu.');
+        }
+        return toDriverTransportCargoResponse(await transportCargoRepository.findSelectableCargo(query, departmentIds));
+    }
+
     async getTransportLocations(): Promise<DriverTransportLocationResponse[]> {
         const { warehouses, productionSites } = await driverTransportsRepository.findTransportLocations();
         return [
@@ -265,6 +299,12 @@ export class DriverTransportsService {
             });
         }
         return toDriverTransportResponse(transport);
+    }
+
+    private getAccessibleDepartmentIds(user: AppUser): number[] | undefined {
+        return hasModuleAccess(user, { module: modules.drivers, level: accessLevels.manage })
+            ? undefined
+            : user.access.departments.map((department) => department.departmentId);
     }
 
     private ensureTransportCanBeCancelled(transport: DriverTransportWithDetails): void {

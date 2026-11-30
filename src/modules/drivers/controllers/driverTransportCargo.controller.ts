@@ -1,6 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
 import { getDriverTransportCargoQuerySchema } from '../schemas/driverTransports.schema.js';
-import { DriverTransportCargoService } from '../services/driverTransportCargo.service.js';
+import { DriverTransportsService } from '../services/driverTransports.service.js';
 import type {
     DriverCargoOrderResponse,
     DriverCargoLaserResponse,
@@ -8,12 +8,12 @@ import type {
     DriverTransportCargoResponse,
 } from '../types/responses/driverTransportCargo.response.types.js';
 
-const service = new DriverTransportCargoService();
+const service = new DriverTransportsService();
 
 export class DriverTransportCargoController {
     async getOrders(req: Request, res: Response<DriverCargoOrderResponse[]>, next: NextFunction): Promise<void> {
         try {
-            res.json(await service.getOrders(req.session.user!));
+            res.json(await service.getCargoOrders(req.session.user!));
         } catch (error) {
             next(error);
         }
@@ -21,7 +21,7 @@ export class DriverTransportCargoController {
 
     async getLasers(_req: Request, res: Response<DriverCargoLaserResponse[]>, next: NextFunction): Promise<void> {
         try {
-            res.json(await service.getLasers());
+            res.json(await service.getCargoLasers());
         } catch (error) {
             next(error);
         }
@@ -33,7 +33,7 @@ export class DriverTransportCargoController {
         next: NextFunction,
     ): Promise<void> {
         try {
-            res.json(await service.getDepartments(req.session.user!));
+            res.json(await service.getCargoDepartments(req.session.user!));
         } catch (error) {
             next(error);
         }
