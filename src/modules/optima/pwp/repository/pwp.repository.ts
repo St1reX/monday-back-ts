@@ -1,11 +1,30 @@
 import { prisma } from '../../../../config/prisma.js';
+import type { OptimaBridgeOperationResponse } from '../../../../infrastructure/integrations/optima-bridge/types/optima-bridge.response.types.js';
 import type { PWPStockRequest } from '../types/pwp.request.types.js';
 
 export class PWPRepository {
+    createPwp(operationId: string, kind: 'add' | 'set', departmentSlugs: string[]) {
+        return prisma.optimaBridgePwp.create({
+            data: { operationId, kind, state: 'Queued', departmentSlugs },
+        });
+    }
+
+    findPwp(operationId: string) {
+        return prisma.optimaBridgePwp.findUnique({ where: { operationId } });
+    }
+
+    updateStatus(operationId: string, state: OptimaBridgeOperationResponse['state']) {
+        const finished = state === 'Completed' || state === 'Failed' || state === 'NeedsReconciliation';
+        return prisma.optimaBridgePwp.update({
+            where: { operationId },
+            data: { state, finishedAt: finished ? new Date() : null },
+        });
+    }
+
     findAccessibleProducts(productIds: number[], departmentSlugs: string[]) {
         return prisma.product.findMany({
             where: { id: { in: productIds }, department: { slug: { in: departmentSlugs } } },
-            select: { id: true, skuCode: true, currentStock: true },
+            select: { id: true, skuCode: true, currentStock: true, department: { select: { slug: true } } },
         });
     }
 

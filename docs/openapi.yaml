@@ -1688,6 +1688,32 @@ paths:
                     description: optima-bridge returned an unexpected status or the request failed. Local stock was not changed.
                 "503":
                     description: optima-bridge configuration is missing.
+    /optima/pwp/{operationId}:
+        get:
+            tags: [Optima]
+            summary: Get stored PWP status
+            description: Reads the PWP from Monday's database without calling optima-bridge. Requires products:read and access to all departments involved in the PWP.
+            security:
+                - sessionCookie: []
+            parameters:
+                - name: operationId
+                  in: path
+                  required: true
+                  schema: { type: string, minLength: 1 }
+            responses:
+                "200":
+                    description: Stored PWP status and dates.
+                    content:
+                        application/json:
+                            schema: { $ref: '#/components/schemas/OptimaBridgePwp' }
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    description: Insufficient module access.
+                "404":
+                    $ref: '#/components/responses/NotFound'
+                "422":
+                    $ref: '#/components/responses/ValidationError'
     /products:
         get:
             tags: [Products]
@@ -5515,6 +5541,17 @@ components:
                     cuttingPalletId: { type: [integer, 'null'] },
                     expectedUpdatedAt: { type: string, format: date-time },
                 }
+        OptimaBridgePwp:
+            type: object
+            required: [id, operationId, kind, state, createdAt, updatedAt, finishedAt]
+            properties:
+                id: { type: integer, minimum: 1 }
+                operationId: { type: string, example: BELLADONNA123 }
+                kind: { type: string, enum: [add, set] }
+                state: { type: string, enum: [Queued, Validating, CreatingPwp, Completed, Failed, NeedsReconciliation] }
+                createdAt: { type: string, format: date-time }
+                updatedAt: { type: string, format: date-time }
+                finishedAt: { type: [string, 'null'], format: date-time }
         OptimaStockRequest:
             type: object
             required: [products]

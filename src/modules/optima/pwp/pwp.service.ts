@@ -7,11 +7,22 @@ import { getAccessibleDepartmentSlugs } from '../../../shared/access/access.serv
 import type { AppUser } from '../../../types/appUser.types.js';
 import { PWPRepository } from './repository/pwp.repository.js';
 import type { PWPStockRequest } from './types/pwp.request.types.js';
+import type { PWPResponse } from './types/pwp.response.types.js';
 
 const pwpRepository = new PWPRepository();
 const optimaBridgeClient = new OptimaBridgeClient();
 
 export class PWPService {
+    async getPwp(operationId: string, user: AppUser): Promise<PWPResponse> {
+        const pwp = await pwpRepository.findPwp(operationId);
+        const accessibleDepartments = getAccessibleDepartmentSlugs(user);
+        if (!pwp || !pwp.departmentSlugs.every((slug) => accessibleDepartments.includes(slug))) {
+            throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'PWP jest niedostępne.');
+        }
+        const { departmentSlugs, ...response } = pwp;
+        return response;
+    }
+
     PWPAdd(input: PWPStockRequest, user: AppUser) {
         return this.queueOperation(input, 'add', user);
     }
@@ -49,6 +60,11 @@ export class PWPService {
             warehouseCode: env.OPTIMA_BRIDGE_WAREHOUSE_CODE,
             items,
         }, `monday-pwp-${kind}-${randomUUID()}`);
+        await pwpRepository.createPwp(
+            queued.operationId,
+            kind,
+            [...new Set(products.map((product) => product.department.slug))],
+        );
         this.pollOperation(queued.operationId, input.products, kind, departmentSlugs);
         return queued;
     }
@@ -63,9 +79,10 @@ export class PWPService {
             let result;
             try {
                 result = await optimaBridgeClient.getOperation(operationId);
+                await pwpRepository.updateStatus(operationId, result.state);
             } catch (error) {
                 errorLogger.error({
-                    message: 'Nie udało się odczytać statusu PWP; ponowienie za minutę.',
+                    message: 'Nie udało się odczytać lub zapisać statusu PWP; ponowienie za minutę.',
                     operationId,
                     cause: error instanceof Error ? error.message : String(error),
                 });

@@ -1,10 +1,19 @@
 import type { NextFunction, Request, Response } from 'express';
-import { pwpStockSchema } from './schemas/pwp.schema.js';
+import { pwpOperationParamsSchema, pwpStockSchema } from './schemas/pwp.schema.js';
 import { PWPService } from './pwp.service.js';
 
 const pwpService = new PWPService();
 
 export class PWPController {
+    async getPwp(req: Request, res: Response, next: NextFunction): Promise<void> {
+        try {
+            const { operationId } = pwpOperationParamsSchema.parse(req.params);
+            res.json(await pwpService.getPwp(operationId, req.session.user!));
+        } catch (error) {
+            next(error);
+        }
+    }
+
     async PWPAdd(req: Request, res: Response, next: NextFunction): Promise<void> {
         try {
             const input = pwpStockSchema.parse(req.body);

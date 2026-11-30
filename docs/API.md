@@ -80,21 +80,30 @@ resolved to SKU codes after checking department access. Configure `OPTIMA_BRIDGE
 The request uses Bearer authentication, a unique `Idempotency-Key` per operation,
 and `{ "warehouseCode": "MAGAZYN GŁÓWNY", "items": [{ "sku": "4116101-3", "quantity": 2 }] }`.
 The bridge must return HTTP `202` with `{ "operationId": "BELLADONNA123", "state": "Queued" }`.
-Monday returns the same object with HTTP `202` and starts polling in memory.
-No local stock is changed at this stage.
+Monday saves the accepted PWP in `optima_bridge_pwp`, returns the same object
+with HTTP `202` and starts polling in memory. No local stock is changed at this stage.
+
+`GET /optima/pwp/{operationId}` reads the PWP status from Monday's database,
+without calling optima-bridge. Use the `operationId` from the `202` response.
+The response contains `id`, `operationId`, `kind` (`add` or `set`), `state`,
+`createdAt`, `updatedAt` and nullable `finishedAt`. It requires `products:read`
+and access to every department involved in the PWP. Missing or inaccessible
+operations return `404`.
 
 An in-memory timer polls `GET /api/operations/{operationId}` in the background
 at one-minute intervals. `Queued`, `Validating` and `CreatingPwp`
-continue polling. `Completed` applies the original local ADD/SET quantities and
+are saved in the database and continue polling. `Completed` applies the original local ADD/SET quantities and
 stops polling. The local update runs in one database transaction. The
 bridge's `pwpResults` are typed and validated; their quantities
 do not alter the existing local ADD/SET behavior. `Failed` and
 `NeedsReconciliation` stop polling, log an error and leave local stock unchanged.
+All terminal states save `finishedAt`.
 
 Status request errors are logged and retried after one minute. A local database
 failure after `Completed` is logged and stops processing. Polling is not persisted
 and ends when the backend process stops. Each HTTP request times out after 30
 seconds. Submission errors are returned to the caller without automatic resubmission.
+Stored status remains available after restart, but polling is not resumed.
 
 BaseLinker retail uses this compatibility endpoint:
 

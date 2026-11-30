@@ -1,5 +1,9 @@
 import { z } from 'zod';
 
+export const pwpOperationParamsSchema = z.object({
+    operationId: z.string().trim().min(1),
+});
+
 export const pwpStockSchema = z.object({
     products: z.array(z.object({
         productId: z.int32().positive(),

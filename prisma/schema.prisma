@@ -709,6 +709,33 @@ model Product {
   @@map("products")
 }
 
+enum OptimaBridgePwpKind {
+  add
+  set
+}
+
+enum OptimaBridgePwpState {
+  Queued
+  Validating
+  CreatingPwp
+  Completed
+  Failed
+  NeedsReconciliation
+}
+
+model OptimaBridgePwp {
+  id              Int                  @id @default(autoincrement())
+  operationId     String               @unique @map("operation_id")
+  kind            OptimaBridgePwpKind
+  state           OptimaBridgePwpState
+  departmentSlugs String[]             @map("department_slugs")
+  createdAt       DateTime             @default(now()) @map("created_at")
+  updatedAt       DateTime             @updatedAt @map("updated_at")
+  finishedAt      DateTime?            @map("finished_at")
+
+  @@map("optima_bridge_pwp")
+}
+
 model ProductStockBuffer {
   productId Int     @id @map("product_id")
   quantity  Int
