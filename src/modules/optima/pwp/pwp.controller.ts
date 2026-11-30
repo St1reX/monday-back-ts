@@ -8,7 +8,7 @@ export class PWPController {
     async PWPAdd(req: Request, res: Response, next: NextFunction): Promise<void> {
         try {
             const input = pwpStockSchema.parse(req.body);
-            res.json(await pwpService.PWPAdd(input, req.session.user!));
+            res.status(202).json(await pwpService.PWPAdd(input, req.session.user!));
         } catch (error) {
             next(error);
         }
@@ -17,7 +17,7 @@ export class PWPController {
     async PWPSet(req: Request, res: Response, next: NextFunction): Promise<void> {
         try {
             const input = pwpStockSchema.parse(req.body);
-            res.json(await pwpService.PWPSet(input, req.session.user!));
+            res.status(202).json(await pwpService.PWPSet(input, req.session.user!));
         } catch (error) {
             next(error);
         }

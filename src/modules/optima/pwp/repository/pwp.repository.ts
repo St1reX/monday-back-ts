@@ -9,10 +9,8 @@ export class PWPRepository {
         });
     }
 
-    async updateStock(products: PWPStockRequest['products'], operation: 'add' | 'set', departmentSlugs: string[]) {
-        return prisma.$transaction(async (transaction) => {
-            const updatedProducts = [];
-
+    async updateStock(products: PWPStockRequest['products'], operation: 'add' | 'set', departmentSlugs: string[]): Promise<void> {
+        await prisma.$transaction(async (transaction) => {
             // Acquire product locks in the same order for overlapping requests.
             for (const { productId, quantity } of [...products].sort((a, b) => a.productId - b.productId)) {
                 const where = { id: productId, department: { slug: { in: departmentSlugs } } };
@@ -23,15 +21,12 @@ export class PWPRepository {
                     });
                 }
 
-                const product = await transaction.product.update({
+                await transaction.product.update({
                     where,
                     data: { currentStock: operation === 'add' ? { increment: quantity } : quantity },
-                    select: { id: true, currentStock: true },
+                    select: { id: true },
                 });
-                updatedProducts.push(product);
             }
-
-            return updatedProducts;
         }, { maxWait: 10_000, timeout: 30_000 });
     }
 }

@@ -69,9 +69,9 @@ These exceptions do not replace session authentication on other endpoints.
 PWP uses `POST /optima/pwp/add` and `POST /optima/pwp/set` with
 `{ "products": [{ "productId": 123, "quantity": 2 }] }`. Both require
 `products:manage` and access to every product's department. Product IDs must be
-unique and quantities must be nonnegative 32-bit integers. An unknown or
-inaccessible product rolls back the entire transaction. Adding treats an unset
-stock as zero; setting replaces the stock.
+unique and quantities must be nonnegative 32-bit integers. Unknown or inaccessible
+products are rejected before submission. Adding treats an unset stock as zero;
+setting replaces the stock, after the bridge operation completes.
 
 Before updating local stock, PWP sends all products to optima-bridge using
 `POST /api/documents/pwp/add` or `POST /api/documents/pwp/set`. Product IDs are
@@ -79,15 +79,22 @@ resolved to SKU codes after checking department access. Configure `OPTIMA_BRIDGE
 `OPTIMA_BRIDGE_API_TOKEN` and `OPTIMA_BRIDGE_WAREHOUSE_CODE` in the backend `.env` file.
 The request uses Bearer authentication, a unique `Idempotency-Key` per operation,
 and `{ "warehouseCode": "MAGAZYN GŁÓWNY", "items": [{ "sku": "4116101-3", "quantity": 2 }] }`.
-Only HTTP `200` allows the local transaction to proceed. Every other status,
-connection error or timeout returns an error without changing local stock.
-Requests time out after 30 seconds and are not automatically retried.
+The bridge must return HTTP `202` with `{ "operationId": "BELLADONNA123", "state": "Queued" }`.
+Monday returns the same object with HTTP `202` and starts polling in memory.
+No local stock is changed at this stage.
 
-The optima-bridge request and local transaction are separate writes. If the local write
-fails after optima-bridge returns `200`, the error log includes the operation's
-idempotency key for reconciliation. A timeout can also leave the optima-bridge result
-unknown. Check the optima-bridge result before manually retrying either case; a new
-request creates a new key and may repeat the external operation.
+An in-memory timer polls `GET /api/operations/{operationId}` in the background
+at one-minute intervals. `Queued`, `Validating` and `CreatingPwp`
+continue polling. `Completed` applies the original local ADD/SET quantities and
+stops polling. The local update runs in one database transaction. The
+bridge's `pwpResults` are typed and validated; their quantities
+do not alter the existing local ADD/SET behavior. `Failed` and
+`NeedsReconciliation` stop polling, log an error and leave local stock unchanged.
+
+Status request errors are logged and retried after one minute. A local database
+failure after `Completed` is logged and stops processing. Polling is not persisted
+and ends when the backend process stops. Each HTTP request times out after 30
+seconds. Submission errors are returned to the caller without automatic resubmission.
 
 BaseLinker retail uses this compatibility endpoint:
 

@@ -1,5 +1,6 @@
-import { Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
+import { env } from '../../../config/env.js';
+import { errorLogger } from '../../../config/logger/errorLogger.js';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import { OptimaBridgeClient } from '../../../infrastructure/integrations/optima-bridge/optima-bridge.client.js';
 import { getAccessibleDepartmentSlugs } from '../../../shared/access/access.service.js';
@@ -12,14 +13,17 @@ const optimaBridgeClient = new OptimaBridgeClient();
 
 export class PWPService {
     PWPAdd(input: PWPStockRequest, user: AppUser) {
-        return this.updateStock(input, 'add', user);
+        return this.queueOperation(input, 'add', user);
     }
 
     PWPSet(input: PWPStockRequest, user: AppUser) {
-        return this.updateStock(input, 'set', user);
+        return this.queueOperation(input, 'set', user);
     }
 
-    private async updateStock(input: PWPStockRequest, operation: 'add' | 'set', user: AppUser) {
+    private async queueOperation(input: PWPStockRequest, kind: 'add' | 'set', user: AppUser) {
+        if (!env.OPTIMA_BRIDGE_WAREHOUSE_CODE) {
+            throw new AppError(ErrorNames.INTERNAL_SERVER_ERROR, 503, 'Brakuje konfiguracji OPTIMA_BRIDGE_WAREHOUSE_CODE.');
+        }
         const departmentSlugs = getAccessibleDepartmentSlugs(user);
         const products = await pwpRepository.findAccessibleProducts(
             input.products.map(({ productId }) => productId),
@@ -32,7 +36,7 @@ export class PWPService {
         const productsById = new Map(products.map((product) => [product.id, product]));
         const items = input.products.map(({ productId, quantity }) => {
             const product = productsById.get(productId)!;
-            if (operation === 'add' && (product.currentStock ?? 0) + quantity > 2_147_483_647) {
+            if (kind === 'add' && (product.currentStock ?? 0) + quantity > 2_147_483_647) {
                 throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Wynikowy stan produktu przekracza dopuszczalny zakres.');
             }
             if (!product.skuCode.trim()) {
@@ -41,26 +45,56 @@ export class PWPService {
             return { sku: product.skuCode, quantity };
         });
 
-        const idempotencyKey = `monday-pwp-${operation}-${randomUUID()}`;
-        await optimaBridgeClient.updateStock(operation, items, idempotencyKey);
+        const queued = await optimaBridgeClient.queuePwp(kind, {
+            warehouseCode: env.OPTIMA_BRIDGE_WAREHOUSE_CODE,
+            items,
+        }, `monday-pwp-${kind}-${randomUUID()}`);
+        this.pollOperation(queued.operationId, input.products, kind, departmentSlugs);
+        return queued;
+    }
 
-        try {
-            return await pwpRepository.updateStock(input.products, operation, departmentSlugs);
-        } catch (error) {
-            const localSaveError = new AppError(
-                ErrorNames.DATABASE_ERROR,
-                500,
-                'optima-bridge wykonał PWP, ale zapis lokalnego stanu nie powiódł się. Wymagane jest uzgodnienie stanów przed ponowieniem.',
-                true,
-                {
-                    idempotencyKey,
-                    operation,
-                    productIds: input.products.map(({ productId }) => productId),
-                    ...(error instanceof Prisma.PrismaClientKnownRequestError ? { prismaCode: error.code } : {}),
-                },
-            );
-            localSaveError.cause = error;
-            throw localSaveError;
-        }
+    private pollOperation(
+        operationId: string,
+        products: PWPStockRequest['products'],
+        kind: 'add' | 'set',
+        departmentSlugs: string[],
+    ): void {
+        const timer = setTimeout(async () => {
+            let result;
+            try {
+                result = await optimaBridgeClient.getOperation(operationId);
+            } catch (error) {
+                errorLogger.error({
+                    message: 'Nie udało się odczytać statusu PWP; ponowienie za minutę.',
+                    operationId,
+                    cause: error instanceof Error ? error.message : String(error),
+                });
+                this.pollOperation(operationId, products, kind, departmentSlugs);
+                return;
+            }
+
+            if (result.state === 'Completed') {
+                try {
+                    await pwpRepository.updateStock(products, kind, departmentSlugs);
+                } catch (error) {
+                    errorLogger.error({
+                        message: 'PWP zakończone w optima-bridge, ale zapis lokalnego stanu nie powiódł się.',
+                        operationId,
+                        cause: error instanceof Error ? error.message : String(error),
+                    });
+                }
+                return;
+            }
+            if (result.state === 'Failed' || result.state === 'NeedsReconciliation') {
+                errorLogger.error({
+                    message: `optima-bridge PWP: ${result.state}. Zatrzymano odpytywanie; lokalny stan bez zmian.`,
+                    operationId,
+                    result,
+                });
+                return;
+            }
+            this.pollOperation(operationId, products, kind, departmentSlugs);
+        }, 60_000);
+        timer.unref();
     }
 }

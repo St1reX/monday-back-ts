@@ -6,48 +6,67 @@ import {
     integrationProviders,
     readIntegrationJsonResponse,
 } from '../../../errors/integrations.error.js';
+import { optimaBridgeOperationSchema, optimaBridgeQueuedSchema } from './schemas/optima-bridge.schema.js';
+import type { OptimaBridgePwpRequest } from './types/optima-bridge.request.types.js';
+import type { OptimaBridgeOperationResponse, OptimaBridgeQueuedResponse } from './types/optima-bridge.response.types.js';
 
 export class OptimaBridgeClient {
-    async updateStock(
+    async queuePwp(
         operation: 'add' | 'set',
-        items: { sku: string; quantity: number }[],
+        input: OptimaBridgePwpRequest,
         idempotencyKey: string,
-    ): Promise<void> {
-        if (!env.OPTIMA_BRIDGE_API_URL || !env.OPTIMA_BRIDGE_API_TOKEN || !env.OPTIMA_BRIDGE_WAREHOUSE_CODE) {
-            throw new AppError(
-                ErrorNames.INTERNAL_SERVER_ERROR,
-                503,
-                'Brakuje konfiguracji OPTIMA_BRIDGE_API_URL, OPTIMA_BRIDGE_API_TOKEN lub OPTIMA_BRIDGE_WAREHOUSE_CODE.',
-            );
+    ): Promise<OptimaBridgeQueuedResponse> {
+        const payload = await this.request(`/api/documents/pwp/${operation}`, 202, {
+            method: 'POST',
+            headers: { 'Idempotency-Key': idempotencyKey },
+            body: JSON.stringify(input),
+        });
+        const result = optimaBridgeQueuedSchema.safeParse(payload);
+        if (!result.success) {
+            throw new AppError(ErrorNames.INTERNAL_SERVER_ERROR, 502, 'optima-bridge zwrócił nieprawidłowe potwierdzenie zakolejkowania PWP.');
         }
+        return result.data;
+    }
 
+    async getOperation(operationId: string): Promise<OptimaBridgeOperationResponse> {
+        const payload = await this.request(`/api/operations/${encodeURIComponent(operationId)}`, 200, { method: 'GET' });
+        const result = optimaBridgeOperationSchema.safeParse(payload);
+        if (!result.success) {
+            throw new AppError(ErrorNames.INTERNAL_SERVER_ERROR, 502, 'optima-bridge zwrócił nieprawidłowy status operacji PWP.');
+        }
+        return result.data;
+    }
+
+    private async request(path: string, expectedStatus: number, options: RequestInit): Promise<unknown> {
+        if (!env.OPTIMA_BRIDGE_API_URL || !env.OPTIMA_BRIDGE_API_TOKEN) {
+            throw new AppError(ErrorNames.INTERNAL_SERVER_ERROR, 503, 'Brakuje konfiguracji OPTIMA_BRIDGE_API_URL lub OPTIMA_BRIDGE_API_TOKEN.');
+        }
         try {
-            const response = await fetch(`${env.OPTIMA_BRIDGE_API_URL.replace(/\/$/, '')}/api/documents/pwp/${operation}`, {
-                method: 'POST',
+            const response = await fetch(`${env.OPTIMA_BRIDGE_API_URL.replace(/\/$/, '')}${path}`, {
+                ...options,
                 redirect: 'manual',
                 headers: {
                     Authorization: `Bearer ${env.OPTIMA_BRIDGE_API_TOKEN}`,
                     'Content-Type': 'application/json',
-                    'Idempotency-Key': idempotencyKey,
+                    ...options.headers,
                 },
-                body: JSON.stringify({ warehouseCode: env.OPTIMA_BRIDGE_WAREHOUSE_CODE, items }),
                 signal: AbortSignal.timeout(30_000),
             });
             const payload = await readIntegrationJsonResponse(response);
-
-            if (response.status !== 200) {
+            if (response.status !== expectedStatus) {
                 throw createIntegrationResponseError({
                     provider: integrationProviders.optimaBridge,
                     providerStatus: response.status,
                     payload,
-                    fallbackMessage: 'optima-bridge odrzucił operację PWP.',
+                    fallbackMessage: 'optima-bridge zwrócił nieoczekiwany status HTTP.',
                 });
             }
+            return payload;
         } catch (error) {
             throw createIntegrationExceptionError({
                 provider: integrationProviders.optimaBridge,
                 error,
-                fallbackMessage: 'Nie udało się potwierdzić operacji PWP w optima-bridge. Przed ponowieniem sprawdź jej wynik.',
+                fallbackMessage: 'Nie udało się potwierdzić wyniku żądania do optima-bridge.',
             });
         }
     }

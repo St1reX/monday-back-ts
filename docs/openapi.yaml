@@ -1638,7 +1638,7 @@ paths:
         post:
             tags: [Optima]
             summary: PWPAdd
-            description: Requires products:manage and access to each product's department. Sends SKU quantities to optima-bridge first. Only HTTP 200 allows the local transaction to add quantities, treating an unset stock as zero. optima-bridge errors leave local stock unchanged.
+            description: Requires products:manage and access to each product's department. Queues PWP in optima-bridge and returns HTTP 202. Status is polled in the background every minute. Only Completed adds the original quantities locally, treating an unset stock as zero. Failed and NeedsReconciliation stop polling without updating stock.
             security:
                 - sessionCookie: []
             requestBody:
@@ -1647,8 +1647,8 @@ paths:
                     application/json:
                         schema: { $ref: '#/components/schemas/OptimaStockRequest' }
             responses:
-                "200":
-                    $ref: "#/components/responses/OptimaStockUpdated"
+                "202":
+                    $ref: "#/components/responses/OptimaBridgePwpQueued"
                 "401":
                     $ref: "#/components/responses/Unauthorized"
                 "403":
@@ -1665,7 +1665,7 @@ paths:
         post:
             tags: [Optima]
             summary: PWPSet
-            description: Requires products:manage and access to each product's department. Sends SKU quantities to optima-bridge first. Only HTTP 200 allows the local transaction to set stock. optima-bridge errors leave local stock unchanged.
+            description: Requires products:manage and access to each product's department. Queues PWP in optima-bridge and returns HTTP 202. Status is polled in the background every minute. Only Completed sets the original quantities locally. Failed and NeedsReconciliation stop polling without updating stock. Result quantities from optima-bridge do not modify this behavior.
             security:
                 - sessionCookie: []
             requestBody:
@@ -1674,8 +1674,8 @@ paths:
                     application/json:
                         schema: { $ref: '#/components/schemas/OptimaStockRequest' }
             responses:
-                "200":
-                    $ref: "#/components/responses/OptimaStockUpdated"
+                "202":
+                    $ref: "#/components/responses/OptimaBridgePwpQueued"
                 "401":
                     $ref: "#/components/responses/Unauthorized"
                 "403":
@@ -3524,18 +3524,16 @@ components:
             required: true
             schema: { type: integer, minimum: 1 }
     responses:
-        OptimaStockUpdated:
-            description: Updated stocks, ordered by product ID.
+        OptimaBridgePwpQueued:
+            description: PWP accepted by optima-bridge. Background polling tracks completion; local stock has not been updated yet.
             content:
                 application/json:
                     schema:
-                        type: array
-                        items:
-                            type: object
-                            required: [id, currentStock]
-                            properties:
-                                id: { type: integer, minimum: 1 }
-                                currentStock: { type: integer, minimum: 0 }
+                        type: object
+                        required: [operationId, state]
+                        properties:
+                            operationId: { type: string, example: BELLADONNA123 }
+                            state: { type: string, enum: [Queued] }
         BadRequest:
             description: Request cannot be processed because a referenced resource or state is invalid.
             content:
