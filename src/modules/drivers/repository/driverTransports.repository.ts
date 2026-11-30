@@ -45,6 +45,7 @@ const activeTransportSelect = {
     type: true,
     notes: true,
     createdAt: true,
+    creator: { select: { id: true, username: true } },
     workflowStatus: { select: { code: true, label: true, color: true } },
     pickupWarehouse: { select: { id: true, name: true } },
     pickupProductionSite: { select: { id: true, name: true } },

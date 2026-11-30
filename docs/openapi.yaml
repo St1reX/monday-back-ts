@@ -29,8 +29,8 @@ paths:
     /drivers/cargo/orders:
         get:
             tags: [Drivers]
-            summary: List accessible orders with available ready pallets
-            description: Requires drivers:write. Department access is enforced; drivers:manage can access all departments.
+            summary: List accessible department orders with parent orders and selectable ready pallets
+            description: Requires drivers:write. Department access is enforced; drivers:manage can access all departments. Includes available pallets for individual selection. Group rows by warehouseOrder.id and then department.id. Orders without a warehouse parent remain separate. Shared pallet IDs may appear in several rows and must be deduplicated when selected.
             security:
                 - sessionCookie: []
             responses:
@@ -3666,8 +3666,12 @@ components:
                 kind: { type: string, enum: [warehouse, production-site] }
         ActiveDriverTransport:
             type: object
-            required: [id, source, type, pickup, delivery, notes, palletCount, orderItemCount, shortageCount, status, createdAt]
+            required: [id, creator, source, type, pickup, delivery, notes, palletCount, orderItemCount, shortageCount, status, createdAt]
             properties:
+                creator:
+                    oneOf:
+                        - $ref: "#/components/schemas/DriverTransportUser"
+                        - type: "null"
                 type:
                     $ref: "#/components/schemas/DriverTransportType"
                 orderItemCount: { type: integer, minimum: 0 }
@@ -4055,12 +4059,29 @@ components:
                 name: { type: string }
         DriverCargoOrder:
             type: object
-            required: [id, name, department]
+            required: [id, name, company, dateTo, department, warehouseOrder, pallets]
             properties:
                 id: { type: integer, minimum: 1 }
                 name: { type: [string, "null"] }
+                company: { type: [string, "null"] }
+                dateTo: { type: [string, "null"], format: date-time }
                 department:
                     $ref: "#/components/schemas/DriverCargoDepartment"
+                warehouseOrder:
+                    oneOf:
+                        - type: object
+                          required: [id, orderNumber, company, dateTo]
+                          properties:
+                              id: { type: integer, minimum: 1 }
+                              orderNumber: { type: string }
+                              company: { type: [string, "null"] }
+                              dateTo: { type: [string, "null"], format: date-time }
+                        - type: "null"
+                pallets:
+                    type: array
+                    description: Available pallets belonging to this department order; each item has kind=pallet. Manual transport includes only explicitly selected pallet IDs.
+                    items:
+                        $ref: "#/components/schemas/DriverTransportCargo"
         DriverCargoLaser:
             type: object
             required: [id, name, productionSiteId, productionSiteName]

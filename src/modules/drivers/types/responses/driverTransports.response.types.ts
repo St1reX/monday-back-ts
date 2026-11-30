@@ -12,6 +12,7 @@ export type DriverTransportLocationResponse = {
 
 export type ActiveDriverTransportResponse = {
     id: number;
+    creator: DriverTransportUserResponse | null;
     source: DriverTransportSource;
     type: DriverTransportType;
     pickup: DriverTransportLocationResponse | null;

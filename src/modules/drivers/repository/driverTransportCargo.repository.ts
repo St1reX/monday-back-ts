@@ -128,20 +128,46 @@ export class DriverTransportCargoRepository {
     }
 
     async findSelectableOrders(departmentIds?: number[]) {
+        const availablePallet = {
+            ...availableTransportPalletWhere,
+            ownerDepartmentId: departmentIds ? { in: departmentIds } : { not: null },
+        } satisfies Prisma.PalletWhereInput;
         return prisma.order.findMany({
             where: {
                 isArchived: false,
                 departmentId: departmentIds ? { in: departmentIds } : undefined,
                 palletAssignments: {
                     some: {
-                        pallet: {
-                            ...availableTransportPalletWhere,
-                            ownerDepartmentId: departmentIds ? { in: departmentIds } : { not: null },
-                        },
+                        pallet: availablePallet,
                     },
                 },
             },
-            select: { id: true, name: true, department: { select: { id: true, name: true } } },
+            select: {
+                id: true,
+                name: true,
+                company: true,
+                dateTo: true,
+                contractor: { select: { name: true } },
+                department: { select: { id: true, name: true } },
+                sourceWarehouseOrder: { select: { id: true, orderNumber: true, company: true, dateTo: true } },
+                palletAssignments: {
+                    where: { pallet: availablePallet },
+                    select: {
+                        pallet: {
+                            select: {
+                                id: true,
+                                name: true,
+                                type: true,
+                                manualWeightKg: true,
+                                extraWeight: true,
+                                items: { select: { quantity: true, product: { select: { weightKg: true } } } },
+                                warehouseItems: { select: { quantity: true, product: { select: { weightKg: true } } } },
+                            },
+                        },
+                    },
+                    orderBy: { palletId: 'asc' },
+                },
+            },
             orderBy: { id: 'desc' },
         });
     }

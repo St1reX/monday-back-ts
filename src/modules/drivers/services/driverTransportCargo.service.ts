@@ -4,7 +4,11 @@ import { accessLevels } from '../../../shared/constants/accessLevels.js';
 import { modules } from '../../../shared/constants/modules.js';
 import type { AppUser } from '../../../types/appUser.types.js';
 import { DriverTransportCargoRepository } from '../repository/driverTransportCargo.repository.js';
-import { toDriverCargoLaserResponse, toDriverTransportCargoResponse } from '../mappers/driverTransportCargo.mapper.js';
+import {
+    toDriverCargoLaserResponse,
+    toDriverCargoOrderResponse,
+    toDriverTransportCargoResponse,
+} from '../mappers/driverTransportCargo.mapper.js';
 import type { GetDriverTransportCargoQuery } from '../types/requests/driverTransports.request.types.js';
 import type {
     DriverCargoOrderResponse,
@@ -17,7 +21,9 @@ const repository = new DriverTransportCargoRepository();
 
 export class DriverTransportCargoService {
     async getOrders(user: AppUser): Promise<DriverCargoOrderResponse[]> {
-        return repository.findSelectableOrders(this.accessibleDepartmentIds(user));
+        return (await repository.findSelectableOrders(this.accessibleDepartmentIds(user))).map(
+            toDriverCargoOrderResponse,
+        );
     }
 
     async getLasers(): Promise<DriverCargoLaserResponse[]> {

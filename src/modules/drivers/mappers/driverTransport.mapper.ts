@@ -50,6 +50,7 @@ export function toDriverTransportResponse(transport: DriverTransportWithDetails)
 export function toActiveDriverTransportResponse(transport: ActiveDriverTransport): ActiveDriverTransportResponse {
     return {
         id: transport.id,
+        creator: transport.creator,
         source: transport.source,
         type: transport.type,
         pickup: transport.pickupWarehouse
