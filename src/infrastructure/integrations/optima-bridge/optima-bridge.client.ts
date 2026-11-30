@@ -1,14 +1,18 @@
+import { readFileSync } from 'node:fs';
+import type { IncomingMessage } from 'node:http';
+import { request as httpsRequest } from 'node:https';
 import { env } from '../../../config/env.js';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import {
     createIntegrationExceptionError,
     createIntegrationResponseError,
     integrationProviders,
-    readIntegrationJsonResponse,
 } from '../../../errors/integrations.error.js';
 import { optimaBridgeOperationSchema, optimaBridgeQueuedSchema } from './schemas/optima-bridge.schema.js';
 import type { OptimaBridgePwpRequest } from './types/optima-bridge.request.types.js';
 import type { OptimaBridgeOperationResponse, OptimaBridgeQueuedResponse } from './types/optima-bridge.response.types.js';
+
+const bridgeCertificate = readFileSync(new URL('../../../../certs/optima-bridge.pem', import.meta.url));
 
 export class OptimaBridgeClient {
     async queuePwp(
@@ -37,26 +41,42 @@ export class OptimaBridgeClient {
         return result.data;
     }
 
-    private async request(path: string, expectedStatus: number, options: RequestInit): Promise<unknown> {
+    private async request(
+        path: string,
+        expectedStatus: number,
+        options: { method: 'GET' | 'POST'; headers?: Record<string, string>; body?: string },
+    ): Promise<unknown> {
         if (!env.OPTIMA_BRIDGE_API_URL || !env.OPTIMA_BRIDGE_API_TOKEN) {
             throw new AppError(ErrorNames.INTERNAL_SERVER_ERROR, 503, 'Brakuje konfiguracji OPTIMA_BRIDGE_API_URL lub OPTIMA_BRIDGE_API_TOKEN.');
         }
         try {
-            const response = await fetch(`${env.OPTIMA_BRIDGE_API_URL.replace(/\/$/, '')}${path}`, {
-                ...options,
-                redirect: 'manual',
-                headers: {
-                    Authorization: `Bearer ${env.OPTIMA_BRIDGE_API_TOKEN}`,
-                    'Content-Type': 'application/json',
-                    ...options.headers,
-                },
-                signal: AbortSignal.timeout(30_000),
+            const response = await new Promise<IncomingMessage>((resolve, reject) => {
+                const request = httpsRequest(`${env.OPTIMA_BRIDGE_API_URL!.replace(/\/$/, '')}${path}`, {
+                    method: options.method,
+                    headers: {
+                        Authorization: `Bearer ${env.OPTIMA_BRIDGE_API_TOKEN}`,
+                        'Content-Type': 'application/json',
+                        ...options.headers,
+                    },
+                    ca: bridgeCertificate,
+                    signal: AbortSignal.timeout(30_000),
+                }, resolve);
+                request.on('error', reject);
+                request.end(options.body);
             });
-            const payload = await readIntegrationJsonResponse(response);
-            if (response.status !== expectedStatus) {
+            response.setEncoding('utf8');
+            let responseBody = '';
+            for await (const chunk of response) responseBody += chunk;
+            let payload: unknown = null;
+            try {
+                payload = JSON.parse(responseBody);
+            } catch {
+                // Invalid JSON is handled by the HTTP error or response schema below.
+            }
+            if (response.statusCode !== expectedStatus) {
                 throw createIntegrationResponseError({
                     provider: integrationProviders.optimaBridge,
-                    providerStatus: response.status,
+                    providerStatus: response.statusCode,
                     payload,
                     fallbackMessage: 'optima-bridge zwrócił nieoczekiwany status HTTP.',
                 });

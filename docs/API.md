@@ -78,7 +78,11 @@ Before updating local stock, PWP sends all products to optima-bridge using
 resolved to SKU codes after checking department access. Configure `OPTIMA_BRIDGE_API_URL`,
 `OPTIMA_BRIDGE_API_TOKEN` and `OPTIMA_BRIDGE_WAREHOUSE_CODE` in the backend `.env` file.
 The request uses Bearer authentication, a unique `Idempotency-Key` per operation,
-and `{ "warehouseCode": "MAGAZYN GŁÓWNY", "items": [{ "sku": "4116101-3", "quantity": 2 }] }`.
+and the trusted TLS certificate from `certs/optima-bridge.pem`. Certificate and
+hostname verification remain enabled. Include the `certs` directory when deploying
+the backend and restart the process after replacing the certificate.
+The JSON body is
+`{ "warehouseCode": "MAGAZYN GŁÓWNY", "items": [{ "sku": "4116101-3", "quantity": 2 }] }`.
 The bridge must return HTTP `202` with `{ "operationId": "BELLADONNA123", "state": "Queued" }`.
 Monday saves the accepted PWP in `optima_bridge_pwp`, returns the same object
 with HTTP `202` and starts polling in memory. No local stock is changed at this stage.
