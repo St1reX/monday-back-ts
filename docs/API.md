@@ -73,6 +73,22 @@ unique and quantities must be nonnegative 32-bit integers. An unknown or
 inaccessible product rolls back the entire transaction. Adding treats an unset
 stock as zero; setting replaces the stock.
 
+Before updating local stock, PWP sends all products to optima-bridge using
+`POST /api/documents/pwp/add` or `POST /api/documents/pwp/set`. Product IDs are
+resolved to SKU codes after checking department access. Configure `OPTIMA_BRIDGE_API_URL`,
+`OPTIMA_BRIDGE_API_TOKEN` and `OPTIMA_BRIDGE_WAREHOUSE_CODE` in the backend `.env` file.
+The request uses Bearer authentication, a unique `Idempotency-Key` per operation,
+and `{ "warehouseCode": "MAGAZYN GŁÓWNY", "items": [{ "sku": "4116101-3", "quantity": 2 }] }`.
+Only HTTP `200` allows the local transaction to proceed. Every other status,
+connection error or timeout returns an error without changing local stock.
+Requests time out after 30 seconds and are not automatically retried.
+
+The optima-bridge request and local transaction are separate writes. If the local write
+fails after optima-bridge returns `200`, the error log includes the operation's
+idempotency key for reconciliation. A timeout can also leave the optima-bridge result
+unknown. Check the optima-bridge result before manually retrying either case; a new
+request creates a new key and may repeat the external operation.
+
 BaseLinker retail uses this compatibility endpoint:
 
 ```text

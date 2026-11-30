@@ -5,6 +5,7 @@ export const integrationProviders = {
     geoapify: 'geoapify',
     gls: 'gls',
     inpost: 'inpost',
+    optimaBridge: 'optima-bridge',
 } as const;
 
 export type IntegrationProvider = typeof integrationProviders[keyof typeof integrationProviders];
@@ -89,6 +90,11 @@ function parseIntegrationError(
             return parseGeoapifyError(payload, fallbackMessage);
         case integrationProviders.gls:
             return parseGlsError(payload, fallbackMessage);
+        case integrationProviders.optimaBridge: {
+            const response = toRecord(payload);
+            const message = getString(response?.detail) || getString(response?.message) || getString(response?.title);
+            return { message: message ? `optima-bridge: ${message}` : fallbackMessage };
+        }
     }
 }
 

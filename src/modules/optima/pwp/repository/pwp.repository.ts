@@ -2,6 +2,13 @@ import { prisma } from '../../../../config/prisma.js';
 import type { PWPStockRequest } from '../types/pwp.request.types.js';
 
 export class PWPRepository {
+    findAccessibleProducts(productIds: number[], departmentSlugs: string[]) {
+        return prisma.product.findMany({
+            where: { id: { in: productIds }, department: { slug: { in: departmentSlugs } } },
+            select: { id: true, skuCode: true, currentStock: true },
+        });
+    }
+
     async updateStock(products: PWPStockRequest['products'], operation: 'add' | 'set', departmentSlugs: string[]) {
         return prisma.$transaction(async (transaction) => {
             const updatedProducts = [];

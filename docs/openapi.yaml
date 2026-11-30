@@ -1638,7 +1638,7 @@ paths:
         post:
             tags: [Optima]
             summary: PWPAdd
-            description: Requires products:manage and access to each product's department. Adds quantities in one transaction, treating an unset stock as zero.
+            description: Requires products:manage and access to each product's department. Sends SKU quantities to optima-bridge first. Only HTTP 200 allows the local transaction to add quantities, treating an unset stock as zero. optima-bridge errors leave local stock unchanged.
             security:
                 - sessionCookie: []
             requestBody:
@@ -1657,11 +1657,15 @@ paths:
                     $ref: "#/components/responses/NotFound"
                 "422":
                     description: Invalid request or resulting stock outside the supported integer range.
+                "502":
+                    description: optima-bridge returned an unexpected status or the request failed. Local stock was not changed.
+                "503":
+                    description: optima-bridge configuration is missing.
     /optima/pwp/set:
         post:
             tags: [Optima]
             summary: PWPSet
-            description: Requires products:manage and access to each product's department. Sets the stock of all listed products in one transaction.
+            description: Requires products:manage and access to each product's department. Sends SKU quantities to optima-bridge first. Only HTTP 200 allows the local transaction to set stock. optima-bridge errors leave local stock unchanged.
             security:
                 - sessionCookie: []
             requestBody:
@@ -1680,6 +1684,10 @@ paths:
                     $ref: "#/components/responses/NotFound"
                 "422":
                     $ref: "#/components/responses/ValidationError"
+                "502":
+                    description: optima-bridge returned an unexpected status or the request failed. Local stock was not changed.
+                "503":
+                    description: optima-bridge configuration is missing.
     /products:
         get:
             tags: [Products]
