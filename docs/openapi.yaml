@@ -1498,6 +1498,36 @@ paths:
             summary: List order items
             security: [{ sessionCookie: [] }]
             responses: { '200': { $ref: '#/components/responses/ResourceList' } }
+    /orders/{orderId}/items/assign-machine:
+        parameters: [{ $ref: '#/components/parameters/OrderId' }]
+        post:
+            tags: [Orders]
+            summary: Assign an active laser or guillotine to every unassigned item of the order
+            description: Requires orders write access and department access. Archived orders and orders sent to the warehouse are rejected. Existing assignments are preserved, including concurrent assignments. Filters and pagination do not limit this action.
+            security: [{ sessionCookie: [] }]
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required: [machineId]
+                            properties:
+                                machineId: { type: integer, minimum: 1 }
+            responses:
+                '200':
+                    description: Number of items assigned by this operation
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                required: [assignedCount]
+                                properties:
+                                    assignedCount: { type: integer, minimum: 0 }
+                '400': { description: The selected machine does not exist or is inactive }
+                '403': { description: Insufficient order or department permissions }
+                '404': { description: Order not found }
+                '409': { description: Order is archived or sent to the warehouse }
     /orders/{orderId}/items/{itemId}:
         parameters:
             [
@@ -3778,7 +3808,7 @@ components:
                 product: { type: object }
                 department: { type: object }
                 quantity: { type: integer }
-                laserId: { type: [integer, 'null'] }
+                laserId: { type: [integer, 'null'] , description: ID of an active LASER or GUILLOTINE }
                 order: { type: object }
                 warehouseOrder: { type: [object, 'null'] }
                 sourceWarehouseOrderItemId: { type: [integer, 'null'] }

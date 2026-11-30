@@ -49,3 +49,7 @@ export const patchOrderItemLaserStatusSchema = z.object({
     laserStatus: nonEmptyStringSchema,
     expectedUpdatedAt: expectedUpdatedAtSchema,
 });
+
+export const assignUnassignedOrderItemsMachineSchema = z.object({
+    machineId: positiveIntSchema,
+});

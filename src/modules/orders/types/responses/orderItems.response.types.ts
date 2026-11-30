@@ -52,3 +52,7 @@ export type OrderItemResponse = {
 };
 
 export type OrderItemsByOrderResponse = Record<number, OrderItemResponse[]>;
+
+export type AssignOrderItemsMachineResponse = {
+    assignedCount: number;
+};

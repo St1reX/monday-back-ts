@@ -29,6 +29,7 @@ ordersRouter.get('/laser-statuses', canReadOrders, orderItemsController.getLaser
 ordersRouter.post('/:id/ready-for-warehouse', canWriteOrders, ordersController.markReadyForWarehouse);
 ordersRouter.get('/:id/files/download', canReadOrders, ordersController.downloadOrderProductFilesArchive);
 ordersRouter.get('/:orderId/items', canReadOrders, orderItemsController.getItems);
+ordersRouter.post('/:orderId/items/assign-machine', canWriteOrders, orderItemsController.assignMachineToUnassignedItems);
 ordersRouter.patch('/:orderId/items/:itemId/status', canWriteOrders, orderItemsController.patchItemStatus);
 ordersRouter.patch('/:orderId/items/:itemId/laser-status', canWriteOrders, orderItemsController.patchItemLaserStatus);
 ordersRouter.put('/:orderId/items/:itemId/pallet', canWriteOrders, orderPalletsController.assignItemPallet);

@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 import {
     getOrderItemStatusesQuerySchema,
+    assignUnassignedOrderItemsMachineSchema,
     orderItemsBatchQuerySchema,
     orderItemIdSchema,
     orderItemsOrderIdSchema,
@@ -9,7 +10,7 @@ import {
     patchOrderItemSchema,
 } from '../schemas/orderItems.schema.js';
 import { OrderItemsService } from '../services/orderItems.service.js';
-import type { OrderItemsByOrderResponse, OrderItemResponse } from '../types/responses/orderItems.response.types.js';
+import type { OrderItemsByOrderResponse, OrderItemResponse, AssignOrderItemsMachineResponse } from '../types/responses/orderItems.response.types.js';
 import type { StatusResponse } from '../../statuses/types/responses/statuses.response.types.js';
 
 const orderItemsService = new OrderItemsService();
@@ -21,6 +22,23 @@ export class OrderItemsController {
             const items = await orderItemsService.getItems(params.orderId, req.session.user!);
 
             res.json(items);
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async assignMachineToUnassignedItems(
+        req: Request,
+        res: Response<AssignOrderItemsMachineResponse>,
+        next: NextFunction,
+    ): Promise<void> {
+        try {
+            const params = orderItemsOrderIdSchema.parse(req.params);
+            const input = assignUnassignedOrderItemsMachineSchema.parse(req.body);
+            const result = await orderItemsService.assignMachineToUnassignedItems(
+                params.orderId, input, req.session.user!, req.header('x-client-id'),
+            );
+            res.json(result);
         } catch (error) {
             next(error);
         }

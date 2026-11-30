@@ -89,8 +89,8 @@ export class CuttingPalletsService {
         this.ensureItemVersion(item.updatedAt, input.expectedUpdatedAt);
 
         if (input.cuttingPalletId) {
-            if (!item.laserId || item.laser?.type !== 'LASER' || !item.laser.active) {
-                throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Przed przypisaniem pozycji do palety cięcia przypisz laser.');
+            if (!item.laserId || !item.laser?.active || !['LASER', 'GUILLOTINE'].includes(item.laser.type)) {
+                throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Przed przypisaniem pozycji do palety cięcia przypisz aktywny laser lub gilotynę.');
             }
             await this.ensurePalletExists(orderId, input.cuttingPalletId);
         }
@@ -99,10 +99,10 @@ export class CuttingPalletsService {
         const appliedStatus = input.cuttingPalletId && !existingAssignment
             ? await this.ensureCuttingStatus(order)
             : null;
-        const laserCutStatus = appliedStatus && item.laserId && !item.cutAt
+        const laserCutStatus = appliedStatus && item.laser?.type === 'LASER' && !item.cutAt
             ? await cuttingPalletsRepository.findLaserCutStatus()
             : null;
-        if (appliedStatus && item.laserId && !item.cutAt && !laserCutStatus) {
+        if (appliedStatus && item.laser?.type === 'LASER' && !item.cutAt && !laserCutStatus) {
             throw new AppError(ErrorNames.CONFLICT, 409, 'Brakuje aktywnego statusu „wycięte” dla lasera.');
         }
         const result = await cuttingPalletsRepository.assignItem({

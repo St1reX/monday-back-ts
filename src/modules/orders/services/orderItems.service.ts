@@ -18,16 +18,19 @@ import { broadcastProductModified } from '../../products/sockets/productSockets.
 import { broadcastWarehouseChange } from '../../warehouse/sockets/warehouseSockets.js';
 import {
     broadcastOrderItemCompleted,
+    broadcastOrderItemsChanged,
     broadcastOrderItemUpdated,
 } from '../sockets/orderItemSockets.js';
 import type {
     GetOrderItemStatusesQuery,
+    AssignUnassignedOrderItemsMachineRequest,
     PatchOrderItemLaserStatusRequest,
     PatchOrderItemRequest,
     PatchOrderItemStatusRequest,
 } from '../types/requests/orderItems.request.types.js';
 import type {
     OrderItemsByOrderResponse,
+    AssignOrderItemsMachineResponse,
     OrderItemResponse,
 } from '../types/responses/orderItems.response.types.js';
 
@@ -42,6 +45,23 @@ export class OrderItemsService {
         const items = await orderItemsRepository.findItems(orderId);
 
         return items.map(toOrderItemResponse);
+    }
+
+    async assignMachineToUnassignedItems(
+        orderId: number,
+        input: AssignUnassignedOrderItemsMachineRequest,
+        user: AppUser,
+        sourceClientId?: string,
+    ): Promise<AssignOrderItemsMachineResponse> {
+        const order = await this.ensureOrderExists(orderId);
+        assertDepartmentAccess(user, { department: order.department.slug, level: accessLevels.write });
+        this.ensureOrderMutable(order);
+        await this.ensureActiveMachineExists(input.machineId);
+
+        const assignedItems = await orderItemsRepository.assignMachineToUnassignedItems(orderId, input.machineId);
+        broadcastOrderItemsChanged(orderId, assignedItems.map((item) => item.id), toSocketActor(user), { sourceClientId });
+
+        return { assignedCount: assignedItems.length };
     }
 
     async getItemsByOrderIds(orderIds: number[], user: AppUser): Promise<OrderItemsByOrderResponse> {
@@ -116,16 +136,13 @@ export class OrderItemsService {
         const laserId = input.laserId === undefined ? currentItem.laserId : input.laserId;
 
         if (input.laserId && input.laserId !== currentItem.laserId) {
-            await this.ensureLaserExists(input.laserId);
+            await this.ensureActiveMachineExists(input.laserId);
         }
         await this.ensureUserExists(input.assignedToId);
 
         const status = input.status
             ? await this.ensureStatusExists(input.status, order.departmentId)
             : null;
-        if (status?.isCutStatus && laserId) {
-            await this.ensureLaserExists(laserId);
-        }
         const workflowData = status
             ? await this.getStatusWorkflowData(status, { ...currentItem, laserId }, user.id)
             : input.status === null
@@ -310,6 +327,13 @@ export class OrderItemsService {
         );
     }
 
+    private async ensureActiveMachineExists(id: number) {
+        const machine = await orderItemsRepository.findActiveMachine(id);
+        if (machine) return machine;
+
+        throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Aktywny laser lub gilotyna nie istnieje.');
+    }
+
     private async ensureLaserExists(id: number): Promise<void> {
         const exists = await orderItemsRepository.laserExists(id);
         if (exists) return;
@@ -390,11 +414,14 @@ export class OrderItemsService {
         finishedById: number | null;
     }> {
         if (status.isCutStatus && !item.laserId) {
-            throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Przed ustawieniem statusu „wycięte” przypisz laser.');
+            throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Przed ustawieniem statusu „wycięte” przypisz laser lub gilotynę.');
         }
 
+        const machine = status.isCutStatus && item.laserId
+            ? await this.ensureActiveMachineExists(item.laserId)
+            : null;
         const laserCutStatus =
-            status.isCutStatus && item.laserId && !item.cutAt
+            status.isCutStatus && machine?.type === 'LASER' && !item.cutAt
                 ? await this.ensureLaserStatusExists(laserStatusCodes.cut)
                 : null;
         const cutAt =

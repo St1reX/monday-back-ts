@@ -207,6 +207,21 @@ export class OrderItemsRepository {
         });
     }
 
+    async findActiveMachine(id: number) {
+        return prisma.machine.findFirst({
+            where: { id, active: true, type: { in: ['LASER', 'GUILLOTINE'] } },
+            select: { id: true, type: true },
+        });
+    }
+
+    async assignMachineToUnassignedItems(orderId: number, machineId: number): Promise<Array<{ id: number }>> {
+        return prisma.orderItem.updateManyAndReturn({
+            where: { orderId, laserId: null },
+            data: { laserId: machineId },
+            select: { id: true },
+        });
+    }
+
     async laserExists(id: number): Promise<boolean> {
         const laser = await prisma.machine.findFirst({
             where: {
