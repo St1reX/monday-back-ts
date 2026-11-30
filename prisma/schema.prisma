@@ -983,6 +983,7 @@ model Pallet {
   statusId            Int                     @map("status_id")
   name                String
   type                PalletType?
+  shipmentId          String?                 @map("shipment_id")
   weight              Float?
   extraWeight         Float?                  @map("extra_weight")
   manualWeightKg      Float?                  @map("manual_weight_kg")
