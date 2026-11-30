@@ -202,6 +202,14 @@ export class PackageRepository {
         });
     }
 
+    async assignItemToPackage(itemId: number, packageId: number | null): Promise<WarehousePackageItem> {
+        return prisma.warehouseOrderItem.update({
+            where: { id: itemId },
+            data: { packageId },
+            include: warehousePackageItemInclude,
+        });
+    }
+
     async addItemToPackage(input: {
         itemId: number;
         packageId: number;

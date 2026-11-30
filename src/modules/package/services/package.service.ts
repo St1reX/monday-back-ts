@@ -148,6 +148,10 @@ export class PackageService {
         if (warehouseItem.packageId) {
             throw new AppError(ErrorNames.CONFLICT, 409, 'Pozycja jest już przypisana do paczki.');
         }
+        if (order.workflowStatus.code === warehouseOrderStatusCodes.inProductionShortages) {
+            const item = await packageRepository.assignItemToPackage(input.itemId, packageId);
+            return toWarehousePackageItemResponse(item);
+        }
         const collectedStatus = await this.ensureItemStatusExists(warehouseItemStatusCodes.collected);
         const item = await packageRepository.addItemToPackage({
             itemId: input.itemId,
@@ -176,6 +180,10 @@ export class PackageService {
             );
         }
 
+        if (order.workflowStatus.code === warehouseOrderStatusCodes.inProductionShortages) {
+            const updatedItem = await packageRepository.assignItemToPackage(itemId, null);
+            return toWarehousePackageItemResponse(updatedItem);
+        }
         const notCollectedStatus = await this.ensureItemStatusExists(warehouseItemStatusCodes.notCollected);
         const updatedItem = await packageRepository.removeItemFromPackage({
             itemId,
