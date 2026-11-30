@@ -1,3 +1,4 @@
+import { startDriverTransportsCron, stopDriverTransportsCron } from './driverTransports/driverTransports.cron.js';
 import {
     startDepartmentOrdersCompletionCron,
     stopDepartmentOrdersCompletionCron,
@@ -10,15 +11,16 @@ import {
     startShortagesAutoArchiveCron,
     stopShortagesAutoArchiveCron,
 } from './shortagesAutoArchive/shortagesAutoArchive.cron.js';
-import {
-    startDataDumpCron,
-    stopDataDumpCron,
-} from './dataDump/dataDump.cron.js';
+import { startDataDumpCron, stopDataDumpCron } from './dataDump/dataDump.cron.js';
 
 import { startDailyMemeCron, stopDailyMemeCron } from './dailyMeme/dailyMeme.cron.js';
-import { startPackageCarrierPickupCron, stopPackageCarrierPickupCron } from './packageCarrierPickup/packageCarrierPickup.cron.js';
+import {
+    startPackageCarrierPickupCron,
+    stopPackageCarrierPickupCron,
+} from './packageCarrierPickup/packageCarrierPickup.cron.js';
 
 const cronJobs = [
+    { start: startDriverTransportsCron, stop: stopDriverTransportsCron },
     { start: startPackageCarrierPickupCron, stop: stopPackageCarrierPickupCron },
     { start: startDailyMemeCron, stop: stopDailyMemeCron },
     {

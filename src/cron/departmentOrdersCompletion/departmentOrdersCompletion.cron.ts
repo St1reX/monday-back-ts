@@ -9,14 +9,13 @@ import {
 import { lockWarehouseOrder } from '../../modules/warehouse/repository/warehouseOrder.lock.js';
 import { broadcastWarehouseChange } from '../../modules/warehouse/sockets/warehouseSockets.js';
 import { broadcastOrderReadyForWarehouse } from '../../modules/orders/sockets/orderSockets.js';
-import { broadcastDriverTransportChange } from '../../modules/drivers/sockets/driverTransportSockets.js';
-import { driverTransportSocketEvents } from '../../modules/drivers/sockets/driverTransportSocketEvents.js';
-import { DriverAutomationRepository } from '../../modules/drivers/repository/driverAutomation.repository.js';
+import { broadcastDriverTransportChange } from '../../modules/drivers/sockets/driversSockets.js';
+import { DriverTriggersRepository } from '../../modules/drivers/repository/driverTriggers.repository.js';
 import { DriverAutomationService } from '../../modules/drivers/services/driverAutomation.service.js';
 import { OrdersRepository } from '../../modules/orders/repository/orders.repository.js';
 import { departmentOrdersCompletionConfig } from './departmentOrdersCompletion.config.js';
 
-const driverAutomationRepository = new DriverAutomationRepository();
+const driverTriggersRepository = new DriverTriggersRepository();
 const driverAutomationService = new DriverAutomationService();
 const ordersRepository = new OrdersRepository();
 const URGENT_ACTION_TITLE = 'Wymagana pilna akcja';
@@ -116,7 +115,7 @@ async function findStatusIds(): Promise<{
 }
 
 async function completeOrder(order: DepartmentOrderCandidate, statusIds: Awaited<ReturnType<typeof findStatusIds>>): Promise<boolean> {
-    const createdTransports = await driverAutomationRepository.withDepartmentTransaction(order.departmentId, async (transaction) => {
+    const createdTransports = await driverTriggersRepository.withDepartmentTransaction(order.departmentId, async (transaction) => {
         await lockWarehouseOrder(transaction, order.sourceWarehouseOrder.id);
         const currentOrder = await transaction.order.findFirst({
             where: {
@@ -157,7 +156,11 @@ async function completeOrder(order: DepartmentOrderCandidate, statusIds: Awaited
     });
     if (createdTransports === null) return false;
     for (const transport of createdTransports) {
-        broadcastDriverTransportChange(driverTransportSocketEvents.created, transport, null);
+        broadcastDriverTransportChange({
+            eventName: 'drivers:transport_created',
+            transport,
+            actor: null,
+        });
     }
     broadcastOrderReadyForWarehouse(order.id, null);
     broadcastWarehouseChange({

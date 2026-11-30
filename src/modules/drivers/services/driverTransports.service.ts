@@ -12,8 +12,7 @@ import type { AppUser } from '../../../types/appUser.types.js';
 import { palletStatusCodes, palletStatusScope } from '../../pallets/constants/pallets.const.js';
 import { driverTransportStatusCodes, driverTransportStatusScope } from '../constants/drivers.const.js';
 import { toSocketActor } from '../../../sockets/socketActor.js';
-import { broadcastDriverTransportChange } from '../sockets/driverTransportSockets.js';
-import { driverTransportSocketEvents } from '../sockets/driverTransportSocketEvents.js';
+import { broadcastDriverTransportChange } from '../sockets/driversSockets.js';
 import { toActiveDriverTransportResponse, toDriverTransportResponse } from '../mappers/driverTransport.mapper.js';
 import { DriverTransportsRepository, type DriverTransportWithDetails } from '../repository/driverTransports.repository.js';
 import type {
@@ -77,7 +76,11 @@ export class DriverTransportsService {
             transportCreationService.createTransport(transaction, {
                 ...data, source: 'manual', triggerId: null, createdById: user.id,
             }, { palletIds, orderItemIds, shortageIds }, user, expectedCargo));
-        broadcastDriverTransportChange(driverTransportSocketEvents.created, transport, toSocketActor(user));
+        broadcastDriverTransportChange({
+            eventName: 'drivers:transport_created',
+            transport,
+            actor: toSocketActor(user),
+        });
         return toDriverTransportResponse(transport);
     }
 
@@ -100,7 +103,13 @@ export class DriverTransportsService {
             });
             return { transport, changed: true };
         });
-        if (changed) broadcastDriverTransportChange(driverTransportSocketEvents.accepted, transport, toSocketActor(user));
+        if (changed) {
+            broadcastDriverTransportChange({
+                eventName: 'drivers:transport_accepted',
+                transport,
+                actor: toSocketActor(user),
+            });
+        }
         return toDriverTransportResponse(transport);
     }
 
@@ -130,7 +139,13 @@ export class DriverTransportsService {
             const transport = await driverTransportsRepository.updateTransport(transaction, id, { statusId: status.id, pickedUpAt: now });
             return { transport, changed: true };
         });
-        if (changed) broadcastDriverTransportChange(driverTransportSocketEvents.pickedUp, transport, toSocketActor(user));
+        if (changed) {
+            broadcastDriverTransportChange({
+                eventName: 'drivers:transport_picked_up',
+                transport,
+                actor: toSocketActor(user),
+            });
+        }
         return toDriverTransportResponse(transport);
     }
 
@@ -159,7 +174,13 @@ export class DriverTransportsService {
             const transport = await driverTransportsRepository.updateTransport(transaction, id, { statusId: status.id, deliveredAt: now });
             return { transport, changed: true };
         });
-        if (changed) broadcastDriverTransportChange(driverTransportSocketEvents.delivered, transport, toSocketActor(user));
+        if (changed) {
+            broadcastDriverTransportChange({
+                eventName: 'drivers:transport_delivered',
+                transport,
+                actor: toSocketActor(user),
+            });
+        }
         return toDriverTransportResponse(transport);
     }
 
@@ -176,7 +197,13 @@ export class DriverTransportsService {
             const transport = await driverTransportsRepository.updateTransport(transaction, id, { statusId: status.id });
             return { transport, changed: true };
         });
-        if (changed) broadcastDriverTransportChange(driverTransportSocketEvents.cancelled, transport, toSocketActor(user));
+        if (changed) {
+            broadcastDriverTransportChange({
+                eventName: 'drivers:transport_cancelled',
+                transport,
+                actor: toSocketActor(user),
+            });
+        }
         return toDriverTransportResponse(transport);
     }
 
@@ -230,7 +257,13 @@ export class DriverTransportsService {
             });
             return { transport, changed: true };
         });
-        if (changed) broadcastDriverTransportChange(driverTransportSocketEvents.statusChanged, transport, toSocketActor(user));
+        if (changed) {
+            broadcastDriverTransportChange({
+                eventName: 'drivers:transport_status_changed',
+                transport,
+                actor: toSocketActor(user),
+            });
+        }
         return toDriverTransportResponse(transport);
     }
 

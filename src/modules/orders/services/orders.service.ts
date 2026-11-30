@@ -5,9 +5,8 @@ import { appLogger } from '../../../config/logger/appLogger.js';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import { toSocketActor } from '../../../sockets/socketActor.js';
 import type { AppUser } from '../../../types/appUser.types.js';
-import { broadcastDriverTransportChange } from '../../drivers/sockets/driverTransportSockets.js';
-import { driverTransportSocketEvents } from '../../drivers/sockets/driverTransportSocketEvents.js';
-import { DriverAutomationRepository } from '../../drivers/repository/driverAutomation.repository.js';
+import { broadcastDriverTransportChange } from '../../drivers/sockets/driversSockets.js';
+import { DriverTriggersRepository } from '../../drivers/repository/driverTriggers.repository.js';
 import { DriverAutomationService } from '../../drivers/services/driverAutomation.service.js';
 import { palletStatusCodes } from '../../pallets/constants/pallets.const.js';
 import { lockWarehouseOrder } from '../../warehouse/repository/warehouseOrder.lock.js';
@@ -39,7 +38,7 @@ import type { StatusResponse } from '../../statuses/types/responses/statuses.res
 import { getProductFilesArchive } from '../../products/uploads/products.upload.js';
 
 const ordersRepository = new OrdersRepository();
-const driverAutomationRepository = new DriverAutomationRepository();
+const driverTriggersRepository = new DriverTriggersRepository();
 const driverAutomationService = new DriverAutomationService();
 const emailService = new EmailService();
 
@@ -198,7 +197,7 @@ export class OrdersService {
                 'Nie można automatycznie przypisać palety do tego zamówienia.',
             );
         }
-        const { order: updatedOrder, createdTransports } = await driverAutomationRepository.withDepartmentTransaction(order.departmentId, async (transaction) => {
+        const { order: updatedOrder, createdTransports } = await driverTriggersRepository.withDepartmentTransaction(order.departmentId, async (transaction) => {
             await lockWarehouseOrder(transaction, order.sourceWarehouseOrderId);
             // Recheck after acquiring the department lock, including repeated requests and cron races.
             const currentOrder = await this.ensureOrderReadyForWarehouse(id, transaction);
@@ -228,7 +227,11 @@ export class OrdersService {
             return { order: confirmedOrder, createdTransports };
         });
         for (const transport of createdTransports) {
-            broadcastDriverTransportChange(driverTransportSocketEvents.created, transport, toSocketActor(user));
+            broadcastDriverTransportChange({
+                eventName: 'drivers:transport_created',
+                transport,
+                actor: toSocketActor(user),
+            });
         }
 
         broadcastOrderReadyForWarehouse(order.id, toSocketActor(user), sourceClientId);

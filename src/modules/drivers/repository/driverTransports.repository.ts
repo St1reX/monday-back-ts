@@ -2,7 +2,6 @@ import type { Prisma } from '@prisma/client';
 import { prisma } from '../../../config/prisma.js';
 import { driverTransportStatusScope } from '../constants/drivers.const.js';
 import type { AddManualDriverTransportRequest, GetDriverTransportsQuery } from '../types/requests/driverTransports.request.types.js';
-import { lockDriverTransport } from './driverTransport.lock.js';
 
 const transportInclude = {
     department: { select: { id: true, slug: true, name: true } },
@@ -130,7 +129,7 @@ export class DriverTransportsRepository {
 
     async withTransportTransaction<T>(id: number, operation: (transaction: Prisma.TransactionClient) => Promise<T>): Promise<T> {
         return prisma.$transaction(async (transaction) => {
-            await lockDriverTransport(transaction, id);
+            await transaction.$queryRaw`SELECT id FROM driver_transports WHERE id = ${id} FOR UPDATE`;
             return operation(transaction);
         });
     }

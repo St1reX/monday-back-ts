@@ -1,3 +1,4 @@
+import { broadcastDriverTriggersChanged } from '../sockets/driversSockets.js';
 import { validateDriverRoute } from '../utils/driverRouteValidation.js';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import { toDriverTriggerResponse } from '../mappers/driverTrigger.mapper.js';
@@ -22,18 +23,32 @@ export class DriverTriggersService {
 
     async addTrigger(input: AddDriverTriggerRequest): Promise<DriverTriggerResponse> {
         await this.ensureTriggerIsValid(input);
-        return toDriverTriggerResponse(await driverTriggersRepository.createTrigger(input));
+        const trigger = await driverTriggersRepository.createTrigger(input);
+        broadcastDriverTriggersChanged();
+        return toDriverTriggerResponse(trigger);
     }
 
     async patchTrigger(id: number, input: PatchDriverTriggerRequest): Promise<DriverTriggerResponse> {
         const current = await this.ensureTriggerExists(id);
         await this.ensureTriggerIsValid({ ...current, ...input });
-        return toDriverTriggerResponse(await driverTriggersRepository.updateTrigger(id, input));
+        const scheduleChanged = Object.entries(input).some(
+            ([key, value]) =>
+                key !== 'name' &&
+                key !== 'priority' &&
+                JSON.stringify(current[key as keyof typeof current]) !== JSON.stringify(value),
+        );
+        const trigger = await driverTriggersRepository.updateTrigger(id, {
+            ...input,
+            ...(scheduleChanged ? { scheduleChangedAt: new Date(), lastScheduledSlot: null } : {}),
+        });
+        broadcastDriverTriggersChanged();
+        return toDriverTriggerResponse(trigger);
     }
 
     async deleteTrigger(id: number): Promise<void> {
         await this.ensureTriggerExists(id);
         await driverTriggersRepository.deactivateTrigger(id);
+        broadcastDriverTriggersChanged();
     }
 
     private async ensureTriggerExists(id: number) {
@@ -45,32 +60,80 @@ export class DriverTriggersService {
     private async ensureTriggerIsValid(input: AddDriverTriggerRequest): Promise<void> {
         validateDriverRoute(input);
         if (input.type === 'custom') {
-            throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Transport custom można zlecić wyłącznie ręcznie, bez triggera.');
+            throw new AppError(
+                ErrorNames.VALIDATION_ERROR,
+                422,
+                'Transport custom można zlecić wyłącznie ręcznie, bez triggera.',
+            );
         }
         if (!input.isCronTrigger && input.type !== 'container') {
-            throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Przy zatwierdzaniu palet można uruchamiać wyłącznie triggery typu container.');
+            throw new AppError(
+                ErrorNames.VALIDATION_ERROR,
+                422,
+                'Przy zatwierdzaniu palet można uruchamiać wyłącznie triggery typu container.',
+            );
         }
-        if (input.type === 'container' && !input.isCronTrigger && input.maxPallets === null && input.maxWeightKg === null) {
+        if (
+            input.type === 'container' &&
+            !input.isCronTrigger &&
+            input.maxPallets === null &&
+            input.maxWeightKg === null
+        ) {
             throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Podaj limit liczby palet lub wagi.');
         }
 
-        const { department, contractor, warehouses, productionSites } = await driverTriggersRepository.findTriggerReferences(input);
-        if (!department) {
+        if (input.isCronTrigger && input.active && (!input.scheduleDays.length || !input.scheduleTimes.length)) {
+            throw new AppError(
+                ErrorNames.VALIDATION_ERROR,
+                422,
+                'Wybierz dni tygodnia i przynajmniej jedną godzinę uruchomienia.',
+            );
+        }
+        if (input.type !== 'cut_parts' && input.departmentId === null) {
+            throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Wybierz dział.');
+        }
+        if (input.type !== 'container' && input.contractorId !== null) {
+            throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Kontrahenta można wybrać tylko dla palet i skrzyń.');
+        }
+        if (input.type !== 'cut_parts' && input.laserId !== null) {
+            throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Laser można wybrać tylko dla formatek.');
+        }
+        const { department, contractor, warehouses, productionSites, laser } =
+            await driverTriggersRepository.findTriggerReferences(input);
+        if (input.departmentId !== null && !department) {
             throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Dział nie istnieje.');
         }
         if (input.contractorId !== null && !contractor) {
             throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Kontrahent nie istnieje.');
         }
+        if (
+            input.type === 'cut_parts' &&
+            (!laser || laser.productionSiteId === null || laser.productionSiteId !== input.pickupProductionSiteId)
+        ) {
+            throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Wybierz laser przypisany do lokalizacji odbioru.');
+        }
         const warehouseIds = [input.pickupWarehouseId, input.deliveryWarehouseId].filter((id) => id !== null);
-        const productionSiteIds = [input.pickupProductionSiteId, input.deliveryProductionSiteId].filter((id) => id !== null);
+        const productionSiteIds = [input.pickupProductionSiteId, input.deliveryProductionSiteId].filter(
+            (id) => id !== null,
+        );
         if (
             warehouseIds.some((id) => !warehouses.some((warehouse) => warehouse.id === id)) ||
             productionSiteIds.some((id) => !productionSites.some((site) => site.id === id))
         ) {
             throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Lokalizacja odbioru lub dostawy nie istnieje.');
         }
-        if (input.active && (department.active !== 1 || contractor?.active === false || warehouses.some((warehouse) => warehouse.active !== 1))) {
-            throw new AppError(ErrorNames.CONFLICT, 409, 'Aktywny trigger wymaga aktywnego działu, kontrahenta i lokalizacji.');
+        if (
+            input.active &&
+            ((department && department.active !== 1) ||
+                laser?.active === false ||
+                contractor?.active === false ||
+                warehouses.some((warehouse) => warehouse.active !== 1))
+        ) {
+            throw new AppError(
+                ErrorNames.CONFLICT,
+                409,
+                'Aktywny trigger wymaga aktywnego działu, kontrahenta i lokalizacji.',
+            );
         }
     }
 }

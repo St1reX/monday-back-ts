@@ -156,6 +156,7 @@ model Laser {
   orderItems       OrderItem[]
   brakiShortages   BrakiShortage[]
   sheetRolls       SheetRoll[]
+  driverTriggers   DriverTrigger[]
 
   @@index([productionSiteId])
   @@map("lasers")
@@ -1082,31 +1083,41 @@ model ProductionScheduleEntry {
 // Route endpoints use the existing warehouse and production site tables.
 // SQL CHECK constraints require exactly one location per endpoint.
 model DriverTrigger {
-  id                       Int               @id @default(autoincrement())
-  type                     DriverTransportType @default(container)
-  isCronTrigger            Boolean           @default(false) @map("is_cron_trigger")
-  name                     String
-  active                   Boolean           @default(true)
-  priority                 Int               @default(0)
-  departmentId             Int               @map("department_id")
-  contractorId             Int?              @map("contractor_id")
-  pickupWarehouseId        Int?              @map("pickup_warehouse_id")
-  pickupProductionSiteId   Int?              @map("pickup_production_site_id")
-  deliveryWarehouseId      Int?              @map("delivery_warehouse_id")
-  deliveryProductionSiteId Int?              @map("delivery_production_site_id")
-  maxPallets               Int?              @map("max_pallets")
-  maxWeightKg              Float?            @map("max_weight_kg")
-  createdAt                DateTime          @default(now()) @map("created_at")
-  updatedAt                DateTime          @default(now()) @updatedAt @map("updated_at")
-  department               Department        @relation(fields: [departmentId], references: [id], onDelete: Restrict)
-  contractor               OrderContractor?  @relation(fields: [contractorId], references: [id], onDelete: Restrict)
-  pickupWarehouse          Warehouse?        @relation("DriverTriggerPickupWarehouse", fields: [pickupWarehouseId], references: [id], onDelete: Restrict)
-  pickupProductionSite     ProductionSite?   @relation("DriverTriggerPickupProductionSite", fields: [pickupProductionSiteId], references: [id], onDelete: Restrict)
-  deliveryWarehouse        Warehouse?        @relation("DriverTriggerDeliveryWarehouse", fields: [deliveryWarehouseId], references: [id], onDelete: Restrict)
-  deliveryProductionSite   ProductionSite?   @relation("DriverTriggerDeliveryProductionSite", fields: [deliveryProductionSiteId], references: [id], onDelete: Restrict)
-  transports               DriverTransport[]
+  id                          Int                   @id @default(autoincrement())
+  type                        DriverTransportType   @default(container)
+  isCronTrigger               Boolean               @default(false) @map("is_cron_trigger")
+  laserId                     Int?                  @map("laser_id")
+  scheduleDays                Int[]                 @default([]) @map("schedule_days")
+  scheduleTimes               String[]              @default([]) @map("schedule_times")
+  scheduleChangedAt           DateTime              @default(now()) @map("schedule_changed_at")
+  lastScheduledSlot           String?               @map("last_scheduled_slot")
+  lastScheduledAt             DateTime?             @map("last_scheduled_at")
+  lastScheduledTransportCount Int                   @default(0) @map("last_scheduled_transport_count")
+  name                        String
+  active                      Boolean               @default(true)
+  priority                    Int                   @default(0)
+  departmentId                Int?                  @map("department_id")
+  contractorId                Int?                  @map("contractor_id")
+  pickupWarehouseId           Int?                  @map("pickup_warehouse_id")
+  pickupProductionSiteId      Int?                  @map("pickup_production_site_id")
+  deliveryWarehouseId         Int?                  @map("delivery_warehouse_id")
+  deliveryProductionSiteId    Int?                  @map("delivery_production_site_id")
+  maxPallets                  Int?                  @map("max_pallets")
+  maxWeightKg                 Float?                @map("max_weight_kg")
+  createdAt                   DateTime              @default(now()) @map("created_at")
+  updatedAt                   DateTime              @default(now()) @updatedAt @map("updated_at")
+  department                  Department?           @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  contractor                  OrderContractor?      @relation(fields: [contractorId], references: [id], onDelete: Restrict)
+  pickupWarehouse             Warehouse?            @relation("DriverTriggerPickupWarehouse", fields: [pickupWarehouseId], references: [id], onDelete: Restrict)
+  pickupProductionSite        ProductionSite?       @relation("DriverTriggerPickupProductionSite", fields: [pickupProductionSiteId], references: [id], onDelete: Restrict)
+  deliveryWarehouse           Warehouse?            @relation("DriverTriggerDeliveryWarehouse", fields: [deliveryWarehouseId], references: [id], onDelete: Restrict)
+  deliveryProductionSite      ProductionSite?       @relation("DriverTriggerDeliveryProductionSite", fields: [deliveryProductionSiteId], references: [id], onDelete: Restrict)
+  laser                       Laser?                @relation(fields: [laserId], references: [id], onDelete: Restrict)
+  transports                  DriverTransport[]
 
   @@index([departmentId, active, priority, id])
+  @@index([laserId])
+  @@index([isCronTrigger, active, priority, id])
   @@index([contractorId])
   @@index([pickupWarehouseId])
   @@index([pickupProductionSiteId])

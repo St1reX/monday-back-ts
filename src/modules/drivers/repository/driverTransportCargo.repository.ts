@@ -1,9 +1,9 @@
-import { Prisma, type DriverTransportType } from '@prisma/client';
+import { Prisma, type DriverTransportType, type DriverTrigger } from '@prisma/client';
 import { prisma } from '../../../config/prisma.js';
 import type { GetDriverTransportCargoQuery } from '../types/requests/driverTransports.request.types.js';
 import { palletStatusCodes, palletStatusScope } from '../../pallets/constants/pallets.const.js';
 
-export const availableTransportPalletWhere = {
+const availableTransportPalletWhere = {
     ownerDepartmentId: { not: null },
     ready: true,
     readyForTransportAt: { not: null },
@@ -15,7 +15,7 @@ export const availableTransportPalletWhere = {
     warehouseItems: { every: { workflowStatus: { isTerminal: true } } },
 } satisfies Prisma.PalletWhereInput;
 
-export const availableTransportOrderItemWhere = {
+const availableTransportOrderItemWhere = {
     quantity: { gt: 0 },
     cutAt: { not: null },
     workflowStatus: { isCutStatus: true },
@@ -24,7 +24,7 @@ export const availableTransportOrderItemWhere = {
     driverTransportOrderItems: { none: { releasedAt: null } },
 } satisfies Prisma.OrderItemWhereInput;
 
-export function availableTransportShortageWhere(type: DriverTransportType): Prisma.BrakiShortageWhereInput {
+function availableTransportShortageWhere(type: DriverTransportType): Prisma.BrakiShortageWhereInput {
     return {
         quantity: { gt: 0 },
         isArchived: false,
@@ -51,6 +51,20 @@ export type DriverTransportCargoSelection = {
     shortageIds: number[];
 };
 
+const pendingPalletSelect = {
+    id: true,
+    type: true,
+    manualWeightKg: true,
+    extraWeight: true,
+    assignments: {
+        select: { order: { select: { id: true, contractorId: true, company: true } } },
+    },
+    items: { select: { quantity: true, product: { select: { weightKg: true } } } },
+    warehouseItems: { select: { quantity: true, product: { select: { weightKg: true } } } },
+} satisfies Prisma.PalletSelect;
+
+export type PendingDriverPallet = Prisma.PalletGetPayload<{ select: typeof pendingPalletSelect }>;
+
 export class DriverTransportCargoRepository {
     async findAvailableCargo(
         transaction: Prisma.TransactionClient,
@@ -61,16 +75,7 @@ export class DriverTransportCargoRepository {
             releasedAt: null,
             ...(currentTransportId === undefined ? {} : { transportId: { not: currentTransportId } }),
         };
-        // Every creator/reopening locks cargo in the same order before checking reservations.
-        if (input.palletIds.length > 0) {
-            await transaction.$queryRaw`SELECT id FROM order_pallets WHERE id IN (${Prisma.join(input.palletIds)}) ORDER BY id FOR UPDATE`;
-        }
-        if (input.orderItemIds.length > 0) {
-            await transaction.$queryRaw`SELECT id FROM order_items WHERE id IN (${Prisma.join(input.orderItemIds)}) ORDER BY id FOR UPDATE`;
-        }
-        if (input.shortageIds.length > 0) {
-            await transaction.$queryRaw`SELECT id FROM braki_shortages WHERE id IN (${Prisma.join(input.shortageIds)}) ORDER BY id FOR UPDATE`;
-        }
+        await this.lockCargo(transaction, input);
 
         const pallets =
             input.palletIds.length === 0
@@ -283,5 +288,85 @@ export class DriverTransportCargoRepository {
         await transaction.driverTransportPallet.updateMany({ where: { transportId }, data: { releasedAt: null } });
         await transaction.driverTransportOrderItem.updateMany({ where: { transportId }, data: { releasedAt: null } });
         await transaction.driverTransportShortage.updateMany({ where: { transportId }, data: { releasedAt: null } });
+    }
+
+    async findPendingPallets(
+        transaction: Prisma.TransactionClient,
+        departmentId: number,
+    ): Promise<PendingDriverPallet[]> {
+        const lockedPallets = await transaction.$queryRaw<Array<{ id: number }>>`SELECT p.id FROM order_pallets p
+            WHERE p.owner_department_id = ${departmentId} AND p.ready = true AND p.ready_for_transport_at IS NOT NULL
+                AND NOT EXISTS (SELECT 1 FROM driver_transport_pallets cargo WHERE cargo.pallet_id = p.id AND cargo.released_at IS NULL)
+            ORDER BY p.id FOR UPDATE`;
+        return transaction.pallet.findMany({
+            where: {
+                ...availableTransportPalletWhere,
+                id: { in: lockedPallets.map((pallet) => pallet.id) },
+                ownerDepartmentId: departmentId,
+                assignments: { some: { order: { departmentId, isArchived: false } } },
+            },
+            select: pendingPalletSelect,
+            orderBy: [{ readyForTransportAt: 'asc' }, { id: 'asc' }],
+        });
+    }
+
+    async findAvailableScheduledParts(
+        transaction: Prisma.TransactionClient,
+        trigger: Pick<DriverTrigger, 'type' | 'laserId' | 'departmentId'>,
+    ) {
+        const orderWhere: Prisma.OrderItemWhereInput = {
+            ...availableTransportOrderItemWhere,
+            laserId: trigger.laserId,
+            order: { isArchived: false, departmentId: trigger.departmentId ?? undefined },
+        };
+        const shortageWhere: Prisma.BrakiShortageWhereInput = {
+            ...availableTransportShortageWhere(trigger.type),
+            departmentId: trigger.departmentId ?? undefined,
+            ...(trigger.type === 'cut_parts' ? { laserId: trigger.laserId } : {}),
+        };
+        const items =
+            trigger.type === 'cut_parts'
+                ? await transaction.orderItem.findMany({ where: orderWhere, select: { id: true } })
+                : [];
+        const shortages = await transaction.brakiShortage.findMany({ where: shortageWhere, select: { id: true } });
+        await this.lockCargo(transaction, {
+            palletIds: [],
+            orderItemIds: items.map((item) => item.id),
+            shortageIds: shortages.map((item) => item.id),
+        });
+        // Recheck only locked candidates: another creator may have reserved them while we waited.
+        const availableItems = items.length
+            ? await transaction.orderItem.findMany({
+                  where: { ...orderWhere, id: { in: items.map((item) => item.id) } },
+                  select: { id: true },
+              })
+            : [];
+        const availableShortages = shortages.length
+            ? await transaction.brakiShortage.findMany({
+                  where: { ...shortageWhere, id: { in: shortages.map((item) => item.id) } },
+                  select: { id: true },
+              })
+            : [];
+        return {
+            palletIds: [],
+            orderItemIds: availableItems.map((item) => item.id),
+            shortageIds: availableShortages.map((item) => item.id),
+        };
+    }
+
+    private async lockCargo(
+        transaction: Prisma.TransactionClient,
+        ids: { palletIds: number[]; orderItemIds: number[]; shortageIds: number[] },
+    ): Promise<void> {
+        // Every creator/reopening locks cargo in the same order before checking reservations.
+        if (ids.palletIds.length) {
+            await transaction.$queryRaw`SELECT id FROM order_pallets WHERE id IN (${Prisma.join(ids.palletIds)}) ORDER BY id FOR UPDATE`;
+        }
+        if (ids.orderItemIds.length) {
+            await transaction.$queryRaw`SELECT id FROM order_items WHERE id IN (${Prisma.join(ids.orderItemIds)}) ORDER BY id FOR UPDATE`;
+        }
+        if (ids.shortageIds.length) {
+            await transaction.$queryRaw`SELECT id FROM braki_shortages WHERE id IN (${Prisma.join(ids.shortageIds)}) ORDER BY id FOR UPDATE`;
+        }
     }
 }

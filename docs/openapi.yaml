@@ -3787,12 +3787,30 @@ components:
                 company locations. Non-scheduled triggers must use container and require at least one positive limit. Higher priority wins; ties use lower id.
             required:
                 - name
-                - departmentId
             properties:
                 type:
                     type: string
                     enum: [container, cut_parts, finished_shortages]
-                isCronTrigger: { type: boolean, default: false, description: Scheduled triggers are excluded from pallet/order confirmation. Scheduling is implemented separately. }
+                isCronTrigger:
+                    type: boolean
+                    default: false
+                    description: Scheduled rules run only at future configured minutes in Europe/Warsaw, without catch-up after downtime or schedule changes.
+                        Each run creates one transport with all available matching cargo regardless of limits; empty runs create no transport.
+                laserId:
+                    type: [integer, "null"]
+                    minimum: 1
+                    maximum: 2147483647
+                    description: Required for cut_parts; the selected laser must belong to pickupProductionSiteId. Other types require null.
+                scheduleDays:
+                    type: array
+                    maxItems: 7
+                    items: { type: integer, minimum: 1, maximum: 7 }
+                    description: ISO weekdays (1 Monday through 7 Sunday). Non-empty for active scheduled rules. Duplicates are removed.
+                scheduleTimes:
+                    type: array
+                    maxItems: 24
+                    items: { type: string, pattern: '^([01]\d|2[0-3]):[0-5]\d$' }
+                    description: HH:mm in Europe/Warsaw. Non-empty for active scheduled rules. Duplicates are removed; repeated DST minutes run once.
                 name:
                     type: string
                     minLength: 1
@@ -3806,7 +3824,8 @@ components:
                     maximum: 2147483647
                     default: 0
                 departmentId:
-                    type: integer
+                    description: Required for container and finished_shortages; null includes all departments for cut_parts.
+                    type: [integer, "null"]
                     minimum: 1
                     maximum: 2147483647
                 contractorId:
@@ -3816,7 +3835,7 @@ components:
                     minimum: 1
                     maximum: 2147483647
                     default: null
-                    description: null means any contractor, including mixed contractors in the same transport.
+                    description: Container only. null means any contractor, including mixed contractors in the same transport.
                 pickupWarehouseId:
                     type:
                         - integer
@@ -3866,7 +3885,26 @@ components:
                 type:
                     type: string
                     enum: [container, cut_parts, finished_shortages]
-                isCronTrigger: { type: boolean, default: false, description: Scheduled triggers are excluded from pallet/order confirmation. Scheduling is implemented separately. }
+                isCronTrigger:
+                    type: boolean
+                    default: false
+                    description: Scheduled rules run only at future configured minutes in Europe/Warsaw, without catch-up after downtime or schedule changes.
+                        Each run creates one transport with all available matching cargo regardless of limits; empty runs create no transport.
+                laserId:
+                    type: [integer, "null"]
+                    minimum: 1
+                    maximum: 2147483647
+                    description: Required for cut_parts; the selected laser must belong to pickupProductionSiteId. Other types require null.
+                scheduleDays:
+                    type: array
+                    maxItems: 7
+                    items: { type: integer, minimum: 1, maximum: 7 }
+                    description: ISO weekdays (1 Monday through 7 Sunday). Non-empty for active scheduled rules. Duplicates are removed.
+                scheduleTimes:
+                    type: array
+                    maxItems: 24
+                    items: { type: string, pattern: '^([01]\d|2[0-3]):[0-5]\d$' }
+                    description: HH:mm in Europe/Warsaw. Non-empty for active scheduled rules. Duplicates are removed; repeated DST minutes run once.
                 name:
                     type: string
                     minLength: 1
@@ -3878,7 +3916,8 @@ components:
                     minimum: 0
                     maximum: 2147483647
                 departmentId:
-                    type: integer
+                    description: Required for container and finished_shortages; null includes all departments for cut_parts.
+                    type: [integer, "null"]
                     minimum: 1
                     maximum: 2147483647
                 contractorId:
@@ -3887,7 +3926,7 @@ components:
                         - "null"
                     minimum: 1
                     maximum: 2147483647
-                    description: null means any contractor, including mixed contractors in the same transport.
+                    description: Container only. null means any contractor, including mixed contractors in the same transport.
                 pickupWarehouseId:
                     type:
                         - integer
@@ -3928,6 +3967,12 @@ components:
             required:
                 - type
                 - isCronTrigger
+                - laserId
+                - laser
+                - scheduleDays
+                - scheduleTimes
+                - lastScheduledAt
+                - lastScheduledTransportCount
                 - id
                 - name
                 - active
@@ -3952,7 +3997,26 @@ components:
                 type:
                     type: string
                     enum: [container, cut_parts, finished_shortages]
-                isCronTrigger: { type: boolean, default: false, description: Scheduled triggers are excluded from pallet/order confirmation. Scheduling is implemented separately. }
+                isCronTrigger:
+                    type: boolean
+                    default: false
+                    description: Scheduled rules run only at future configured minutes in Europe/Warsaw, without catch-up after downtime or schedule changes.
+                        Each run creates one transport with all available matching cargo regardless of limits; empty runs create no transport.
+                laserId:
+                    type: [integer, "null"]
+                    minimum: 1
+                    maximum: 2147483647
+                    description: Required for cut_parts; the selected laser must belong to pickupProductionSiteId. Other types require null.
+                scheduleDays:
+                    type: array
+                    maxItems: 7
+                    items: { type: integer, minimum: 1, maximum: 7 }
+                    description: ISO weekdays (1 Monday through 7 Sunday). Non-empty for active scheduled rules. Duplicates are removed.
+                scheduleTimes:
+                    type: array
+                    maxItems: 24
+                    items: { type: string, pattern: '^([01]\d|2[0-3]):[0-5]\d$' }
+                    description: HH:mm in Europe/Warsaw. Non-empty for active scheduled rules. Duplicates are removed; repeated DST minutes run once.
                 id:
                     type: integer
                     minimum: 1
@@ -3968,7 +4032,8 @@ components:
                     minimum: 0
                     maximum: 2147483647
                 departmentId:
-                    type: integer
+                    description: Required for container and finished_shortages; null includes all departments for cut_parts.
+                    type: [integer, "null"]
                     minimum: 1
                     maximum: 2147483647
                 contractorId:
@@ -3977,7 +4042,7 @@ components:
                         - "null"
                     minimum: 1
                     maximum: 2147483647
-                    description: null means any contractor, including mixed contractors in the same transport.
+                    description: Container only. null means any contractor, including mixed contractors in the same transport.
                 pickupWarehouseId:
                     type:
                         - integer
@@ -4014,7 +4079,25 @@ components:
                         - "null"
                     exclusiveMinimum: 0
                 department:
-                    $ref: "#/components/schemas/DriverLocationSummary"
+                    oneOf:
+                        - $ref: "#/components/schemas/DriverLocationSummary"
+                        - type: "null"
+                laser:
+                    oneOf:
+                        - type: object
+                          required: [id, name, productionSiteId]
+                          properties:
+                              id: { type: integer, minimum: 1 }
+                              name: { type: string }
+                              productionSiteId: { type: [integer, "null"], minimum: 1 }
+                        - type: "null"
+                lastScheduledAt:
+                    type: [string, "null"]
+                    format: date-time
+                    description: Time of the last committed run, including an empty run.
+                lastScheduledTransportCount:
+                    type: integer
+                    minimum: 0
                 contractor:
                     oneOf:
                         - type: object

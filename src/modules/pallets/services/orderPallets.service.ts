@@ -4,9 +4,8 @@ import { toSocketActor } from '../../../sockets/socketActor.js';
 import { assertDepartmentAccess } from '../../../shared/access/access.service.js';
 import { accessLevels } from '../../../shared/constants/accessLevels.js';
 import type { AppUser } from '../../../types/appUser.types.js';
-import { broadcastDriverTransportChange } from '../../drivers/sockets/driverTransportSockets.js';
-import { driverTransportSocketEvents } from '../../drivers/sockets/driverTransportSocketEvents.js';
-import { DriverAutomationRepository } from '../../drivers/repository/driverAutomation.repository.js';
+import { broadcastDriverTransportChange } from '../../drivers/sockets/driversSockets.js';
+import { DriverTriggersRepository } from '../../drivers/repository/driverTriggers.repository.js';
 import { DriverAutomationService } from '../../drivers/services/driverAutomation.service.js';
 import { orderStatusCodes } from '../../orders/constants/orders.const.js';
 import {
@@ -42,7 +41,7 @@ import type {
 } from '../types/responses/pallets.response.types.js';
 
 const palletsRepository = new PalletsRepository();
-const driverAutomationRepository = new DriverAutomationRepository();
+const driverTriggersRepository = new DriverTriggersRepository();
 const driverAutomationService = new DriverAutomationService();
 
 export class OrderPalletsService {
@@ -174,7 +173,7 @@ export class OrderPalletsService {
         this.ensurePalletItemsReady(pallet);
 
         const status = await this.ensureStatusExists(palletStatusCodes.waitingForDriverPickup);
-        const { pallet: updatedPallet, createdTransports } = await driverAutomationRepository.withDepartmentTransaction(order.departmentId, async (transaction) => {
+        const { pallet: updatedPallet, createdTransports } = await driverTriggersRepository.withDepartmentTransaction(order.departmentId, async (transaction) => {
             const currentOrder = await palletsRepository.findOrderContext(orderId, transaction);
             if (!currentOrder) throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Zamówienie nie istnieje.');
             this.ensureOrderPalletManagementAllowed(currentOrder);
@@ -200,7 +199,11 @@ export class OrderPalletsService {
             return { pallet: confirmedPallet, createdTransports };
         });
         for (const transport of createdTransports) {
-            broadcastDriverTransportChange(driverTransportSocketEvents.created, transport, toSocketActor(user));
+            broadcastDriverTransportChange({
+                eventName: 'drivers:transport_created',
+                transport,
+                actor: toSocketActor(user),
+            });
         }
 
         broadcastOrderPalletReady(orderId, updatedPallet.id, toSocketActor(user), sourceClientId);

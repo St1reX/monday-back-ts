@@ -1,5 +1,5 @@
 import { socketClient } from '../../../sockets/socketClientInstance.js';
-import { broadcastDriverTransportCargoChanged } from '../../drivers/sockets/driverTransportCargoSockets.js';
+import { broadcastDriverTransportCargoChanged } from '../../drivers/sockets/driversSockets.js';
 import type { SocketActor } from '../../../types/socket.types.js';
 import type { OrderSocketEvent } from '../types/sockets/orders.socket.types.js';
 import {

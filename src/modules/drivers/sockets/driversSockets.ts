@@ -3,15 +3,21 @@ import type { SocketActor } from '../../../types/socket.types.js';
 import { broadcastOrderPalletUpdated } from '../../pallets/sockets/orderPalletSockets.js';
 import { broadcastWarehouseChange } from '../../warehouse/sockets/warehouseSockets.js';
 import type { DriverTransportSocketData } from '../repository/driverTransports.repository.js';
-import type { DriverTransportSocketEvent, DriverTransportSocketEventName } from '../types/sockets/drivers.socket.types.js';
-import { driversSocketPage } from './driverSocketPages.js';
-import { driverTransportSocketEvents } from './driverTransportSocketEvents.js';
+import type {
+    DriverTransportSocketEvent,
+    DriverTransportSocketEventName,
+} from '../types/sockets/drivers.socket.types.js';
 
-export function broadcastDriverTransportChange(
-    eventName: DriverTransportSocketEventName,
-    transport: DriverTransportSocketData,
-    actor: SocketActor | null,
-): void {
+const driversPage = 'drivers';
+
+type DriverTransportChangeInput = {
+    eventName: DriverTransportSocketEventName;
+    transport: DriverTransportSocketData;
+    actor: SocketActor | null;
+};
+
+export function broadcastDriverTransportChange(input: DriverTransportChangeInput): void {
+    const { eventName, transport, actor } = input;
     const event: DriverTransportSocketEvent = {
         transportId: transport.id,
         departmentId: transport.departmentId,
@@ -25,10 +31,23 @@ export function broadcastDriverTransportChange(
         updatedAt: transport.updatedAt.toISOString(),
         actor,
     };
-    socketClient?.broadcastToPage(driversSocketPage, eventName, event);
-    if (actor && (eventName === driverTransportSocketEvents.pickedUp || eventName === driverTransportSocketEvents.delivered || eventName === driverTransportSocketEvents.statusChanged)) {
+    socketClient?.broadcastToPage(driversPage, eventName, event);
+    if (
+        actor &&
+        (eventName === 'drivers:transport_picked_up' ||
+            eventName === 'drivers:transport_delivered' ||
+            eventName === 'drivers:transport_status_changed')
+    ) {
         broadcastPalletStatusChanges(transport, actor);
     }
+}
+
+export function broadcastDriverTransportCargoChanged(): void {
+    socketClient?.broadcastToPage(driversPage, 'drivers:cargo_changed');
+}
+
+export function broadcastDriverTriggersChanged(): void {
+    socketClient?.broadcastToPage(driversPage, 'drivers:triggers_changed', {});
 }
 
 function broadcastPalletStatusChanges(transport: DriverTransportSocketData, actor: SocketActor): void {
@@ -43,6 +62,11 @@ function broadcastPalletStatusChanges(transport: DriverTransportSocketData, acto
         warehouseOrders.set(pallet.warehouseOrderId, departmentOrderIds);
     }
     for (const [warehouseOrderId, departmentOrderIds] of warehouseOrders) {
-        broadcastWarehouseChange({ eventName: 'pallets_changed', warehouseOrderId, departmentOrderIds: [...departmentOrderIds], actor });
+        broadcastWarehouseChange({
+            eventName: 'pallets_changed',
+            warehouseOrderId,
+            departmentOrderIds: [...departmentOrderIds],
+            actor,
+        });
     }
 }
