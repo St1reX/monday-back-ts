@@ -208,9 +208,10 @@ export class OrderItemsRepository {
     }
 
     async laserExists(id: number): Promise<boolean> {
-        const laser = await prisma.laser.findFirst({
+        const laser = await prisma.machine.findFirst({
             where: {
                 id,
+                type: 'LASER',
                 active: true,
             },
             select: { id: true },

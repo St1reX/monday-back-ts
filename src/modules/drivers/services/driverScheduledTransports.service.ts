@@ -30,7 +30,7 @@ export class DriverScheduledTransportsService {
                             (trigger.deliveryWarehouse !== null && trigger.deliveryWarehouse.active !== 1) ||
                             (trigger.type !== 'cut_parts' && trigger.departmentId === null) ||
                             (trigger.type === 'cut_parts' &&
-                                (!trigger.laser?.active ||
+                                (trigger.laser?.type !== 'LASER' || !trigger.laser.active ||
                                     trigger.laser.productionSiteId === null ||
                                     trigger.laser.productionSiteId !== trigger.pickupProductionSiteId))
                         ) {

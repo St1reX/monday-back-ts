@@ -8,6 +8,7 @@ servers:
     - url: http://localhost:3000
       description: Local development
 tags:
+    - name: Machines
     - name: Drivers
     - name: Authentication
     - name: Locations
@@ -26,6 +27,128 @@ tags:
     - name: Departments
     - name: Contractors
 paths:
+    /machines:
+        get:
+            tags: [Machines]
+            summary: List machines with optional type and active filters
+            security: [{ sessionCookie: [] }]
+            parameters:
+                - name: type
+                  in: query
+                  schema: { type: string, enum: [LASER, GUILLOTINE] }
+                - name: active
+                  in: query
+                  schema: { type: boolean }
+            responses:
+                '200':
+                    description: Success
+                    content:
+                        application/json:
+                            schema: { type: array, items: { $ref: '#/components/schemas/Machine' } }
+        post:
+            tags: [Machines]
+            summary: Machine configuration
+            security: [{ sessionCookie: [] }]
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema: { $ref: '#/components/schemas/MachineInput' }
+            responses:
+                '201':
+                    description: Success
+                    content:
+                        application/json:
+                            schema: { $ref: '#/components/schemas/Machine' }
+    /machines/{id}:
+        get:
+            tags: [Machines]
+            summary: Machine configuration
+            security: [{ sessionCookie: [] }]
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema: { type: integer, minimum: 1 }
+            responses:
+                '200':
+                    description: Success
+                    content:
+                        application/json:
+                            schema: { $ref: '#/components/schemas/Machine' }
+        patch:
+            tags: [Machines]
+            summary: Configure a machine; type changes require no existing relationships, including archived records
+            security: [{ sessionCookie: [] }]
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema: { type: integer, minimum: 1 }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema: { $ref: '#/components/schemas/MachinePatch' }
+            responses:
+                '200':
+                    description: Success
+                    content:
+                        application/json:
+                            schema: { $ref: '#/components/schemas/Machine' }
+                '409': { description: Duplicate name or machine type conflicts with existing relationships }
+        delete:
+            tags: [Machines]
+            summary: Deactivate machine preserving relationships
+            security: [{ sessionCookie: [] }]
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema: { type: integer, minimum: 1 }
+            responses:
+                '200':
+                    description: Success
+                    content:
+                        application/json:
+                            schema: { type: object, required: [message], properties: { message: { type: string } } }
+    /machines/{id}/orders:
+        get:
+            tags: [Machines]
+            summary: Read active LASER queue; GUILLOTINE is rejected
+            security: [{ sessionCookie: [] }]
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema: { type: integer, minimum: 1 }
+            responses:
+                '200':
+                    description: Success
+                    content:
+                        application/json:
+                            schema: { type: array, items: { $ref: '#/components/schemas/LaserQueueItem' } }
+                '400': { description: This operation requires a LASER }
+    /machines/{id}/history:
+        get:
+            tags: [Machines]
+            summary: Read LASER history including inactive lasers; GUILLOTINE is rejected
+            security: [{ sessionCookie: [] }]
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema: { type: integer, minimum: 1 }
+                - name: days
+                  in: query
+                  schema: { type: integer, minimum: 1, maximum: 31, default: 1 }
+            responses:
+                '200':
+                    description: Success
+                    content:
+                        application/json:
+                            schema: { type: array, items: { $ref: '#/components/schemas/LaserQueueItem' } }
+                '400': { description: This operation requires a LASER }
     /drivers/cargo/orders:
         get:
             tags: [Drivers]
@@ -42,22 +165,6 @@ paths:
                                 type: array
                                 items:
                                     $ref: "#/components/schemas/DriverCargoOrder"
-    /drivers/cargo/lasers:
-        get:
-            tags: [Drivers]
-            summary: List active lasers assigned to a company production site
-            description: Requires drivers:write. Cargo contents are separately restricted by department access.
-            security:
-                - sessionCookie: []
-            responses:
-                "200":
-                    description: Lasers and their pickup sites
-                    content:
-                        application/json:
-                            schema:
-                                type: array
-                                items:
-                                    $ref: "#/components/schemas/DriverCargoLaser"
     /drivers/cargo/departments:
         get:
             tags: [Drivers]
@@ -3630,6 +3737,53 @@ components:
             description: Supported courier options.
             content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/ContractorCourier' } } } }
     schemas:
+        MachineInput:
+            type: object
+            required: [name, type]
+            properties:
+                name: { type: string, minLength: 1 }
+                type: { type: string, enum: [LASER, GUILLOTINE] }
+                description: { type: [string, 'null'] }
+                color: { type: [string, 'null'], pattern: '^#[0-9a-fA-F]{6}$' }
+                productionSiteId: { type: [integer, 'null'], minimum: 1 }
+                active: { type: boolean }
+                sortOrder: { type: integer, minimum: 0 }
+        MachinePatch:
+            type: object
+            minProperties: 1
+            properties:
+                name: { type: string, minLength: 1 }
+                type: { type: string, enum: [LASER, GUILLOTINE] }
+                description: { type: [string, 'null'] }
+                color: { type: [string, 'null'], pattern: '^#[0-9a-fA-F]{6}$' }
+                productionSiteId: { type: [integer, 'null'], minimum: 1 }
+                active: { type: boolean }
+                sortOrder: { type: integer, minimum: 0 }
+        Machine:
+            allOf:
+                - $ref: '#/components/schemas/MachineInput'
+                - type: object
+                  required: [id, description, color, productionSiteId, productionSite, active, sortOrder, createdAt, updatedAt]
+                  properties:
+                      id: { type: integer, minimum: 1 }
+                      productionSite: { type: [object, 'null'] }
+                      createdAt: { type: string, format: date-time }
+                      updatedAt: { type: string, format: date-time }
+        LaserQueueItem:
+            type: object
+            required: [id, source, product, department, quantity, laserId, order, warehouseOrder, sourceWarehouseOrderItemId, cutAt, updatedAt]
+            properties:
+                id: { type: integer }
+                source: { type: string, enum: [order-item, shortage] }
+                product: { type: object }
+                department: { type: object }
+                quantity: { type: integer }
+                laserId: { type: [integer, 'null'] }
+                order: { type: object }
+                warehouseOrder: { type: [object, 'null'] }
+                sourceWarehouseOrderItemId: { type: [integer, 'null'] }
+                cutAt: { type: [string, 'null'], format: date-time }
+                updatedAt: { type: string, format: date-time }
         DriverTransportUser:
             type: object
             required:
@@ -4165,14 +4319,7 @@ components:
                     description: Available pallets belonging to this department order; each item has kind=pallet. Manual transport includes only explicitly selected pallet IDs.
                     items:
                         $ref: "#/components/schemas/DriverTransportCargo"
-        DriverCargoLaser:
-            type: object
-            required: [id, name, productionSiteId, productionSiteName]
-            properties:
-                id: { type: integer, minimum: 1 }
-                name: { type: string }
-                productionSiteId: { type: [integer, "null"] }
-                productionSiteName: { type: [string, "null"] }
+
         DriverTransportCargo:
             type: object
             required: [kind, id, name, skuCode, quantity, orderId, weightKg]
@@ -5172,8 +5319,8 @@ components:
                 hardness:
                     type: number
                     minimum: 0
-                laserId: { type: integer, minimum: 1 }
-            description: The server chooses the active laser automatically from width and hardness; laserId is optional and does not override automatic selection.
+                assignedMachineId: { type: integer, minimum: 1 }
+            description: An explicit assignedMachineId selects an active laser or guillotine. When omitted, the server automatically chooses an active laser from width and hardness.
         PatchMaterialRollRequest:
             type: object
             minProperties: 1
@@ -5187,12 +5334,12 @@ components:
                 hardness:
                     type: number
                     minimum: 0
-                laserId: { type: integer, minimum: 1 }
+                assignedMachineId: { type: integer, minimum: 1 }
         InstallMaterialRollRequest:
             type: object
-            required: [machine, installDate]
+            required: [installedMachineId, installDate]
             properties:
-                machine: { type: string, enum: [Laser, GilotynaDuza, GilotynaMala] }
+                installedMachineId: { type: integer, minimum: 1 }
                 installDate: { type: string, minLength: 1 }
                 isPartial: { type: boolean, default: false }
                 partialWeight: { type: number, exclusiveMinimum: 0 }
@@ -5209,16 +5356,17 @@ components:
                 - grade
                 - hardness
                 - installDate
-                - machine
+                - installedMachineId
+                - installedMachineName
                 - installedAt
                 - partialInstall
                 - originalWeightBeforePartial
                 - documentPath
                 - documentOriginalName
                 - archivedAt
-                - laserId
-                - laserName
-                - laserColor
+                - assignedMachineId
+                - assignedMachineName
+                - assignedMachineColor
             properties:
                 id:
                     type: integer
@@ -5244,14 +5392,8 @@ components:
                     type:
                         - string
                         - "null"
-                machine:
-                    anyOf:
-                        - type: string
-                          enum:
-                              - Laser
-                              - GilotynaDuza
-                              - GilotynaMala
-                        - type: "null"
+                installedMachineId: { type: [integer, 'null'], minimum: 1 }
+                installedMachineName: { type: [string, 'null'] }
                 installedAt:
                     type:
                         - string
@@ -5276,12 +5418,12 @@ components:
                         - string
                         - "null"
                     format: date-time
-                laserId:
+                assignedMachineId:
                     type: integer
                     minimum: 1
-                laserName:
+                assignedMachineName:
                     type: string
-                laserColor:
+                assignedMachineColor:
                     type:
                         - string
                         - "null"

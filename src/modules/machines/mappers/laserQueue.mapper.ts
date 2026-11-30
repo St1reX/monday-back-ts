@@ -1,11 +1,11 @@
 import type {
     LaserOrderItemWithDetails,
     LaserShortageWithDetails,
-} from '../repository/lasers.repository.js';
+} from '../repository/machines.repository.js';
 import type {
     LaserQueueItemResponse,
     LaserQueueProductResponse,
-} from '../types/responses/lasers.response.types.js';
+} from '../types/responses/machines.response.types.js';
 import moment from '../../../shared/utils/date/formatDate.js';
 import { laserQueueItemSources } from '../constants/lasers.const.js';
 

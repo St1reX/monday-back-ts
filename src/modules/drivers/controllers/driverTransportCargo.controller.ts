@@ -3,7 +3,6 @@ import { getDriverTransportCargoQuerySchema } from '../schemas/driverTransports.
 import { DriverTransportsService } from '../services/driverTransports.service.js';
 import type {
     DriverCargoOrderResponse,
-    DriverCargoLaserResponse,
     DriverCargoDepartmentResponse,
     DriverTransportCargoResponse,
 } from '../types/responses/driverTransportCargo.response.types.js';
@@ -14,14 +13,6 @@ export class DriverTransportCargoController {
     async getOrders(req: Request, res: Response<DriverCargoOrderResponse[]>, next: NextFunction): Promise<void> {
         try {
             res.json(await service.getCargoOrders(req.session.user!));
-        } catch (error) {
-            next(error);
-        }
-    }
-
-    async getLasers(_req: Request, res: Response<DriverCargoLaserResponse[]>, next: NextFunction): Promise<void> {
-        try {
-            res.json(await service.getCargoLasers());
         } catch (error) {
             next(error);
         }

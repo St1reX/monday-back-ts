@@ -50,6 +50,7 @@ export type CuttingPalletOrderItemContext = {
     id: number;
     updatedAt: Date;
     laserId: number | null;
+    laser: { type: string; active: boolean } | null;
     cutAt: Date | null;
     workflowStatus: {
         code: string;
@@ -156,6 +157,7 @@ export class CuttingPalletsRepository {
                 id: true,
                 updatedAt: true,
                 laserId: true,
+                laser: { select: { type: true, active: true } },
                 cutAt: true,
                 workflowStatus: { select: { code: true } },
             },

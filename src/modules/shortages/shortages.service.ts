@@ -227,7 +227,10 @@ export class ShortagesService {
 
         const laserId = input.laserId === undefined ? shortage.laserId : input.laserId;
         if (status) this.ensureStatusCanBeSetManually(status, laserId);
-        await this.ensureLaserExists(input.laserId);
+        if (input.laserId !== undefined && input.laserId !== shortage.laserId) {
+            await this.ensureLaserExists(input.laserId);
+        }
+        if (status?.isCutStatus) await this.ensureLaserExists(laserId);
         await this.ensureUserExists(input.assignedToId);
 
         const statusChanged = status && status.code !== shortage.workflowStatus.code;

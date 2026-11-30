@@ -2,13 +2,11 @@ import type { Prisma } from '@prisma/client';
 import { DriverTransportCreationService } from './driverTransportCreation.service.js';
 import { DriverTransportCargoRepository } from '../repository/driverTransportCargo.repository.js';
 import {
-    toDriverCargoLaserResponse,
     toDriverCargoOrderResponse,
     toDriverTransportCargoResponse,
 } from '../mappers/driverTransportCargo.mapper.js';
 import type {
     DriverCargoOrderResponse,
-    DriverCargoLaserResponse,
     DriverCargoDepartmentResponse,
     DriverTransportCargoResponse,
 } from '../types/responses/driverTransportCargo.response.types.js';
@@ -45,16 +43,15 @@ export class DriverTransportsService {
         );
     }
 
-    async getCargoLasers(): Promise<DriverCargoLaserResponse[]> {
-        return (await transportCargoRepository.findSelectableLasers()).map(toDriverCargoLaserResponse);
-    }
-
     async getCargoDepartments(user: AppUser): Promise<DriverCargoDepartmentResponse[]> {
         return transportCargoRepository.findSelectableDepartments(this.getAccessibleDepartmentIds(user));
     }
 
     async getCargo(query: GetDriverTransportCargoQuery, user: AppUser): Promise<DriverTransportCargoResponse[]> {
         const departmentIds = this.getAccessibleDepartmentIds(user);
+        if (query.type === 'cut_parts' && !await transportCargoRepository.activeLaserExists(query.laserId)) {
+            throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Wybierz aktywny laser przypisany do oddziału produkcji.');
+        }
         if (query.type === 'finished_shortages' && departmentIds && !departmentIds.includes(query.departmentId)) {
             throw new AppError(ErrorNames.FORBIDDEN, 403, 'Brak uprawnień do tego działu.');
         }

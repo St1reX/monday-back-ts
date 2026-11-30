@@ -22,24 +22,25 @@ export class MaterialInventoryService {
     }
 
     async addRoll(input: AddRollRequest): Promise<MaterialRollResponse> {
-        const laserName = getAutomaticMaterialRollLaserName(input.width, input.hardness);
-        const laser = await materialInventoryRepository.findActiveLaserByName(laserName);
-
-        if (!laser) {
-            throw new AppError(
-                ErrorNames.BAD_REQUEST,
-                400,
-                `Brak aktywnego lasera „${laserName}” wymaganego do przypisania wałka.`,
-            );
+        let assignedMachineId = input.assignedMachineId;
+        if (assignedMachineId !== undefined) {
+            await this.ensureActiveMachineExists(assignedMachineId);
+        } else {
+            const laserName = getAutomaticMaterialRollLaserName(input.width, input.hardness);
+            const laser = await materialInventoryRepository.findActiveLaserByName(laserName);
+            if (!laser) {
+                throw new AppError(ErrorNames.BAD_REQUEST, 400, `Brak aktywnego lasera „${laserName}” wymaganego do przypisania wałka.`);
+            }
+            assignedMachineId = laser.id;
         }
 
-        const roll = await materialInventoryRepository.createRoll({ ...input, laserId: laser.id });
+        const roll = await materialInventoryRepository.createRoll({ ...input, assignedMachineId });
 
         return toMaterialRollResponse(roll);
     }
 
     async patchRoll(id: number, input: PatchRollRequest): Promise<MaterialRollResponse> {
-        await this.ensureRollExists(id);
+        const currentRoll = await this.ensureRollExists(id);
 
         if (Object.keys(input).length === 0) {
             throw new AppError(
@@ -49,8 +50,8 @@ export class MaterialInventoryService {
             );
         }
 
-        if (input.laserId) {
-            await this.ensureLaserExists(input.laserId);
+        if (input.assignedMachineId !== undefined && input.assignedMachineId !== currentRoll.assignedMachineId) {
+            await this.ensureActiveMachineExists(input.assignedMachineId);
         }
 
         const roll = await materialInventoryRepository.updateRoll(id, input);
@@ -60,7 +61,7 @@ export class MaterialInventoryService {
 
     async deleteRoll(id: number): Promise<void> {
         const roll = await this.ensureRollExists(id);
-        if (roll.machine) {
+        if (roll.installedMachineId !== null) {
             throw new AppError(
                 ErrorNames.CONFLICT,
                 409,
@@ -120,7 +121,7 @@ export class MaterialInventoryService {
             throw new AppError(ErrorNames.CONFLICT, 409, 'Nie można założyć zarchiwizowanego wałka.');
         }
 
-        if (roll.installDate || roll.installedAt) {
+        if (roll.installedMachineId !== null) {
             throw new AppError(
                 ErrorNames.CONFLICT,
                 409,
@@ -128,11 +129,13 @@ export class MaterialInventoryService {
             );
         }
 
+        await this.ensureActiveMachineExists(input.installedMachineId);
+
         if (!input.isPartial) {
             const installedRoll = await materialInventoryRepository.installRoll(
                 id,
                 {
-                    machine: input.machine,
+                    installedMachineId: input.installedMachineId,
                     installDate: input.installDate,
                     installedAt: new Date(),
                     partialInstall: false,
@@ -170,8 +173,8 @@ export class MaterialInventoryService {
                 thickness: roll.thickness,
                 grade: roll.grade,
                 hardness: roll.hardness,
-                laserId: roll.laserId,
-                machine: input.machine,
+                assignedMachineId: roll.assignedMachineId,
+                installedMachineId: input.installedMachineId,
                 installDate: input.installDate,
                 installedAt: new Date(),
                 partialInstall: true,
@@ -193,14 +196,14 @@ export class MaterialInventoryService {
         );
     }
 
-    private async ensureLaserExists(laserId: number): Promise<void> {
-        const exists = await materialInventoryRepository.laserExists(laserId);
+    private async ensureActiveMachineExists(assignedMachineId: number): Promise<void> {
+        const exists = await materialInventoryRepository.activeMachineExists(assignedMachineId);
         if (exists) return;
 
         throw new AppError(
             ErrorNames.BAD_REQUEST,
             400,
-            'Laser nie istnieje.',
+            'Aktywna maszyna nie istnieje.',
         );
     }
 }

@@ -89,7 +89,7 @@ export class CuttingPalletsService {
         this.ensureItemVersion(item.updatedAt, input.expectedUpdatedAt);
 
         if (input.cuttingPalletId) {
-            if (!item.laserId) {
+            if (!item.laserId || item.laser?.type !== 'LASER' || !item.laser.active) {
                 throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Przed przypisaniem pozycji do palety cięcia przypisz laser.');
             }
             await this.ensurePalletExists(orderId, input.cuttingPalletId);

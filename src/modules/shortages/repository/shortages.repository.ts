@@ -246,8 +246,8 @@ export class ShortagesRepository {
     }
 
     async laserExists(id: number): Promise<boolean> {
-        const laser = await prisma.laser.findUnique({
-            where: { id },
+        const laser = await prisma.machine.findUnique({
+            where: { id, type: 'LASER', active: true },
             select: { id: true },
         });
 

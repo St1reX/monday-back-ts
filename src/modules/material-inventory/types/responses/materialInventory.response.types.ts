@@ -1,5 +1,3 @@
-import type { SheetRollMachine } from '@prisma/client';
-
 export type MaterialRollResponse = {
     id: number;
     number: string;
@@ -10,16 +8,17 @@ export type MaterialRollResponse = {
     grade: string | null;
     hardness: number;
     installDate: string | null;
-    machine: SheetRollMachine | null;
+    installedMachineId: number | null;
+    installedMachineName: string | null;
     installedAt: string | null;
     partialInstall: boolean;
     originalWeightBeforePartial: number | null;
     documentPath: string | null;
     documentOriginalName: string | null;
     archivedAt: string | null;
-    laserId: number;
-    laserName: string;
-    laserColor: string | null;
+    assignedMachineId: number;
+    assignedMachineName: string;
+    assignedMachineColor: string | null;
 };
 
 export type DeleteRollResponse = {

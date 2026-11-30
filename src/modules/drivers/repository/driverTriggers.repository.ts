@@ -24,7 +24,7 @@ export type DriverTriggerWithDetails = Prisma.DriverTriggerGetPayload<{
 const scheduledTriggerInclude = {
     contractor: { select: { name: true, active: true } },
     department: { select: { active: true } },
-    laser: { select: { active: true, productionSiteId: true } },
+    laser: { select: { type: true, active: true, productionSiteId: true } },
     pickupWarehouse: { select: { active: true } },
     deliveryWarehouse: { select: { active: true } },
 } satisfies Prisma.DriverTriggerInclude;
@@ -86,8 +86,8 @@ export class DriverTriggersRepository {
             prisma.productionSite.findMany({ where: { id: { in: productionSiteIds } }, select: { id: true } }),
             input.laserId === null
                 ? null
-                : prisma.laser.findUnique({
-                      where: { id: input.laserId },
+                : prisma.machine.findUnique({
+                      where: { id: input.laserId, type: 'LASER' },
                       select: { id: true, active: true, productionSiteId: true },
                   }),
         ]);

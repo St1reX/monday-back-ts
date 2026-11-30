@@ -1,7 +1,6 @@
 import { getPalletTotalWeightKg } from '../../pallets/utils/palletWeight.js';
 import type { DriverTransportCargoRepository } from '../repository/driverTransportCargo.repository.js';
 import type {
-    DriverCargoLaserResponse,
     DriverCargoOrderResponse,
     DriverTransportCargoResponse,
 } from '../types/responses/driverTransportCargo.response.types.js';
@@ -28,17 +27,6 @@ export function toDriverCargoOrderResponse(
             orderItems: [],
             shortages: [],
         }),
-    };
-}
-
-export function toDriverCargoLaserResponse(
-    laser: Awaited<ReturnType<DriverTransportCargoRepository['findSelectableLasers']>>[number],
-): DriverCargoLaserResponse {
-    return {
-        id: laser.id,
-        name: laser.name,
-        productionSiteId: laser.productionSiteId,
-        productionSiteName: laser.productionSite?.name ?? null,
     };
 }
 

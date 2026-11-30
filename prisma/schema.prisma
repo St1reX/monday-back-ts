@@ -11,12 +11,9 @@ enum PalletType {
   Skrzynia
 }
 
-enum SheetRollMachine {
-  Laser
-  GilotynaDuza @map("Gilotyna Duża")
-  GilotynaMala @map("Gilotyna Mała")
-
-  @@map("sheet_roll_machine")
+enum MachineType {
+  LASER
+  GUILLOTINE
 }
 
 enum ShortageSource {
@@ -70,28 +67,30 @@ enum WarehouseOrderType {
 }
 
 model SheetRoll {
-  id                          Int               @id @default(autoincrement())
+  id                          Int       @id @default(autoincrement())
   number                      String
-  receivedDate                DateTime          @map("received_date")
+  receivedDate                DateTime  @map("received_date")
   weight                      Float
   width                       Float
   thickness                   Float
   grade                       String?
   hardness                    Float
-  installDate                 String?           @map("install_date")
-  machine                     SheetRollMachine?
-  installedAt                 DateTime?         @map("installed_at")
-  partialInstall              Boolean           @default(false) @map("partial_install")
-  originalWeightBeforePartial Float?            @map("original_weight_before_partial")
-  documentPath                String?           @map("document_path")
-  documentOriginalName        String?           @map("document_original_name")
-  archivedAt                  DateTime?         @map("archived_at")
-  laserId                     Int               @map("laser_id")
-  createdAt                   DateTime          @default(now()) @map("created_at")
-  updatedAt                   DateTime          @default(now()) @updatedAt @map("updated_at")
-  laser                       Laser             @relation(fields: [laserId], references: [id], onDelete: Restrict)
+  installDate                 String?   @map("install_date")
+  installedAt                 DateTime? @map("installed_at")
+  partialInstall              Boolean   @default(false) @map("partial_install")
+  originalWeightBeforePartial Float?    @map("original_weight_before_partial")
+  documentPath                String?   @map("document_path")
+  documentOriginalName        String?   @map("document_original_name")
+  archivedAt                  DateTime? @map("archived_at")
+  assignedMachineId           Int       @map("assigned_machine_id")
+  createdAt                   DateTime  @default(now()) @map("created_at")
+  updatedAt                   DateTime  @default(now()) @updatedAt @map("updated_at")
+  assignedMachine             Machine   @relation("AssignedMachineRolls", fields: [assignedMachineId], references: [id], onDelete: Restrict)
+  installedMachineId          Int?      @map("installed_machine_id")
+  installedMachine            Machine?  @relation("InstalledMachineRolls", fields: [installedMachineId], references: [id], onDelete: Restrict)
 
-  @@index([laserId])
+  @@index([assignedMachineId])
+  @@index([installedMachineId])
   @@index([number])
   @@index([archivedAt])
   @@map("sheet_rolls")
@@ -121,7 +120,7 @@ model BrakiShortage {
   updatedAt                  DateTime            @default(now()) @updatedAt @map("updated_at")
   department                 Department          @relation(fields: [departmentId], references: [id])
   product                    Product?            @relation(fields: [productId], references: [id], onDelete: SetNull)
-  laser                      Laser?              @relation(fields: [laserId], references: [id], onDelete: SetNull)
+  laser                      Machine?            @relation(fields: [laserId], references: [id], onDelete: SetNull)
   creator                    AppUser?            @relation("ShortageCreator", fields: [createdBy], references: [id], onDelete: SetNull)
   finishedBy                 AppUser?            @relation("ShortageFinishedBy", fields: [finishedById], references: [id], onDelete: SetNull)
   assignedTo                 AppUser?            @relation("ShortageAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
@@ -142,8 +141,9 @@ model BrakiShortage {
   @@map("braki_shortages")
 }
 
-model Laser {
+model Machine {
   id               Int             @id @default(autoincrement())
+  type             MachineType     @default(LASER)
   productionSiteId Int?            @map("production_site_id")
   productionSite   ProductionSite? @relation(fields: [productionSiteId], references: [id], onDelete: Restrict)
   name             String          @unique
@@ -155,11 +155,12 @@ model Laser {
   updatedAt        DateTime        @default(now()) @updatedAt @map("updated_at")
   orderItems       OrderItem[]
   brakiShortages   BrakiShortage[]
-  sheetRolls       SheetRoll[]
+  assignedRolls    SheetRoll[]     @relation("AssignedMachineRolls")
+  installedRolls   SheetRoll[]     @relation("InstalledMachineRolls")
   driverTriggers   DriverTrigger[]
 
   @@index([productionSiteId])
-  @@map("lasers")
+  @@map("machines")
 }
 
 model AppUser {
@@ -448,7 +449,7 @@ model ProductionSite {
   createdAt      DateTime      @default(now()) @map("created_at")
   updatedAt      DateTime      @default(now()) @updatedAt @map("updated_at")
   printClients   PrintClient[]
-  lasers         Laser[]
+  machines       Machine[]
 
   pickupDriverTriggers     DriverTrigger[]   @relation("DriverTriggerPickupProductionSite")
   deliveryDriverTriggers   DriverTrigger[]   @relation("DriverTriggerDeliveryProductionSite")
@@ -847,7 +848,7 @@ model OrderItem {
   order                      Order               @relation(fields: [orderId], references: [id], onDelete: Cascade)
   product                    Product             @relation(fields: [productId], references: [id])
   pallet                     Pallet?             @relation(fields: [palletId], references: [id], onDelete: SetNull)
-  laser                      Laser?              @relation(fields: [laserId], references: [id], onDelete: SetNull)
+  laser                      Machine?            @relation(fields: [laserId], references: [id], onDelete: SetNull)
   sourceWarehouseOrderItem   WarehouseOrderItem? @relation(fields: [sourceWarehouseOrderItemId], references: [id], onDelete: SetNull)
   workflowStatus             WorkflowStatus?     @relation("OrderItemWorkflowStatus", fields: [statusId], references: [id], onDelete: SetNull)
   laserWorkflowStatus        WorkflowStatus      @relation("OrderItemLaserWorkflowStatus", fields: [laserStatusId], references: [id])
@@ -1113,7 +1114,7 @@ model DriverTrigger {
   pickupProductionSite        ProductionSite?       @relation("DriverTriggerPickupProductionSite", fields: [pickupProductionSiteId], references: [id], onDelete: Restrict)
   deliveryWarehouse           Warehouse?            @relation("DriverTriggerDeliveryWarehouse", fields: [deliveryWarehouseId], references: [id], onDelete: Restrict)
   deliveryProductionSite      ProductionSite?       @relation("DriverTriggerDeliveryProductionSite", fields: [deliveryProductionSiteId], references: [id], onDelete: Restrict)
-  laser                       Laser?                @relation(fields: [laserId], references: [id], onDelete: Restrict)
+  laser                       Machine?              @relation(fields: [laserId], references: [id], onDelete: Restrict)
   transports                  DriverTransport[]
 
   @@index([departmentId, active, priority, id])

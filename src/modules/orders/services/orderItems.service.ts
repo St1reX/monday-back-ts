@@ -115,7 +115,7 @@ export class OrderItemsService {
 
         const laserId = input.laserId === undefined ? currentItem.laserId : input.laserId;
 
-        if (input.laserId) {
+        if (input.laserId && input.laserId !== currentItem.laserId) {
             await this.ensureLaserExists(input.laserId);
         }
         await this.ensureUserExists(input.assignedToId);
@@ -123,6 +123,9 @@ export class OrderItemsService {
         const status = input.status
             ? await this.ensureStatusExists(input.status, order.departmentId)
             : null;
+        if (status?.isCutStatus && laserId) {
+            await this.ensureLaserExists(laserId);
+        }
         const workflowData = status
             ? await this.getStatusWorkflowData(status, { ...currentItem, laserId }, user.id)
             : input.status === null
@@ -239,6 +242,10 @@ export class OrderItemsService {
         this.ensureOrderMutable(order);
         const currentItem = await this.ensureItemExists(orderId, itemId);
         this.ensureItemVersion(currentItem.updatedAt, input.expectedUpdatedAt);
+        if (!currentItem.laserId) {
+            throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Najpierw przypisz aktywny laser.');
+        }
+        await this.ensureLaserExists(currentItem.laserId);
         const laserStatus = await this.ensureLaserStatusExists(input.laserStatus);
         const item = await orderItemsRepository.updateItemLaserStatus(orderId, itemId, {
             laserStatusId: laserStatus.id,

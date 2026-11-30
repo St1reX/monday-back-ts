@@ -5,7 +5,6 @@ import {
     positiveIntSchema,
 } from '../../../shared/schemas/common.schema.js';
 import moment from '../../../shared/utils/date/formatDate.js';
-import { materialRollMachineValues } from '../constants/materialInventory.constants.js';
 
 function parseRollNumber(value: unknown): number | undefined {
     if (value === null || value === undefined || value === '') return undefined;
@@ -42,7 +41,7 @@ export const addRollSchema = z.object({
     thickness: requiredNumberSchema,
     grade: nonEmptyStringSchema.nullable().optional(),
     hardness: z.preprocess(parseRollNumber, hardnessNumberSchema),
-    laserId: positiveIntSchema.optional(),
+    assignedMachineId: positiveIntSchema.optional(),
 });
 
 export const patchRollSchema = z.object({
@@ -53,11 +52,11 @@ export const patchRollSchema = z.object({
     thickness: optionalNumberSchema,
     grade: nonEmptyStringSchema.nullable().optional(),
     hardness: z.preprocess(parseRollNumber, hardnessNumberSchema.optional()),
-    laserId: positiveIntSchema.optional(),
+    assignedMachineId: positiveIntSchema.optional(),
 });
 
 export const installRollSchema = z.object({
-    machine: z.enum(materialRollMachineValues),
+    installedMachineId: positiveIntSchema,
     installDate: nonEmptyStringSchema,
     isPartial: z.boolean().default(false),
     partialWeight: optionalNumberSchema,

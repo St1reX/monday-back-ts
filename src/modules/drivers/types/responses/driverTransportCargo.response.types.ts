@@ -17,10 +17,4 @@ export type DriverCargoOrderResponse = {
     warehouseOrder: { id: number; orderNumber: string; company: string | null; dateTo: string | null } | null;
     pallets: DriverTransportCargoResponse[];
 };
-export type DriverCargoLaserResponse = {
-    id: number;
-    name: string;
-    productionSiteId: number | null;
-    productionSiteName: string | null;
-};
 export type DriverCargoDepartmentResponse = { id: number; name: string };

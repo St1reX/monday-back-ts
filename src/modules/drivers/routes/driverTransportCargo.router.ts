@@ -10,7 +10,6 @@ const driverTransportCargoRouter = Router();
 const driverTransportCargoController = new DriverTransportCargoController();
 
 driverTransportCargoRouter.get('/orders', canWriteDrivers, driverTransportCargoController.getOrders);
-driverTransportCargoRouter.get('/lasers', canWriteDrivers, driverTransportCargoController.getLasers);
 driverTransportCargoRouter.get('/departments', canWriteDrivers, driverTransportCargoController.getDepartments);
 driverTransportCargoRouter.get('/', canWriteDrivers, driverTransportCargoController.getCargo);
 

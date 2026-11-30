@@ -1,9 +1,9 @@
-import type { SheetRollWithLaser } from '../repository/materialInventory.repository.js';
+import type { SheetRollWithMachines } from '../repository/materialInventory.repository.js';
 import moment from '../../../shared/utils/date/formatDate.js';
 import type { MaterialRollResponse } from '../types/responses/materialInventory.response.types.js';
 
 export function toMaterialRollResponse(
-    row: SheetRollWithLaser,
+    row: SheetRollWithMachines,
 ): MaterialRollResponse {
     return {
         id: row.id,
@@ -15,7 +15,8 @@ export function toMaterialRollResponse(
         grade: row.grade,
         hardness: row.hardness,
         installDate: row.installDate,
-        machine: row.machine,
+        installedMachineId: row.installedMachineId,
+        installedMachineName: row.installedMachine?.name ?? null,
         installedAt: row.installedAt
             ? moment(row.installedAt).toISOString()
             : null,
@@ -26,8 +27,8 @@ export function toMaterialRollResponse(
         archivedAt: row.archivedAt
             ? moment(row.archivedAt).toISOString()
             : null,
-        laserId: row.laserId,
-        laserName: row.laser.name,
-        laserColor: row.laser.color,
+        assignedMachineId: row.assignedMachineId,
+        assignedMachineName: row.assignedMachine.name,
+        assignedMachineColor: row.assignedMachine.color,
     };
 }

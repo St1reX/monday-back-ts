@@ -20,7 +20,7 @@ const availableTransportOrderItemWhere = {
     cutAt: { not: null },
     workflowStatus: { isCutStatus: true },
     order: { isArchived: false },
-    laser: { active: true },
+    laser: { type: 'LASER', active: true },
     driverTransportOrderItems: { none: { releasedAt: null } },
 } satisfies Prisma.OrderItemWhereInput;
 
@@ -32,7 +32,7 @@ function availableTransportShortageWhere(type: DriverTransportType): Prisma.Brak
             ? {
                   cutAt: { not: null },
                   workflowStatus: { isCutStatus: true, isArchiveStatus: false },
-                  laser: { active: true },
+                  laser: { type: 'LASER', active: true },
               }
             : {
                   finishedAt: { not: null },
@@ -105,7 +105,7 @@ export class DriverTransportCargoRepository {
                           id: { in: input.orderItemIds },
                           ...availableTransportOrderItemWhere,
                           order: { isArchived: false, departmentId: input.departmentId ?? undefined },
-                          laser: { active: true, productionSiteId: input.pickupProductionSiteId },
+                          laser: { type: 'LASER', active: true, productionSiteId: input.pickupProductionSiteId },
                           driverTransportOrderItems: { none: reservation },
                       },
                       select: {
@@ -123,7 +123,7 @@ export class DriverTransportCargoRepository {
                           departmentId: input.departmentId ?? undefined,
                           ...availableTransportShortageWhere(input.type),
                           ...(input.type === 'cut_parts'
-                              ? { laser: { active: true, productionSiteId: input.pickupProductionSiteId } }
+                              ? { laser: { type: 'LASER', active: true, productionSiteId: input.pickupProductionSiteId } }
                               : {}),
                           driverTransportShortages: { none: { ...reservation, transportType: input.type } },
                       },
@@ -177,12 +177,12 @@ export class DriverTransportCargoRepository {
         });
     }
 
-    async findSelectableLasers() {
-        return prisma.laser.findMany({
-            where: { active: true, productionSiteId: { not: null } },
-            select: { id: true, name: true, productionSiteId: true, productionSite: { select: { name: true } } },
-            orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+    async activeLaserExists(id: number): Promise<boolean> {
+        const laser = await prisma.machine.findFirst({
+            where: { id, type: 'LASER', active: true, productionSiteId: { not: null } },
+            select: { id: true },
         });
+        return Boolean(laser);
     }
 
     async findSelectableDepartments(departmentIds?: number[]) {
@@ -229,7 +229,7 @@ export class DriverTransportCargoRepository {
                       where: {
                           ...availableTransportOrderItemWhere,
                           laserId: query.laserId,
-                          laser: { active: true, productionSiteId: { not: null } },
+                          laser: { type: 'LASER', active: true, productionSiteId: { not: null } },
                           order: { isArchived: false, departmentId: departmentIds ? { in: departmentIds } : undefined },
                       },
                       select: {
@@ -253,7 +253,7 @@ export class DriverTransportCargoRepository {
                                     ? { in: departmentIds }
                                     : undefined,
                           ...(query.type === 'cut_parts'
-                              ? { laserId: query.laserId, laser: { active: true, productionSiteId: { not: null } } }
+                              ? { laserId: query.laserId, laser: { type: 'LASER', active: true, productionSiteId: { not: null } } }
                               : {}),
                       },
                       select: {

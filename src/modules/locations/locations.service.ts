@@ -110,9 +110,9 @@ export class LocationsService {
 
     async deleteProductionSite(id: number): Promise<void> {
         await this.ensureProductionSiteExists(id);
-        const lasersCount = await locationsRepository.countProductionSiteLasers(id);
-        if (lasersCount > 0) {
-            throw new AppError(ErrorNames.CONFLICT, 409, 'Nie można usunąć oddziału produkcji z przypisanymi laserami.');
+        const machinesCount = await locationsRepository.countProductionSiteMachines(id);
+        if (machinesCount > 0) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Nie można usunąć oddziału produkcji z przypisanymi maszynami.');
         }
         await locationsRepository.deleteProductionSite(id);
     }

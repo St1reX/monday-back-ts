@@ -1,8 +1,10 @@
 import type { LaserQueueItemSource } from '../../constants/lasers.const.js';
+import type { MachineType } from '@prisma/client';
 import type { LocationResponse } from '../../../locations/types/responses/locations.response.types.js';
 
-export type LaserResponse = {
+export type MachineResponse = {
     id: number;
+    type: MachineType;
     name: string;
     productionSiteId: number | null;
     productionSite: LocationResponse | null;
@@ -14,9 +16,10 @@ export type LaserResponse = {
     updatedAt: string;
 };
 
-export type DeleteLaserResponse = {
+export type DeleteMachineResponse = {
     message: string;
 };
+
 
 export type LaserQueueProductResponse = {
     id: number | null;

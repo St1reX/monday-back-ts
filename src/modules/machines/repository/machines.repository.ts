@@ -1,7 +1,7 @@
-import type { Laser, Prisma } from '@prisma/client';
-import { prisma } from '../../../config/prisma.js';
 import { shortageStatusScope } from '../../shortages/constants/shortages.const.js';
-import type { AddLaserRequest, PatchLaserRequest } from '../types/requests/lasers.request.types.js';
+import type { Prisma } from '@prisma/client';
+import { prisma } from '../../../config/prisma.js';
+import type { AddMachineRequest, GetMachinesQuery, PatchMachineRequest } from '../types/requests/machines.request.types.js';
 
 const laserOrderItemInclude = {
     product: {
@@ -69,63 +69,51 @@ export type LaserShortageWithDetails = Prisma.BrakiShortageGetPayload<{
     include: typeof laserShortageInclude;
 }>;
 
-export type LaserWithProductionSite = Prisma.LaserGetPayload<{
-    include: { productionSite: true };
-}>;
+export type MachineWithProductionSite = Prisma.MachineGetPayload<{ include: { productionSite: true } }>;
 
-export class LasersRepository {
-    async findLasers(): Promise<LaserWithProductionSite[]> {
-        return prisma.laser.findMany({
+export class MachinesRepository {
+    async findMachines(query: GetMachinesQuery): Promise<MachineWithProductionSite[]> {
+        return prisma.machine.findMany({
+            where: { type: query.type, active: query.active },
             include: { productionSite: true },
             orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
         });
     }
 
-    async findLaserById(id: number): Promise<LaserWithProductionSite | null> {
-        return prisma.laser.findUnique({
+    async findMachineById(id: number): Promise<MachineWithProductionSite | null> {
+        return prisma.machine.findUnique({ where: { id }, include: { productionSite: true } });
+    }
+
+    async findMachineByName(name: string) {
+        return prisma.machine.findUnique({ where: { name }, select: { id: true } });
+    }
+
+    async createMachine(data: AddMachineRequest): Promise<MachineWithProductionSite> {
+        return prisma.machine.create({ data, include: { productionSite: true } });
+    }
+
+    async updateMachine(id: number, data: PatchMachineRequest): Promise<MachineWithProductionSite> {
+        return prisma.machine.update({ where: { id }, data, include: { productionSite: true } });
+    }
+
+    async findMachineUsage(id: number) {
+        return prisma.machine.findUnique({
             where: { id },
-            include: { productionSite: true },
+            select: { _count: { select: {
+                orderItems: true, brakiShortages: true, driverTriggers: true,
+                assignedRolls: true, installedRolls: true,
+            } } },
         });
     }
 
-    async findLaserByName(name: string): Promise<Laser | null> {
-        return prisma.laser.findUnique({
-            where: { name },
-        });
+    async deactivateMachine(id: number): Promise<void> {
+        await prisma.machine.update({ where: { id }, data: { active: false } });
     }
-
-    async createLaser(data: AddLaserRequest): Promise<LaserWithProductionSite> {
-        return prisma.laser.create({
-            include: { productionSite: true },
-            data: {
-                name: data.name,
-                productionSiteId: data.productionSiteId,
-                description: data.description || null,
-                active: data.active ?? true,
-                sortOrder: data.sortOrder ?? 0,
-            },
-        });
-    }
-
-    async updateLaser(id: number, data: PatchLaserRequest): Promise<LaserWithProductionSite> {
-        return prisma.laser.update({
-            where: { id },
-            include: { productionSite: true },
-            data,
-        });
-    }
-
-    async deactivateLaser(id: number): Promise<void> {
-        await prisma.laser.update({
-            where: { id },
-            data: { active: false },
-        });
-    }
-
     async findQueuedOrderItems(laserId: number): Promise<LaserOrderItemWithDetails[]> {
         return prisma.orderItem.findMany({
             where: {
                 laserId,
+                laser: { type: 'LASER' },
                 cutAt: null,
                 order: {
                     isArchived: false,
@@ -152,6 +140,7 @@ export class LasersRepository {
         return prisma.brakiShortage.findMany({
             where: {
                 laserId,
+                laser: { type: 'LASER' },
                 isArchived: false,
                 cutAt: null,
                 finishedAt: null,
@@ -172,6 +161,7 @@ export class LasersRepository {
         return prisma.orderItem.findMany({
             where: {
                 laserId,
+                laser: { type: 'LASER' },
                 cutAt: { gte: cutoffDate },
             },
             include: laserOrderItemInclude,
@@ -183,6 +173,7 @@ export class LasersRepository {
         return prisma.brakiShortage.findMany({
             where: {
                 laserId,
+                laser: { type: 'LASER' },
                 OR: [
                     { cutAt: { gte: cutoffDate } },
                     { finishedAt: { gte: cutoffDate } },
