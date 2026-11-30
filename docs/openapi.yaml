@@ -3769,16 +3769,17 @@ components:
     schemas:
         MachineInput:
             type: object
-            required: [name, type]
+            required: [name, type, productionSiteId]
             properties:
                 name: { type: string, minLength: 1 }
                 type: { type: string, enum: [LASER, GUILLOTINE] }
                 description: { type: [string, 'null'] }
                 color: { type: [string, 'null'], pattern: '^#[0-9a-fA-F]{6}$' }
-                productionSiteId: { type: [integer, 'null'], minimum: 1 }
+                productionSiteId: { type: integer, minimum: 1 }
                 active: { type: boolean }
                 sortOrder: { type: integer, minimum: 0 }
         MachinePatch:
+            description: A location cannot be cleared. Machines without a location must receive one when edited.
             type: object
             minProperties: 1
             properties:
@@ -3786,19 +3787,24 @@ components:
                 type: { type: string, enum: [LASER, GUILLOTINE] }
                 description: { type: [string, 'null'] }
                 color: { type: [string, 'null'], pattern: '^#[0-9a-fA-F]{6}$' }
-                productionSiteId: { type: [integer, 'null'], minimum: 1 }
+                productionSiteId: { type: integer, minimum: 1 }
                 active: { type: boolean }
                 sortOrder: { type: integer, minimum: 0 }
         Machine:
-            allOf:
-                - $ref: '#/components/schemas/MachineInput'
-                - type: object
-                  required: [id, description, color, productionSiteId, productionSite, active, sortOrder, createdAt, updatedAt]
-                  properties:
-                      id: { type: integer, minimum: 1 }
-                      productionSite: { type: [object, 'null'] }
-                      createdAt: { type: string, format: date-time }
-                      updatedAt: { type: string, format: date-time }
+            type: object
+            required: [id, type, name, description, color, productionSiteId, productionSite, active, sortOrder, createdAt, updatedAt]
+            properties:
+                id: { type: integer, minimum: 1 }
+                type: { type: string, enum: [LASER, GUILLOTINE] }
+                name: { type: string }
+                description: { type: [string, 'null'] }
+                color: { type: [string, 'null'] }
+                productionSiteId: { type: [integer, 'null'], minimum: 1, description: Older records may lack a location; editing requires assigning one. }
+                productionSite: { type: [object, 'null'] }
+                active: { type: boolean }
+                sortOrder: { type: integer, minimum: 0 }
+                createdAt: { type: string, format: date-time }
+                updatedAt: { type: string, format: date-time }
         LaserQueueItem:
             type: object
             required: [id, source, product, department, quantity, laserId, order, warehouseOrder, sourceWarehouseOrderItemId, cutAt, updatedAt]

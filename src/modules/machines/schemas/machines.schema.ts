@@ -18,7 +18,7 @@ export const getMachinesQuerySchema = z.object({
 export const addMachineSchema = z.object({
     type: z.enum(MachineType),
     name: nonEmptyStringSchema,
-    productionSiteId: positiveIntSchema.nullable().optional(),
+    productionSiteId: positiveIntSchema,
     description: nonEmptyStringSchema.nullable().optional(),
     color: z.string().trim().regex(/^#[0-9a-fA-F]{6}$/).nullable().optional(),
     active: z.boolean().optional(),

@@ -53,7 +53,7 @@ export class MachinesService {
         input: PatchMachineRequest,
     ): Promise<MachineResponse> {
         const currentMachine = await this.ensureMachineExists(id);
-        await this.ensureProductionSiteExists(input.productionSiteId);
+        await this.ensureProductionSiteExists(input.productionSiteId ?? currentMachine.productionSiteId);
 
         if (input.type !== undefined && input.type !== currentMachine.type) {
             const usage = await machinesRepository.findMachineUsage(id);
@@ -151,8 +151,10 @@ export class MachinesService {
         return machine;
     }
 
-    private async ensureProductionSiteExists(id: number | null | undefined): Promise<void> {
-        if (id === null || id === undefined) return;
+    private async ensureProductionSiteExists(id: number | null): Promise<void> {
+        if (id === null) {
+            throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Wybierz oddział produkcji dla maszyny.');
+        }
 
         const productionSite = await locationsRepository.findProductionSiteById(id);
         if (productionSite) return;
