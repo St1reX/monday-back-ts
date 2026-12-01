@@ -14,6 +14,7 @@ const canManageProducts = requireModule([
 const pwpRouter = Router();
 const pwpController = new PWPController();
 
+pwpRouter.get('/', canReadProducts, pwpController.listPwp);
 pwpRouter.post('/add', canManageProducts, pwpController.PWPAdd);
 pwpRouter.post('/set', canManageProducts, pwpController.PWPSet);
 pwpRouter.get('/:operationId', canReadProducts, pwpController.getPwp);

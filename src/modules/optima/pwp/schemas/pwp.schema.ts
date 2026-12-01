@@ -1,4 +1,10 @@
 import { z } from 'zod';
+import { positiveIntSchema } from '../../../../shared/schemas/common.schema.js';
+
+export const listPwpQuerySchema = z.object({
+    page: positiveIntSchema.default(1),
+    pageSize: positiveIntSchema.max(100).default(25),
+});
 
 export const pwpOperationParamsSchema = z.object({
     operationId: z.string().trim().min(1),

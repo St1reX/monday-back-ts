@@ -6,13 +6,19 @@ import { OptimaBridgeClient } from '../../../infrastructure/integrations/optima-
 import { getAccessibleDepartmentSlugs } from '../../../shared/access/access.service.js';
 import type { AppUser } from '../../../types/appUser.types.js';
 import { PWPRepository } from './repository/pwp.repository.js';
-import type { PWPStockRequest } from './types/pwp.request.types.js';
-import type { PWPResponse } from './types/pwp.response.types.js';
+import type { ListPwpQuery, PWPStockRequest } from './types/pwp.request.types.js';
+import type { PWPPageResponse, PWPResponse } from './types/pwp.response.types.js';
 
 const pwpRepository = new PWPRepository();
 const optimaBridgeClient = new OptimaBridgeClient();
 
 export class PWPService {
+    async listPwp(query: ListPwpQuery, user: AppUser): Promise<PWPPageResponse> {
+        const { items, total } = await pwpRepository.findPwpPage(query, getAccessibleDepartmentSlugs(user));
+
+        return { items, total, page: query.page, pageSize: query.pageSize };
+    }
+
     async getPwp(operationId: string, user: AppUser): Promise<PWPResponse> {
         const pwp = await pwpRepository.findPwp(operationId);
         const accessibleDepartments = getAccessibleDepartmentSlugs(user);
