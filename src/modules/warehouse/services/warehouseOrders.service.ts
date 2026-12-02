@@ -831,7 +831,6 @@ export class WarehouseOrdersService {
             pending_department_orders: [ErrorNames.CONFLICT, 409, 'Wszystkie zamówienia działowe muszą osiągnąć status terminalny.'],
             incomplete_packages: [ErrorNames.CONFLICT, 409, 'Każda paczka musi zawierać pozycje i mieć wygenerowaną etykietę.'],
             inactive_print_client: [ErrorNames.CONFLICT, 409, 'Wybrany klient druku nie jest aktywnym klientem magazynu.'],
-            existing_print_jobs: [ErrorNames.CONFLICT, 409, 'Co najmniej jedna paczka ma już przypisane zadanie druku.'],
         } as const;
         const [name, status, message] = errors[result.reason];
 

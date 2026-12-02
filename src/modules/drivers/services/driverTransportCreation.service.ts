@@ -82,8 +82,8 @@ export class DriverTransportCreationService {
                 data.type === 'container'
                     ? cargo.pallets.reduce((sum, pallet) => sum + pallet.weightKg, 0)
                     : data.weightKg,
-            pallets: { create: cargo.pallets.map((pallet) => ({ ...pallet, transportType: 'container' })) },
-            orderItems: { create: cargo.orderItems.map((item) => ({ ...item, transportType: 'cut_parts' })) },
+            pallets: { create: cargo.pallets },
+            orderItems: { create: cargo.orderItems },
             shortages: { create: cargo.shortages },
         });
     }
@@ -195,7 +195,6 @@ export class DriverTransportCreationService {
             shortages: cargo.shortages.map((shortage) => ({
                 shortageId: shortage.id,
                 quantity: shortage.quantity,
-                transportType: data.type,
             })),
         };
     }

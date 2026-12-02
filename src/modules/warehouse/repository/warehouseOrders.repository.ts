@@ -151,7 +151,6 @@ export type SmallOrderTransportResult =
     | { reason: 'pending_department_orders' }
     | { reason: 'incomplete_packages' }
     | { reason: 'inactive_print_client' }
-    | { reason: 'existing_print_jobs' }
     | { order: WarehouseOrderWithDetails };
 
 export type WarehouseOrderProduct = Pick<Product, 'id' | 'skuCode' | 'model'> & {
@@ -1055,14 +1054,13 @@ export class WarehouseOrdersRepository {
             if (!printClient) {
                 return { reason: 'inactive_print_client' };
             }
-            if (order.packages.some((warehousePackage) => warehousePackage.printJobId)) {
-                return { reason: 'existing_print_jobs' };
-            }
             await Promise.all(order.packages.map((warehousePackage) => transaction.warehouseOrderPackage.update({
                 where: { id: warehousePackage.id },
                 data: { weightKg: submittedWeights.get(warehousePackage.id)!, statusId: input.readyPackageStatusId },
             })));
             for (const warehousePackage of order.packages) {
+                if (warehousePackage.printJobId !== null) continue;
+
                 const printJob = await transaction.printJob.create({
                     data: {
                         printClientId: printClient.id,
