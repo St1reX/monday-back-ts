@@ -2,6 +2,9 @@ import type { Prisma, WorkflowStatus } from '@prisma/client';
 import type { Dirent } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { appLogger } from '../../../config/logger/appLogger.js';
+import * as XLSX from 'xlsx';
 import { getUploadDirectory } from '../../../config/multer.js';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import type { AppUser } from '../../../types/appUser.types.js';
@@ -33,7 +36,7 @@ import type {
     StartWarehouseCollectionRequest,
     WarehouseOrderImportRequest,
 } from '../types/requests/warehouseOrders.request.types.js';
-import type { WarehouseOrderResponse } from '../types/responses/warehouseOrders.response.types.js';
+import type { WarehouseOrderResponse, WarehouseOrderMergeResponse } from '../types/responses/warehouseOrders.response.types.js';
 import type { WarehouseOrderImportValidationResponse } from '../types/warehouseOrderImport.types.js';
 import type { UploadedFile } from '../../../types/upload.types.js';
 import type { WarehouseOrderFilesUploadResponse } from '../types/responses/warehouseOrderFiles.response.types.js';
@@ -46,6 +49,8 @@ import { broadcastWarehouseChange, broadcastWarehouseDepartmentOrdersChange } fr
 import { broadcastOrderItemsChanged } from '../../orders/sockets/orderItemSockets.js';
 import { WarehouseItemsRepository } from '../repository/warehouseItems.repository.js';
 import { laserStatusCodes, orderStatusCodes } from '../../orders/constants/orders.const.js';
+
+const mergedOrderFilePrefix = 'warehouse-merge--';
 
 const warehouseOrdersRepository = new WarehouseOrdersRepository();
 const warehouseItemsRepository = new WarehouseItemsRepository();
@@ -673,7 +678,7 @@ export class WarehouseOrdersService {
         input: MergeWarehouseOrdersRequest,
         user: AppUser | undefined,
         sourceClientId?: string,
-    ): Promise<WarehouseOrderResponse> {
+    ): Promise<WarehouseOrderMergeResponse> {
         if (targetOrderId === input.sourceOrderId) {
             throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Wybierz dwa różne zamówienia.');
         }
@@ -692,19 +697,6 @@ export class WarehouseOrdersService {
                 throw new AppError(ErrorNames.CONFLICT, 409, 'Zamówienia muszą mieć ten sam typ i ustawienia pakowania.');
             }
 
-            // File handling is intentionally deferred. Never delete an order with documents.
-            const directory = getUploadDirectory('warehouse', 'orders', String(source.id), 'documents');
-            let entries: Dirent[];
-            try {
-                entries = await fs.readdir(directory, { withFileTypes: true });
-            } catch (error) {
-                if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-                entries = [];
-            }
-            if (entries.length) {
-                throw new AppError(ErrorNames.CONFLICT, 409, 'Zamówienie źródłowe ma pliki. Scalanie takich zamówień będzie dostępne po wdrożeniu obsługi plików.');
-            }
-
             const itemsByProduct = new Map<number, { id: number; quantity: number; sortOrder: number }>();
             for (const item of [...target.items, ...source.items]) {
                 const existing = itemsByProduct.get(item.productId);
@@ -719,10 +711,60 @@ export class WarehouseOrdersService {
             }
             return warehouseOrdersRepository.mergeOrders(target.id, source.id, [...itemsByProduct.values()], transaction);
         });
+        // The database merge is committed. File errors do not undo it.
+        let filesError: string | null = null;
+        try {
+            const targetDirectory = getUploadDirectory('warehouse', 'orders', String(order.id), 'documents');
+            const sourceDirectory = getUploadDirectory('warehouse', 'orders', String(input.sourceOrderId), 'documents');
+            const safeOrderNumber = order.orderNumber.replace(/[^a-zA-Z0-9._-]/g, '_');
+            const filename = `${mergedOrderFilePrefix}zamowienie_${safeOrderNumber}_po_scaleniu.xlsx`;
+            await fs.mkdir(targetDirectory, { recursive: true });
+            const worksheet = XLSX.utils.aoa_to_sheet([
+                ['SKU', 'Model', 'Dział', 'Ilość'],
+                ...order.items.map((item) => [
+                    item.product.skuCode,
+                    item.product.model,
+                    item.product.department.name,
+                    item.quantity,
+                ]),
+            ]);
+            worksheet['!cols'] = [{ wch: 24 }, { wch: 48 }, { wch: 24 }, { wch: 14 }];
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, 'Pozycje');
+            // A fixed system filename replaces the previous result on each merge.
+            await fs.writeFile(path.join(targetDirectory, filename), XLSX.write(workbook, { bookType: 'xlsx', type: 'buffer' }));
+
+            let entries: Dirent[];
+            try {
+                entries = await fs.readdir(sourceDirectory, { withFileTypes: true });
+            } catch (error) {
+                if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+                entries = [];
+            }
+            for (const entry of entries) {
+                if (!entry.isFile()) continue;
+                const sourcePath = path.join(sourceDirectory, entry.name);
+                if (entry.name.startsWith(mergedOrderFilePrefix)) {
+                    // The latest workbook above already includes this source's items.
+                    await fs.unlink(sourcePath);
+                    continue;
+                }
+                const separatorIndex = entry.name.indexOf('--');
+                const originalName = separatorIndex >= 0 ? entry.name.slice(separatorIndex + 2) : entry.name;
+                await fs.rename(sourcePath, path.join(targetDirectory, `${randomUUID()}--${originalName}`));
+            }
+        } catch (error) {
+            filesError = 'Zamówienia zostały scalone, ale nie udało się dokończyć obsługi plików. Sprawdź załączniki zamówienia docelowego.';
+            appLogger.error('Nie udało się przygotować plików po scaleniu zamówień magazynowych.', {
+                targetOrderId,
+                sourceOrderId: input.sourceOrderId,
+                error: error instanceof Error ? error.message : String(error),
+            });
+        }
         for (const warehouseOrderId of [targetOrderId, input.sourceOrderId]) {
             broadcastWarehouseChange({ eventName: 'warehouse_orders_merged', warehouseOrderId, actor: toSocketActor(user), sourceClientId });
         }
-        return toWarehouseOrderResponse(order, true);
+        return { ...toWarehouseOrderResponse(order, true), filesError };
     }
 
     private ensureOrderCanBeMerged(order: WarehouseOrderForMerge): void {

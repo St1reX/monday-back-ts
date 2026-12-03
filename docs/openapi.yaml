@@ -2250,8 +2250,10 @@ paths:
                 and have no collection sessions, production orders (including archived ones),
                 pallets, packages or collected items. INTERNAL orders are excluded.
                 Quantities are summed by productId. The target number, status and deadline remain unchanged.
-                The source must have no documents until file merging is implemented.
                 Validation and all database changes run in a single transaction with both orders locked.
+                After commit, the server writes the latest XLSX (SKU, model, department, quantity)
+                and moves original source attachments into the target documents directory.
+                File errors do not roll back the merge; HTTP 200 includes a non-null filesError.
             security: [{ sessionCookie: [] }]
             parameters: [{ $ref: '#/components/parameters/PositiveId' }]
             requestBody:
@@ -2264,10 +2266,20 @@ paths:
                             properties:
                                 sourceOrderId: { type: integer, minimum: 1 }
             responses:
-                '200': { $ref: '#/components/responses/WarehouseOrder' }
+                '200':
+                    description: Merged target order. filesError is null on successful file processing.
+                    content:
+                        application/json:
+                            schema:
+                                allOf:
+                                    - $ref: '#/components/schemas/WarehouseOrder'
+                                    - type: object
+                                      required: [filesError]
+                                      properties:
+                                          filesError: { type: [string, "null"] }
                 '403': { description: Warehouse manage access required }
                 '404': { description: A selected order no longer exists }
-                '409': { description: Orders are not eligible or the source has documents }
+                '409': { description: Orders are not eligible for merging }
                 '422': { description: Invalid order IDs or quantity overflow }
     /warehouse/orders/{id}/send-to-collection:
         post:

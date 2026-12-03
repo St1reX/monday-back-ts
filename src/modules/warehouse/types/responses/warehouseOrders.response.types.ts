@@ -65,6 +65,10 @@ export type WarehouseLogisticsProgressResponse = {
     ready: number;
 };
 
+export type WarehouseOrderMergeResponse = WarehouseOrderResponse & {
+    filesError: string | null;
+};
+
 export type WarehouseOrderResponse = {
     id: number;
     orderNumber: string;
