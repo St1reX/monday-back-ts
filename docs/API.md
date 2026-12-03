@@ -51,6 +51,9 @@ Each user has one role and a list of accessible departments. Module access level
 require `roleId` and the complete department access list, with optional `username`.
 Use `/permissions/roles` to manage a role's `moduleAccesses`. The administrator
 role cannot be edited or deleted, and roles assigned to users cannot be deleted.
+Creating a department also grants access to it to every user whose role slug is
+`administrator`, in the same transaction. Their `accessVersion` is incremented,
+so existing sessions require signing in again to load the new department access.
 
 Integration-specific authentication:
 

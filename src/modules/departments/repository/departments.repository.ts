@@ -88,14 +88,32 @@ export class DepartmentsRepository {
     }
 
     async createDepartment(data: AddDepartmentRequest): Promise<Department> {
-        return prisma.department.create({
-            data: {
-                slug: data.slug,
-                name: data.name,
-                shortcut: data.shortcut || null,
-                color: data.color || null,
-                active: data.active === false ? 0 : 1,
-            },
+        return prisma.$transaction(async (transaction) => {
+            const department = await transaction.department.create({
+                data: {
+                    slug: data.slug,
+                    name: data.name,
+                    shortcut: data.shortcut || null,
+                    color: data.color || null,
+                    active: data.active === false ? 0 : 1,
+                },
+            });
+            const administrators = await transaction.appUser.findMany({
+                where: { role: { slug: 'administrator' } },
+                select: { id: true },
+            });
+
+            if (administrators.length) {
+                await transaction.userDepartmentAccess.createMany({
+                    data: administrators.map(({ id }) => ({ userId: id, departmentId: department.id })),
+                });
+                await transaction.appUser.updateMany({
+                    where: { id: { in: administrators.map(({ id }) => id) } },
+                    data: { accessVersion: { increment: 1 } },
+                });
+            }
+
+            return department;
         });
     }
 
