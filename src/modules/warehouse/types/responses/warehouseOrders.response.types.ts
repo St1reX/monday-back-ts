@@ -69,6 +69,7 @@ export type WarehouseOrderResponse = {
     id: number;
     orderNumber: string;
     publicShareToken: string;
+    contractorId: number | null;
     company: string | null;
     orderType: WarehouseOrderType;
     isSmallOrder: boolean;

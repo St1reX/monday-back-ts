@@ -52,7 +52,7 @@ export type WarehousePackageItem = Prisma.WarehouseOrderItemGetPayload<{
 export type WarehouseSmallOrder = {
     id: number;
     orderNumber: string;
-    company: string | null;
+    contractorId: number | null;
     orderType: import('@prisma/client').WarehouseOrderType;
     workflowStatus: { code: string };
 };
@@ -64,7 +64,7 @@ export class PackageRepository {
             select: {
                 id: true,
                 orderNumber: true,
-                company: true,
+                contractorId: true,
                 orderType: true,
                 workflowStatus: { select: { code: true } },
             },
@@ -356,9 +356,9 @@ export class PackageRepository {
         });
     }
 
-    async findContractorByName(name: string) {
+    async findContractorById(id: number) {
         return prisma.orderContractor.findUnique({
-            where: { name },
+            where: { id },
         });
     }
 

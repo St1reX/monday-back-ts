@@ -283,12 +283,18 @@ export class WarehouseOrdersService {
         input: CreateWarehouseOrderRequest,
         user: AppUser | undefined,
     ): Promise<WarehouseOrderResponse> {
+        const contractor = input.contractorId
+            ? await warehouseOrdersRepository.findContractorById(input.contractorId)
+            : null;
+        if (input.contractorId && !contractor) {
+            throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Nie znaleziono aktywnego kontrahenta.');
+        }
         const products = await this.resolveProducts(input);
         const orderNumber =
             input.orderNumber ||
             (input.orderType === warehouseOrderTypes.internal
                 ? await warehouseOrderImportService.createInternalOrderNumber()
-                : await warehouseOrderImportService.createOrderNumber(input.company!));
+                : await warehouseOrderImportService.createOrderNumber(contractor!.id, contractor!.name));
 
         if (await warehouseOrdersRepository.orderNumberExists(orderNumber)) {
             throw new AppError(
@@ -514,7 +520,7 @@ export class WarehouseOrdersService {
                 warehouseItemStatusId: itemStatus.id,
                 departmentOrderStatusId: departmentStatus.id,
                 laserStatusId: laserStatus.id,
-                company: currentOrder.company,
+                contractorId: currentOrder.contractorId,
                 dateTo: currentOrder.dateTo,
                 departmentOrders,
             }, transaction);

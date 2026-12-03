@@ -21,7 +21,7 @@ export function toPublicWarehouseOrderResponse(
 
     return {
         orderNumber: order.orderNumber,
-        company: order.company,
+        company: order.contractor?.name ?? null,
         orderType: order.orderType,
         isSmallOrder: order.orderType === warehouseOrderTypes.small,
         isInternalOrder: order.orderType === warehouseOrderTypes.internal,

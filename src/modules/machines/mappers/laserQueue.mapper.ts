@@ -34,7 +34,7 @@ export function toLaserOrderItemQueueResponse(
             ? {
                   id: warehouseOrder.id,
                   orderNumber: warehouseOrder.orderNumber,
-                  company: warehouseOrder.company,
+                  company: warehouseOrder.contractor?.name ?? null,
                   dateTo: warehouseOrder.dateTo
                       ? moment(warehouseOrder.dateTo).toISOString()
                       : null,

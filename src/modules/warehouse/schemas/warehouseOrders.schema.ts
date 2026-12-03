@@ -27,15 +27,15 @@ export const createWarehouseOrderItemSchema = z.object({
 
 export const createWarehouseOrderSchema = z.object({
     orderNumber: nonEmptyStringSchema.optional(),
-    company: nonEmptyStringSchema.nullable().optional(),
+    contractorId: positiveIntSchema.optional(),
     orderType: z.enum([warehouseOrderTypes.bulk, warehouseOrderTypes.small, warehouseOrderTypes.internal]).default(warehouseOrderTypes.bulk),
     dateTo: z.coerce.date(),
     noPallets: requestBooleanSchema.optional().default(false),
     invertedPacking: requestBooleanSchema.optional().default(false),
     items: z.array(createWarehouseOrderItemSchema).min(1),
 }).superRefine((input, context) => {
-    if (input.orderType !== warehouseOrderTypes.internal && !input.company) {
-        context.addIssue({ code: 'custom', path: ['company'], message: 'Podaj firmę.' });
+    if (input.orderType !== warehouseOrderTypes.internal && !input.contractorId) {
+        context.addIssue({ code: 'custom', path: ['contractorId'], message: 'Wybierz kontrahenta.' });
     }
 
     if (input.orderType === warehouseOrderTypes.internal && (input.noPallets || input.invertedPacking)) {

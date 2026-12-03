@@ -154,7 +154,7 @@ export class DriverTransportCargoRepository {
                 dateTo: true,
                 contractor: { select: { name: true } },
                 department: { select: { id: true, name: true } },
-                sourceWarehouseOrder: { select: { id: true, orderNumber: true, company: true, dateTo: true } },
+                sourceWarehouseOrder: { select: { id: true, orderNumber: true, contractor: { select: { name: true } }, dateTo: true } },
                 palletAssignments: {
                     where: { pallet: availablePallet },
                     select: {

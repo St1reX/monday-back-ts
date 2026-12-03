@@ -25,7 +25,7 @@ export function toOrderResponse(order: OrderWithDetails): OrderResponse {
             : null,
         type: order.type,
         name: order.name,
-        company: order.company,
+        company: order.contractor?.name ?? order.company,
         isArchived: order.isArchived,
         dateFrom: order.dateFrom ? moment(order.dateFrom).toISOString() : null,
         dateTo: order.dateTo ? moment(order.dateTo).toISOString() : null,

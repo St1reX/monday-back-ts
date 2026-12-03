@@ -90,7 +90,7 @@ export class WarehouseOrderImportService {
 
         const orderNumber = input.request.orderType === warehouseOrderTypes.internal
             ? await this.createInternalOrderNumber()
-            : await this.createOrderNumber(contractor!.name);
+            : await this.createOrderNumber(contractor!.id, contractor!.name);
         if (await this.repository.orderNumberExists(orderNumber)) {
             throw new AppError(ErrorNames.CONFLICT, 409, 'Numer zamówienia magazynowego już istnieje.');
         }
@@ -99,7 +99,7 @@ export class WarehouseOrderImportService {
 
         try {
             createdOrder = await this.repository.createImportedOrder({
-                company: contractor?.name ?? null,
+                contractorId: contractor?.id ?? null,
                 orderNumber,
                 orderType: input.request.orderType,
                 dateTo: new Date(input.request.dateTo),
@@ -238,8 +238,8 @@ export class WarehouseOrderImportService {
         };
     }
 
-    async createOrderNumber(company: string): Promise<string> {
-        const count = await this.repository.countOrdersByCompany(company);
+    async createOrderNumber(contractorId: number, company: string): Promise<string> {
+        const count = await this.repository.countOrdersByContractor(contractorId);
         const suffix = String(count + 1).padStart(3, '0');
         const date = moment.utc().format('YYYYMMDD');
         const companySlug = company

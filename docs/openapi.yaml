@@ -5683,7 +5683,10 @@ components:
             required: [dateTo, items]
             properties:
                 orderNumber: { type: string }
-                company: { type: [string, 'null'] }
+                contractorId:
+                    type: integer
+                    minimum: 1
+                    description: Active contractor ID. Required for BULK and SMALL orders; optional for INTERNAL.
                 orderType: { type: string, enum: [BULK, SMALL, INTERNAL], default: BULK }
                 dateTo: { type: string, format: date-time }
                 noPallets: { type: boolean, default: false }
@@ -6192,6 +6195,7 @@ components:
                 - id
                 - orderNumber
                 - publicShareToken
+                - contractorId
                 - company
                 - orderType
                 - isSmallOrder
@@ -6220,7 +6224,11 @@ components:
                     type: string
                 publicShareToken:
                     type: string
+                contractorId:
+                    type: [integer, "null"]
+                    description: Related contractor ID. Only INTERNAL orders may omit the contractor.
                 company:
+                    description: Current contractor name read from the relation; not a stored free-text field.
                     type:
                         - string
                         - "null"

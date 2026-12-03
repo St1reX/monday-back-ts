@@ -33,7 +33,7 @@ export class ContractorsRepository {
         });
     }
 
-    async countActiveOrders(id: number, name: string): Promise<number> {
+    async countActiveOrders(id: number): Promise<number> {
         const [departmentOrders, warehouseOrders] = await Promise.all([
             prisma.order.count({
                 where: {
@@ -43,7 +43,7 @@ export class ContractorsRepository {
             }),
             prisma.warehouseOrder.count({
                 where: {
-                    company: name,
+                    contractorId: id,
                     archivedAt: null,
                 },
             }),

@@ -252,7 +252,7 @@ export class PackageService {
         const order = await this.ensureSmallOrderExists(orderId);
         this.ensurePackageManagementAllowed(order.workflowStatus.code);
         let warehousePackage = await this.ensurePackageExists(orderId, packageId);
-        const contractor = await this.ensureContractorExists(order.company);
+        const contractor = await this.ensureContractorExists(order.contractorId);
         const provider = input.provider || contractor.preferredCourier;
 
         if (provider === warehouseCouriers.inpost) {
@@ -537,12 +537,12 @@ export class PackageService {
         throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, `Nie znaleziono statusu wydruku ${code}.`);
     }
 
-    private async ensureContractorExists(company: string | null) {
-        if (!company) {
+    private async ensureContractorExists(contractorId: number | null) {
+        if (!contractorId) {
             throw new AppError(ErrorNames.CONFLICT, 409, 'Zamówienie nie ma przypisanego kontrahenta.');
         }
 
-        const contractor = await packageRepository.findContractorByName(company);
+        const contractor = await packageRepository.findContractorById(contractorId);
 
         if (contractor) return contractor;
 

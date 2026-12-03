@@ -84,7 +84,7 @@ const errorWarehouseItemInclude = {
         select: {
             id: true,
             orderNumber: true,
-            company: true,
+            contractorId: true,
             dateTo: true,
             noPallets: true,
             orderType: true,
@@ -366,7 +366,7 @@ export class WarehouseItemsRepository {
                         statusId: input.departmentOrderStatusId,
                         type: 'standard',
                         name: orderNumber,
-                        company: input.item.warehouseOrder.company,
+                        contractorId: input.item.warehouseOrder.contractorId,
                         dateTo: input.item.warehouseOrder.dateTo,
                     },
                     include: {

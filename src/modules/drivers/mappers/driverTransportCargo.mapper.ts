@@ -18,7 +18,7 @@ export function toDriverCargoOrderResponse(
             ? {
                   id: order.sourceWarehouseOrder.id,
                   orderNumber: order.sourceWarehouseOrder.orderNumber,
-                  company: order.sourceWarehouseOrder.company,
+                  company: order.sourceWarehouseOrder.contractor?.name ?? null,
                   dateTo: order.sourceWarehouseOrder.dateTo?.toISOString() ?? null,
               }
             : null,

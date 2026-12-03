@@ -26,13 +26,13 @@ const laserOrderItemInclude = {
     laser: true,
     sourceWarehouseOrderItem: {
         include: {
-            warehouseOrder: true,
+            warehouseOrder: { include: { contractor: { select: { name: true } } } },
         },
     },
     order: {
         include: {
             department: true,
-            sourceWarehouseOrder: true,
+            sourceWarehouseOrder: { include: { contractor: { select: { name: true } } } },
         },
     },
 } satisfies Prisma.OrderItemInclude;

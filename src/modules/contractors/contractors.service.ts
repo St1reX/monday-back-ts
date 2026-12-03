@@ -84,7 +84,7 @@ export class ContractorsService {
 
     async deleteContractor(id: number): Promise<void> {
         const contractor = await this.ensureContractorExists(id);
-        const activeOrdersCount = await contractorsRepository.countActiveOrders(contractor.id, contractor.name);
+        const activeOrdersCount = await contractorsRepository.countActiveOrders(contractor.id);
 
         if (activeOrdersCount > 0) {
             throw new AppError(

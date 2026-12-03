@@ -76,6 +76,7 @@ const warehouseOrderItemInclude = {
 } satisfies Prisma.WarehouseOrderItemInclude;
 
 const warehouseOrderInclude = {
+    contractor: { select: { name: true } },
     creator: {
         select: {
             id: true,
@@ -337,10 +338,10 @@ export class WarehouseOrdersRepository {
         return Boolean(order);
     }
 
-    async countOrdersByCompany(company: string): Promise<number> {
+    async countOrdersByContractor(contractorId: number): Promise<number> {
         return prisma.warehouseOrder.count({
             where: {
-                company,
+                contractorId,
             },
         });
     }
@@ -415,7 +416,7 @@ export class WarehouseOrdersRepository {
     }
 
     async createImportedOrder(input: {
-        company: string | null;
+        contractorId: number | null;
         orderNumber: string;
         orderType: CreateWarehouseOrderRequest['orderType'];
         dateTo: Date;
@@ -454,7 +455,7 @@ export class WarehouseOrdersRepository {
             const order = await transaction.warehouseOrder.create({
                 data: {
                     orderNumber: input.orderNumber,
-                    company: input.company,
+                    contractorId: input.contractorId,
                     orderType: input.orderType,
                     dateTo: input.dateTo,
                     noPallets: input.noPallets,
@@ -501,7 +502,7 @@ export class WarehouseOrdersRepository {
                             statusId: input.departmentOrderStatusId!,
                             type: 'standard',
                             name: `${input.orderNumber}-${items[0]!.product.department.slug}`,
-                            company: input.company,
+                            contractorId: input.contractorId,
                             items: {
                                 create: items.map((item) => ({
                                     productId: item.productId,
@@ -541,7 +542,7 @@ export class WarehouseOrdersRepository {
             await lockWarehouseOrder(transaction, input.orderId);
             const order = await transaction.warehouseOrder.findUniqueOrThrow({
                 where: { id: input.orderId },
-                select: { orderNumber: true, company: true, dateTo: true, statusId: true },
+                select: { orderNumber: true, contractorId: true, dateTo: true, statusId: true },
             });
             if (order.statusId !== input.expectedOrderStatusId) return 'order_status_changed';
             const product = await transaction.product.findUniqueOrThrow({
@@ -670,7 +671,7 @@ export class WarehouseOrdersRepository {
                             statusId: input.departmentOrderStatusId,
                             type: 'standard',
                             name: `${order.orderNumber}-${product.department.slug}`,
-                            company: order.company,
+                            contractorId: order.contractorId,
                             dateTo: order.dateTo,
                         },
                         select: { id: true },
@@ -722,7 +723,7 @@ export class WarehouseOrdersRepository {
         const order = await prisma.warehouseOrder.create({
             data: {
                 orderNumber: input.orderNumber,
-                company: input.data.company,
+                contractorId: input.data.contractorId,
                 orderType: input.data.orderType,
                 dateTo: input.data.dateTo,
                 noPallets: input.data.noPallets,
@@ -761,7 +762,7 @@ export class WarehouseOrdersRepository {
             const order = await transaction.warehouseOrder.create({
                 data: {
                     orderNumber: input.orderNumber,
-                    company: input.data.company ?? null,
+                    contractorId: input.data.contractorId ?? null,
                     orderType: warehouseOrderTypes.internal,
                     statusId: input.orderStatusId,
                     distributedAt: new Date(),
@@ -805,7 +806,7 @@ export class WarehouseOrdersRepository {
                         statusId: input.departmentOrderStatusId,
                         type: 'standard',
                         name: `${input.orderNumber}-${product.department.slug}`,
-                        company: input.data.company ?? null,
+                        contractorId: input.data.contractorId ?? null,
                         items: {
                             create: items.map((item) => ({
                                 productId: item.productId,
@@ -948,7 +949,7 @@ export class WarehouseOrdersRepository {
         warehouseItemStatusId: number;
         departmentOrderStatusId: number;
         laserStatusId: number;
-        company: string | null;
+        contractorId: number | null;
         dateTo: Date | null;
         departmentOrders: Array<{
             departmentId: number;
@@ -986,7 +987,7 @@ export class WarehouseOrdersRepository {
                     statusId: input.departmentOrderStatusId,
                     type: 'standard',
                     name: departmentOrder.name,
-                    company: input.company,
+                    contractorId: input.contractorId,
                     dateTo: input.dateTo,
                 },
                 select: { id: true },

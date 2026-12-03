@@ -56,7 +56,7 @@ async function writeDataDump(): Promise<string> {
             select: {
                 id: true,
                 orderNumber: true,
-                company: true,
+                contractor: { select: { name: true } },
                 orderType: true,
                 dateTo: true,
                 createdAt: true,
@@ -124,7 +124,7 @@ async function writeDataDump(): Promise<string> {
     const warehouseItemRows: SheetRow[] = warehouseOrders.flatMap((order) => order.items.map((item) => ({
         'Numer zamówienia': order.orderNumber,
         'ID zamówienia': order.id,
-        Firma: order.company,
+        Firma: order.contractor?.name ?? null,
         Typ: order.orderType,
         'Status zamówienia': order.workflowStatus.label,
         'Termin realizacji': formatDate(order.dateTo),

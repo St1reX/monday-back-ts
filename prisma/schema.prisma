@@ -512,6 +512,7 @@ model OrderContractor {
   createdAt        DateTime @default(now()) @map("created_at")
   updatedAt        DateTime @default(now()) @updatedAt @map("updated_at")
   orders           Order[]
+  warehouseOrders  WarehouseOrder[]
   driverTriggers   DriverTrigger[]
 
   @@unique([name])
@@ -901,7 +902,7 @@ model WarehouseOrder {
   id               Int                            @id @default(autoincrement())
   orderNumber      String                         @unique @map("order_number")
   publicShareToken String                         @unique @default(uuid()) @map("public_share_token")
-  company          String?
+  contractorId     Int?                           @map("contractor_id")
   orderType        WarehouseOrderType             @default(BULK) @map("order_type")
   statusId         Int                            @map("status_id")
   distributedAt    DateTime?                      @map("distributed_at")
@@ -914,6 +915,7 @@ model WarehouseOrder {
   createdBy        Int?                           @map("created_by_id")
   createdAt        DateTime                       @default(now()) @map("created_at")
   updatedAt        DateTime                       @default(now()) @updatedAt @map("updated_at")
+  contractor       OrderContractor?               @relation(fields: [contractorId], references: [id], onDelete: Restrict)
   creator          AppUser?                       @relation("WarehouseOrderCreator", fields: [createdBy], references: [id], onDelete: SetNull)
   workflowStatus   WorkflowStatus                 @relation("WarehouseOrderWorkflowStatus", fields: [statusId], references: [id])
   items            WarehouseOrderItem[]
@@ -924,6 +926,7 @@ model WarehouseOrder {
 
   @@index([statusId, createdAt])
   @@index([orderType, statusId])
+  @@index([contractorId])
   @@index([createdBy])
   @@index([distributedAt])
   @@map("warehouse_orders")

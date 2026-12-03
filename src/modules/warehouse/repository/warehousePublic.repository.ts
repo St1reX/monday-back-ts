@@ -2,6 +2,7 @@ import type { Prisma } from '@prisma/client';
 import { prisma } from '../../../config/prisma.js';
 
 const publicWarehouseOrderInclude = {
+    contractor: { select: { name: true } },
     workflowStatus: true,
     items: {
         include: {
