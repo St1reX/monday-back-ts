@@ -1,5 +1,6 @@
 import type { Prisma } from '@prisma/client';
 
+import { driverTransportSocketEvents } from '../sockets/driversSocketEvents.const.js';
 import { DriverTransportCreationService } from './driverTransportCreation.service.js';
 import { DriverTransportCargoRepository } from '../repository/driverTransportCargo.repository.js';
 import {
@@ -25,7 +26,6 @@ import {
     driverTransportStatusScope,
     driverTransportTypes,
     driverTransportSources,
-    driverTransportSocketEvents,
 } from '../constants/drivers.const.js';
 import { toSocketActor } from '../../../sockets/socketActor.js';
 import { broadcastDriverTransportChange } from '../sockets/driversSockets.js';

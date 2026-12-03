@@ -1,6 +1,6 @@
 import type { DriverTransportSource, DriverTransportType } from '@prisma/client';
 
-import type { driverTransportSocketEvents } from '../../constants/drivers.const.js';
+import type { driverTransportSocketEvents } from '../../sockets/driversSocketEvents.const.js';
 import type { SocketChangeEvent } from '../../../../types/socket.types.js';
 
 export type DriverTransportSocketEventName =

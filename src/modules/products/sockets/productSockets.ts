@@ -1,6 +1,5 @@
-
-
-import { orderSocketEvents } from '../../orders/constants/orders.const.js';
+import { orderSocketEvents } from '../../orders/sockets/ordersSocketEvents.const.js';
+import { shortageSocketEvents } from '../../shortages/sockets/shortagesSocketEvents.const.js';
 import { socketClient } from '../../../sockets/socketClientInstance.ts';
 import type { SocketActor } from '../../../types/socket.types.ts';
 import { orderDetailsSocketPage } from '../../orders/sockets/orderSocketPages.ts';
@@ -50,7 +49,7 @@ export function broadcastProductModified(input: {
             const event: ShortageSocketEvent = { shortageId, actor: input.actor };
             socketClient?.broadcastToPage(
                 shortageSocketPage(departmentSlug),
-                'shortages_changed',
+                shortageSocketEvents.changed,
                 event,
                 { excludeClientId: input.options?.sourceClientId },
             );

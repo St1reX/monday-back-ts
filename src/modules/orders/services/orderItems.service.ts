@@ -1,5 +1,6 @@
 import { type WorkflowStatus, MachineType } from '@prisma/client';
 
+import { orderSocketEvents } from '../sockets/ordersSocketEvents.const.js';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import { toSocketActor } from '../../../sockets/socketActor.js';
 import { assertDepartmentAccess } from '../../../shared/access/access.service.js';
@@ -7,11 +8,7 @@ import { accessLevels } from '../../../shared/constants/accessLevels.js';
 import type { AppUser } from '../../../types/appUser.types.js';
 import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
 import type { StatusResponse } from '../../statuses/types/responses/statuses.response.types.js';
-import {
-    laserStatusCodes,
-    orderStatusCodes,
-    orderSocketEvents,
-} from '../constants/orders.const.js';
+import { laserStatusCodes, orderStatusCodes } from '../constants/orders.const.js';
 import { warehouseItemStatusCodes } from '../../warehouse/constants/warehouse.const.js';
 import { toOrderItemResponse } from '../mappers/orderItem.mapper.js';
 import { OrderItemsRepository } from '../repository/orderItems.repository.js';

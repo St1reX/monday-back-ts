@@ -1,6 +1,7 @@
 import type { WorkflowStatus } from '@prisma/client';
 
-import { driverTransportSocketEvents } from '../../drivers/constants/drivers.const.js';
+import { driverTransportSocketEvents } from '../../drivers/sockets/driversSocketEvents.const.js';
+import { palletSocketEvents } from '../sockets/palletsSocketEvents.const.js';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import { toSocketActor } from '../../../sockets/socketActor.js';
 import { assertDepartmentAccess } from '../../../shared/access/access.service.js';
@@ -20,7 +21,7 @@ import {
     type OrderPalletContext,
     type PalletWithDetails,
 } from '../repository/pallets.repository.js';
-import { palletStatusCodes, palletSocketEvents } from '../constants/pallets.const.js';
+import { palletStatusCodes } from '../constants/pallets.const.js';
 import {
     broadcastOrderPalletContentsUpdated,
     broadcastOrderPalletCreated,

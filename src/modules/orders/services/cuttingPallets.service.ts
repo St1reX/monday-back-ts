@@ -1,11 +1,12 @@
 import { type WorkflowStatus, MachineType } from '@prisma/client';
 
+import { orderSocketEvents } from '../sockets/ordersSocketEvents.const.js';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import { toSocketActor } from '../../../sockets/socketActor.js';
 import { assertDepartmentAccess } from '../../../shared/access/access.service.js';
 import { accessLevels } from '../../../shared/constants/accessLevels.js';
 import type { AppUser } from '../../../types/appUser.types.js';
-import { orderStatusCodes, orderSocketEvents } from '../constants/orders.const.js';
+import { orderStatusCodes } from '../constants/orders.const.js';
 import { toCuttingPalletResponse } from '../mappers/cuttingPallet.mapper.js';
 import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
 import {

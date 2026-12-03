@@ -27,7 +27,3 @@ export function getPalletConstructionWeight(type: PalletType | null): number {
 
 export type PalletItemSourceType =
     (typeof palletItemSourceTypes)[keyof typeof palletItemSourceTypes];
-
-export const palletSocketEvents = {
-    changed: 'pallets_changed',
-} as const;

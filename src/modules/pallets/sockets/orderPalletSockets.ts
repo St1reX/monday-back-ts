@@ -1,6 +1,4 @@
-
-
-import { palletSocketEvents } from '../constants/pallets.const.js';
+import { palletSocketEvents } from './palletsSocketEvents.const.js';
 import { socketClient } from '../../../sockets/socketClientInstance.js';
 import { broadcastDriverTransportCargoChanged } from '../../drivers/sockets/driversSockets.js';
 import type { SocketActor } from '../../../types/socket.types.js';

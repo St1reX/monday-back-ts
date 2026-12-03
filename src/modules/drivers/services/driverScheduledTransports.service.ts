@@ -1,10 +1,7 @@
 import { MachineType } from '@prisma/client';
 
-import {
-    driverTransportTypes,
-    driverTransportSources,
-    driverTransportSocketEvents,
-} from '../constants/drivers.const.js';
+import { driverTransportSocketEvents } from '../sockets/driversSocketEvents.const.js';
+import { driverTransportTypes, driverTransportSources } from '../constants/drivers.const.js';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import { appLogger } from '../../../config/logger/appLogger.js';
 import { DriverTransportCargoRepository } from '../repository/driverTransportCargo.repository.js';

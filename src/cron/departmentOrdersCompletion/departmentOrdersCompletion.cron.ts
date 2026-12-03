@@ -1,13 +1,10 @@
 import { WarehouseOrderType } from '@prisma/client';
 
-import { driverTransportSocketEvents } from '../../modules/drivers/constants/drivers.const.js';
+import { driverTransportSocketEvents } from '../../modules/drivers/sockets/driversSocketEvents.const.js';
+import { orderSocketEvents } from '../../modules/orders/sockets/ordersSocketEvents.const.js';
 import { appLogger } from '../../config/logger/appLogger.js';
 import { prisma } from '../../config/prisma.js';
-import {
-    orderStatusCodes,
-    orderStatusScope,
-    orderSocketEvents,
-} from '../../modules/orders/constants/orders.const.js';
+import { orderStatusCodes, orderStatusScope } from '../../modules/orders/constants/orders.const.js';
 import {
     palletStatusCodes,
     palletStatusScope,

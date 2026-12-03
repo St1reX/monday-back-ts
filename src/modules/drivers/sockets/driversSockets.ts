@@ -1,7 +1,6 @@
-
-
-import { palletSocketEvents } from '../../pallets/constants/pallets.const.js';
-import { driverTransportSocketEvents } from '../constants/drivers.const.js';
+import { palletSocketEvents } from '../../pallets/sockets/palletsSocketEvents.const.js';
+import { driverTransportSocketEvents } from './driversSocketEvents.const.js';
+import { driverSocketEvents } from './driversSocketEvents.const.js';
 import { socketClient } from '../../../sockets/socketClientInstance.js';
 import type { SocketActor } from '../../../types/socket.types.js';
 import { broadcastOrderPalletUpdated } from '../../pallets/sockets/orderPalletSockets.js';
@@ -47,11 +46,11 @@ export function broadcastDriverTransportChange(input: DriverTransportChangeInput
 }
 
 export function broadcastDriverTransportCargoChanged(): void {
-    socketClient?.broadcastToPage(driversPage, 'drivers:cargo_changed');
+    socketClient?.broadcastToPage(driversPage, driverSocketEvents.cargoChanged);
 }
 
 export function broadcastDriverTriggersChanged(): void {
-    socketClient?.broadcastToPage(driversPage, 'drivers:triggers_changed', {});
+    socketClient?.broadcastToPage(driversPage, driverSocketEvents.triggersChanged, {});
 }
 
 function broadcastPalletStatusChanges(transport: DriverTransportSocketData, actor: SocketActor): void {

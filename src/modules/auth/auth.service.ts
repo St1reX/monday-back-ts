@@ -1,4 +1,6 @@
 import bcrypt from 'bcrypt';
+
+import { authSocketEvents } from './sockets/authSocketEvents.const.js';
 import { socketClient } from '../../sockets/socketClientInstance.js';
 import { appLogger } from '../../config/logger/appLogger.js';
 import { AppError, ErrorNames } from '../../errors/errors.js';
@@ -31,7 +33,7 @@ export class AuthService {
 
         appLogger.info('Administrator invalidated user sessions', { actorId, userId });
         const room = userRoom(userId);
-        socketClient?.broadcastToRooms(room, 'auth:logout');
+        socketClient?.broadcastToRooms(room, authSocketEvents.logout);
         socketClient?.getServer().in(room).disconnectSockets(true);
     }
 
@@ -69,7 +71,7 @@ export class AuthService {
     async logoutAll(actorId: number): Promise<void> {
         await authRepository.invalidateAllSessions();
         appLogger.info('Administrator invalidated all user sessions', { actorId });
-        socketClient?.broadcastToAll('auth:logout');
+        socketClient?.broadcastToAll(authSocketEvents.logout);
         socketClient?.getServer().disconnectSockets(true);
     }
 

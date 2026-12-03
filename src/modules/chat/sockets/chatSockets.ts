@@ -1,3 +1,4 @@
+import { chatSocketEvents } from './chatSocketEvents.const.js';
 import { socketClient } from '../../../sockets/socketClientInstance.js';
 import { orderChatSocketPage } from './chatSocketPages.js';
 import type {
@@ -9,7 +10,7 @@ export function broadcastOrderMessage(message: ChatOrderMessageResponse, departm
     if (departmentSlug) {
         socketClient?.broadcastToPage(
             orderChatSocketPage(departmentSlug),
-            'chat_order_message_created',
+            chatSocketEvents.messageCreated,
             message,
         );
     }
@@ -22,7 +23,7 @@ export function broadcastOrderMessageDeleted(
     if (departmentSlug) {
         socketClient?.broadcastToPage(
             orderChatSocketPage(departmentSlug),
-            'chat_order_message_deleted',
+            chatSocketEvents.messageDeleted,
             message,
         );
     }
@@ -32,7 +33,7 @@ export function broadcastOrderTyping(typing: ChatOrderTypingResponse, department
     if (departmentSlug) {
         socketClient?.broadcastToPage(
             orderChatSocketPage(departmentSlug),
-            'chat_order_typing_started',
+            chatSocketEvents.typingStarted,
             typing,
         );
     }

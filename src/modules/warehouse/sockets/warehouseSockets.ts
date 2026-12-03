@@ -1,6 +1,4 @@
-
-
-import type { orderSocketEvents } from '../../orders/constants/orders.const.js';
+import type { orderSocketEvents } from '../../orders/sockets/ordersSocketEvents.const.js';
 import { socketClient } from '../../../sockets/socketClientInstance.js';
 import type { SocketActor } from '../../../types/socket.types.js';
 import {

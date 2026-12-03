@@ -5,6 +5,8 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import * as XLSX from 'xlsx';
 
+import { orderSocketEvents } from '../../orders/sockets/ordersSocketEvents.const.js';
+import { warehouseSocketEvents } from '../sockets/warehouseSocketEvents.const.js';
 import { appLogger } from '../../../config/logger/appLogger.js';
 import { getUploadDirectory } from '../../../config/multer.js';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
@@ -55,11 +57,7 @@ import {
 } from '../sockets/warehouseSockets.js';
 import { broadcastOrderItemsChanged } from '../../orders/sockets/orderItemSockets.js';
 import { WarehouseItemsRepository } from '../repository/warehouseItems.repository.js';
-import {
-    laserStatusCodes,
-    orderStatusCodes,
-    orderSocketEvents,
-} from '../../orders/constants/orders.const.js';
+import { laserStatusCodes, orderStatusCodes } from '../../orders/constants/orders.const.js';
 
 const mergedOrderFilePrefix = 'warehouse-merge--';
 
@@ -773,7 +771,7 @@ export class WarehouseOrdersService {
             });
         }
         for (const warehouseOrderId of [targetOrderId, input.sourceOrderId]) {
-            broadcastWarehouseChange({ eventName: 'warehouse_orders_merged', warehouseOrderId, actor: toSocketActor(user), sourceClientId });
+            broadcastWarehouseChange({ eventName: warehouseSocketEvents.ordersMerged, warehouseOrderId, actor: toSocketActor(user), sourceClientId });
         }
         return { ...toWarehouseOrderResponse(order, true), filesError };
     }

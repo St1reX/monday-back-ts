@@ -1,5 +1,6 @@
 import type { Server as HttpServer } from 'node:http';
 import { Server, type Socket } from 'socket.io';
+
 import type {
     BroadcastOptions,
     ExpressSessionMiddleware,
@@ -14,7 +15,7 @@ import { AppError, ErrorNames } from '../errors/errors.js';
 import { getCurrentSessionUser } from '../middleware/auth/sessionUser.js';
 import { normalizeRooms } from './helpers/normalizeRooms.js';
 import { runSocketMiddleware } from './helpers/runSocketMiddleware.js';
-import { presenceActions } from './socket.constants.js';
+import { presenceActions, presenceSocketEvents } from './socket.constants.js';
 import { departmentPage, pageRoom, presenceRooms, userRoom, viewRoom } from './socketRooms.js';
 
 export class SocketClient {
@@ -190,12 +191,12 @@ export class SocketClient {
             socket.data.clientInstanceId = null;
             socket.join(userRoom(socket.data.user.id));
 
-            socket.on('page_presence', (presenceUpdate: PresenceUpdate, acknowledge?: (result: unknown) => void) => {
+            socket.on(presenceSocketEvents.update, (presenceUpdate: PresenceUpdate, acknowledge?: (result: unknown) => void) => {
                 const presence = this.updateSocketPresence(socket, presenceUpdate || {});
                 acknowledge?.({ success: true, presence });
             });
 
-            socket.on('page_presence_subscribe', (presenceUpdate: PresenceUpdate, acknowledge?: (result: unknown) => void) => {
+            socket.on(presenceSocketEvents.subscribe, (presenceUpdate: PresenceUpdate, acknowledge?: (result: unknown) => void) => {
                 const presence = this.subscribeSocketPresence(socket, presenceUpdate || {});
                 acknowledge?.({ success: Boolean(presence), presence });
             });

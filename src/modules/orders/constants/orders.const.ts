@@ -14,9 +14,3 @@ export const laserStatusCodes = {
     waiting: 'LASER_WAITING',
     cut: 'LASER_CUT',
 } as const;
-
-export const orderSocketEvents = {
-    ordersChanged: 'department_orders_changed',
-    itemsChanged: 'orders_items_changed',
-    cuttingPalletsChanged: 'cutting_pallets_changed',
-} as const;

@@ -1,3 +1,4 @@
+import { shortageSocketEvents } from './shortagesSocketEvents.const.js';
 import { socketClient } from '../../../sockets/socketClientInstance.js';
 import { broadcastDriverTransportCargoChanged } from '../../drivers/sockets/driversSockets.js';
 import type { SocketActor } from '../../../types/socket.types.js';
@@ -14,7 +15,7 @@ export function broadcastShortageCreated(
     actor: SocketActor | null,
     options: ShortageSocketOptions = {},
 ): void {
-    broadcastShortageChange('shortages_changed', departmentSlug, shortageId, actor, options);
+    broadcastShortageChange(shortageSocketEvents.changed, departmentSlug, shortageId, actor, options);
 }
 
 export function broadcastShortageUpdated(
@@ -23,7 +24,7 @@ export function broadcastShortageUpdated(
     actor: SocketActor | null,
     options: ShortageSocketOptions = {},
 ): void {
-    broadcastShortageChange('shortages_changed', departmentSlug, shortageId, actor, options);
+    broadcastShortageChange(shortageSocketEvents.changed, departmentSlug, shortageId, actor, options);
 }
 
 export function broadcastShortageArchived(
@@ -32,7 +33,7 @@ export function broadcastShortageArchived(
     actor: SocketActor | null,
     options: ShortageSocketOptions = {},
 ): void {
-    broadcastShortageChange('shortages_changed', departmentSlug, shortageId, actor, options);
+    broadcastShortageChange(shortageSocketEvents.changed, departmentSlug, shortageId, actor, options);
 }
 
 function broadcastShortageChange(

@@ -1,5 +1,6 @@
 import type { WorkflowStatus } from '@prisma/client';
 
+import { palletSocketEvents } from '../sockets/palletsSocketEvents.const.js';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import type { AppUser } from '../../../types/appUser.types.js';
 import { toSocketActor } from '../../../sockets/socketActor.js';
@@ -20,7 +21,6 @@ import {
     palletItemSourceTypes,
     palletStatusCodes,
     palletStatusScope,
-    palletSocketEvents,
 } from '../constants/pallets.const.js';
 import type {
     AddWarehousePalletItemRequest,

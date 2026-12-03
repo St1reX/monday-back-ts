@@ -1,6 +1,7 @@
 import type { WarehouseOrderPackage } from '@prisma/client';
 
-import { orderSocketEvents } from '../../modules/orders/constants/orders.const.js';
+import { orderSocketEvents } from '../../modules/orders/sockets/ordersSocketEvents.const.js';
+import { packageSocketEvents } from '../../modules/package/sockets/packageSocketEvents.const.js';
 import { appLogger } from '../../config/logger/appLogger.js';
 import { prisma } from '../../config/prisma.js';
 import { GlsClient } from '../../infrastructure/integrations/gls/gls.client.js';
@@ -143,7 +144,7 @@ async function synchronizeCarrierPickups(date: string): Promise<void> {
             const result = await confirmPickupsAndArchive(order.id, pickedUpPackages, pickupDate, shippedStatus.id);
             pickedUpCount += result.updatedPackages;
             if (result.updatedPackages) {
-                broadcastWarehouseChange({ eventName: 'packages_changed', warehouseOrderId: order.id, actor: null });
+                broadcastWarehouseChange({ eventName: packageSocketEvents.changed, warehouseOrderId: order.id, actor: null });
             }
             if (result.archivedOrder) {
                 archivedCount += 1;

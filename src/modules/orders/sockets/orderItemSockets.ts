@@ -1,6 +1,4 @@
-
-
-import { orderSocketEvents } from '../constants/orders.const.js';
+import { orderSocketEvents } from './ordersSocketEvents.const.js';
 import { socketClient } from '../../../sockets/socketClientInstance.js';
 import { broadcastDriverTransportCargoChanged } from '../../drivers/sockets/driversSockets.js';
 import type { SocketActor } from '../../../types/socket.types.js';

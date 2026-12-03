@@ -1,7 +1,8 @@
 import type { Prisma, WorkflowStatus } from '@prisma/client';
 import path from 'node:path';
 
-import { driverTransportSocketEvents } from '../../drivers/constants/drivers.const.js';
+import { driverTransportSocketEvents } from '../../drivers/sockets/driversSocketEvents.const.js';
+import { orderSocketEvents } from '../sockets/ordersSocketEvents.const.js';
 import { env, frontendUrl } from '../../../config/env.js';
 import { appLogger } from '../../../config/logger/appLogger.js';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
@@ -20,7 +21,7 @@ import {
 } from '../../../shared/access/access.service.js';
 import { accessLevels } from '../../../shared/constants/accessLevels.js';
 import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
-import { orderStatusCodes, orderSocketEvents } from '../constants/orders.const.js';
+import { orderStatusCodes } from '../constants/orders.const.js';
 import {
     warehouseItemStatusCodes,
     warehouseOrderUsesPallets,
