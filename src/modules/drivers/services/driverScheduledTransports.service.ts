@@ -1,10 +1,20 @@
+import { MachineType } from '@prisma/client';
+
+import {
+    driverTransportTypes,
+    driverTransportSources,
+    driverTransportSocketEvents,
+} from '../constants/drivers.const.js';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import { appLogger } from '../../../config/logger/appLogger.js';
 import { DriverTransportCargoRepository } from '../repository/driverTransportCargo.repository.js';
 import { DriverTriggersRepository } from '../repository/driverTriggers.repository.js';
 import { getDriverTriggerSlot } from '../utils/driverTriggerSchedule.js';
 import { matchesDriverPalletContractor } from '../utils/driverPalletContractor.js';
-import { broadcastDriverTransportChange, broadcastDriverTriggersChanged } from '../sockets/driversSockets.js';
+import {
+    broadcastDriverTransportChange,
+    broadcastDriverTriggersChanged,
+} from '../sockets/driversSockets.js';
 import { DriverTransportCreationService } from './driverTransportCreation.service.js';
 
 const driverTriggersRepository = new DriverTriggersRepository();
@@ -23,14 +33,14 @@ export class DriverScheduledTransportsService {
                         const slot = getDriverTriggerSlot(trigger, new Date(), startedAt);
                         if (!slot) return null;
                         if (
-                            trigger.type === 'custom' ||
+                            trigger.type === driverTransportTypes.custom ||
                             (trigger.department !== null && trigger.department.active !== 1) ||
                             trigger.contractor?.active === false ||
                             (trigger.pickupWarehouse !== null && trigger.pickupWarehouse.active !== 1) ||
                             (trigger.deliveryWarehouse !== null && trigger.deliveryWarehouse.active !== 1) ||
-                            (trigger.type !== 'cut_parts' && trigger.departmentId === null) ||
-                            (trigger.type === 'cut_parts' &&
-                                (trigger.laser?.type !== 'LASER' || !trigger.laser.active ||
+                            (trigger.type !== driverTransportTypes.cut_parts && trigger.departmentId === null) ||
+                            (trigger.type === driverTransportTypes.cut_parts &&
+                                (trigger.laser?.type !== MachineType.LASER || !trigger.laser.active ||
                                     trigger.laser.productionSiteId === null ||
                                     trigger.laser.productionSiteId !== trigger.pickupProductionSiteId))
                         ) {
@@ -41,7 +51,7 @@ export class DriverScheduledTransportsService {
                             );
                         }
                         const cargo =
-                            trigger.type === 'container'
+                            trigger.type === driverTransportTypes.container
                                 ? {
                                       palletIds: (
                                           await driverTransportCargoRepository.findPendingPallets(
@@ -65,7 +75,7 @@ export class DriverScheduledTransportsService {
                                   transaction,
                                   {
                                       type: trigger.type,
-                                      source: 'automatic',
+                                      source: driverTransportSources.automatic,
                                       triggerId: trigger.id,
                                       departmentId: trigger.departmentId,
                                       createdById: null,
@@ -91,7 +101,7 @@ export class DriverScheduledTransportsService {
                 if (result) {
                     if (result.transport)
                         broadcastDriverTransportChange({
-                            eventName: 'drivers:transport_created',
+                            eventName: driverTransportSocketEvents.created,
                             transport: result.transport,
                             actor: null,
                         });

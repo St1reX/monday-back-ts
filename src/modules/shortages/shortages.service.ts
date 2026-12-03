@@ -1,4 +1,4 @@
-import type { WorkflowStatus } from '@prisma/client';
+import { type WorkflowStatus, NotificationType } from '@prisma/client';
 import { AppError, ErrorNames } from '../../errors/errors.js';
 import { toSocketActor } from '../../sockets/socketActor.js';
 import { NotificationsService } from '../notifications/services/notifications.service.js';
@@ -151,7 +151,7 @@ export class ShortagesService {
             title: `Nowy brak w dziale ${shortage.department.name}`,
             message: shortage.productName ?? shortage.product?.model ?? `Brak #${shortage.id}`,
             link: `/dzialy/${shortage.department.slug}/braki?highlithtRow=${shortage.id}`,
-            type: 'warning',
+            type: NotificationType.warning,
         });
 
         return toShortageResponse(shortage);

@@ -1,6 +1,8 @@
+import type { OrderContractorCourier } from '@prisma/client';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
+
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import {
     deleteUploadFileByPublicPath,
@@ -11,7 +13,7 @@ import {
 } from '../../../config/multer.js';
 import { printJobStatusCodes } from '../../print-jobs/constants/printJobs.const.js';
 import type { AppUser } from '../../../types/appUser.types.js';
-import { warehouseCouriers, type WarehouseCourier } from '../constants/packageCouriers.const.js';
+import { contractorCouriers } from '../../contractors/constants/contractorCouriers.const.js';
 import {
     warehouseItemStatusCodes,
     warehousePackageStatusCodes,
@@ -21,7 +23,10 @@ import {
 import { BaseLinkerClient } from '../../../infrastructure/integrations/baselinker/baselinker.client.js';
 import { GlsClient } from '../../../infrastructure/integrations/gls/gls.client.js';
 import { InpostClient } from '../../../infrastructure/integrations/inpost/inpost.client.js';
-import { toWarehousePackageItemResponse, toWarehousePackageResponse } from '../mappers/package.mapper.js';
+import {
+    toWarehousePackageItemResponse,
+    toWarehousePackageResponse,
+} from '../mappers/package.mapper.js';
 import {
     PackageRepository,
     type WarehousePackageWithDetails,
@@ -255,7 +260,7 @@ export class PackageService {
         const contractor = await this.ensureContractorExists(order.contractorId);
         const provider = input.provider || contractor.preferredCourier;
 
-        if (provider === warehouseCouriers.inpost) {
+        if (provider === contractorCouriers.inpost) {
             await this.ensureInpostPackageProductsShippingData(
                 warehousePackage,
                 input.packageWeightKg !== undefined || Number(warehousePackage.weightKg) > 0,
@@ -269,7 +274,7 @@ export class PackageService {
         let labelBase64: string;
         let shipmentId: string | null = null;
         let trackingNumber: string | null = null;
-        if (provider === warehouseCouriers.gls) {
+        if (provider === contractorCouriers.gls) {
             const productsWeightKg = labelPackage.items.reduce(
                 (sum, item) => sum + (item.product.weightKg || 0) * item.quantity,
                 0,
@@ -291,7 +296,7 @@ export class PackageService {
             labelBase64 = shipment.labelBase64;
             shipmentId = shipment.shipmentId;
             trackingNumber = shipment.trackingNumber;
-        } else if (provider === warehouseCouriers.inpost) {
+        } else if (provider === contractorCouriers.inpost) {
             const shipment = await inpostClient.createShipment({
                 orderNumber: order.orderNumber,
                 package: labelPackage,
@@ -412,7 +417,7 @@ export class PackageService {
         packages: Array<{
             packageId: number;
             manualWeightKg: number;
-            provider?: WarehouseCourier;
+            provider?: OrderContractorCourier;
             references?: string;
         }>,
         user: AppUser | undefined,

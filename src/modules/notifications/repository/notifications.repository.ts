@@ -1,6 +1,6 @@
-import type { Prisma } from '@prisma/client';
+import { NotificationType, type Prisma } from '@prisma/client';
+
 import { prisma } from '../../../config/prisma.js';
-import type { NotificationTypeValue } from '../constants/notifications.const.js';
 
 const notificationInclude = { notification: true } satisfies Prisma.NotificationAssignmentInclude;
 
@@ -21,7 +21,7 @@ export class NotificationsRepository {
         });
     }
 
-    async create(input: { userIds: number[]; title: string; message: string; link?: string | null; type?: NotificationTypeValue; expiresAt?: Date | null }): Promise<void> {
+    async create(input: { userIds: number[]; title: string; message: string; link?: string | null; type?: NotificationType; expiresAt?: Date | null }): Promise<void> {
         if (!input.userIds.length) return;
 
         await prisma.notification.create({
@@ -29,7 +29,7 @@ export class NotificationsRepository {
                 title: input.title,
                 message: input.message,
                 link: input.link ?? null,
-                type: input.type ?? 'info',
+                type: input.type ?? NotificationType.info,
                 expiresAt: input.expiresAt ?? null,
                 assignments: { create: input.userIds.map((userId) => ({ userId })) },
             },

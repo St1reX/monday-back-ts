@@ -1,6 +1,12 @@
-export const warehouseOrderStatusScope = 'warehouse_order';
-export const warehouseItemStatusScope = 'warehouse_item';
-export const warehousePackageStatusScope = 'warehouse_package';
+import type { WarehouseOrderType } from '@prisma/client';
+
+import { statusScopes } from '../../statuses/constants/statuses.const.js';
+
+export type { WarehouseOrderType } from '@prisma/client';
+
+export const warehouseOrderStatusScope = statusScopes.warehouse_order;
+export const warehouseItemStatusScope = statusScopes.warehouse_item;
+export const warehousePackageStatusScope = statusScopes.warehouse_package;
 
 export const warehouseOrderStatusCodes = {
     new: 'NEW',
@@ -28,15 +34,15 @@ export const warehouseOrderTypes = {
     bulk: 'BULK',
     small: 'SMALL',
     internal: 'INTERNAL',
-} as const;
+} as const satisfies Record<Lowercase<WarehouseOrderType>, WarehouseOrderType>;
 
 export const publicWarehouseItemReadiness = {
     ready: 'ready',
     production: 'production',
 } as const;
 
-export type WarehouseOrderType = typeof warehouseOrderTypes[keyof typeof warehouseOrderTypes];
-export type PublicWarehouseItemReadiness = typeof publicWarehouseItemReadiness[keyof typeof publicWarehouseItemReadiness];
+export type PublicWarehouseItemReadiness =
+    (typeof publicWarehouseItemReadiness)[keyof typeof publicWarehouseItemReadiness];
 
 export function warehouseOrderUsesPackages(orderType: WarehouseOrderType): boolean {
     return orderType === warehouseOrderTypes.small;

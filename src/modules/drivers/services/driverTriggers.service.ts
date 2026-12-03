@@ -1,3 +1,6 @@
+
+
+import { driverTransportTypes } from '../constants/drivers.const.js';
 import { broadcastDriverTriggersChanged } from '../sockets/driversSockets.js';
 import { validateDriverRoute } from '../utils/driverRouteValidation.js';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
@@ -59,14 +62,14 @@ export class DriverTriggersService {
 
     private async ensureTriggerIsValid(input: AddDriverTriggerRequest): Promise<void> {
         validateDriverRoute(input);
-        if (input.type === 'custom') {
+        if (input.type === driverTransportTypes.custom) {
             throw new AppError(
                 ErrorNames.VALIDATION_ERROR,
                 422,
                 'Transport custom można zlecić wyłącznie ręcznie, bez triggera.',
             );
         }
-        if (!input.isCronTrigger && input.type !== 'container') {
+        if (!input.isCronTrigger && input.type !== driverTransportTypes.container) {
             throw new AppError(
                 ErrorNames.VALIDATION_ERROR,
                 422,
@@ -74,7 +77,7 @@ export class DriverTriggersService {
             );
         }
         if (
-            input.type === 'container' &&
+            input.type === driverTransportTypes.container &&
             !input.isCronTrigger &&
             input.maxPallets === null &&
             input.maxWeightKg === null
@@ -89,13 +92,13 @@ export class DriverTriggersService {
                 'Wybierz dni tygodnia i przynajmniej jedną godzinę uruchomienia.',
             );
         }
-        if (input.type !== 'cut_parts' && input.departmentId === null) {
+        if (input.type !== driverTransportTypes.cut_parts && input.departmentId === null) {
             throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Wybierz dział.');
         }
-        if (input.type !== 'container' && input.contractorId !== null) {
+        if (input.type !== driverTransportTypes.container && input.contractorId !== null) {
             throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Kontrahenta można wybrać tylko dla palet i skrzyń.');
         }
-        if (input.type !== 'cut_parts' && input.laserId !== null) {
+        if (input.type !== driverTransportTypes.cut_parts && input.laserId !== null) {
             throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Laser można wybrać tylko dla formatek.');
         }
         const { department, contractor, warehouses, productionSites, laser } =
@@ -107,7 +110,7 @@ export class DriverTriggersService {
             throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Kontrahent nie istnieje.');
         }
         if (
-            input.type === 'cut_parts' &&
+            input.type === driverTransportTypes.cut_parts &&
             (!laser || laser.productionSiteId === null || laser.productionSiteId !== input.pickupProductionSiteId)
         ) {
             throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Wybierz laser przypisany do lokalizacji odbioru.');

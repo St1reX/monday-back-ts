@@ -1,4 +1,5 @@
-import type { WorkflowStatus } from '@prisma/client';
+import { type WorkflowStatus, MachineType } from '@prisma/client';
+
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import { toSocketActor } from '../../../sockets/socketActor.js';
 import { assertDepartmentAccess } from '../../../shared/access/access.service.js';
@@ -9,6 +10,7 @@ import type { StatusResponse } from '../../statuses/types/responses/statuses.res
 import {
     laserStatusCodes,
     orderStatusCodes,
+    orderSocketEvents,
 } from '../constants/orders.const.js';
 import { warehouseItemStatusCodes } from '../../warehouse/constants/warehouse.const.js';
 import { toOrderItemResponse } from '../mappers/orderItem.mapper.js';
@@ -175,7 +177,7 @@ export class OrderItemsService {
             broadcastOrderItemCompleted(order.department.slug, orderId, item.id, toSocketActor(user), sourceClientId);
             if (item.sourceWarehouseOrderItem?.warehouseOrderId) {
                 broadcastWarehouseChange({
-                    eventName: 'orders_items_changed',
+                    eventName: orderSocketEvents.itemsChanged,
                     warehouseOrderId: item.sourceWarehouseOrderItem.warehouseOrderId,
                     actor: toSocketActor(user),
                     sourceClientId,
@@ -235,7 +237,7 @@ export class OrderItemsService {
             broadcastOrderItemCompleted(order.department.slug, orderId, item.id, toSocketActor(user), sourceClientId);
             if (item.sourceWarehouseOrderItem?.warehouseOrderId) {
                 broadcastWarehouseChange({
-                    eventName: 'orders_items_changed',
+                    eventName: orderSocketEvents.itemsChanged,
                     warehouseOrderId: item.sourceWarehouseOrderItem.warehouseOrderId,
                     actor: toSocketActor(user),
                     sourceClientId,
@@ -421,7 +423,7 @@ export class OrderItemsService {
             ? await this.ensureActiveMachineExists(item.laserId)
             : null;
         const laserCutStatus =
-            status.isCutStatus && machine?.type === 'LASER' && !item.cutAt
+            status.isCutStatus && machine?.type === MachineType.LASER && !item.cutAt
                 ? await this.ensureLaserStatusExists(laserStatusCodes.cut)
                 : null;
         const cutAt =

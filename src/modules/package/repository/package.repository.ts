@@ -1,9 +1,9 @@
 import type { OrderContractorCourier, Prisma, WorkflowStatus } from '@prisma/client';
+
 import { prisma } from '../../../config/prisma.js';
 import { printJobStatusScope, printSizes } from '../../print-jobs/constants/printJobs.const.js';
 import {
     warehouseItemStatusScope,
-    warehouseOrderTypes,
     warehousePackageStatusScope,
 } from '../../warehouse/constants/warehouse.const.js';
 import { lockWarehouseOrder } from '../../warehouse/repository/warehouseOrder.lock.js';

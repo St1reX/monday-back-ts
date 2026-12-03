@@ -1,7 +1,12 @@
+import { type Prisma, MachineType } from '@prisma/client';
+
 import { shortageStatusScope } from '../../shortages/constants/shortages.const.js';
-import type { Prisma } from '@prisma/client';
 import { prisma } from '../../../config/prisma.js';
-import type { AddMachineRequest, GetMachinesQuery, PatchMachineRequest } from '../types/requests/machines.request.types.js';
+import type {
+    AddMachineRequest,
+    GetMachinesQuery,
+    PatchMachineRequest,
+} from '../types/requests/machines.request.types.js';
 
 const laserOrderItemInclude = {
     product: {
@@ -113,7 +118,7 @@ export class MachinesRepository {
         return prisma.orderItem.findMany({
             where: {
                 laserId,
-                laser: { type: 'LASER' },
+                laser: { type: MachineType.LASER },
                 cutAt: null,
                 order: {
                     isArchived: false,
@@ -140,7 +145,7 @@ export class MachinesRepository {
         return prisma.brakiShortage.findMany({
             where: {
                 laserId,
-                laser: { type: 'LASER' },
+                laser: { type: MachineType.LASER },
                 isArchived: false,
                 cutAt: null,
                 finishedAt: null,
@@ -161,7 +166,7 @@ export class MachinesRepository {
         return prisma.orderItem.findMany({
             where: {
                 laserId,
-                laser: { type: 'LASER' },
+                laser: { type: MachineType.LASER },
                 cutAt: { gte: cutoffDate },
             },
             include: laserOrderItemInclude,
@@ -173,7 +178,7 @@ export class MachinesRepository {
         return prisma.brakiShortage.findMany({
             where: {
                 laserId,
-                laser: { type: 'LASER' },
+                laser: { type: MachineType.LASER },
                 OR: [
                     { cutAt: { gte: cutoffDate } },
                     { finishedAt: { gte: cutoffDate } },

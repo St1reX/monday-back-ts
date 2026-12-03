@@ -1,10 +1,13 @@
+
+
+import type { orderSocketEvents } from '../constants/orders.const.js';
 import { socketClient } from '../../../sockets/socketClientInstance.js';
 import type { SocketActor } from '../../../types/socket.types.js';
 import type { CuttingPalletSocketEvent } from '../types/sockets/cuttingPallets.socket.types.js';
 import { orderDetailsSocketPage } from './orderSocketPages.js';
 
 export function broadcastCuttingPalletChanged(
-    eventName: 'cutting_pallets_changed',
+    eventName: typeof orderSocketEvents.cuttingPalletsChanged,
     orderId: number,
     cuttingPalletId: number,
     actor: SocketActor,

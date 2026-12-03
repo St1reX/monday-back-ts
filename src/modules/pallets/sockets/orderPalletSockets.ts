@@ -1,3 +1,6 @@
+
+
+import { palletSocketEvents } from '../constants/pallets.const.js';
 import { socketClient } from '../../../sockets/socketClientInstance.js';
 import { broadcastDriverTransportCargoChanged } from '../../drivers/sockets/driversSockets.js';
 import type { SocketActor } from '../../../types/socket.types.js';
@@ -9,19 +12,19 @@ import { broadcastWarehouseChange } from '../../warehouse/sockets/warehouseSocke
 import { orderPalletSocketPages } from './orderPalletSocketPages.js';
 
 export function broadcastOrderPalletCreated(orderId: number, palletId: number, actor: SocketActor, sourceClientId?: string): void {
-    broadcastOrderPalletChange('pallets_changed', orderId, palletId, actor, sourceClientId);
+    broadcastOrderPalletChange(palletSocketEvents.changed, orderId, palletId, actor, sourceClientId);
 }
 
 export function broadcastOrderPalletUpdated(orderId: number, palletId: number, actor: SocketActor, sourceClientId?: string): void {
-    broadcastOrderPalletChange('pallets_changed', orderId, palletId, actor, sourceClientId);
+    broadcastOrderPalletChange(palletSocketEvents.changed, orderId, palletId, actor, sourceClientId);
 }
 
 export function broadcastOrderPalletDeleted(orderId: number, palletId: number, actor: SocketActor, sourceClientId?: string): void {
-    broadcastOrderPalletChange('pallets_changed', orderId, palletId, actor, sourceClientId);
+    broadcastOrderPalletChange(palletSocketEvents.changed, orderId, palletId, actor, sourceClientId);
 }
 
 export function broadcastOrderPalletReady(orderId: number, palletId: number, actor: SocketActor, sourceClientId?: string): void {
-    broadcastOrderPalletChange('pallets_changed', orderId, palletId, actor, sourceClientId);
+    broadcastOrderPalletChange(palletSocketEvents.changed, orderId, palletId, actor, sourceClientId);
 }
 
 export function broadcastOrderPalletContentsUpdated(
@@ -41,7 +44,7 @@ export function broadcastOrderPalletContentsUpdated(
 
     socketClient?.broadcastToPages(
         orderPalletSocketPages,
-        'pallets_changed',
+        palletSocketEvents.changed,
         event,
         { excludeClientId: sourceClientId },
     );

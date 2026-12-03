@@ -1,11 +1,11 @@
+
+
+import { orderSocketEvents } from '../constants/orders.const.js';
 import { socketClient } from '../../../sockets/socketClientInstance.js';
 import { broadcastDriverTransportCargoChanged } from '../../drivers/sockets/driversSockets.js';
 import type { SocketActor } from '../../../types/socket.types.js';
 import type { OrderSocketEvent } from '../types/sockets/orders.socket.types.js';
-import {
-    orderDetailsSocketPage,
-    ordersMenuSocketPage,
-} from './orderSocketPages.js';
+import { orderDetailsSocketPage, ordersMenuSocketPage } from './orderSocketPages.js';
 
 export function broadcastOrderUpdated(
     departmentSlug: string,
@@ -18,14 +18,14 @@ export function broadcastOrderUpdated(
 
     socketClient?.broadcastToPage(
         ordersMenuSocketPage(departmentSlug),
-        'department_orders_changed',
+        orderSocketEvents.ordersChanged,
         event,
         { excludeClientId: sourceClientId },
     );
     socketClient?.broadcastToView(
         orderDetailsSocketPage,
         String(orderId),
-        'department_orders_changed',
+        orderSocketEvents.ordersChanged,
         event,
         { excludeClientId: sourceClientId },
     );
@@ -35,14 +35,14 @@ export function broadcastOrderReadyForWarehouse(orderId: number, actor: SocketAc
     socketClient?.broadcastToView(
         orderDetailsSocketPage,
         String(orderId),
-        'department_orders_changed',
+        orderSocketEvents.ordersChanged,
         createOrderSocketEvent(orderId, actor),
         { excludeClientId: sourceClientId },
     );
     socketClient?.broadcastToView(
         'orders-pallets',
         String(orderId),
-        'department_orders_changed',
+        orderSocketEvents.ordersChanged,
         createOrderSocketEvent(orderId, actor),
         { excludeClientId: sourceClientId },
     );

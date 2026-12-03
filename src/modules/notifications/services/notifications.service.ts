@@ -1,14 +1,18 @@
+import type { NotificationType } from '@prisma/client';
+
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import type { AppUser } from '../../../types/appUser.types.js';
-import type { NotificationTypeValue } from '../constants/notifications.const.js';
 import { toNotificationResponse } from '../mappers/notification.mapper.js';
 import { NotificationsRepository } from '../repository/notifications.repository.js';
 import { broadcastNotificationCreated } from '../sockets/notificationSockets.js';
-import type { NotificationMarkAllReadResponse, NotificationResponse } from '../types/responses/notifications.response.types.js';
+import type {
+    NotificationMarkAllReadResponse,
+    NotificationResponse,
+} from '../types/responses/notifications.response.types.js';
 
 const notificationsRepository = new NotificationsRepository();
 
-type CreateNotificationInput = { userIds: number[]; title: string; message: string; link?: string | null; type?: NotificationTypeValue; expiresAt?: Date | null; excludeUserId?: number | null };
+type CreateNotificationInput = { userIds: number[]; title: string; message: string; link?: string | null; type?: NotificationType; expiresAt?: Date | null; excludeUserId?: number | null };
 
 export class NotificationsService {
     async getUnreadNotifications(user: AppUser): Promise<NotificationResponse[]> {

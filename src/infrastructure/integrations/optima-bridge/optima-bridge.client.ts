@@ -1,6 +1,8 @@
+import type { OptimaBridgePwpKind } from '@prisma/client';
 import { readFileSync } from 'node:fs';
 import type { IncomingMessage } from 'node:http';
 import { request as httpsRequest } from 'node:https';
+
 import { env } from '../../../config/env.js';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import {
@@ -8,15 +10,21 @@ import {
     createIntegrationResponseError,
     integrationProviders,
 } from '../../../errors/integrations.error.js';
-import { optimaBridgeOperationSchema, optimaBridgeQueuedSchema } from './schemas/optima-bridge.schema.js';
+import {
+    optimaBridgeOperationSchema,
+    optimaBridgeQueuedSchema,
+} from './schemas/optima-bridge.schema.js';
 import type { OptimaBridgePwpRequest } from './types/optima-bridge.request.types.js';
-import type { OptimaBridgeOperationResponse, OptimaBridgeQueuedResponse } from './types/optima-bridge.response.types.js';
+import type {
+    OptimaBridgeOperationResponse,
+    OptimaBridgeQueuedResponse,
+} from './types/optima-bridge.response.types.js';
 
 const bridgeCertificate = readFileSync(new URL('../../../../certs/optima-bridge.pem', import.meta.url));
 
 export class OptimaBridgeClient {
     async queuePwp(
-        operation: 'add' | 'set',
+        operation: OptimaBridgePwpKind,
         input: OptimaBridgePwpRequest,
         idempotencyKey: string,
     ): Promise<OptimaBridgeQueuedResponse> {

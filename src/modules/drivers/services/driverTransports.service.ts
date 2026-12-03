@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+
 import { DriverTransportCreationService } from './driverTransportCreation.service.js';
 import { DriverTransportCargoRepository } from '../repository/driverTransportCargo.repository.js';
 import {
@@ -19,18 +20,35 @@ import { accessLevels } from '../../../shared/constants/accessLevels.js';
 import { modules } from '../../../shared/constants/modules.js';
 import type { AppUser } from '../../../types/appUser.types.js';
 import { palletStatusCodes, palletStatusScope } from '../../pallets/constants/pallets.const.js';
-import { driverTransportStatusCodes, driverTransportStatusScope } from '../constants/drivers.const.js';
+import {
+    driverTransportStatusCodes,
+    driverTransportStatusScope,
+    driverTransportTypes,
+    driverTransportSources,
+    driverTransportSocketEvents,
+} from '../constants/drivers.const.js';
 import { toSocketActor } from '../../../sockets/socketActor.js';
 import { broadcastDriverTransportChange } from '../sockets/driversSockets.js';
-import { toActiveDriverTransportResponse, toDriverTransportResponse } from '../mappers/driverTransport.mapper.js';
-import { DriverTransportsRepository, type DriverTransportWithDetails } from '../repository/driverTransports.repository.js';
+import {
+    toActiveDriverTransportResponse,
+    toDriverTransportResponse,
+} from '../mappers/driverTransport.mapper.js';
+import {
+    DriverTransportsRepository,
+    type DriverTransportWithDetails,
+} from '../repository/driverTransports.repository.js';
 import type {
     AddManualDriverTransportRequest,
     GetDriverTransportsQuery,
     GetDriverTransportCargoQuery,
     PatchDriverTransportStatusRequest,
 } from '../types/requests/driverTransports.request.types.js';
-import type { ActiveDriverTransportResponse, DriverTransportLocationResponse, DriverTransportResponse, DriverTransportUserResponse } from '../types/responses/driverTransports.response.types.js';
+import type {
+    ActiveDriverTransportResponse,
+    DriverTransportLocationResponse,
+    DriverTransportResponse,
+    DriverTransportUserResponse,
+} from '../types/responses/driverTransports.response.types.js';
 
 const driverTransportsRepository = new DriverTransportsRepository();
 const transportCreationService = new DriverTransportCreationService();
@@ -49,10 +67,10 @@ export class DriverTransportsService {
 
     async getCargo(query: GetDriverTransportCargoQuery, user: AppUser): Promise<DriverTransportCargoResponse[]> {
         const departmentIds = this.getAccessibleDepartmentIds(user);
-        if (query.type === 'cut_parts' && !await transportCargoRepository.activeLaserExists(query.laserId)) {
+        if (query.type === driverTransportTypes.cut_parts && !await transportCargoRepository.activeLaserExists(query.laserId)) {
             throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Wybierz aktywny laser przypisany do oddziału produkcji.');
         }
-        if (query.type === 'finished_shortages' && departmentIds && !departmentIds.includes(query.departmentId)) {
+        if (query.type === driverTransportTypes.finished_shortages && departmentIds && !departmentIds.includes(query.departmentId)) {
             throw new AppError(ErrorNames.FORBIDDEN, 403, 'Brak uprawnień do tego działu.');
         }
         return toDriverTransportCargoResponse(await transportCargoRepository.findSelectableCargo(query, departmentIds));
@@ -105,10 +123,10 @@ export class DriverTransportsService {
         const { palletIds, orderItemIds, shortageIds, expectedCargo, ...data } = input;
         const transport = await driverTransportsRepository.withCreationTransaction((transaction) =>
             transportCreationService.createTransport(transaction, {
-                ...data, source: 'manual', triggerId: null, createdById: user.id,
+                ...data, source: driverTransportSources.manual, triggerId: null, createdById: user.id,
             }, { palletIds, orderItemIds, shortageIds }, user, expectedCargo));
         broadcastDriverTransportChange({
-            eventName: 'drivers:transport_created',
+            eventName: driverTransportSocketEvents.created,
             transport,
             actor: toSocketActor(user),
         });
@@ -136,7 +154,7 @@ export class DriverTransportsService {
         });
         if (changed) {
             broadcastDriverTransportChange({
-                eventName: 'drivers:transport_accepted',
+                eventName: driverTransportSocketEvents.accepted,
                 transport,
                 actor: toSocketActor(user),
             });
@@ -172,7 +190,7 @@ export class DriverTransportsService {
         });
         if (changed) {
             broadcastDriverTransportChange({
-                eventName: 'drivers:transport_picked_up',
+                eventName: driverTransportSocketEvents.pickedUp,
                 transport,
                 actor: toSocketActor(user),
             });
@@ -207,7 +225,7 @@ export class DriverTransportsService {
         });
         if (changed) {
             broadcastDriverTransportChange({
-                eventName: 'drivers:transport_delivered',
+                eventName: driverTransportSocketEvents.delivered,
                 transport,
                 actor: toSocketActor(user),
             });
@@ -218,7 +236,7 @@ export class DriverTransportsService {
     async cancelTransport(id: number, user: AppUser): Promise<DriverTransportResponse> {
         const { transport, changed } = await driverTransportsRepository.withTransportTransaction(id, async (transaction) => {
             const current = await this.ensureTransportExists(id, transaction);
-            if (current.source !== 'manual') {
+            if (current.source !== driverTransportSources.manual) {
                 throw new AppError(ErrorNames.CONFLICT, 409, 'W panelu użytkownika można anulować tylko transport ręczny.');
             }
             if (current.workflowStatus.code === driverTransportStatusCodes.cancelled) return { transport: current, changed: false };
@@ -230,7 +248,7 @@ export class DriverTransportsService {
         });
         if (changed) {
             broadcastDriverTransportChange({
-                eventName: 'drivers:transport_cancelled',
+                eventName: driverTransportSocketEvents.cancelled,
                 transport,
                 actor: toSocketActor(user),
             });
@@ -290,7 +308,7 @@ export class DriverTransportsService {
         });
         if (changed) {
             broadcastDriverTransportChange({
-                eventName: 'drivers:transport_status_changed',
+                eventName: driverTransportSocketEvents.statusChanged,
                 transport,
                 actor: toSocketActor(user),
             });

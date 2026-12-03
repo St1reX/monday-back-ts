@@ -1,4 +1,6 @@
-export const shortageStatusScope = 'shortage';
+import { statusScopes } from '../../statuses/constants/statuses.const.js';
+
+export const shortageStatusScope = statusScopes.shortage;
 
 export const shortageSourceCodes = {
     browserApp: 'browser app',

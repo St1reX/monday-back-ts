@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { WorkflowStatus } from '@prisma/client';
+
+import { statusScopes, editableStatusScopes } from './constants/statuses.const.js';
 import { AppError, ErrorNames } from '../../errors/errors.js';
 import { toStatusResponse } from './mappers/status.mapper.js';
 import { StatusesRepository } from './repository/statuses.repository.js';
@@ -11,7 +13,7 @@ import type {
 import type { StatusResponse } from './types/responses/statuses.response.types.js';
 
 const statusesRepository = new StatusesRepository();
-const editableScopes = new Set(['shortage', 'department_item']);
+const editableScopes = new Set<string>(editableStatusScopes);
 
 export class StatusesService {
     async getStatuses(query: GetStatusesQuery): Promise<StatusResponse[]> {
@@ -103,9 +105,9 @@ export class StatusesService {
     }
 
     private async ensureDepartmentConfiguration(scope: string, departmentId: number | null | undefined): Promise<void> {
-        if (scope === 'shortage' && (departmentId === null || departmentId === undefined)) return;
+        if (scope === statusScopes.shortage && (departmentId === null || departmentId === undefined)) return;
 
-        if (scope === 'department_item' && departmentId) {
+        if (scope === statusScopes.department_item && departmentId) {
             const departmentExists = await statusesRepository.departmentExists(departmentId);
             if (departmentExists) return;
 
@@ -115,15 +117,15 @@ export class StatusesService {
         throw new AppError(
             ErrorNames.VALIDATION_ERROR,
             422,
-            scope === 'shortage'
+            scope === statusScopes.shortage
                 ? 'Statusy braków muszą być globalne.'
                 : 'Status pozycji działowej wymaga wskazania działu.',
         );
     }
 
     private ensureStatusCanBeConfigured(status: WorkflowStatus): void {
-        if (status.scope === 'shortage' && status.departmentId === null) return;
-        if (status.scope === 'department_item' && status.departmentId !== null) return;
+        if (status.scope === statusScopes.shortage && status.departmentId === null) return;
+        if (status.scope === statusScopes.department_item && status.departmentId !== null) return;
 
         throw new AppError(
             ErrorNames.FORBIDDEN,
@@ -211,7 +213,7 @@ export class StatusesService {
             throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Status wycięty nie może być terminalny.');
         }
 
-        if (input.scope !== 'shortage' && input.isArchiveStatus) {
+        if (input.scope !== statusScopes.shortage && input.isArchiveStatus) {
             throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Status archiwalny dotyczy wyłącznie braków.');
         }
     }

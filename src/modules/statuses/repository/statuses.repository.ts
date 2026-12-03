@@ -1,4 +1,6 @@
 import type { WorkflowStatus } from '@prisma/client';
+
+import { statusScopes } from '../constants/statuses.const.js';
 import { prisma } from '../../../config/prisma.js';
 import type {
     CreateEditableStatusRequest,
@@ -51,7 +53,7 @@ export class StatusesRepository {
     }
 
     async countStatusUsage(status: WorkflowStatus, activeOnly: boolean): Promise<number> {
-        if (status.scope === 'shortage') {
+        if (status.scope === statusScopes.shortage) {
             return prisma.brakiShortage.count({
                 where: {
                     statusId: status.id,
@@ -79,7 +81,7 @@ export class StatusesRepository {
                 departmentId: status.departmentId,
                 active: true,
                 [role]: true,
-                ...(status.scope === 'shortage' && role === 'isTerminal'
+                ...(status.scope === statusScopes.shortage && role === 'isTerminal'
                     ? { isArchiveStatus: false }
                     : {}),
             },

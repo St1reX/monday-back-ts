@@ -1,11 +1,18 @@
 import { WarehouseOrderType } from '@prisma/client';
+
+import { driverTransportSocketEvents } from '../../modules/drivers/constants/drivers.const.js';
 import { appLogger } from '../../config/logger/appLogger.js';
 import { prisma } from '../../config/prisma.js';
-import { orderStatusCodes, orderStatusScope } from '../../modules/orders/constants/orders.const.js';
-import { palletStatusCodes, palletStatusScope } from '../../modules/pallets/constants/pallets.const.js';
 import {
-    warehouseOrderStatusCodes,
-} from '../../modules/warehouse/constants/warehouse.const.js';
+    orderStatusCodes,
+    orderStatusScope,
+    orderSocketEvents,
+} from '../../modules/orders/constants/orders.const.js';
+import {
+    palletStatusCodes,
+    palletStatusScope,
+} from '../../modules/pallets/constants/pallets.const.js';
+import { warehouseOrderStatusCodes } from '../../modules/warehouse/constants/warehouse.const.js';
 import { lockWarehouseOrder } from '../../modules/warehouse/repository/warehouseOrder.lock.js';
 import { broadcastWarehouseChange } from '../../modules/warehouse/sockets/warehouseSockets.js';
 import { broadcastOrderReadyForWarehouse } from '../../modules/orders/sockets/orderSockets.js';
@@ -157,14 +164,14 @@ async function completeOrder(order: DepartmentOrderCandidate, statusIds: Awaited
     if (createdTransports === null) return false;
     for (const transport of createdTransports) {
         broadcastDriverTransportChange({
-            eventName: 'drivers:transport_created',
+            eventName: driverTransportSocketEvents.created,
             transport,
             actor: null,
         });
     }
     broadcastOrderReadyForWarehouse(order.id, null);
     broadcastWarehouseChange({
-        eventName: 'department_orders_changed',
+        eventName: orderSocketEvents.ordersChanged,
         warehouseOrderId: order.sourceWarehouseOrder.id,
         departmentOrderIds: [order.id],
         actor: null,

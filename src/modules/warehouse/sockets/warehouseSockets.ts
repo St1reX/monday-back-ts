@@ -1,6 +1,12 @@
+
+
+import type { orderSocketEvents } from '../../orders/constants/orders.const.js';
 import { socketClient } from '../../../sockets/socketClientInstance.js';
 import type { SocketActor } from '../../../types/socket.types.js';
-import { orderDetailsSocketPage, ordersMenuSocketPage } from '../../orders/sockets/orderSocketPages.js';
+import {
+    orderDetailsSocketPage,
+    ordersMenuSocketPage,
+} from '../../orders/sockets/orderSocketPages.js';
 import type { WarehouseSocketEvent } from '../types/sockets/warehouse.socket.types.js';
 
 const warehouseOrdersPage = 'warehouse-orders';
@@ -20,7 +26,7 @@ type WarehouseChangeInput = {
 };
 
 type WarehouseDepartmentOrdersChangeInput = {
-    eventName: 'department_orders_changed';
+    eventName: typeof orderSocketEvents.ordersChanged;
     warehouseOrderId: number;
     departmentOrders: Array<{ id: number; departmentSlug: string }>;
     actor: SocketActor | null;

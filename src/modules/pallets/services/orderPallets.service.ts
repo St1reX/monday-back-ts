@@ -1,4 +1,6 @@
 import type { WorkflowStatus } from '@prisma/client';
+
+import { driverTransportSocketEvents } from '../../drivers/constants/drivers.const.js';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import { toSocketActor } from '../../../sockets/socketActor.js';
 import { assertDepartmentAccess } from '../../../shared/access/access.service.js';
@@ -18,7 +20,7 @@ import {
     type OrderPalletContext,
     type PalletWithDetails,
 } from '../repository/pallets.repository.js';
-import { palletStatusCodes } from '../constants/pallets.const.js';
+import { palletStatusCodes, palletSocketEvents } from '../constants/pallets.const.js';
 import {
     broadcastOrderPalletContentsUpdated,
     broadcastOrderPalletCreated,
@@ -101,7 +103,7 @@ export class OrderPalletsService {
         }
 
         broadcastOrderPalletCreated(orderId, pallet.id, toSocketActor(user), sourceClientId);
-        broadcastOrderPalletWarehouseChange(order.sourceWarehouseOrderId, 'pallets_changed', orderId, pallet.id, toSocketActor(user), sourceClientId);
+        broadcastOrderPalletWarehouseChange(order.sourceWarehouseOrderId, palletSocketEvents.changed, orderId, pallet.id, toSocketActor(user), sourceClientId);
 
         return toPalletResponse(pallet);
     }
@@ -126,7 +128,7 @@ export class OrderPalletsService {
         const updatedPallet = await palletsRepository.updatePallet(palletId, input);
 
         broadcastOrderPalletUpdated(orderId, updatedPallet.id, toSocketActor(user), sourceClientId);
-        broadcastOrderPalletWarehouseChange(order.sourceWarehouseOrderId, 'pallets_changed', orderId, updatedPallet.id, toSocketActor(user), sourceClientId);
+        broadcastOrderPalletWarehouseChange(order.sourceWarehouseOrderId, palletSocketEvents.changed, orderId, updatedPallet.id, toSocketActor(user), sourceClientId);
 
         return toPalletResponse(updatedPallet);
     }
@@ -200,14 +202,14 @@ export class OrderPalletsService {
         });
         for (const transport of createdTransports) {
             broadcastDriverTransportChange({
-                eventName: 'drivers:transport_created',
+                eventName: driverTransportSocketEvents.created,
                 transport,
                 actor: toSocketActor(user),
             });
         }
 
         broadcastOrderPalletReady(orderId, updatedPallet.id, toSocketActor(user), sourceClientId);
-        broadcastOrderPalletWarehouseChange(order.sourceWarehouseOrderId, 'pallets_changed', orderId, updatedPallet.id, toSocketActor(user), sourceClientId);
+        broadcastOrderPalletWarehouseChange(order.sourceWarehouseOrderId, palletSocketEvents.changed, orderId, updatedPallet.id, toSocketActor(user), sourceClientId);
 
         return toPalletResponse(updatedPallet);
     }
@@ -277,7 +279,7 @@ export class OrderPalletsService {
             toSocketActor(user),
             sourceClientId,
         );
-        broadcastOrderPalletWarehouseChange(order.sourceWarehouseOrderId, 'pallets_changed', orderId, palletId, toSocketActor(user), sourceClientId);
+        broadcastOrderPalletWarehouseChange(order.sourceWarehouseOrderId, palletSocketEvents.changed, orderId, palletId, toSocketActor(user), sourceClientId);
 
         return toPalletResponse(updatedPallet);
     }
@@ -381,7 +383,7 @@ export class OrderPalletsService {
         await palletsRepository.deletePallet(palletId);
 
         broadcastOrderPalletDeleted(orderId, palletId, toSocketActor(user), sourceClientId);
-        broadcastOrderPalletWarehouseChange(order.sourceWarehouseOrderId, 'pallets_changed', orderId, palletId, toSocketActor(user), sourceClientId);
+        broadcastOrderPalletWarehouseChange(order.sourceWarehouseOrderId, palletSocketEvents.changed, orderId, palletId, toSocketActor(user), sourceClientId);
     }
 
     /**

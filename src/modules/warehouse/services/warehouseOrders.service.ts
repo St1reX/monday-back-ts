@@ -3,8 +3,9 @@ import type { Dirent } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { appLogger } from '../../../config/logger/appLogger.js';
 import * as XLSX from 'xlsx';
+
+import { appLogger } from '../../../config/logger/appLogger.js';
 import { getUploadDirectory } from '../../../config/multer.js';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import type { AppUser } from '../../../types/appUser.types.js';
@@ -36,7 +37,10 @@ import type {
     StartWarehouseCollectionRequest,
     WarehouseOrderImportRequest,
 } from '../types/requests/warehouseOrders.request.types.js';
-import type { WarehouseOrderResponse, WarehouseOrderMergeResponse } from '../types/responses/warehouseOrders.response.types.js';
+import type {
+    WarehouseOrderResponse,
+    WarehouseOrderMergeResponse,
+} from '../types/responses/warehouseOrders.response.types.js';
 import type { WarehouseOrderImportValidationResponse } from '../types/warehouseOrderImport.types.js';
 import type { UploadedFile } from '../../../types/upload.types.js';
 import type { WarehouseOrderFilesUploadResponse } from '../types/responses/warehouseOrderFiles.response.types.js';
@@ -45,10 +49,17 @@ import { palletStatusCodes } from '../../pallets/constants/pallets.const.js';
 import { PackageService } from '../../package/services/package.service.js';
 import { toSocketActor } from '../../../sockets/socketActor.js';
 import { NotificationsService } from '../../notifications/services/notifications.service.js';
-import { broadcastWarehouseChange, broadcastWarehouseDepartmentOrdersChange } from '../sockets/warehouseSockets.js';
+import {
+    broadcastWarehouseChange,
+    broadcastWarehouseDepartmentOrdersChange,
+} from '../sockets/warehouseSockets.js';
 import { broadcastOrderItemsChanged } from '../../orders/sockets/orderItemSockets.js';
 import { WarehouseItemsRepository } from '../repository/warehouseItems.repository.js';
-import { laserStatusCodes, orderStatusCodes } from '../../orders/constants/orders.const.js';
+import {
+    laserStatusCodes,
+    orderStatusCodes,
+    orderSocketEvents,
+} from '../../orders/constants/orders.const.js';
 
 const mergedOrderFilePrefix = 'warehouse-merge--';
 
@@ -540,7 +551,7 @@ export class WarehouseOrdersService {
         if (!dispatched) return toWarehouseOrderResponse(order, true);
 
         broadcastWarehouseDepartmentOrdersChange({
-            eventName: 'department_orders_changed',
+            eventName: orderSocketEvents.ordersChanged,
             warehouseOrderId: order.id,
             departmentOrders: order.departmentOrders.map((departmentOrder) => ({
                 id: departmentOrder.id,
@@ -660,7 +671,7 @@ export class WarehouseOrdersService {
             shippedStatusId: shippedStatus.id,
         });
         broadcastWarehouseDepartmentOrdersChange({
-            eventName: 'department_orders_changed',
+            eventName: orderSocketEvents.ordersChanged,
             warehouseOrderId: order.id,
             departmentOrders: order.departmentOrders.map((departmentOrder) => ({
                 id: departmentOrder.id,

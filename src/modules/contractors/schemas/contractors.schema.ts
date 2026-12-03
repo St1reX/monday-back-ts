@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { OrderContractorCourier } from '@prisma/client';
+
 import {
     nonEmptyStringSchema,
     nonEmptyPatchSchema,
@@ -9,7 +11,6 @@ import {
     requestBooleanSchema,
     countryCodeSchema,
 } from '../../../shared/schemas/common.schema.js';
-import { contractorCourierValues } from '../constants/contractorCouriers.const.js';
 
 const optionalEmailSchema = z.preprocess((value) => {
     if (value === null || value === undefined) return null;
@@ -35,7 +36,7 @@ export const addContractorSchema = z.object({
     city: nullableTextSchema.optional(),
     postalCode: nullableTextSchema.optional(),
     country: countryCodeSchema.optional(),
-    preferredCourier: z.enum(contractorCourierValues).optional(),
+    preferredCourier: z.enum(OrderContractorCourier).optional(),
     sortOrder: nonNegativeIntSchema.optional(),
     active: requestBooleanSchema.optional(),
 });

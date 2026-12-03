@@ -1,6 +1,8 @@
 import type { PalletType } from '@prisma/client';
 
-export const palletStatusScope = 'pallet';
+import { statusScopes } from '../../statuses/constants/statuses.const.js';
+
+export const palletStatusScope = statusScopes.pallet;
 
 export const palletStatusCodes = {
     inProgress: 'in_progress',
@@ -23,4 +25,9 @@ export function getPalletConstructionWeight(type: PalletType | null): number {
     return type ? palletConstructionWeights[type] : 0;
 }
 
-export type PalletItemSourceType = typeof palletItemSourceTypes[keyof typeof palletItemSourceTypes];
+export type PalletItemSourceType =
+    (typeof palletItemSourceTypes)[keyof typeof palletItemSourceTypes];
+
+export const palletSocketEvents = {
+    changed: 'pallets_changed',
+} as const;

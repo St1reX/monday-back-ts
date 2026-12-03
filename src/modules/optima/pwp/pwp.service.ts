@@ -1,4 +1,6 @@
+import { OptimaBridgePwpKind, OptimaBridgePwpState } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
+
 import { env } from '../../../config/env.js';
 import { errorLogger } from '../../../config/logger/errorLogger.js';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
@@ -30,14 +32,14 @@ export class PWPService {
     }
 
     PWPAdd(input: PWPStockRequest, user: AppUser) {
-        return this.queueOperation(input, 'add', user);
+        return this.queueOperation(input, OptimaBridgePwpKind.add, user);
     }
 
     PWPSet(input: PWPStockRequest, user: AppUser) {
-        return this.queueOperation(input, 'set', user);
+        return this.queueOperation(input, OptimaBridgePwpKind.set, user);
     }
 
-    private async queueOperation(input: PWPStockRequest, kind: 'add' | 'set', user: AppUser) {
+    private async queueOperation(input: PWPStockRequest, kind: OptimaBridgePwpKind, user: AppUser) {
         if (!env.OPTIMA_BRIDGE_WAREHOUSE_CODE) {
             throw new AppError(ErrorNames.INTERNAL_SERVER_ERROR, 503, 'Brakuje konfiguracji OPTIMA_BRIDGE_WAREHOUSE_CODE.');
         }
@@ -53,7 +55,7 @@ export class PWPService {
         const productsById = new Map(products.map((product) => [product.id, product]));
         const items = input.products.map(({ productId, quantity }) => {
             const product = productsById.get(productId)!;
-            if (kind === 'add' && (product.currentStock ?? 0) + quantity > 2_147_483_647) {
+            if (kind === OptimaBridgePwpKind.add && (product.currentStock ?? 0) + quantity > 2_147_483_647) {
                 throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Wynikowy stan produktu przekracza dopuszczalny zakres.');
             }
             if (!product.skuCode.trim()) {
@@ -78,7 +80,7 @@ export class PWPService {
     private pollOperation(
         operationId: string,
         products: PWPStockRequest['products'],
-        kind: 'add' | 'set',
+        kind: OptimaBridgePwpKind,
         departmentSlugs: string[],
     ): void {
         const timer = setTimeout(async () => {
@@ -96,7 +98,7 @@ export class PWPService {
                 return;
             }
 
-            if (result.state === 'Completed') {
+            if (result.state === OptimaBridgePwpState.Completed) {
                 try {
                     await pwpRepository.updateStock(products, kind, departmentSlugs);
                 } catch (error) {
@@ -108,7 +110,7 @@ export class PWPService {
                 }
                 return;
             }
-            if (result.state === 'Failed' || result.state === 'NeedsReconciliation') {
+            if (result.state === OptimaBridgePwpState.Failed || result.state === OptimaBridgePwpState.NeedsReconciliation) {
                 errorLogger.error({
                     message: `optima-bridge PWP: ${result.state}. Zatrzymano odpytywanie; lokalny stan bez zmian.`,
                     operationId,

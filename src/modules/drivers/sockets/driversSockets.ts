@@ -1,3 +1,7 @@
+
+
+import { palletSocketEvents } from '../../pallets/constants/pallets.const.js';
+import { driverTransportSocketEvents } from '../constants/drivers.const.js';
 import { socketClient } from '../../../sockets/socketClientInstance.js';
 import type { SocketActor } from '../../../types/socket.types.js';
 import { broadcastOrderPalletUpdated } from '../../pallets/sockets/orderPalletSockets.js';
@@ -34,9 +38,9 @@ export function broadcastDriverTransportChange(input: DriverTransportChangeInput
     socketClient?.broadcastToPage(driversPage, eventName, event);
     if (
         actor &&
-        (eventName === 'drivers:transport_picked_up' ||
-            eventName === 'drivers:transport_delivered' ||
-            eventName === 'drivers:transport_status_changed')
+        (eventName === driverTransportSocketEvents.pickedUp ||
+            eventName === driverTransportSocketEvents.delivered ||
+            eventName === driverTransportSocketEvents.statusChanged)
     ) {
         broadcastPalletStatusChanges(transport, actor);
     }
@@ -63,7 +67,7 @@ function broadcastPalletStatusChanges(transport: DriverTransportSocketData, acto
     }
     for (const [warehouseOrderId, departmentOrderIds] of warehouseOrders) {
         broadcastWarehouseChange({
-            eventName: 'pallets_changed',
+            eventName: palletSocketEvents.changed,
             warehouseOrderId,
             departmentOrderIds: [...departmentOrderIds],
             actor,

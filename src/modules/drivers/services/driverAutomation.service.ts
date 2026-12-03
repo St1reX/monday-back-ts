@@ -1,6 +1,8 @@
+import type { Prisma } from '@prisma/client';
+
+import { driverTransportTypes, driverTransportSources } from '../constants/drivers.const.js';
 import { DriverTriggersRepository } from '../repository/driverTriggers.repository.js';
 import { matchesDriverPalletContractor } from '../utils/driverPalletContractor.js';
-import type { Prisma } from '@prisma/client';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import type { DriverTransportSocketData } from '../repository/driverTransports.repository.js';
 import { DriverTransportCreationService } from './driverTransportCreation.service.js';
@@ -85,8 +87,8 @@ export class DriverAutomationService {
                 await transportCreationService.createTransport(
                     transaction,
                     {
-                        type: 'container',
-                        source: 'automatic',
+                        type: driverTransportTypes.container,
+                        source: driverTransportSources.automatic,
                         triggerId: trigger.id,
                         departmentId: trigger.departmentId,
                         createdById: input.createdById,

@@ -4,13 +4,12 @@ import {
     type Prisma,
     type Product,
     type WorkflowStatus,
+    MachineType,
 } from '@prisma/client';
+
 import { prisma } from '../../../config/prisma.js';
 import moment from '../../../shared/utils/date/formatDate.js';
-import {
-    shortageSourceCodes,
-    shortageStatusScope,
-} from '../constants/shortages.const.js';
+import { shortageSourceCodes, shortageStatusScope } from '../constants/shortages.const.js';
 import type {
     CreateShortageRequest,
     GetShortagesQuery,
@@ -247,7 +246,7 @@ export class ShortagesRepository {
 
     async laserExists(id: number): Promise<boolean> {
         const laser = await prisma.machine.findUnique({
-            where: { id, type: 'LASER', active: true },
+            where: { id, type: MachineType.LASER, active: true },
             select: { id: true },
         });
 

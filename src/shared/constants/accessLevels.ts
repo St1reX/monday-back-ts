@@ -1,10 +1,7 @@
-export const accessLevels = {
-    read: 'read',
-    write: 'write',
-    manage: 'manage',
-} as const;
+import { AccessLevel } from '@prisma/client';
 
-export type AccessLevel = typeof accessLevels[keyof typeof accessLevels];
+export { AccessLevel as accessLevels };
+export type { AccessLevel };
 
 const accessRank: Record<AccessLevel, number> = {
     read: 1,

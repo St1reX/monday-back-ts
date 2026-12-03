@@ -1,4 +1,6 @@
-import { Prisma, type DriverTransportType, type DriverTrigger } from '@prisma/client';
+import { Prisma, type DriverTransportType, type DriverTrigger, MachineType } from '@prisma/client';
+
+import { driverTransportTypes } from '../constants/drivers.const.js';
 import { prisma } from '../../../config/prisma.js';
 import type { GetDriverTransportCargoQuery } from '../types/requests/driverTransports.request.types.js';
 import { palletStatusCodes, palletStatusScope } from '../../pallets/constants/pallets.const.js';
@@ -20,7 +22,7 @@ const availableTransportOrderItemWhere = {
     cutAt: { not: null },
     workflowStatus: { isCutStatus: true },
     order: { isArchived: false },
-    laser: { type: 'LASER', active: true },
+    laser: { type: MachineType.LASER, active: true },
     driverTransportOrderItems: { none: { releasedAt: null } },
 } satisfies Prisma.OrderItemWhereInput;
 
@@ -28,11 +30,11 @@ function availableTransportShortageWhere(type: DriverTransportType): Prisma.Brak
     return {
         quantity: { gt: 0 },
         isArchived: false,
-        ...(type === 'cut_parts'
+        ...(type === driverTransportTypes.cut_parts
             ? {
                   cutAt: { not: null },
                   workflowStatus: { isCutStatus: true, isArchiveStatus: false },
-                  laser: { type: 'LASER', active: true },
+                  laser: { type: MachineType.LASER, active: true },
               }
             : {
                   finishedAt: { not: null },
@@ -105,7 +107,7 @@ export class DriverTransportCargoRepository {
                           id: { in: input.orderItemIds },
                           ...availableTransportOrderItemWhere,
                           order: { isArchived: false, departmentId: input.departmentId ?? undefined },
-                          laser: { type: 'LASER', active: true, productionSiteId: input.pickupProductionSiteId },
+                          laser: { type: MachineType.LASER, active: true, productionSiteId: input.pickupProductionSiteId },
                           driverTransportOrderItems: { none: reservation },
                       },
                       select: {
@@ -122,8 +124,8 @@ export class DriverTransportCargoRepository {
                           id: { in: input.shortageIds },
                           departmentId: input.departmentId ?? undefined,
                           ...availableTransportShortageWhere(input.type),
-                          ...(input.type === 'cut_parts'
-                              ? { laser: { type: 'LASER', active: true, productionSiteId: input.pickupProductionSiteId } }
+                          ...(input.type === driverTransportTypes.cut_parts
+                              ? { laser: { type: MachineType.LASER, active: true, productionSiteId: input.pickupProductionSiteId } }
                               : {}),
                           driverTransportShortages: { none: { ...reservation, transportType: input.type } },
                       },
@@ -179,7 +181,7 @@ export class DriverTransportCargoRepository {
 
     async activeLaserExists(id: number): Promise<boolean> {
         const laser = await prisma.machine.findFirst({
-            where: { id, type: 'LASER', active: true, productionSiteId: { not: null } },
+            where: { id, type: MachineType.LASER, active: true, productionSiteId: { not: null } },
             select: { id: true },
         });
         return Boolean(laser);
@@ -195,7 +197,7 @@ export class DriverTransportCargoRepository {
 
     async findSelectableCargo(query: GetDriverTransportCargoQuery, departmentIds?: number[]) {
         const pallets =
-            query.type !== 'container'
+            query.type !== driverTransportTypes.container
                 ? []
                 : await prisma.pallet.findMany({
                       where: {
@@ -223,13 +225,13 @@ export class DriverTransportCargoRepository {
                       orderBy: { id: 'asc' },
                   });
         const orderItems =
-            query.type !== 'cut_parts'
+            query.type !== driverTransportTypes.cut_parts
                 ? []
                 : await prisma.orderItem.findMany({
                       where: {
                           ...availableTransportOrderItemWhere,
                           laserId: query.laserId,
-                          laser: { type: 'LASER', active: true, productionSiteId: { not: null } },
+                          laser: { type: MachineType.LASER, active: true, productionSiteId: { not: null } },
                           order: { isArchived: false, departmentId: departmentIds ? { in: departmentIds } : undefined },
                       },
                       select: {
@@ -241,19 +243,19 @@ export class DriverTransportCargoRepository {
                       orderBy: { id: 'asc' },
                   });
         const shortages =
-            query.type === 'container'
+            query.type === driverTransportTypes.container
                 ? []
                 : await prisma.brakiShortage.findMany({
                       where: {
                           ...availableTransportShortageWhere(query.type),
                           departmentId:
-                              query.type === 'finished_shortages'
+                              query.type === driverTransportTypes.finished_shortages
                                   ? query.departmentId
                                   : departmentIds
                                     ? { in: departmentIds }
                                     : undefined,
-                          ...(query.type === 'cut_parts'
-                              ? { laserId: query.laserId, laser: { type: 'LASER', active: true, productionSiteId: { not: null } } }
+                          ...(query.type === driverTransportTypes.cut_parts
+                              ? { laserId: query.laserId, laser: { type: MachineType.LASER, active: true, productionSiteId: { not: null } } }
                               : {}),
                       },
                       select: {
@@ -322,10 +324,10 @@ export class DriverTransportCargoRepository {
         const shortageWhere: Prisma.BrakiShortageWhereInput = {
             ...availableTransportShortageWhere(trigger.type),
             departmentId: trigger.departmentId ?? undefined,
-            ...(trigger.type === 'cut_parts' ? { laserId: trigger.laserId } : {}),
+            ...(trigger.type === driverTransportTypes.cut_parts ? { laserId: trigger.laserId } : {}),
         };
         const items =
-            trigger.type === 'cut_parts'
+            trigger.type === driverTransportTypes.cut_parts
                 ? await transaction.orderItem.findMany({ where: orderWhere, select: { id: true } })
                 : [];
         const shortages = await transaction.brakiShortage.findMany({ where: shortageWhere, select: { id: true } });

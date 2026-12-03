@@ -1,4 +1,5 @@
 import { z } from 'zod';
+
 import {
     idParamSchema,
     nonEmptyPatchSchema,
@@ -47,7 +48,7 @@ export const getDriverTriggersQuerySchema = z
     .strict();
 
 export const addDriverTriggerSchema = triggerFieldsSchema.extend({
-    type: triggerFieldsSchema.shape.type.default('container'),
+    type: triggerFieldsSchema.shape.type.default(driverTransportTypes.container),
     isCronTrigger: triggerFieldsSchema.shape.isCronTrigger.default(false),
     departmentId: triggerFieldsSchema.shape.departmentId.default(null),
     laserId: triggerFieldsSchema.shape.laserId.default(null),

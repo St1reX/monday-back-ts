@@ -1,3 +1,6 @@
+
+
+import { orderSocketEvents } from '../../orders/constants/orders.const.js';
 import { socketClient } from '../../../sockets/socketClientInstance.ts';
 import type { SocketActor } from '../../../types/socket.types.ts';
 import { orderDetailsSocketPage } from '../../orders/sockets/orderSocketPages.ts';
@@ -36,7 +39,7 @@ export function broadcastProductModified(input: {
         socketClient?.broadcastToView(
             orderDetailsSocketPage,
             String(orderId),
-            'orders_items_changed',
+            orderSocketEvents.itemsChanged,
             event,
             { excludeClientId: input.options?.sourceClientId },
         );

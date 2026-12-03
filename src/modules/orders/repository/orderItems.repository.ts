@@ -1,14 +1,15 @@
-import type { Prisma, WorkflowStatus } from '@prisma/client';
+import { type Prisma, type WorkflowStatus, MachineType } from '@prisma/client';
+
 import { prisma } from '../../../config/prisma.js';
-import {
-    laserStatusScope,
-    orderItemStatusScope,
-} from '../constants/orders.const.js';
+import { laserStatusScope, orderItemStatusScope } from '../constants/orders.const.js';
 import {
     warehouseItemStatusCodes,
     warehouseItemStatusScope,
 } from '../../warehouse/constants/warehouse.const.js';
-import type { GetOrderItemStatusesQuery, PatchOrderItemRequest } from '../types/requests/orderItems.request.types.js';
+import type {
+    GetOrderItemStatusesQuery,
+    PatchOrderItemRequest,
+} from '../types/requests/orderItems.request.types.js';
 
 const orderItemInclude = {
     product: {
@@ -209,7 +210,7 @@ export class OrderItemsRepository {
 
     async findActiveMachine(id: number) {
         return prisma.machine.findFirst({
-            where: { id, active: true, type: { in: ['LASER', 'GUILLOTINE'] } },
+            where: { id, active: true, type: { in: [MachineType.LASER, MachineType.GUILLOTINE] } },
             select: { id: true, type: true },
         });
     }
@@ -226,7 +227,7 @@ export class OrderItemsRepository {
         const laser = await prisma.machine.findFirst({
             where: {
                 id,
-                type: 'LASER',
+                type: MachineType.LASER,
                 active: true,
             },
             select: { id: true },

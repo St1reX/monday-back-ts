@@ -1,4 +1,6 @@
 import { z } from 'zod';
+
+import { statusScopes, editableStatusScopes } from '../constants/statuses.const.js';
 import {
     nonEmptyStringSchema,
     idParamSchema,
@@ -14,7 +16,7 @@ export const getStatusesQuerySchema = z.object({
     active: queryBooleanSchema.optional(),
 });
 const statusColorSchema = z.string().trim().regex(/^#[0-9a-fA-F]{6}$/).nullable();
-const editableScopeSchema = z.enum(['shortage', 'department_item']);
+const editableScopeSchema = z.enum(editableStatusScopes);
 
 const statusBusinessRolesSchema = z.object({
     isCutStatus: z.boolean().optional(),
@@ -34,15 +36,15 @@ export const createEditableStatusSchema = z.object({
         context.addIssue({ code: z.ZodIssueCode.custom, path: ['isTerminal'], message: 'Status wycięty nie może być terminalny.' });
     }
 
-    if (input.scope === 'shortage' && input.departmentId !== null && input.departmentId !== undefined) {
+    if (input.scope === statusScopes.shortage && input.departmentId !== null && input.departmentId !== undefined) {
         context.addIssue({ code: z.ZodIssueCode.custom, path: ['departmentId'], message: 'Statusy braków są globalne.' });
     }
 
-    if (input.scope === 'department_item' && !input.departmentId) {
+    if (input.scope === statusScopes.department_item && !input.departmentId) {
         context.addIssue({ code: z.ZodIssueCode.custom, path: ['departmentId'], message: 'Wybierz dział dla statusu pozycji działowej.' });
     }
 
-    if (input.scope !== 'shortage' && input.isArchiveStatus) {
+    if (input.scope !== statusScopes.shortage && input.isArchiveStatus) {
         context.addIssue({ code: z.ZodIssueCode.custom, path: ['isArchiveStatus'], message: 'Status archiwalny dotyczy wyłącznie braków.' });
     }
 });

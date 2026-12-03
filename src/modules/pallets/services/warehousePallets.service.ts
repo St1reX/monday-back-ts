@@ -1,4 +1,5 @@
 import type { WorkflowStatus } from '@prisma/client';
+
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import type { AppUser } from '../../../types/appUser.types.js';
 import { toSocketActor } from '../../../sockets/socketActor.js';
@@ -15,7 +16,12 @@ import {
     type PalletWithDetails,
     type WarehousePalletContext,
 } from '../repository/pallets.repository.js';
-import { palletItemSourceTypes, palletStatusCodes, palletStatusScope } from '../constants/pallets.const.js';
+import {
+    palletItemSourceTypes,
+    palletStatusCodes,
+    palletStatusScope,
+    palletSocketEvents,
+} from '../constants/pallets.const.js';
 import type {
     AddWarehousePalletItemRequest,
     CreatePalletRequest,
@@ -24,7 +30,11 @@ import type {
     PatchWarehousePalletRequest,
     PatchPalletStatusRequest,
 } from '../types/requests/pallets.request.types.js';
-import type { DeletePalletResponse, PalletItemResponse, PalletResponse } from '../types/responses/pallets.response.types.js';
+import type {
+    DeletePalletResponse,
+    PalletItemResponse,
+    PalletResponse,
+} from '../types/responses/pallets.response.types.js';
 import { broadcastWarehouseChange } from '../../warehouse/sockets/warehouseSockets.js';
 import { StatusesRepository } from '../../statuses/repository/statuses.repository.js';
 import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
@@ -60,7 +70,7 @@ export class WarehousePalletsService {
         this.ensureWarehousePalletManagementAllowed(order);
         const status = await this.ensureStatusExists(palletStatusCodes.inProgress);
         const pallet = await palletsRepository.createWarehousePallet(orderId, input, status.id, user?.id ?? null);
-        broadcastWarehouseChange({ eventName: 'pallets_changed', warehouseOrderId: orderId, palletId: pallet.id, actor: toSocketActor(user), sourceClientId });
+        broadcastWarehouseChange({ eventName: palletSocketEvents.changed, warehouseOrderId: orderId, palletId: pallet.id, actor: toSocketActor(user), sourceClientId });
 
         return toPalletResponse(pallet);
     }
@@ -95,7 +105,7 @@ export class WarehousePalletsService {
                 deliveredById: delivered ? (pallet.deliveredById ?? user?.id ?? null) : null,
             } : {}),
         });
-        broadcastWarehouseChange({ eventName: 'pallets_changed', warehouseOrderId: orderId, palletId, actor: toSocketActor(user), sourceClientId, departmentOrderIds: pallet.assignments.map((assignment) => assignment.orderId) });
+        broadcastWarehouseChange({ eventName: palletSocketEvents.changed, warehouseOrderId: orderId, palletId, actor: toSocketActor(user), sourceClientId, departmentOrderIds: pallet.assignments.map((assignment) => assignment.orderId) });
 
         return toPalletResponse(updatedPallet);
     }
@@ -125,7 +135,7 @@ export class WarehousePalletsService {
             readyForTransportAt: now,
             finishedAt: pallet.finishedAt ?? now,
         });
-        broadcastWarehouseChange({ eventName: 'pallets_changed', warehouseOrderId: orderId, palletId, actor: toSocketActor(user), sourceClientId, departmentOrderIds: pallet.assignments.map((assignment) => assignment.orderId) });
+        broadcastWarehouseChange({ eventName: palletSocketEvents.changed, warehouseOrderId: orderId, palletId, actor: toSocketActor(user), sourceClientId, departmentOrderIds: pallet.assignments.map((assignment) => assignment.orderId) });
 
         return toPalletResponse(updatedPallet);
     }
@@ -165,7 +175,7 @@ export class WarehousePalletsService {
         }
 
         await palletsRepository.deletePallet(palletId);
-        broadcastWarehouseChange({ eventName: 'pallets_changed', warehouseOrderId: orderId, palletId, actor: toSocketActor(user), sourceClientId });
+        broadcastWarehouseChange({ eventName: palletSocketEvents.changed, warehouseOrderId: orderId, palletId, actor: toSocketActor(user), sourceClientId });
 
         return { message: 'Paleta została usunięta.' };
     }
@@ -224,7 +234,7 @@ export class WarehousePalletsService {
             }
 
             await palletsRepository.assignOrderItemToPallet(departmentOrderItem.orderId, departmentOrderItem.id, palletId);
-            broadcastWarehouseChange({ eventName: 'pallets_changed', warehouseOrderId: orderId, palletId, actor: toSocketActor(user), sourceClientId, departmentOrderIds: pallet.assignments.map((assignment) => assignment.orderId) });
+            broadcastWarehouseChange({ eventName: palletSocketEvents.changed, warehouseOrderId: orderId, palletId, actor: toSocketActor(user), sourceClientId, departmentOrderIds: pallet.assignments.map((assignment) => assignment.orderId) });
 
             return toPalletItemResponse(departmentOrderItem, palletItemSourceTypes.order);
         }
@@ -239,7 +249,7 @@ export class WarehousePalletsService {
             palletId,
             collectedStatusId: collectedStatus.id,
         });
-        broadcastWarehouseChange({ eventName: 'pallets_changed', warehouseOrderId: orderId, palletId, actor: toSocketActor(user), sourceClientId, departmentOrderIds: pallet.assignments.map((assignment) => assignment.orderId) });
+        broadcastWarehouseChange({ eventName: palletSocketEvents.changed, warehouseOrderId: orderId, palletId, actor: toSocketActor(user), sourceClientId, departmentOrderIds: pallet.assignments.map((assignment) => assignment.orderId) });
 
         return toPalletItemResponse(item, palletItemSourceTypes.warehouse);
     }
@@ -292,13 +302,13 @@ export class WarehousePalletsService {
             }
 
             await palletsRepository.assignOrderItemToPallet(departmentOrderItem.orderId, departmentOrderItem.id, null);
-            broadcastWarehouseChange({ eventName: 'pallets_changed', warehouseOrderId: orderId, palletId, actor: toSocketActor(user), sourceClientId, departmentOrderIds: pallet.assignments.map((assignment) => assignment.orderId) });
+            broadcastWarehouseChange({ eventName: palletSocketEvents.changed, warehouseOrderId: orderId, palletId, actor: toSocketActor(user), sourceClientId, departmentOrderIds: pallet.assignments.map((assignment) => assignment.orderId) });
 
             return toPalletItemResponse(departmentOrderItem, palletItemSourceTypes.order);
         }
 
         const item = await this.ensureWarehouseItemExists(orderId, itemId);
-        broadcastWarehouseChange({ eventName: 'pallets_changed', warehouseOrderId: orderId, palletId, actor: toSocketActor(user), sourceClientId, departmentOrderIds: pallet.assignments.map((assignment) => assignment.orderId) });
+        broadcastWarehouseChange({ eventName: palletSocketEvents.changed, warehouseOrderId: orderId, palletId, actor: toSocketActor(user), sourceClientId, departmentOrderIds: pallet.assignments.map((assignment) => assignment.orderId) });
         if (item.palletId !== palletId) {
             throw new AppError(ErrorNames.CONFLICT, 409, 'Ta pozycja nie jest przypisana do wskazanej palety.');
         }
@@ -364,7 +374,7 @@ export class WarehousePalletsService {
         }
 
         await palletsRepository.assignPalletToOrder(departmentOrderId, palletId, user.id);
-        broadcastWarehouseChange({ eventName: 'pallets_changed', warehouseOrderId: orderId, palletId, actor: toSocketActor(user), sourceClientId, departmentOrderIds: [departmentOrderId] });
+        broadcastWarehouseChange({ eventName: palletSocketEvents.changed, warehouseOrderId: orderId, palletId, actor: toSocketActor(user), sourceClientId, departmentOrderIds: [departmentOrderId] });
         const updatedPallet = await this.ensurePalletExists(orderId, palletId);
 
         return toPalletResponse(updatedPallet);
@@ -419,7 +429,7 @@ export class WarehousePalletsService {
         }
 
         await palletsRepository.unassignOrderPallet(departmentOrderId, palletId);
-        broadcastWarehouseChange({ eventName: 'pallets_changed', warehouseOrderId: orderId, palletId, actor: toSocketActor(user), sourceClientId, departmentOrderIds: [departmentOrderId] });
+        broadcastWarehouseChange({ eventName: palletSocketEvents.changed, warehouseOrderId: orderId, palletId, actor: toSocketActor(user), sourceClientId, departmentOrderIds: [departmentOrderId] });
         const updatedPallet = await this.ensurePalletExists(orderId, palletId);
 
         return toPalletResponse(updatedPallet);
@@ -462,7 +472,7 @@ export class WarehousePalletsService {
 
         const updatedOrder = await this.getUpdatedWarehouseOrder(orderId);
         broadcastWarehouseChange({
-            eventName: 'pallets_changed',
+            eventName: palletSocketEvents.changed,
             warehouseOrderId: orderId,
             departmentOrderIds: updatedOrder.departmentOrders.map((departmentOrder) => departmentOrder.id),
             actor: toSocketActor(user),
@@ -508,7 +518,7 @@ export class WarehousePalletsService {
 
         const updatedOrder = await this.getUpdatedWarehouseOrder(orderId);
         broadcastWarehouseChange({
-            eventName: 'pallets_changed',
+            eventName: palletSocketEvents.changed,
             warehouseOrderId: orderId,
             departmentOrderIds: updatedOrder.departmentOrders.map((departmentOrder) => departmentOrder.id),
             actor: toSocketActor(user),

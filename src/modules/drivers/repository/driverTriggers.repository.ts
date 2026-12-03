@@ -1,4 +1,6 @@
-import type { Prisma } from '@prisma/client';
+import { type Prisma, MachineType } from '@prisma/client';
+
+import { driverTransportTypes } from '../constants/drivers.const.js';
 import { prisma } from '../../../config/prisma.js';
 import type {
     AddDriverTriggerRequest,
@@ -87,7 +89,7 @@ export class DriverTriggersRepository {
             input.laserId === null
                 ? null
                 : prisma.machine.findUnique({
-                      where: { id: input.laserId, type: 'LASER' },
+                      where: { id: input.laserId, type: MachineType.LASER },
                       select: { id: true, active: true, productionSiteId: true },
                   }),
         ]);
@@ -112,7 +114,7 @@ export class DriverTriggersRepository {
             where: {
                 departmentId,
                 active: true,
-                type: 'container',
+                type: driverTransportTypes.container,
                 isCronTrigger: false,
                 department: { active: 1 },
                 AND: [

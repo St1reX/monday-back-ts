@@ -1,4 +1,5 @@
 import { z } from 'zod';
+
 import {
     nonEmptyStringSchema,
     nonNegativeIntSchema,
@@ -6,8 +7,8 @@ import {
     positiveIntSchema,
     requestBooleanSchema,
 } from '../../../shared/schemas/common.schema.js';
-import { warehouseOrderTypes } from '../constants/warehouse.const.js';
-import { warehouseCouriers } from '../../package/constants/packageCouriers.const.js';
+import { warehouseOrderTypes, warehouseItemStatusCodes } from '../constants/warehouse.const.js';
+import { contractorCouriers } from '../../contractors/constants/contractorCouriers.const.js';
 
 export const warehouseOrderIdSchema = idParamSchema;
 
@@ -54,7 +55,7 @@ export const mergeWarehouseOrdersSchema = z.object({
 export const addWarehouseOrderItemSchema = z.object({
     productId: positiveIntSchema,
     quantity: positiveIntSchema,
-    statusCode: z.enum(['NOT_COLLECTED', 'COLLECTED', 'IN_PRODUCTION', 'PRODUCTION_READY']),
+    statusCode: z.enum([warehouseItemStatusCodes.notCollected, warehouseItemStatusCodes.collected, warehouseItemStatusCodes.inProduction, warehouseItemStatusCodes.productionReady]),
     palletId: positiveIntSchema.optional(),
     packageId: positiveIntSchema.optional(),
 });
@@ -77,7 +78,7 @@ const transportPalletSchema = z.object({
 const transportPackageSchema = z.object({
     packageId: positiveIntSchema,
     manualWeightKg: z.number().positive(),
-    provider: z.enum([warehouseCouriers.gls, warehouseCouriers.inpost]).optional(),
+    provider: z.enum([contractorCouriers.gls, contractorCouriers.inpost]).optional(),
     references: nonEmptyStringSchema.optional(),
 });
 

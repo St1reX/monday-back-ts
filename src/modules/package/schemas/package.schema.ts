@@ -1,4 +1,5 @@
 import { z } from 'zod';
+
 import {
     nonEmptyStringSchema,
     idParamSchema,
@@ -6,7 +7,7 @@ import {
     nullablePositiveNumberSchema,
     positiveIntSchema,
 } from '../../../shared/schemas/common.schema.js';
-import { warehouseCouriers } from '../constants/packageCouriers.const.js';
+import { contractorCouriers } from '../../contractors/constants/contractorCouriers.const.js';
 
 export const warehousePackageParamsSchema = z.object({
     id: positiveIntSchema,
@@ -43,8 +44,8 @@ export const printWarehousePackageLabelSchema = z.object({
 
 export const generateWarehousePackageLabelSchema = z.object({
     provider: z.enum([
-        warehouseCouriers.gls,
-        warehouseCouriers.inpost,
+        contractorCouriers.gls,
+        contractorCouriers.inpost,
     ]).optional(),
     references: nonEmptyStringSchema.optional(),
 });

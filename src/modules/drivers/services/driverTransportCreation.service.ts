@@ -1,4 +1,5 @@
 import type { DriverTransportSource, DriverTransportType, Prisma } from '@prisma/client';
+
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import { assertDepartmentAccess, hasModuleAccess } from '../../../shared/access/access.service.js';
 import { accessLevels } from '../../../shared/constants/accessLevels.js';
@@ -6,7 +7,12 @@ import { modules } from '../../../shared/constants/modules.js';
 import type { AppUser } from '../../../types/appUser.types.js';
 import type { AddManualDriverTransportRequest } from '../types/requests/driverTransports.request.types.js';
 import { getPalletTotalWeightKg } from '../../pallets/utils/palletWeight.js';
-import { driverTransportStatusCodes, driverTransportStatusScope } from '../constants/drivers.const.js';
+import {
+    driverTransportStatusCodes,
+    driverTransportStatusScope,
+    driverTransportTypes,
+    driverTransportSources,
+} from '../constants/drivers.const.js';
 import {
     DriverTransportCargoRepository,
     type DriverTransportCargoSelection,
@@ -42,7 +48,7 @@ export class DriverTransportCreationService {
         user?: AppUser,
         expectedCargo?: AddManualDriverTransportRequest['expectedCargo'],
     ): Promise<DriverTransportWithDetails> {
-        if (data.type === 'custom' && (data.source !== 'manual' || !data.notes?.trim())) {
+        if (data.type === driverTransportTypes.custom && (data.source !== driverTransportSources.manual || !data.notes?.trim())) {
             throw new AppError(
                 ErrorNames.VALIDATION_ERROR,
                 422,
@@ -79,7 +85,7 @@ export class DriverTransportCreationService {
             ...data,
             statusId: status.id,
             weightKg:
-                data.type === 'container'
+                data.type === driverTransportTypes.container
                     ? cargo.pallets.reduce((sum, pallet) => sum + pallet.weightKg, 0)
                     : data.weightKg,
             pallets: { create: cargo.pallets },
@@ -151,7 +157,7 @@ export class DriverTransportCreationService {
                 'Skład nie pasuje do typu transportu lub zawiera powtórzone pozycje. Transport custom nie może zawierać ładunku systemowego.',
             );
         }
-        if (data.type === 'custom') return { pallets: [], orderItems: [], shortages: [] };
+        if (data.type === driverTransportTypes.custom) return { pallets: [], orderItems: [], shortages: [] };
 
         const cargo = await cargoRepository.findAvailableCargo(
             transaction,

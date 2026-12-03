@@ -1,12 +1,11 @@
-import type { WorkflowStatus } from '@prisma/client';
+import { type WorkflowStatus, MachineType } from '@prisma/client';
+
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import { toSocketActor } from '../../../sockets/socketActor.js';
 import { assertDepartmentAccess } from '../../../shared/access/access.service.js';
 import { accessLevels } from '../../../shared/constants/accessLevels.js';
 import type { AppUser } from '../../../types/appUser.types.js';
-import {
-    orderStatusCodes,
-} from '../constants/orders.const.js';
+import { orderStatusCodes, orderSocketEvents } from '../constants/orders.const.js';
 import { toCuttingPalletResponse } from '../mappers/cuttingPallet.mapper.js';
 import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
 import {
@@ -47,7 +46,7 @@ export class CuttingPalletsService {
         this.ensureOrderMutable(order);
 
         const pallet = await cuttingPalletsRepository.createPallet(order, input);
-        broadcastCuttingPalletChanged('cutting_pallets_changed', orderId, pallet.id, toSocketActor(user), sourceClientId);
+        broadcastCuttingPalletChanged(orderSocketEvents.cuttingPalletsChanged, orderId, pallet.id, toSocketActor(user), sourceClientId);
 
         return toCuttingPalletResponse(pallet);
     }
@@ -68,7 +67,7 @@ export class CuttingPalletsService {
         }
 
         await cuttingPalletsRepository.deletePallet(cuttingPalletId);
-        broadcastCuttingPalletChanged('cutting_pallets_changed', orderId, cuttingPalletId, toSocketActor(user), sourceClientId);
+        broadcastCuttingPalletChanged(orderSocketEvents.cuttingPalletsChanged, orderId, cuttingPalletId, toSocketActor(user), sourceClientId);
     }
 
     async assignItem(
@@ -89,7 +88,7 @@ export class CuttingPalletsService {
         this.ensureItemVersion(item.updatedAt, input.expectedUpdatedAt);
 
         if (input.cuttingPalletId) {
-            if (!item.laserId || !item.laser?.active || !['LASER', 'GUILLOTINE'].includes(item.laser.type)) {
+            if (!item.laserId || !item.laser?.active || (item.laser.type !== MachineType.LASER && item.laser.type !== MachineType.GUILLOTINE)) {
                 throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Przed przypisaniem pozycji do palety cięcia przypisz aktywny laser lub gilotynę.');
             }
             await this.ensurePalletExists(orderId, input.cuttingPalletId);
@@ -99,10 +98,10 @@ export class CuttingPalletsService {
         const appliedStatus = input.cuttingPalletId && !existingAssignment
             ? await this.ensureCuttingStatus(order)
             : null;
-        const laserCutStatus = appliedStatus && item.laser?.type === 'LASER' && !item.cutAt
+        const laserCutStatus = appliedStatus && item.laser?.type === MachineType.LASER && !item.cutAt
             ? await cuttingPalletsRepository.findLaserCutStatus()
             : null;
-        if (appliedStatus && item.laser?.type === 'LASER' && !item.cutAt && !laserCutStatus) {
+        if (appliedStatus && item.laser?.type === MachineType.LASER && !item.cutAt && !laserCutStatus) {
             throw new AppError(ErrorNames.CONFLICT, 409, 'Brakuje aktywnego statusu „wycięte” dla lasera.');
         }
         const result = await cuttingPalletsRepository.assignItem({
@@ -121,7 +120,7 @@ export class CuttingPalletsService {
             broadcastOrderItemUpdated(orderId, itemId, toSocketActor(user), { sourceClientId });
         }
         result.affectedPalletIds.forEach((palletId) => {
-            broadcastCuttingPalletChanged('cutting_pallets_changed', orderId, palletId, toSocketActor(user), sourceClientId);
+            broadcastCuttingPalletChanged(orderSocketEvents.cuttingPalletsChanged, orderId, palletId, toSocketActor(user), sourceClientId);
         });
 
         const updatedItem = await cuttingPalletsRepository.findOrderItemState(orderId, itemId);

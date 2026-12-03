@@ -1,6 +1,10 @@
-import type { Prisma } from '@prisma/client';
+import { type Prisma, MachineType } from '@prisma/client';
+
 import { prisma } from '../../../config/prisma.js';
-import type { AddRollRequest, PatchRollRequest } from '../types/requests/materialInventory.request.types.js';
+import type {
+    AddRollRequest,
+    PatchRollRequest,
+} from '../types/requests/materialInventory.request.types.js';
 
 const sheetRollInclude = {
     assignedMachine: true,
@@ -131,7 +135,7 @@ export class MaterialInventoryRepository {
 
     async findActiveLaserByName(name: string): Promise<{ id: number } | null> {
         return prisma.machine.findFirst({
-            where: { name, active: true, type: 'LASER' },
+            where: { name, active: true, type: MachineType.LASER },
             select: { id: true },
         });
     }

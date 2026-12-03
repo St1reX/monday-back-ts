@@ -1,4 +1,6 @@
-export const printJobStatusScope = 'print_job';
+import { statusScopes } from '../../statuses/constants/statuses.const.js';
+
+export const printJobStatusScope = statusScopes.print_job;
 
 export const printJobStatusCodes = {
     pending: 'PENDING',
@@ -7,8 +9,4 @@ export const printJobStatusCodes = {
     failed: 'FAILED',
 } as const;
 
-export const printSizes = {
-    small: 'small',
-    medium: 'medium',
-    large: 'large',
-} as const;
+export { PrintSize as printSizes } from '@prisma/client';

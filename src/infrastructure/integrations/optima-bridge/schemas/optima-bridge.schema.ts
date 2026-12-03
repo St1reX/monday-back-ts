@@ -1,8 +1,11 @@
+import { OptimaBridgePwpState } from '@prisma/client';
 import { z } from 'zod';
+
+
 
 export const optimaBridgeQueuedSchema = z.object({
     operationId: z.string().trim().min(1),
-    state: z.literal('Queued'),
+    state: z.literal(OptimaBridgePwpState.Queued),
 });
 
 export const optimaBridgePwpResultSchema = z.object({
@@ -17,12 +20,12 @@ export const optimaBridgePwpResultSchema = z.object({
 
 export const optimaBridgeOperationSchema = z.discriminatedUnion('state', [
     z.object({
-        state: z.literal('Completed'),
+        state: z.literal(OptimaBridgePwpState.Completed),
         errors: z.array(z.json()),
         pwpResults: z.array(optimaBridgePwpResultSchema),
     }),
     z.object({
-        state: z.enum(['Queued', 'Validating', 'CreatingPwp', 'Failed', 'NeedsReconciliation']),
+        state: z.enum([OptimaBridgePwpState.Queued, OptimaBridgePwpState.Validating, OptimaBridgePwpState.CreatingPwp, OptimaBridgePwpState.Failed, OptimaBridgePwpState.NeedsReconciliation]),
         errors: z.array(z.json()).default([]),
         // The contract does not define result/error shapes for unsuccessful operations.
         pwpResults: z.array(z.json()).optional(),

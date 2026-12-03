@@ -1,4 +1,5 @@
 import { z } from 'zod';
+
 import { nonEmptyStringSchema, positiveIntSchema } from '../../../shared/schemas/common.schema.js';
 import { printJobStatusCodes, printSizes } from '../constants/printJobs.const.js';
 
@@ -38,11 +39,7 @@ export const createPrintJobSchema = z.object({
     ]).optional().transform((value) =>
         value === true || value === 1 || value === '1' || value === 'true',
     ),
-    printSize: z.enum([
-        printSizes.small,
-        printSizes.medium,
-        printSizes.large,
-    ]).optional().default(printSizes.medium),
+    printSize: z.enum(printSizes).optional().default(printSizes.medium),
 });
 
 export const patchPrintJobStatusSchema = z.object({

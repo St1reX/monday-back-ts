@@ -1,18 +1,27 @@
 import { z } from 'zod';
-import { idParamSchema, nonEmptyStringSchema, queryBooleanSchema } from '../../../shared/schemas/common.schema.js';
-import { driverTransportStatusCodes, driverTransportTypes } from '../constants/drivers.const.js';
+
+import {
+    idParamSchema,
+    nonEmptyStringSchema,
+    queryBooleanSchema,
+} from '../../../shared/schemas/common.schema.js';
+import {
+    driverTransportStatusCodes,
+    driverTransportTypes,
+    driverTransportSources,
+} from '../constants/drivers.const.js';
 import { databaseIdSchema, queryDatabaseIdSchema } from './drivers.schema.js';
 
 export const driverTransportIdSchema = idParamSchema.extend({ id: queryDatabaseIdSchema });
 export const driverTransportActionBodySchema = z.object({}).strict();
 export const getDriverTransportCargoQuerySchema = z.discriminatedUnion('type', [
     z.object({
-        type: z.literal('container'),
+        type: z.literal(driverTransportTypes.container),
         orderIds: z.preprocess((value) => typeof value === 'string' ? value.split(',') : value,
             z.array(queryDatabaseIdSchema).min(1).max(500)),
     }).strict(),
-    z.object({ type: z.literal('cut_parts'), laserId: queryDatabaseIdSchema }).strict(),
-    z.object({ type: z.literal('finished_shortages'), departmentId: queryDatabaseIdSchema }).strict(),
+    z.object({ type: z.literal(driverTransportTypes.cut_parts), laserId: queryDatabaseIdSchema }).strict(),
+    z.object({ type: z.literal(driverTransportTypes.finished_shortages), departmentId: queryDatabaseIdSchema }).strict(),
 ]);
 
 const expectedCargoSchema = z.array(z.object({
@@ -23,14 +32,14 @@ const expectedCargoSchema = z.array(z.object({
 export const patchDriverTransportStatusSchema = z.object({
     status: z.enum(driverTransportStatusCodes),
     driverId: databaseIdSchema.nullable(),
-}).strict().refine((input) => !['accepted', 'picked_up', 'delivered'].includes(input.status) || input.driverId !== null, {
+}).strict().refine((input) => ![driverTransportStatusCodes.accepted, driverTransportStatusCodes.pickedUp, driverTransportStatusCodes.delivered].some((status) => status === input.status) || input.driverId !== null, {
     message: 'Wybierz kierowcę dla tego statusu.',
     path: ['driverId'],
 });
 
 export const getDriverTransportsQuerySchema = z.object({
     status: z.enum(driverTransportStatusCodes).optional(),
-    source: z.enum(['manual', 'automatic']).optional(),
+    source: z.enum(driverTransportSources).optional(),
     type: z.enum(driverTransportTypes).optional(),
     departmentId: queryDatabaseIdSchema.optional(),
     driverId: queryDatabaseIdSchema.optional(),
@@ -43,7 +52,7 @@ export const getDriverTransportsQuerySchema = z.object({
 
 export const addManualDriverTransportSchema = z.object({
     expectedCargo: expectedCargoSchema.optional(),
-    type: z.enum(driverTransportTypes).default('custom'),
+    type: z.enum(driverTransportTypes).default(driverTransportTypes.custom),
     palletIds: z.array(databaseIdSchema).max(10000).default([]),
     orderItemIds: z.array(databaseIdSchema).max(10000).default([]),
     shortageIds: z.array(databaseIdSchema).max(10000).default([]),

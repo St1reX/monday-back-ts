@@ -1,18 +1,24 @@
+import { MachineType } from '@prisma/client';
+
 import moment from '../../shared/utils/date/formatDate.js';
-import { toLaserOrderItemQueueResponse, toLaserShortageQueueResponse } from './mappers/laserQueue.mapper.js';
+import {
+    toLaserOrderItemQueueResponse,
+    toLaserShortageQueueResponse,
+} from './mappers/laserQueue.mapper.js';
 import type { LaserQueueItemResponse } from './types/responses/machines.response.types.js';
 import { AppError, ErrorNames } from '../../errors/errors.js';
 import { toMachineResponse } from './mappers/machine.mapper.js';
-import { MachinesRepository, type MachineWithProductionSite } from './repository/machines.repository.js';
+import {
+    MachinesRepository,
+    type MachineWithProductionSite,
+} from './repository/machines.repository.js';
 import { LocationsRepository } from '../locations/repository/locations.repository.js';
 import type {
     AddMachineRequest,
     PatchMachineRequest,
     GetMachinesQuery,
 } from './types/requests/machines.request.types.js';
-import type {
-    MachineResponse,
-} from './types/responses/machines.response.types.js';
+import type { MachineResponse } from './types/responses/machines.response.types.js';
 
 const machinesRepository = new MachinesRepository();
 const locationsRepository = new LocationsRepository();
@@ -145,7 +151,7 @@ export class MachinesService {
 
     private async ensureMachineIsLaser(id: number): Promise<MachineWithProductionSite> {
         const machine = await this.ensureMachineExists(id);
-        if (machine.type !== 'LASER') {
+        if (machine.type !== MachineType.LASER) {
             throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Ta operacja wymaga maszyny typu LASER.');
         }
         return machine;

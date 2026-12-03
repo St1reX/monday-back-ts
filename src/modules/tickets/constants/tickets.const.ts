@@ -1,4 +1,6 @@
-export const ticketStatusScope = 'ticket';
+import { statusScopes } from '../../statuses/constants/statuses.const.js';
+
+export const ticketStatusScope = statusScopes.ticket;
 
 export const ticketStatusCodes = {
     new: 'new',
@@ -6,5 +8,3 @@ export const ticketStatusCodes = {
     resolved: 'resolved',
     closed: 'closed',
 } as const;
-
-export type TicketStatusCode = typeof ticketStatusCodes[keyof typeof ticketStatusCodes];

@@ -1,4 +1,9 @@
-import type { OptimaBridgePwp } from '@prisma/client';
+import {
+    type OptimaBridgePwp,
+    OptimaBridgePwpKind,
+    OptimaBridgePwpState,
+} from '@prisma/client';
+
 import { prisma } from '../../../../config/prisma.js';
 import type { OptimaBridgeOperationResponse } from '../../../../infrastructure/integrations/optima-bridge/types/optima-bridge.response.types.js';
 import type { ListPwpQuery, PWPStockRequest } from '../types/pwp.request.types.js';
@@ -26,9 +31,9 @@ export class PWPRepository {
         return { items, total: Number(counts[0]!.total) };
     }
 
-    createPwp(operationId: string, kind: 'add' | 'set', departmentSlugs: string[]) {
+    createPwp(operationId: string, kind: OptimaBridgePwpKind, departmentSlugs: string[]) {
         return prisma.optimaBridgePwp.create({
-            data: { operationId, kind, state: 'Queued', departmentSlugs },
+            data: { operationId, kind, state: OptimaBridgePwpState.Queued, departmentSlugs },
         });
     }
 
@@ -37,7 +42,7 @@ export class PWPRepository {
     }
 
     updateStatus(operationId: string, state: OptimaBridgeOperationResponse['state']) {
-        const finished = state === 'Completed' || state === 'Failed' || state === 'NeedsReconciliation';
+        const finished = state === OptimaBridgePwpState.Completed || state === OptimaBridgePwpState.Failed || state === OptimaBridgePwpState.NeedsReconciliation;
         return prisma.optimaBridgePwp.update({
             where: { operationId },
             data: { state, finishedAt: finished ? new Date() : null },
@@ -51,12 +56,12 @@ export class PWPRepository {
         });
     }
 
-    async updateStock(products: PWPStockRequest['products'], operation: 'add' | 'set', departmentSlugs: string[]): Promise<void> {
+    async updateStock(products: PWPStockRequest['products'], operation: OptimaBridgePwpKind, departmentSlugs: string[]): Promise<void> {
         await prisma.$transaction(async (transaction) => {
             // Acquire product locks in the same order for overlapping requests.
             for (const { productId, quantity } of [...products].sort((a, b) => a.productId - b.productId)) {
                 const where = { id: productId, department: { slug: { in: departmentSlugs } } };
-                if (operation === 'add') {
+                if (operation === OptimaBridgePwpKind.add) {
                     await transaction.product.updateMany({
                         where: { ...where, currentStock: null },
                         data: { currentStock: 0 },
@@ -65,7 +70,7 @@ export class PWPRepository {
 
                 await transaction.product.update({
                     where,
-                    data: { currentStock: operation === 'add' ? { increment: quantity } : quantity },
+                    data: { currentStock: operation === OptimaBridgePwpKind.add ? { increment: quantity } : quantity },
                     select: { id: true },
                 });
             }

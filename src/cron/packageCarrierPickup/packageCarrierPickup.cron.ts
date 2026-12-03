@@ -1,13 +1,21 @@
 import type { WarehouseOrderPackage } from '@prisma/client';
+
+import { orderSocketEvents } from '../../modules/orders/constants/orders.const.js';
 import { appLogger } from '../../config/logger/appLogger.js';
 import { prisma } from '../../config/prisma.js';
 import { GlsClient } from '../../infrastructure/integrations/gls/gls.client.js';
 import { InpostClient } from '../../infrastructure/integrations/inpost/inpost.client.js';
-import { warehouseCouriers } from '../../modules/package/constants/packageCouriers.const.js';
-import { warehouseOrderStatusCodes, warehouseOrderTypes } from '../../modules/warehouse/constants/warehouse.const.js';
+import { contractorCouriers } from '../../modules/contractors/constants/contractorCouriers.const.js';
+import {
+    warehouseOrderStatusCodes,
+    warehouseOrderTypes,
+} from '../../modules/warehouse/constants/warehouse.const.js';
 import { WarehouseOrdersRepository } from '../../modules/warehouse/repository/warehouseOrders.repository.js';
 import { lockWarehouseOrder } from '../../modules/warehouse/repository/warehouseOrder.lock.js';
-import { broadcastWarehouseChange, broadcastWarehouseDepartmentOrdersChange } from '../../modules/warehouse/sockets/warehouseSockets.js';
+import {
+    broadcastWarehouseChange,
+    broadcastWarehouseDepartmentOrdersChange,
+} from '../../modules/warehouse/sockets/warehouseSockets.js';
 
 const packageCarrierPickupConfig = {
     enabled: true,
@@ -120,9 +128,9 @@ async function synchronizeCarrierPickups(date: string): Promise<void> {
             if (!trackingNumber) continue;
             try {
                 let pickedUp = false;
-                if (shipmentPackage.labelProvider === warehouseCouriers.inpost) {
+                if (shipmentPackage.labelProvider === contractorCouriers.inpost) {
                     pickedUp = await inpostClient.hasBeenPickedUpByCarrier(trackingNumber);
-                } else if (shipmentPackage.labelProvider === warehouseCouriers.gls) {
+                } else if (shipmentPackage.labelProvider === contractorCouriers.gls) {
                     pickedUp = await glsClient.hasBeenPickedUpByCarrier(trackingNumber);
                 }
                 if (pickedUp) pickedUpPackages.push(shipmentPackage);
@@ -140,7 +148,7 @@ async function synchronizeCarrierPickups(date: string): Promise<void> {
             if (result.archivedOrder) {
                 archivedCount += 1;
                 broadcastWarehouseDepartmentOrdersChange({
-                    eventName: 'department_orders_changed',
+                    eventName: orderSocketEvents.ordersChanged,
                     warehouseOrderId: order.id,
                     departmentOrders: result.archivedOrder.departmentOrders.map((item) => ({ id: item.id, departmentSlug: item.department.slug })),
                     actor: null,

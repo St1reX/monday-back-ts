@@ -1,5 +1,7 @@
 import type { Prisma, WorkflowStatus } from '@prisma/client';
 import path from 'node:path';
+
+import { driverTransportSocketEvents } from '../../drivers/constants/drivers.const.js';
 import { env, frontendUrl } from '../../../config/env.js';
 import { appLogger } from '../../../config/logger/appLogger.js';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
@@ -18,7 +20,7 @@ import {
 } from '../../../shared/access/access.service.js';
 import { accessLevels } from '../../../shared/constants/accessLevels.js';
 import { toStatusResponse } from '../../statuses/mappers/status.mapper.js';
-import { orderStatusCodes } from '../constants/orders.const.js';
+import { orderStatusCodes, orderSocketEvents } from '../constants/orders.const.js';
 import {
     warehouseItemStatusCodes,
     warehouseOrderUsesPallets,
@@ -228,7 +230,7 @@ export class OrdersService {
         });
         for (const transport of createdTransports) {
             broadcastDriverTransportChange({
-                eventName: 'drivers:transport_created',
+                eventName: driverTransportSocketEvents.created,
                 transport,
                 actor: toSocketActor(user),
             });
@@ -237,7 +239,7 @@ export class OrdersService {
         broadcastOrderReadyForWarehouse(order.id, toSocketActor(user), sourceClientId);
         if (updatedOrder.sourceWarehouseOrderId) {
             broadcastWarehouseChange({
-                eventName: 'department_orders_changed',
+                eventName: orderSocketEvents.ordersChanged,
                 warehouseOrderId: updatedOrder.sourceWarehouseOrderId,
                 departmentOrderIds: [order.id],
                 actor: toSocketActor(user),
