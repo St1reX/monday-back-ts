@@ -465,6 +465,17 @@ export class PackageService {
         }
     }
 
+    private async savePackageLabel(orderId: number, packageName: string, labelBase64: string): Promise<string> {
+        const labelDirectory = getUploadDirectory('warehouse', 'orders', String(orderId), 'label');
+        const labelFilename = `${packageName}-${Date.now()}-${randomUUID()}.pdf`;
+        const labelPath = path.join(labelDirectory, labelFilename);
+
+        await fs.mkdir(labelDirectory, { recursive: true });
+        await fs.writeFile(labelPath, Buffer.from(labelBase64, 'base64'));
+
+        return toUploadPublicPath(labelPath);
+    }
+
     private async ensureSmallOrderExists(orderId: number) {
         const order = await packageRepository.findOrderById(orderId);
 
@@ -599,17 +610,6 @@ export class PackageService {
                 ...(!hasManualPackageWeight ? { weightKg } : {}),
             });
         }
-    }
-
-    private async savePackageLabel(orderId: number, packageName: string, labelBase64: string): Promise<string> {
-        const labelDirectory = getUploadDirectory('warehouse', 'orders', String(orderId), 'label');
-        const labelFilename = `${packageName}-${Date.now()}-${randomUUID()}.pdf`;
-        const labelPath = path.join(labelDirectory, labelFilename);
-
-        await fs.mkdir(labelDirectory, { recursive: true });
-        await fs.writeFile(labelPath, Buffer.from(labelBase64, 'base64'));
-
-        return toUploadPublicPath(labelPath);
     }
 
     private async ensureUploadFileExists(publicPath: string): Promise<void> {

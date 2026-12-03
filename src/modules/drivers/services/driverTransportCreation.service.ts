@@ -102,36 +102,6 @@ export class DriverTransportCreationService {
         await cargoRepository.restoreCargo(transaction, transport.id);
     }
 
-    async ensureTransportCargoAvailable(
-        transaction: Prisma.TransactionClient,
-        transport: DriverTransportWithDetails,
-        ignoreCurrentReservation = false,
-    ): Promise<void> {
-        const cargo = await this.prepareCargo(
-            transaction,
-            transport,
-            {
-                palletIds: transport.pallets.map((item) => item.palletId),
-                orderItemIds: transport.orderItems.map((item) => item.orderItemId),
-                shortageIds: transport.shortages.map((item) => item.shortageId),
-            },
-            undefined,
-            ignoreCurrentReservation ? transport.id : undefined,
-        );
-        const orderQuantities = new Map(cargo.orderItems.map((item) => [item.orderItemId, item.quantity]));
-        const shortageQuantities = new Map(cargo.shortages.map((item) => [item.shortageId, item.quantity]));
-        if (
-            transport.orderItems.some((item) => orderQuantities.get(item.orderItemId) !== item.quantity) ||
-            transport.shortages.some((item) => shortageQuantities.get(item.shortageId) !== item.quantity)
-        ) {
-            throw new AppError(
-                ErrorNames.CONFLICT,
-                409,
-                'Ilości ładunku zmieniły się. Utwórz nowe zlecenie transportu.',
-            );
-        }
-    }
-
     private async prepareCargo(
         transaction: Prisma.TransactionClient,
         data: Pick<TransportCreationData, 'type' | 'departmentId' | 'pickupProductionSiteId'>,
@@ -203,5 +173,35 @@ export class DriverTransportCreationService {
                 quantity: shortage.quantity,
             })),
         };
+    }
+
+    async ensureTransportCargoAvailable(
+        transaction: Prisma.TransactionClient,
+        transport: DriverTransportWithDetails,
+        ignoreCurrentReservation = false,
+    ): Promise<void> {
+        const cargo = await this.prepareCargo(
+            transaction,
+            transport,
+            {
+                palletIds: transport.pallets.map((item) => item.palletId),
+                orderItemIds: transport.orderItems.map((item) => item.orderItemId),
+                shortageIds: transport.shortages.map((item) => item.shortageId),
+            },
+            undefined,
+            ignoreCurrentReservation ? transport.id : undefined,
+        );
+        const orderQuantities = new Map(cargo.orderItems.map((item) => [item.orderItemId, item.quantity]));
+        const shortageQuantities = new Map(cargo.shortages.map((item) => [item.shortageId, item.quantity]));
+        if (
+            transport.orderItems.some((item) => orderQuantities.get(item.orderItemId) !== item.quantity) ||
+            transport.shortages.some((item) => shortageQuantities.get(item.shortageId) !== item.quantity)
+        ) {
+            throw new AppError(
+                ErrorNames.CONFLICT,
+                409,
+                'Ilości ładunku zmieniły się. Utwórz nowe zlecenie transportu.',
+            );
+        }
     }
 }

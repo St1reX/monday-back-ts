@@ -526,6 +526,13 @@ export class WarehousePalletsService {
         return toWarehouseOrderResponse(updatedOrder, true);
     }
 
+    private async getUpdatedWarehouseOrder(orderId: number) {
+        const order = await warehouseOrdersRepository.findOrderById(orderId);
+        if (order) return order;
+
+        throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Nie znaleziono zamówienia magazynowego.');
+    }
+
     private async ensureWarehouseOrderCanUsePallets(orderId: number): Promise<WarehousePalletContext> {
         const order = await palletsRepository.findWarehouseContext(orderId);
 
@@ -538,13 +545,6 @@ export class WarehousePalletsService {
         }
 
         return order;
-    }
-
-    private async getUpdatedWarehouseOrder(orderId: number) {
-        const order = await warehouseOrdersRepository.findOrderById(orderId);
-        if (order) return order;
-
-        throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Nie znaleziono zamówienia magazynowego.');
     }
 
     private ensureWarehouseOrderReadyForTransportWeights(order: WarehousePalletContext): void {

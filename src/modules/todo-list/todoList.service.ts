@@ -118,6 +118,10 @@ export class TodoListService {
         await repository.deleteTask(id);
     }
 
+    private canManageTodoList(user: AppUser): boolean {
+        return hasModuleAccess(user, { module: modules.todoList, level: accessLevels.manage });
+    }
+
     private async ensureUserCanAccessTask(id: string, user: AppUser) {
         const task = await repository.findTaskById(id);
         if (!task) {
@@ -138,10 +142,6 @@ export class TodoListService {
         ) return task;
 
         throw new AppError(ErrorNames.FORBIDDEN, 403, 'Brak dostępu do tego zadania.');
-    }
-
-    private canManageTodoList(user: AppUser): boolean {
-        return hasModuleAccess(user, { module: modules.todoList, level: accessLevels.manage });
     }
 
     private async ensureUsersExist(userIds: number[]): Promise<void> {

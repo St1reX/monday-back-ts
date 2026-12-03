@@ -776,20 +776,6 @@ export class WarehouseOrdersService {
         return { ...toWarehouseOrderResponse(order, true), filesError };
     }
 
-    private ensureOrderCanBeMerged(order: WarehouseOrderForMerge): void {
-        const canMergeStatus = order.workflowStatus.code === warehouseOrderStatusCodes.new ||
-            order.workflowStatus.code === warehouseOrderStatusCodes.readyForCollection;
-        if (order.archivedAt || order.orderType === warehouseOrderTypes.internal || !order.contractorId || !canMergeStatus) {
-            throw new AppError(ErrorNames.CONFLICT, 409, `Zamówienie ${order.orderNumber} nie jest dostępne do scalania. Dozwolone są wyłącznie nowe lub gotowe do zbierania zamówienia zewnętrzne z kontrahentem.`);
-        }
-        if (order.packingStartedAt || order.distributedAt || order.readyAt || order._count.packingSessions || order._count.departmentOrders || order._count.pallets || order._count.packages) {
-            throw new AppError(ErrorNames.CONFLICT, 409, `Zamówienie ${order.orderNumber} ma rozpoczętą realizację, sesje zbierania, zamówienia działowe, paczki lub palety.`);
-        }
-        if (!order.items.length || order.items.some((item) => item.workflowStatus.code !== warehouseItemStatusCodes.notCollected || item.palletId || item.packageId || item.departmentOrderItems.length || item.errorReason)) {
-            throw new AppError(ErrorNames.CONFLICT, 409, `Wszystkie pozycje zamówienia ${order.orderNumber} muszą być niezebrane, bez powiązań z produkcją, paczkami i paletami oraz bez błędów.`);
-        }
-    }
-
     async deleteOrder(id: number, user: AppUser | undefined): Promise<void> {
         const order = await this.ensureOrderExists(id);
         if (order.workflowStatus.code === warehouseOrderStatusCodes.shipped || order.archivedAt) {
@@ -864,69 +850,6 @@ export class WarehouseOrdersService {
         });
     }
 
-    private async ensureOrderExists(
-        id: number,
-        transaction?: Prisma.TransactionClient,
-    ): Promise<WarehouseOrderWithDetails> {
-        const order = await warehouseOrdersRepository.findOrderById(id, transaction);
-        if (order) return order;
-
-        throw new AppError(
-            ErrorNames.RESOURCE_NOT_FOUND,
-            404,
-            'Nie znaleziono zamówienia magazynowego.',
-        );
-    }
-
-    private ensureStatus(currentStatus: string, expectedStatus: string): void {
-        if (currentStatus === expectedStatus) return;
-        throw new AppError(ErrorNames.CONFLICT, 409, `Niedozwolona akcja dla statusu ${currentStatus}.`);
-    }
-
-    private async ensureOrderStatusExists(
-        code: string,
-        transaction?: Prisma.TransactionClient,
-    ): Promise<WorkflowStatus> {
-        const status =
-            await warehouseOrdersRepository.findOrderStatusByCode(code, transaction);
-        if (status) return status;
-
-        throw new AppError(
-            ErrorNames.BAD_REQUEST,
-            400,
-            'Status zamówienia magazynowego nie istnieje.',
-        );
-    }
-
-    private async ensureItemStatusExists(
-        code: string,
-        transaction?: Prisma.TransactionClient,
-    ): Promise<WorkflowStatus> {
-        const status =
-            await warehouseOrdersRepository.findItemStatusByCode(code, transaction);
-        if (status) return status;
-
-        throw new AppError(
-            ErrorNames.BAD_REQUEST,
-            400,
-            'Status pozycji magazynowej nie istnieje.',
-        );
-    }
-
-    private async ensurePackageStatusExists(code: string): Promise<WorkflowStatus> {
-        const status = await warehouseOrdersRepository.findPackageStatusByCode(code);
-        if (status) return status;
-
-        throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Status paczki magazynowej nie istnieje.');
-    }
-
-    private async ensurePrintJobStatusExists(code: string): Promise<WorkflowStatus> {
-        const status = await warehouseOrdersRepository.findPrintJobStatusByCode(code);
-        if (status) return status;
-
-        throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Status zadania druku nie istnieje.');
-    }
-
     private getUncollectedItemDistribution(order: WarehouseOrderWithDetails): Array<{
         departmentId: number;
         name: string;
@@ -997,6 +920,83 @@ export class WarehouseOrdersService {
         );
 
         return products;
+    }
+
+    private ensureOrderCanBeMerged(order: WarehouseOrderForMerge): void {
+        const canMergeStatus = order.workflowStatus.code === warehouseOrderStatusCodes.new ||
+            order.workflowStatus.code === warehouseOrderStatusCodes.readyForCollection;
+        if (order.archivedAt || order.orderType === warehouseOrderTypes.internal || !order.contractorId || !canMergeStatus) {
+            throw new AppError(ErrorNames.CONFLICT, 409, `Zamówienie ${order.orderNumber} nie jest dostępne do scalania. Dozwolone są wyłącznie nowe lub gotowe do zbierania zamówienia zewnętrzne z kontrahentem.`);
+        }
+        if (order.packingStartedAt || order.distributedAt || order.readyAt || order._count.packingSessions || order._count.departmentOrders || order._count.pallets || order._count.packages) {
+            throw new AppError(ErrorNames.CONFLICT, 409, `Zamówienie ${order.orderNumber} ma rozpoczętą realizację, sesje zbierania, zamówienia działowe, paczki lub palety.`);
+        }
+        if (!order.items.length || order.items.some((item) => item.workflowStatus.code !== warehouseItemStatusCodes.notCollected || item.palletId || item.packageId || item.departmentOrderItems.length || item.errorReason)) {
+            throw new AppError(ErrorNames.CONFLICT, 409, `Wszystkie pozycje zamówienia ${order.orderNumber} muszą być niezebrane, bez powiązań z produkcją, paczkami i paletami oraz bez błędów.`);
+        }
+    }
+
+    private async ensureOrderExists(
+        id: number,
+        transaction?: Prisma.TransactionClient,
+    ): Promise<WarehouseOrderWithDetails> {
+        const order = await warehouseOrdersRepository.findOrderById(id, transaction);
+        if (order) return order;
+
+        throw new AppError(
+            ErrorNames.RESOURCE_NOT_FOUND,
+            404,
+            'Nie znaleziono zamówienia magazynowego.',
+        );
+    }
+
+    private ensureStatus(currentStatus: string, expectedStatus: string): void {
+        if (currentStatus === expectedStatus) return;
+        throw new AppError(ErrorNames.CONFLICT, 409, `Niedozwolona akcja dla statusu ${currentStatus}.`);
+    }
+
+    private async ensureOrderStatusExists(
+        code: string,
+        transaction?: Prisma.TransactionClient,
+    ): Promise<WorkflowStatus> {
+        const status =
+            await warehouseOrdersRepository.findOrderStatusByCode(code, transaction);
+        if (status) return status;
+
+        throw new AppError(
+            ErrorNames.BAD_REQUEST,
+            400,
+            'Status zamówienia magazynowego nie istnieje.',
+        );
+    }
+
+    private async ensureItemStatusExists(
+        code: string,
+        transaction?: Prisma.TransactionClient,
+    ): Promise<WorkflowStatus> {
+        const status =
+            await warehouseOrdersRepository.findItemStatusByCode(code, transaction);
+        if (status) return status;
+
+        throw new AppError(
+            ErrorNames.BAD_REQUEST,
+            400,
+            'Status pozycji magazynowej nie istnieje.',
+        );
+    }
+
+    private async ensurePackageStatusExists(code: string): Promise<WorkflowStatus> {
+        const status = await warehouseOrdersRepository.findPackageStatusByCode(code);
+        if (status) return status;
+
+        throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Status paczki magazynowej nie istnieje.');
+    }
+
+    private async ensurePrintJobStatusExists(code: string): Promise<WorkflowStatus> {
+        const status = await warehouseOrdersRepository.findPrintJobStatusByCode(code);
+        if (status) return status;
+
+        throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Status zadania druku nie istnieje.');
     }
 
 }

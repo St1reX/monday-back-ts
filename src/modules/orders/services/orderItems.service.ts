@@ -273,6 +273,78 @@ export class OrderItemsService {
         return toOrderItemResponse(item);
     }
 
+    /**
+     * Utrzymuje status pozycji magazynowej zgodny z realizacją jej kopii w dziale.
+     *
+     * Preconditions:
+     *
+     * - Pozycja działowa pochodzi z zamówienia magazynowego.
+     *
+     * Side effects:
+     *
+     * - Aktualizuje status źródłowej pozycji magazynowej.
+     *
+     * Important:
+     *
+     * - Cofnięcie statusu nie może nadpisać pozycji, która została już oznaczona jako gotowa produkcyjnie przez inny proces.
+     */
+    private async syncSourceWarehouseItemStatus(
+        item: { sourceWarehouseOrderItem: { id: number } | null },
+        isFinished: boolean,
+        userId: number,
+    ): Promise<void> {
+        const sourceItem = item.sourceWarehouseOrderItem;
+        if (!sourceItem) return;
+
+        const status = await orderItemsRepository.findWarehouseItemStatusByCode(
+            isFinished
+                ? warehouseItemStatusCodes.productionReady
+                : warehouseItemStatusCodes.inProduction,
+        );
+        if (!status) {
+            throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Status pozycji magazynowej nie istnieje.');
+        }
+
+        await orderItemsRepository.updateSourceWarehouseItemStatus({
+            sourceWarehouseOrderItemId: sourceItem.id,
+            statusId: status.id,
+            onlyWhenProductionReady: !isFinished,
+        });
+    }
+
+    private async getStatusWorkflowData(
+        status: WorkflowStatus,
+        item: { laserId: number | null; cutAt: Date | null },
+        userId: number,
+    ): Promise<{
+        laserStatusId?: number;
+        cutAt?: Date;
+        finishedAt: Date | null;
+        finishedById: number | null;
+    }> {
+        if (status.isCutStatus && !item.laserId) {
+            throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Przed ustawieniem statusu „wycięte” przypisz laser lub gilotynę.');
+        }
+
+        const machine = status.isCutStatus && item.laserId
+            ? await this.ensureActiveMachineExists(item.laserId)
+            : null;
+        const laserCutStatus =
+            status.isCutStatus && machine?.type === MachineType.LASER && !item.cutAt
+                ? await this.ensureLaserStatusExists(laserStatusCodes.cut)
+                : null;
+        const cutAt =
+            status.isCutStatus ? new Date() : undefined;
+        const isFinished = status.isTerminal;
+
+        return {
+            laserStatusId: laserCutStatus?.id,
+            cutAt,
+            finishedAt: isFinished ? new Date() : null,
+            finishedById: isFinished ? userId : null,
+        };
+    }
+
     private async ensureOrderExists(orderId: number): Promise<{
         departmentId: number;
         isArchived: boolean;
@@ -361,77 +433,5 @@ export class OrderItemsService {
         if (status) return status;
 
         throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Status lasera nie istnieje.');
-    }
-
-    /**
-     * Utrzymuje status pozycji magazynowej zgodny z realizacją jej kopii w dziale.
-     *
-     * Preconditions:
-     *
-     * - Pozycja działowa pochodzi z zamówienia magazynowego.
-     *
-     * Side effects:
-     *
-     * - Aktualizuje status źródłowej pozycji magazynowej.
-     *
-     * Important:
-     *
-     * - Cofnięcie statusu nie może nadpisać pozycji, która została już oznaczona jako gotowa produkcyjnie przez inny proces.
-     */
-    private async syncSourceWarehouseItemStatus(
-        item: { sourceWarehouseOrderItem: { id: number } | null },
-        isFinished: boolean,
-        userId: number,
-    ): Promise<void> {
-        const sourceItem = item.sourceWarehouseOrderItem;
-        if (!sourceItem) return;
-
-        const status = await orderItemsRepository.findWarehouseItemStatusByCode(
-            isFinished
-                ? warehouseItemStatusCodes.productionReady
-                : warehouseItemStatusCodes.inProduction,
-        );
-        if (!status) {
-            throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Status pozycji magazynowej nie istnieje.');
-        }
-
-        await orderItemsRepository.updateSourceWarehouseItemStatus({
-            sourceWarehouseOrderItemId: sourceItem.id,
-            statusId: status.id,
-            onlyWhenProductionReady: !isFinished,
-        });
-    }
-
-    private async getStatusWorkflowData(
-        status: WorkflowStatus,
-        item: { laserId: number | null; cutAt: Date | null },
-        userId: number,
-    ): Promise<{
-        laserStatusId?: number;
-        cutAt?: Date;
-        finishedAt: Date | null;
-        finishedById: number | null;
-    }> {
-        if (status.isCutStatus && !item.laserId) {
-            throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Przed ustawieniem statusu „wycięte” przypisz laser lub gilotynę.');
-        }
-
-        const machine = status.isCutStatus && item.laserId
-            ? await this.ensureActiveMachineExists(item.laserId)
-            : null;
-        const laserCutStatus =
-            status.isCutStatus && machine?.type === MachineType.LASER && !item.cutAt
-                ? await this.ensureLaserStatusExists(laserStatusCodes.cut)
-                : null;
-        const cutAt =
-            status.isCutStatus ? new Date() : undefined;
-        const isFinished = status.isTerminal;
-
-        return {
-            laserStatusId: laserCutStatus?.id,
-            cutAt,
-            finishedAt: isFinished ? new Date() : null,
-            finishedById: isFinished ? userId : null,
-        };
     }
 }
