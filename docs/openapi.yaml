@@ -5592,7 +5592,7 @@ components:
                 }
         OptimaBridgePwp:
             type: object
-            required: [id, operationId, kind, state, createdAt, updatedAt, finishedAt]
+            required: [id, operationId, kind, state, createdAt, updatedAt, finishedAt, items]
             properties:
                 id: { type: integer, minimum: 1 }
                 operationId: { type: string, example: BELLADONNA123 }
@@ -5601,6 +5601,20 @@ components:
                 createdAt: { type: string, format: date-time }
                 updatedAt: { type: string, format: date-time }
                 finishedAt: { type: [string, 'null'], format: date-time }
+                items:
+                    type: array
+                    description: Historical product positions captured when queued. Empty for operations created before positions were stored.
+                    items:
+                        type: object
+                        required: [productId, skuCode, model, quantity]
+                        properties:
+                            productId: { type: integer, minimum: 1 }
+                            skuCode: { type: string }
+                            model: { type: string }
+                            quantity:
+                                type: integer
+                                minimum: 0
+                                description: Requested addition for add, requested target stock for set; not the bridge's produced quantity.
         OptimaStockRequest:
             type: object
             required: [products]

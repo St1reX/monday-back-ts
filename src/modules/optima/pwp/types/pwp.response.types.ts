@@ -1,6 +1,8 @@
-import type { OptimaBridgePwp } from '@prisma/client';
+import type { OptimaBridgePwp, OptimaBridgePwpItem } from '@prisma/client';
 
-export type PWPResponse = Omit<OptimaBridgePwp, 'departmentSlugs'>;
+export type PWPItemResponse = Pick<OptimaBridgePwpItem, 'productId' | 'skuCode' | 'model' | 'quantity'>;
+
+export type PWPResponse = Omit<OptimaBridgePwp, 'departmentSlugs'> & { items: PWPItemResponse[] };
 
 export type PWPPageResponse = {
     items: OptimaBridgePwp[];

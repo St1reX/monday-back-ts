@@ -84,13 +84,19 @@ the backend and restart the process after replacing the certificate.
 The JSON body is
 `{ "warehouseCode": "MAGAZYN GŁÓWNY", "items": [{ "sku": "4116101-3", "quantity": 2 }] }`.
 The bridge must return HTTP `202` with `{ "operationId": "BELLADONNA123", "state": "Queued" }`.
-Monday saves the accepted PWP in `optima_bridge_pwp`, returns the same object
+Monday saves the accepted PWP in `optima_bridge_pwp` together with its product
+positions in `optima_bridge_pwp_items` in one transaction, returns the same object
 with HTTP `202` and starts polling in memory. No local stock is changed at this stage.
 
 `GET /optima/pwp/{operationId}` reads the PWP status from Monday's database,
 without calling optima-bridge. Use the `operationId` from the `202` response.
 The response contains `id`, `operationId`, `kind` (`add` or `set`), `state`,
-`createdAt`, `updatedAt` and nullable `finishedAt`. It requires `products:read`
+`createdAt`, `updatedAt`, nullable `finishedAt` and `items`. Each item contains
+`productId`, `skuCode`, `model` and `quantity` captured when the operation was queued.
+Product edits or deletion do not change these historical values. For `add`, quantity
+is the requested addition; for `set`, it is the requested target stock, not the
+quantity produced by the bridge. Older PWP operations have an empty `items` array.
+It requires `products:read`
 and access to every department involved in the PWP. Missing or inaccessible
 operations return `404`.
 

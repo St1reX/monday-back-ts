@@ -733,8 +733,23 @@ model OptimaBridgePwp {
   createdAt       DateTime             @default(now()) @map("created_at")
   updatedAt       DateTime             @updatedAt @map("updated_at")
   finishedAt      DateTime?            @map("finished_at")
+  items           OptimaBridgePwpItem[]
 
   @@map("optima_bridge_pwp")
+}
+
+model OptimaBridgePwpItem {
+  id        Int             @id @default(autoincrement())
+  pwpId     Int             @map("pwp_id")
+  // Historical product data must survive product edits and deletion.
+  productId Int             @map("product_id")
+  skuCode   String          @map("sku_code")
+  model     String
+  quantity  Int
+  pwp       OptimaBridgePwp @relation(fields: [pwpId], references: [id], onDelete: Cascade)
+
+  @@unique([pwpId, productId])
+  @@map("optima_bridge_pwp_items")
 }
 
 model ProductStockBuffer {

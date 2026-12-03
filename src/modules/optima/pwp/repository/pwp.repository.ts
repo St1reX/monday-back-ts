@@ -7,6 +7,7 @@ import {
 import { prisma } from '../../../../config/prisma.js';
 import type { OptimaBridgeOperationResponse } from '../../../../infrastructure/integrations/optima-bridge/types/optima-bridge.response.types.js';
 import type { ListPwpQuery, PWPStockRequest } from '../types/pwp.request.types.js';
+import type { PWPItemResponse } from '../types/pwp.response.types.js';
 
 export class PWPRepository {
     async findPwpPage(query: ListPwpQuery, departmentSlugs: string[]) {
@@ -31,14 +32,22 @@ export class PWPRepository {
         return { items, total: Number(counts[0]!.total) };
     }
 
-    createPwp(operationId: string, kind: OptimaBridgePwpKind, departmentSlugs: string[]) {
+    createPwp(operationId: string, kind: OptimaBridgePwpKind, departmentSlugs: string[], items: PWPItemResponse[]) {
         return prisma.optimaBridgePwp.create({
-            data: { operationId, kind, state: OptimaBridgePwpState.Queued, departmentSlugs },
+            data: { operationId, kind, state: OptimaBridgePwpState.Queued, departmentSlugs, items: { create: items } },
         });
     }
 
     findPwp(operationId: string) {
-        return prisma.optimaBridgePwp.findUnique({ where: { operationId } });
+        return prisma.optimaBridgePwp.findUnique({
+            where: { operationId },
+            include: {
+                items: {
+                    orderBy: { id: 'asc' },
+                    select: { productId: true, skuCode: true, model: true, quantity: true },
+                },
+            },
+        });
     }
 
     updateStatus(operationId: string, state: OptimaBridgeOperationResponse['state']) {
@@ -52,7 +61,7 @@ export class PWPRepository {
     findAccessibleProducts(productIds: number[], departmentSlugs: string[]) {
         return prisma.product.findMany({
             where: { id: { in: productIds }, department: { slug: { in: departmentSlugs } } },
-            select: { id: true, skuCode: true, currentStock: true, department: { select: { slug: true } } },
+            select: { id: true, skuCode: true, model: true, currentStock: true, department: { select: { slug: true } } },
         });
     }
 

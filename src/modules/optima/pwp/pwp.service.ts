@@ -72,6 +72,10 @@ export class PWPService {
             queued.operationId,
             kind,
             [...new Set(products.map((product) => product.department.slug))],
+            input.products.map(({ productId, quantity }) => {
+                const product = productsById.get(productId)!;
+                return { productId, skuCode: product.skuCode, model: product.model, quantity };
+            }),
         );
         this.pollOperation(queued.operationId, input.products, kind, departmentSlugs);
         return queued;
