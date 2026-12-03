@@ -20,10 +20,12 @@ import {
     type SmallOrderTransportResult,
     type WarehouseOrderProduct,
     type WarehouseOrderWithDetails,
+    type WarehouseOrderForMerge,
 } from '../repository/warehouseOrders.repository.js';
 import { WarehouseOrderImportService } from './warehouseOrderImport.service.js';
 import type {
     CreateWarehouseOrderRequest,
+    MergeWarehouseOrdersRequest,
     AddWarehouseOrderItemRequest,
     FinishWarehouseCollectionRequest,
     GetWarehouseOrdersQuery,
@@ -40,7 +42,7 @@ import { palletStatusCodes } from '../../pallets/constants/pallets.const.js';
 import { PackageService } from '../../package/services/package.service.js';
 import { toSocketActor } from '../../../sockets/socketActor.js';
 import { NotificationsService } from '../../notifications/services/notifications.service.js';
-import { broadcastWarehouseDepartmentOrdersChange } from '../sockets/warehouseSockets.js';
+import { broadcastWarehouseChange, broadcastWarehouseDepartmentOrdersChange } from '../sockets/warehouseSockets.js';
 import { broadcastOrderItemsChanged } from '../../orders/sockets/orderItemSockets.js';
 import { WarehouseItemsRepository } from '../repository/warehouseItems.repository.js';
 import { laserStatusCodes, orderStatusCodes } from '../../orders/constants/orders.const.js';
@@ -212,7 +214,11 @@ export class WarehouseOrdersService {
         id: number,
         files: UploadedFile[],
     ): Promise<WarehouseOrderFilesUploadResponse> {
-        await this.ensureOrderExists(id);
+        // Multer has already stored the files. Serialize acknowledgement with merges;
+        // the controller removes the fresh files if the order was deleted meanwhile.
+        await warehouseOrdersRepository.withCollectionTransaction(id, async (transaction) => {
+            await this.ensureOrderExists(id, transaction);
+        });
 
         return { orderId: id, files };
     }
@@ -660,6 +666,77 @@ export class WarehouseOrdersService {
         });
 
         return toWarehouseOrderResponse(shippedOrder, true);
+    }
+
+    async mergeOrders(
+        targetOrderId: number,
+        input: MergeWarehouseOrdersRequest,
+        user: AppUser | undefined,
+        sourceClientId?: string,
+    ): Promise<WarehouseOrderResponse> {
+        if (targetOrderId === input.sourceOrderId) {
+            throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Wybierz dwa różne zamówienia.');
+        }
+        const order = await warehouseOrdersRepository.withMergeTransaction(targetOrderId, input.sourceOrderId, async (transaction) => {
+            const target = await warehouseOrdersRepository.findOrderForMerge(targetOrderId, transaction);
+            const source = await warehouseOrdersRepository.findOrderForMerge(input.sourceOrderId, transaction);
+            if (!target || !source) {
+                throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Jedno z zamówień nie istnieje. Odśwież listę zamówień.');
+            }
+            this.ensureOrderCanBeMerged(target);
+            this.ensureOrderCanBeMerged(source);
+            if (target.contractorId !== source.contractorId) {
+                throw new AppError(ErrorNames.CONFLICT, 409, 'Zamówienia muszą mieć tego samego kontrahenta.');
+            }
+            if (target.orderType !== source.orderType || target.noPallets !== source.noPallets || target.invertedPacking !== source.invertedPacking) {
+                throw new AppError(ErrorNames.CONFLICT, 409, 'Zamówienia muszą mieć ten sam typ i ustawienia pakowania.');
+            }
+
+            // File handling is intentionally deferred. Never delete an order with documents.
+            const directory = getUploadDirectory('warehouse', 'orders', String(source.id), 'documents');
+            let entries: Dirent[];
+            try {
+                entries = await fs.readdir(directory, { withFileTypes: true });
+            } catch (error) {
+                if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+                entries = [];
+            }
+            if (entries.length) {
+                throw new AppError(ErrorNames.CONFLICT, 409, 'Zamówienie źródłowe ma pliki. Scalanie takich zamówień będzie dostępne po wdrożeniu obsługi plików.');
+            }
+
+            const itemsByProduct = new Map<number, { id: number; quantity: number; sortOrder: number }>();
+            for (const item of [...target.items, ...source.items]) {
+                const existing = itemsByProduct.get(item.productId);
+                if (existing) {
+                    existing.quantity += item.quantity;
+                    if (existing.quantity > 2_147_483_647) {
+                        throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Łączna ilość produktu przekracza dozwolony zakres.');
+                    }
+                } else {
+                    itemsByProduct.set(item.productId, { id: item.id, quantity: item.quantity, sortOrder: itemsByProduct.size });
+                }
+            }
+            return warehouseOrdersRepository.mergeOrders(target.id, source.id, [...itemsByProduct.values()], transaction);
+        });
+        for (const warehouseOrderId of [targetOrderId, input.sourceOrderId]) {
+            broadcastWarehouseChange({ eventName: 'warehouse_orders_merged', warehouseOrderId, actor: toSocketActor(user), sourceClientId });
+        }
+        return toWarehouseOrderResponse(order, true);
+    }
+
+    private ensureOrderCanBeMerged(order: WarehouseOrderForMerge): void {
+        const canMergeStatus = order.workflowStatus.code === warehouseOrderStatusCodes.new ||
+            order.workflowStatus.code === warehouseOrderStatusCodes.readyForCollection;
+        if (order.archivedAt || order.orderType === warehouseOrderTypes.internal || !order.contractorId || !canMergeStatus) {
+            throw new AppError(ErrorNames.CONFLICT, 409, `Zamówienie ${order.orderNumber} nie jest dostępne do scalania. Dozwolone są wyłącznie nowe lub gotowe do zbierania zamówienia zewnętrzne z kontrahentem.`);
+        }
+        if (order.packingStartedAt || order.distributedAt || order.readyAt || order._count.packingSessions || order._count.departmentOrders || order._count.pallets || order._count.packages) {
+            throw new AppError(ErrorNames.CONFLICT, 409, `Zamówienie ${order.orderNumber} ma rozpoczętą realizację, sesje zbierania, zamówienia działowe, paczki lub palety.`);
+        }
+        if (!order.items.length || order.items.some((item) => item.workflowStatus.code !== warehouseItemStatusCodes.notCollected || item.palletId || item.packageId || item.departmentOrderItems.length || item.errorReason)) {
+            throw new AppError(ErrorNames.CONFLICT, 409, `Wszystkie pozycje zamówienia ${order.orderNumber} muszą być niezebrane, bez powiązań z produkcją, paczkami i paletami oraz bez błędów.`);
+        }
     }
 
     async deleteOrder(id: number, user: AppUser | undefined): Promise<void> {

@@ -2240,6 +2240,35 @@ paths:
                                 { application/zip: { schema: { type: string, format: binary } } },
                         },
                 }
+    /warehouse/orders/{id}/merge:
+        post:
+            tags: [Warehouse]
+            summary: Merge a source warehouse order into the target and delete the source
+            description: >-
+                Requires warehouse manage access. Both orders must be NEW or READY_FOR_COLLECTION,
+                have the same non-null contractorId, orderType, noPallets and invertedPacking,
+                and have no collection sessions, production orders (including archived ones),
+                pallets, packages or collected items. INTERNAL orders are excluded.
+                Quantities are summed by productId. The target number, status and deadline remain unchanged.
+                The source must have no documents until file merging is implemented.
+                Validation and all database changes run in a single transaction with both orders locked.
+            security: [{ sessionCookie: [] }]
+            parameters: [{ $ref: '#/components/parameters/PositiveId' }]
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required: [sourceOrderId]
+                            properties:
+                                sourceOrderId: { type: integer, minimum: 1 }
+            responses:
+                '200': { $ref: '#/components/responses/WarehouseOrder' }
+                '403': { description: Warehouse manage access required }
+                '404': { description: A selected order no longer exists }
+                '409': { description: Orders are not eligible or the source has documents }
+                '422': { description: Invalid order IDs or quantity overflow }
     /warehouse/orders/{id}/send-to-collection:
         post:
             tags: [Warehouse]

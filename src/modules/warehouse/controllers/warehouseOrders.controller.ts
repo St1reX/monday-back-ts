@@ -6,6 +6,7 @@ import { AppError, ErrorNames } from '../../../errors/errors.js';
 import type { StatusResponse } from '../../statuses/types/responses/statuses.response.types.js';
 import {
     createWarehouseOrderSchema,
+    mergeWarehouseOrdersSchema,
     addWarehouseOrderItemSchema,
     getWarehouseOrdersQuerySchema,
     finishWarehouseCollectionSchema,
@@ -124,6 +125,26 @@ export class WarehouseOrdersController {
             const order = await warehouseOrdersService.createOrder(input, req.session.user);
 
             res.status(201).json(order);
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async mergeOrders(
+        req: Request,
+        res: Response<WarehouseOrderResponse>,
+        next: NextFunction,
+    ): Promise<void> {
+        try {
+            const params = warehouseOrderIdSchema.parse(req.params);
+            const input = mergeWarehouseOrdersSchema.parse(req.body);
+            const order = await warehouseOrdersService.mergeOrders(
+                params.id,
+                input,
+                req.session.user,
+                req.header('x-client-id') || undefined,
+            );
+            res.json(order);
         } catch (error) {
             next(error);
         }

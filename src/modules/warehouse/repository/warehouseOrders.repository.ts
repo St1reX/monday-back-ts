@@ -137,6 +137,15 @@ const warehouseOrderInclude = {
     },
 } satisfies Prisma.WarehouseOrderInclude;
 
+const warehouseMergeOrderInclude = {
+    ...warehouseOrderInclude,
+    _count: { select: { departmentOrders: true, packingSessions: true, pallets: true, packages: true } },
+} satisfies Prisma.WarehouseOrderInclude;
+
+export type WarehouseOrderForMerge = Prisma.WarehouseOrderGetPayload<{
+    include: typeof warehouseMergeOrderInclude;
+}>;
+
 export type WarehouseOrderWithDetails = Prisma.WarehouseOrderGetPayload<{
     include: typeof warehouseOrderInclude;
 }>;
@@ -824,6 +833,54 @@ export class WarehouseOrdersRepository {
                 where: { id: order.id },
                 include: warehouseOrderInclude,
             });
+        });
+    }
+
+    async withMergeTransaction<T>(
+        targetOrderId: number,
+        sourceOrderId: number,
+        operation: (transaction: Prisma.TransactionClient) => Promise<T>,
+    ): Promise<T> {
+        return prisma.$transaction(async (transaction) => {
+            // Every merge locks orders in the same order, including reverse requests.
+            for (const orderId of [targetOrderId, sourceOrderId].sort((left, right) => left - right)) {
+                await lockWarehouseOrder(transaction, orderId);
+                await transaction.$queryRaw`SELECT id FROM warehouse_orders WHERE id = ${orderId} FOR UPDATE`;
+            }
+            return operation(transaction);
+        }, { maxWait: 10_000, timeout: 30_000 });
+    }
+
+    async findOrderForMerge(id: number, transaction: Prisma.TransactionClient): Promise<WarehouseOrderForMerge | null> {
+        return transaction.warehouseOrder.findUnique({
+            where: { id },
+            include: warehouseMergeOrderInclude,
+        });
+    }
+
+    async mergeOrders(
+        targetOrderId: number,
+        sourceOrderId: number,
+        items: Array<{ id: number; quantity: number; sortOrder: number }>,
+        transaction: Prisma.TransactionClient,
+    ): Promise<WarehouseOrderWithDetails> {
+        for (const item of items) {
+            await transaction.warehouseOrderItem.update({
+                where: { id: item.id },
+                data: { warehouseOrderId: targetOrderId, quantity: item.quantity, sortOrder: item.sortOrder },
+            });
+        }
+        await transaction.warehouseOrderItem.deleteMany({
+            where: {
+                warehouseOrderId: { in: [targetOrderId, sourceOrderId] },
+                id: { notIn: items.map((item) => item.id) },
+            },
+        });
+        await transaction.warehouseOrder.delete({ where: { id: sourceOrderId } });
+        return transaction.warehouseOrder.update({
+            where: { id: targetOrderId },
+            data: { updatedAt: new Date() },
+            include: warehouseOrderInclude,
         });
     }
 

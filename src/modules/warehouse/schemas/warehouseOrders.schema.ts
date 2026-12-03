@@ -47,6 +47,10 @@ export const createWarehouseOrderSchema = z.object({
     }
 });
 
+export const mergeWarehouseOrdersSchema = z.object({
+    sourceOrderId: positiveIntSchema,
+});
+
 export const addWarehouseOrderItemSchema = z.object({
     productId: positiveIntSchema,
     quantity: positiveIntSchema,

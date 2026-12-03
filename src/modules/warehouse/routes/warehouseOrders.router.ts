@@ -34,6 +34,7 @@ warehouseOrdersRouter.get(
 );
 warehouseOrdersRouter.get('/:id', canReadWarehouse, warehouseOrdersController.getOrder);
 warehouseOrdersRouter.post('/', canWriteWarehouse, warehouseOrdersController.createOrder);
+warehouseOrdersRouter.post('/:id/merge', canManageWarehouse, warehouseOrdersController.mergeOrders);
 warehouseOrdersRouter.post('/:id/send-to-collection', canWriteWarehouse, warehouseOrdersController.sendToCollection);
 warehouseOrdersRouter.post('/:id/start-collection', canWriteWarehouse, warehouseOrdersController.startCollection);
 warehouseOrdersRouter.post('/:id/items', canWriteWarehouse, warehouseOrdersController.addItem);
