@@ -28,6 +28,7 @@ import type {
 const cuttingPalletsRepository = new CuttingPalletsRepository();
 
 export class CuttingPalletsService {
+    /** Zwraca palety cięcia z pozycjami po sprawdzeniu dostępu do działu zamówienia, według kolejności i ID. */
     async getPallets(orderId: number, user: AppUser): Promise<CuttingPalletResponse[]> {
         const order = await this.ensureOrderExists(orderId);
         assertDepartmentAccess(user, { department: order.department.slug, level: accessLevels.read });
@@ -36,6 +37,10 @@ export class CuttingPalletsService {
         return pallets.map(toCuttingPalletResponse);
     }
 
+    /**
+     * Tworzy paletę cięcia z kolejnym numerem w nazwie i na końcu listy, po sprawdzeniu dostępu i edytowalności zamówienia.
+     * Po zapisie powiadamia widok palet cięcia socketem.
+     */
     async createPallet(
         orderId: number,
         input: CreateCuttingPalletRequest,
@@ -52,6 +57,7 @@ export class CuttingPalletsService {
         return toCuttingPalletResponse(pallet);
     }
 
+    /** Trwale usuwa pustą paletę cięcia po sprawdzeniu dostępu i edytowalności zamówienia; wysyła socket zmiany palet. */
     async deletePallet(
         orderId: number,
         cuttingPalletId: number,
@@ -71,6 +77,12 @@ export class CuttingPalletsService {
         broadcastCuttingPalletChanged(orderSocketEvents.cuttingPalletsChanged, orderId, cuttingPalletId, toSocketActor(user), sourceClientId);
     }
 
+    /**
+     * Przypisuje, przenosi lub odpina pozycję od palety cięcia tego zamówienia; przypisanie wymaga aktywnego lasera lub gilotyny.
+     * Sprawdza dostęp, edytowalność i opcjonalną wersję pozycji; pierwsze przypisanie ustawia status cięcia i uzupełnia datę cięcia.
+     * Odpięcie przywraca poprzedni aktywny status lub null tylko wtedy, gdy bieżący status nadal odpowiada nadanemu przy przypisaniu.
+     * Zachowuje datę cięcia i status lasera przy odpięciu; powiadamia socketami zmienione palety oraz pozycję przy zmianie jej statusu.
+     */
     async assignItem(
         orderId: number,
         itemId: number,
@@ -166,6 +178,7 @@ export class CuttingPalletsService {
         }
     }
 
+    /** Odrzuca nieaktualną wersję pozycji tylko wtedy, gdy podano expectedUpdatedAt. */
     private ensureItemVersion(updatedAt: Date, expectedUpdatedAt?: string): void {
         if (!expectedUpdatedAt || updatedAt.getTime() <= new Date(expectedUpdatedAt).getTime()) return;
 

@@ -7,12 +7,14 @@ import type { ContainerResponse } from '../types/responses/products.response.typ
 const productsRepository = new ProductsRepository();
 
 export class ContainersService {
+    /** Zwraca jednostki pomocnicze z liczbą przypisanych produktów, uporządkowane według nazwy. */
     async getContainers(): Promise<ContainerResponse[]> {
         const containers = await productsRepository.findContainers();
 
         return containers.map(toContainerResponse);
     }
 
+    /** Tworzy jednostkę pomocniczą po sprawdzeniu unikalności jej nazwy. */
     async createContainer(input: CreateContainerRequest): Promise<ContainerResponse> {
         await this.ensureContainerNameIsAvailable(input.name);
 
@@ -21,6 +23,7 @@ export class ContainersService {
         return toContainerResponse(container);
     }
 
+    /** Zmienia nazwę istniejącej jednostki pomocniczej, odrzucając nazwę zajętą przez inną jednostkę. */
     async patchContainer(id: number, input: PatchContainerRequest): Promise<ContainerResponse> {
         const container = await this.ensureContainerExists(id);
 
@@ -33,6 +36,7 @@ export class ContainersService {
         return toContainerResponse(updatedContainer);
     }
 
+    /** Trwale usuwa jednostkę pomocniczą wraz z przypisaniami do produktów usuwanymi kaskadowo przez bazę. */
     async deleteContainer(id: number): Promise<void> {
         await this.ensureContainerExists(id);
         await productsRepository.deleteContainer(id);

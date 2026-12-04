@@ -37,6 +37,7 @@ const orderItemsRepository = new OrderItemsRepository();
 const productsRepository = new ProductsRepository();
 
 export class OrderItemsService {
+    /** Zwraca pozycje zamówienia po sprawdzeniu jego istnienia i przypisania użytkownika do działu. */
     async getItems(orderId: number, user: AppUser): Promise<OrderItemResponse[]> {
         const order = await this.ensureOrderExists(orderId);
         assertDepartmentAccess(user, { department: order.department.slug, level: accessLevels.read });
@@ -46,6 +47,10 @@ export class OrderItemsService {
         return items.map(toOrderItemResponse);
     }
 
+    /**
+     * Przypisuje aktywny laser lub gilotynę wyłącznie pozycjom zamówienia bez przypisanej maszyny.
+     * Sprawdza dostęp i edytowalność zamówienia; zwraca liczbę zmienionych pozycji i powiadamia ich widok socketem.
+     */
     async assignMachineToUnassignedItems(
         orderId: number,
         input: AssignUnassignedOrderItemsMachineRequest,
@@ -63,6 +68,10 @@ export class OrderItemsService {
         return { assignedCount: assignedItems.length };
     }
 
+    /**
+     * Zwraca pozycje pogrupowane według unikalnych ID zamówień, z pustymi listami dla zamówień bez pozycji.
+     * Wymaga istnienia i dostępu do działu każdego wskazanego zamówienia.
+     */
     async getItemsByOrderIds(orderIds: number[], user: AppUser): Promise<OrderItemsByOrderResponse> {
         await Promise.all(orderIds.map(async (orderId) => {
             const order = await this.ensureOrderExists(orderId);
@@ -84,12 +93,14 @@ export class OrderItemsService {
         return groupedItems;
     }
 
+    /** Zwraca aktywne statusy pozycji zgodnie z filtrem działu, uporządkowane według kolejności i ID. */
     async getStatuses(query: GetOrderItemStatusesQuery): Promise<StatusResponse[]> {
         const statuses = await orderItemsRepository.findStatuses(query);
 
         return statuses.map(toStatusResponse);
     }
 
+    /** Zwraca aktywne globalne statusy lasera, uporządkowane według kolejności i ID. */
     async getLaserStatuses(): Promise<StatusResponse[]> {
         const statuses = await orderItemsRepository.findLaserStatuses();
 
@@ -103,7 +114,7 @@ export class OrderItemsService {
      *
      * - Zamówienie jest edytowalne; jeśli podano expectedUpdatedAt, pozycja nie może być nowsza od tej wersji.
      *
-     * - Wskazany użytkownik istnieje, status należy do działu, a zmieniana maszyna jest aktywnym laserem lub gilotyną.
+     * - Wskazany użytkownik istnieje, status jest aktywny i działowy lub globalny, a zmieniana maszyna jest aktywnym laserem lub gilotyną.
      *
      * Side effects:
      *
@@ -201,6 +212,11 @@ export class OrderItemsService {
         return toOrderItemResponse(item);
     }
 
+    /**
+     * Zmienia lub usuwa status pozycji po sprawdzeniu dostępu, edytowalności zamówienia i opcjonalnej wersji pozycji.
+     * Aktualizuje daty workflow, osobnym zapisem synchronizuje źródłową pozycję magazynową i wysyła socket pozycji.
+     * Przy wejściu w status końcowy dodatkowo emituje ukończenie pozycji i zmianę powiązanego magazynu.
+     */
     async patchItemStatus(
         orderId: number,
         itemId: number,
@@ -247,6 +263,10 @@ export class OrderItemsService {
         return toOrderItemResponse(item);
     }
 
+    /**
+     * Zmienia status lasera po sprawdzeniu dostępu, edytowalności zamówienia, opcjonalnej wersji i aktywnego lasera pozycji.
+     * Status końcowy uzupełnia brakującą datę cięcia; metoda zachowuje już zapisaną datę i wysyła socket pozycji.
+     */
     async patchItemLaserStatus(
         orderId: number,
         itemId: number,
@@ -313,6 +333,10 @@ export class OrderItemsService {
         });
     }
 
+    /**
+     * Wyznacza daty i autora ukończenia na podstawie statusu; status niekońcowy czyści dane ukończenia.
+     * Status cięcia wymaga aktywnej maszyny i ustawia bieżącą datę cięcia, a dla lasera bez cutAt także status LASER_CUT.
+     */
     private async getStatusWorkflowData(
         status: WorkflowStatus,
         item: { laserId: number | null; cutAt: Date | null },
@@ -386,6 +410,7 @@ export class OrderItemsService {
         throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Pozycja zamówienia nie istnieje.');
     }
 
+    /** Odrzuca nieaktualną wersję pozycji tylko wtedy, gdy podano expectedUpdatedAt. */
     private ensureItemVersion(updatedAt: Date, expectedUpdatedAt?: string): void {
         if (!expectedUpdatedAt || updatedAt.getTime() <= new Date(expectedUpdatedAt).getTime())
             return;

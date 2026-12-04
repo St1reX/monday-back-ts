@@ -18,6 +18,10 @@ import type { ProductResponse, ProductsPageResponse } from '../types/responses/p
 const productsRepository = new ProductsRepository();
 
 export class ProductsService {
+    /**
+     * Zwraca produkty wyłącznie z działów dostępnych użytkownikowi, według filtrów zapytania.
+     * Gdy podano page i pageSize, zwraca stronę z liczbą wyników i podsumowaniem; w przeciwnym razie samą listę.
+     */
     async getProducts(query: GetProductsQuery, user: AppUser): Promise<ProductResponse[] | ProductsPageResponse> {
         const departmentSlugs = getAccessibleDepartmentSlugs(user);
         if (query.page && query.pageSize) {
@@ -41,6 +45,7 @@ export class ProductsService {
         return products.map(toProductResponse);
     }
 
+    /** Zwraca produkt po sprawdzeniu jego istnienia i przypisania użytkownika do działu produktu. */
     async getProduct(id: number, user: AppUser): Promise<ProductResponse> {
         const product = await this.ensureProductExists(id);
         assertDepartmentAccess(user, {
@@ -51,6 +56,10 @@ export class ProductsService {
         return toProductResponse(product);
     }
 
+    /**
+     * Tworzy produkt z unikalnym SKU po sprawdzeniu dostępu do działu, użytkownika i jednostek pomocniczych.
+     * Produkt, przypisania jednostek, elementy produkcyjne i metadane już przesłanych plików zapisuje w jednej transakcji.
+     */
     async addProduct(
         input: AddProductRequest,
         user: AppUser,
@@ -74,6 +83,11 @@ export class ProductsService {
         return toProductResponse(product);
     }
 
+    /**
+     * Aktualizuje produkt po sprawdzeniu dostępu do obecnego i ewentualnego nowego działu oraz poprawności powiązań.
+     * Przesłane listy jednostek i elementów określają ich pełny nowy skład; po zapisie usuwa DXF-y pominiętych elementów.
+     * Zmiany danych współdzielonych powiadamiają socketami powiązane zamówienia i niearchiwalne braki.
+     */
     async patchProduct(
         id: number,
         input: PatchProductRequest,
@@ -142,6 +156,10 @@ export class ProductsService {
         return toProductResponse(product);
     }
 
+    /**
+     * Trwale usuwa produkt po sprawdzeniu dostępu do działu i braku użycia w zamówieniach lub brakach, również archiwalnych.
+     * Po usunięciu rekordu usuwa zdjęcie, pliki DXF, instrukcje wytwarzania i DXF-y elementów produkcyjnych.
+     */
     async deleteProduct(id: number, user: AppUser): Promise<void> {
         const product = await this.ensureProductExists(id);
         assertDepartmentAccess(user, {
@@ -213,6 +231,7 @@ export class ProductsService {
     }
 
 
+    /** Dopuszcza nowe elementy bez ID, a istniejące ID muszą należeć do edytowanego produktu. */
     private ensureProductionElementsBelongToProduct(
         elements: Array<{ id?: number }> | undefined,
         product: { productionElements: Array<{ id: number }> },
@@ -234,6 +253,7 @@ export class ProductsService {
     }
 }
 
+/** Wskazuje zmiany danych współdzielonych wymagające odświeżenia powiązanych zamówień i braków. */
 function productChangesAffectLinkedViews(
     input: PatchProductRequest,
     currentProduct: { assignedToId: number | null; manualDimensions: string | null; model: string; skuCode: string },

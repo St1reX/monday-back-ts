@@ -15,10 +15,15 @@ import type {
 const productsRepository = new ProductsRepository();
 
 export class ProductAssignmentsService {
+    /** Zwraca wszystkich użytkowników dostępnych do przypisania produktu, uporządkowanych według loginu. */
     async getAssignees(): Promise<ProductAssigneeResponse[]> {
         return productsRepository.findAssignees();
     }
 
+    /**
+     * Przypisuje produkt istniejącemu użytkownikowi lub usuwa przypisanie przez null, po sprawdzeniu dostępu do działu.
+     * Przy zmianie powiadamia socketami powiązane zamówienia i niearchiwalne braki; identyczne przypisanie pomija bez zapisu.
+     */
     async setSkuAssignment(
         productId: number,
         input: SetProductAssignmentRequest,

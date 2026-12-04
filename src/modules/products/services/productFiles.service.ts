@@ -24,6 +24,10 @@ import type {
 const productsRepository = new ProductsRepository();
 
 export class ProductFilesService {
+    /**
+     * Po sprawdzeniu dostępu do działu przygotowuje nazwę ZIP-a i listę istniejących DXF-ów, instrukcji oraz DXF-ów elementów.
+     * Pomija brakujące pliki i powtórzone ścieżki; bez plików zwraca null. Samo archiwum tworzy kod wywołujący.
+     */
     async getFilesArchive(productId: number, user: AppUser): Promise<{
         archiveName: string;
         files: Array<{ filePath: string; archiveName: string }>;
@@ -43,6 +47,10 @@ export class ProductFilesService {
         };
     }
 
+    /**
+     * Po sprawdzeniu dostępu przenosi przesłane zdjęcie do katalogu SKU i usuwa dotychczasowe zdjęcie.
+     * Następnie zapisuje nową ścieżkę jako zdjęcie i miniaturę; operacje plikowe nie są objęte transakcją bazy.
+     */
     async setProductImage(productId: number, file: UploadedFile | null, user: AppUser): Promise<ProductResponse> {
         if (!file) {
             throw new AppError(
@@ -63,6 +71,7 @@ export class ProductFilesService {
         return toProductResponse(product);
     }
 
+    /** Po sprawdzeniu dostępu usuwa plik zdjęcia, a następnie czyści w bazie ścieżki zdjęcia i miniatury. */
     async deleteProductImage(productId: number, user: AppUser): Promise<ProductResponse> {
         const currentProduct = await this.ensureProductExists(productId);
         assertDepartmentAccess(user, {
@@ -77,6 +86,7 @@ export class ProductFilesService {
         return toProductResponse(product);
     }
 
+    /** Po sprawdzeniu dostępu przenosi przesłany DXF do katalogu SKU, a następnie zapisuje jego metadane w bazie. */
     async addDxfFile(productId: number, file: UploadedFile | null, user: AppUser): Promise<ProductFileResponse> {
         if (!file) {
             throw new AppError(
@@ -97,6 +107,7 @@ export class ProductFilesService {
         return toProductFileResponse(dxfFile);
     }
 
+    /** Zwraca metadane DXF-ów produktu po sprawdzeniu dostępu do jego działu, bez sprawdzania plików na dysku. */
     async getDxfFiles(productId: number, user: AppUser): Promise<ProductFileResponse[]> {
         const product = await this.ensureProductExists(productId);
         assertDepartmentAccess(user, {
@@ -109,6 +120,7 @@ export class ProductFilesService {
         return files.map(toProductFileResponse);
     }
 
+    /** Sprawdza dostęp i przynależność DXF-a do produktu; usuwa najpierw rekord pliku, a następnie plik na dysku. */
     async deleteDxfFile(productId: number, fileId: number, user: AppUser): Promise<void> {
         const product = await this.ensureProductExists(productId);
         assertDepartmentAccess(user, {
@@ -129,6 +141,10 @@ export class ProductFilesService {
         await deleteUploadFileByPublicPath(dxfFile.filePath);
     }
 
+    /**
+     * Sprawdza dostęp i przynależność elementu, po czym przenosi DXF pod nazwę wynikającą z SKU i nazwy elementu.
+     * Zapisuje ścieżkę w bazie, a następnie zleca usunięcie pliku pod poprzednią ścieżką.
+     */
     async setProductionElementDxfFile(
         productId: number,
         elementId: number,
@@ -161,6 +177,7 @@ export class ProductFilesService {
         return toProductProductionElementResponse(updatedElement);
     }
 
+    /** Po sprawdzeniu dostępu przenosi instrukcję wytwarzania do katalogu SKU, a następnie zapisuje jej metadane. */
     async addManufacturingFile(
         productId: number,
         file: UploadedFile | null,
@@ -185,6 +202,7 @@ export class ProductFilesService {
         return toProductFileResponse(manufacturingFile);
     }
 
+    /** Zwraca metadane instrukcji wytwarzania po sprawdzeniu dostępu do działu, bez sprawdzania plików na dysku. */
     async getManufacturingFiles(productId: number, user: AppUser): Promise<ProductFileResponse[]> {
         const product = await this.ensureProductExists(productId);
         assertDepartmentAccess(user, {
@@ -197,6 +215,7 @@ export class ProductFilesService {
         return files.map(toProductFileResponse);
     }
 
+    /** Sprawdza dostęp i przynależność instrukcji do produktu; usuwa najpierw jej rekord, a następnie plik na dysku. */
     async deleteManufacturingFile(productId: number, fileId: number, user: AppUser): Promise<void> {
         const product = await this.ensureProductExists(productId);
         assertDepartmentAccess(user, {

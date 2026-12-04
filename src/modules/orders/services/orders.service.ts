@@ -46,12 +46,14 @@ const driverAutomationService = new DriverAutomationService();
 const emailService = new EmailService();
 
 export class OrdersService {
+    /** Zwraca zamówienia z działów dostępnych użytkownikowi według filtrów zapytania, od najnowszych. */
     async getOrders(query: GetOrdersQuery, user: AppUser): Promise<OrderResponse[]> {
         const orders = await ordersRepository.findOrders(query, getAccessibleDepartmentSlugs(user));
 
         return orders.map(toOrderResponse);
     }
 
+    /** Zwraca zamówienie po sprawdzeniu jego istnienia i przypisania użytkownika do właściwego działu. */
     async getOrder(id: number, user: AppUser): Promise<OrderResponse> {
         const order = await this.ensureOrderExists(id);
         assertDepartmentAccess(user, {
@@ -62,6 +64,10 @@ export class OrdersService {
         return toOrderResponse(order);
     }
 
+    /**
+     * Przygotowuje nazwę ZIP-a i listę istniejących plików produktów zamówienia po sprawdzeniu dostępu do działu.
+     * Pomija powtórzone ścieżki i zwraca null przy braku plików; samo archiwum tworzy kod wywołujący.
+     */
     async getOrderProductFilesArchive(
         id: number,
         user: AppUser,
@@ -105,12 +111,17 @@ export class OrdersService {
         };
     }
 
+    /** Zwraca aktywne globalne statusy zamówień działowych, uporządkowane według kolejności i ID. */
     async getStatuses(): Promise<StatusResponse[]> {
         const statuses = await ordersRepository.findStatuses();
 
         return statuses.map(toStatusResponse);
     }
 
+    /**
+     * Zmienia termin realizacji lub notatki po sprawdzeniu dostępu do działu.
+     * Blokuje edycję zamówień archiwalnych i wysłanych na magazyn; po zapisie wysyła socket aktualizacji zamówienia.
+     */
     async patchOrderFromMenu(
         id: number,
         input: PatchOrderMenuRequest,
@@ -132,6 +143,10 @@ export class OrdersService {
         return toOrderResponse(order);
     }
 
+    /**
+     * Trwale usuwa zamówienie po sprawdzeniu dostępu do działu, blokując zamówienia archiwalne i wysłane na magazyn.
+     * W transakcji zwalnia rezerwacje bufora magazynowego i usuwa zamówienie, blokując wcześniej źródłowe zamówienie magazynowe.
+     */
     async deleteOrderPermanently(id: number, user: AppUser): Promise<void> {
         const order = await this.ensureOrderExists(id);
         this.ensureOrderMutable(order);
