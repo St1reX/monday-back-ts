@@ -48,6 +48,7 @@ const driverTriggersRepository = new DriverTriggersRepository();
 const driverAutomationService = new DriverAutomationService();
 
 export class OrderPalletsService {
+    /** Zwraca palety widoczne dla zamówienia z pozycjami dostępnymi do przypisania, po sprawdzeniu dostępu i obsługi palet. */
     async getPallets(orderId: number, user: AppUser): Promise<PalletResponse[]> {
         const order = await this.ensureOrderExists(orderId);
         assertDepartmentAccess(user, {
@@ -60,6 +61,10 @@ export class OrderPalletsService {
         return pallets.map(toPalletResponse);
     }
 
+    /**
+     * Zwraca niezatwierdzone palety magazynu lub innych działów, jeszcze nieprzypisane do tego zamówienia.
+     * Wymaga dostępu i edytowalnego zamówienia; bez źródłowego zamówienia magazynowego zwraca pustą listę.
+     */
     async getImportablePallets(orderId: number, user: AppUser): Promise<PalletResponse[]> {
         const order = await this.ensureOrderExists(orderId);
         assertDepartmentAccess(user, {
@@ -72,6 +77,7 @@ export class OrderPalletsService {
         return pallets.map(toPalletResponse);
     }
 
+    /** Zwraca użytkowników przypisanych do działu zamówienia jako kandydatów na właściciela palety, po sprawdzeniu dostępu. */
     async getPalletOwners(orderId: number, user: AppUser): Promise<PalletOwnerResponse[]> {
         const order = await this.ensureOrderExists(orderId);
         assertDepartmentAccess(user, {
@@ -82,6 +88,10 @@ export class OrderPalletsService {
         return palletsRepository.findDepartmentUsers(order.departmentId);
     }
 
+    /**
+     * Tworzy paletę działową w trakcie pracy, sprawdzając dostęp, etap zamówienia i przypisanie właściciela do działu.
+     * Przypisuje paletę do zamówienia i powiadamia socketami zamówienie działowe oraz powiązany magazyn.
+     */
     async addPallet(
         orderId: number,
         input: CreateOrderPalletRequest,
@@ -109,6 +119,10 @@ export class OrderPalletsService {
         return toPalletResponse(pallet);
     }
 
+    /**
+     * Aktualizuje niezatwierdzoną paletę należącą do działu zamówienia po sprawdzeniu dostępu i etapu pracy.
+     * Powiadamia socketami zamówienie działowe i powiązany magazyn.
+     */
     async patchPallet(
         orderId: number,
         palletId: number,
@@ -479,6 +493,7 @@ export class OrderPalletsService {
         throw new AppError(ErrorNames.FORBIDDEN, 403, 'Tylko dział-właściciel może zmieniać tę paletę.');
     }
 
+    /** Wymaga edytowalnego zamówienia obsługującego palety, a dla powiązanego magazynu etapu zbierania lub produkcji braków. */
     private ensureOrderPalletManagementAllowed(order: OrderPalletContext): void {
         this.ensureOrderMutable(order);
         this.ensureOrderPalletsAvailable(order);
@@ -518,6 +533,7 @@ export class OrderPalletsService {
 
     }
 
+    /** Odrzuca nieaktualną wersję pozycji tylko wtedy, gdy podano expectedUpdatedAt. */
     private ensureItemVersion(updatedAt: Date, expectedUpdatedAt?: string): void {
         if (!expectedUpdatedAt || updatedAt.getTime() <= new Date(expectedUpdatedAt).getTime()) return;
 

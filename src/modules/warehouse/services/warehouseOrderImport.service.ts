@@ -20,6 +20,7 @@ import type {
 export class WarehouseOrderImportService {
     constructor(private readonly repository: WarehouseOrdersRepository) {}
 
+    /** Sprawdza plik, mapowanie i dane katalogowe, zwracając błędy oraz listę nowych produktów bez zapisu importu. */
     async validate(
         input: WarehouseOrderImportRequest,
         filePath: string,
@@ -239,6 +240,7 @@ export class WarehouseOrderImportService {
         };
     }
 
+    /** Buduje numer z nazwy kontrahenta, daty UTC i liczby jego zamówień powiększonej o jeden; nie rezerwuje numeru. */
     async createOrderNumber(contractorId: number, company: string): Promise<string> {
         const count = await this.repository.countOrdersByContractor(contractorId);
         const suffix = String(count + 1).padStart(3, '0');
@@ -252,6 +254,7 @@ export class WarehouseOrderImportService {
         return `${companySlug}-${date}-${suffix}`;
     }
 
+    /** Buduje numer INTERNAL z datą UTC i liczbą zamówień wewnętrznych powiększoną o jeden; nie rezerwuje numeru. */
     async createInternalOrderNumber(): Promise<string> {
         const count = await this.repository.countInternalOrders();
         const suffix = String(count + 1).padStart(3, '0');

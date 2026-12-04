@@ -45,6 +45,7 @@ const warehouseOrdersRepository = new WarehouseOrdersRepository();
 const statusesRepository = new StatusesRepository();
 
 export class WarehousePalletsService {
+    /** Zwraca aktywne globalne statusy palet po sprawdzeniu, że zamówienie obsługuje palety. */
     async getStatuses(orderId: number): Promise<StatusResponse[]> {
         await this.ensureWarehouseOrderCanUsePallets(orderId);
         const statuses = await statusesRepository.findStatuses({ scope: palletStatusScope, departmentId: null, active: true });
@@ -52,6 +53,7 @@ export class WarehousePalletsService {
         return statuses.map(toStatusResponse);
     }
 
+    /** Zwraca palety zamówienia obsługującego palety wraz z pozycjami dostępnymi do przypisania na aktualnym etapie. */
     async getPallets(orderId: number): Promise<PalletResponse[]> {
         await this.ensureWarehouseOrderCanUsePallets(orderId);
         const pallets = await palletsRepository.findPalletsForWarehouseOrder(orderId);
@@ -59,12 +61,14 @@ export class WarehousePalletsService {
         return pallets.map(toPalletResponse);
     }
 
+    /** Zwraca paletę z pozycjami po sprawdzeniu jej przynależności do zamówienia i obsługi palet. */
     async getPallet(orderId: number, palletId: number): Promise<PalletResponse> {
         const pallet = await this.ensurePalletExists(orderId, palletId);
 
         return toPalletResponse(pallet);
     }
 
+    /** Tworzy paletę magazynową z kolejną wolną nazwą M podczas zbierania lub produkcji braków i wysyła socket zmiany. */
     async addPallet(orderId: number, input: CreatePalletRequest, user: AppUser | undefined, sourceClientId?: string): Promise<PalletResponse> {
         const order = await this.ensureWarehouseOrderCanUsePallets(orderId);
         this.ensureWarehousePalletManagementAllowed(order);
@@ -75,6 +79,10 @@ export class WarehousePalletsService {
         return toPalletResponse(pallet);
     }
 
+    /**
+     * Aktualizuje dane palety podczas zbierania lub produkcji braków, dopuszczając także zmianę jej statusu.
+     * Przy zmianie statusu uzupełnia lub czyści gotowość, daty i autorów odbioru oraz dostawy; wysyła socket do magazynu i przypisanych działów.
+     */
     async patchPallet(
         orderId: number,
         palletId: number,
@@ -110,6 +118,10 @@ export class WarehousePalletsService {
         return toPalletResponse(updatedPallet);
     }
 
+    /**
+     * Zatwierdza niepustą paletę magazynową w trakcie pracy, wymagając statusów końcowych wszystkich pozycji działowych i magazynowych.
+     * Zapisuje gotowość do odbioru i daty zakończenia, a następnie wysyła socket; palety działowe wymagają zatwierdzenia na dziale.
+     */
     async patchPalletStatus(
         orderId: number,
         palletId: number,
@@ -588,6 +600,7 @@ export class WarehousePalletsService {
         );
     }
 
+    /** Wymaga wagi dla każdej istniejącej palety i odrzuca deklaracje dotyczące palet spoza zamówienia. */
     private async ensurePalletWeightsMatchOrder(
         orderId: number,
         weights: Array<{ palletId: number }>,

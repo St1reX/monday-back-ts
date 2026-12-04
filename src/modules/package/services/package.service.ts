@@ -51,12 +51,14 @@ const inpostClient = new InpostClient();
 const baseLinkerClient = new BaseLinkerClient();
 
 export class PackageService {
+    /** Po sprawdzeniu małego zamówienia zwraca aktywnych klientów druku przypisanych do dowolnego magazynu, według nazwy. */
     async getWarehousePrintClients(orderId: number): Promise<Array<{ id: number; name: string }>> {
         await this.ensureSmallOrderExists(orderId);
 
         return packageRepository.findActiveWarehousePrintClients();
     }
 
+    /** Zwraca paczki małego zamówienia wraz z zawartością i nieprzypisanymi pozycjami, według kolejności i ID. */
     async getPackages(orderId: number): Promise<WarehousePackageResponse[]> {
         await this.ensureSmallOrderExists(orderId);
         const packages = await packageRepository.findPackages(orderId);
@@ -64,6 +66,7 @@ export class PackageService {
         return packages.map(toWarehousePackageResponse);
     }
 
+    /** Zwraca paczkę z zawartością i dostępnymi pozycjami po sprawdzeniu jej przynależności do małego zamówienia. */
     async getPackage(orderId: number, packageId: number): Promise<WarehousePackageResponse> {
         await this.ensureSmallOrderExists(orderId);
         const warehousePackage = await this.ensurePackageExists(orderId, packageId);
@@ -71,6 +74,10 @@ export class PackageService {
         return toWarehousePackageResponse(warehousePackage);
     }
 
+    /**
+     * Tworzy niegotową paczkę małego zamówienia podczas zbierania lub produkcji braków.
+     * Nazwa musi być unikalna w zamówieniu; jeśli jej nie podano, repozytorium nadaje kolejną wolną nazwę P.
+     */
     async addPackage(
         orderId: number,
         input: CreateWarehousePackageRequest,
@@ -94,6 +101,7 @@ export class PackageService {
         return toWarehousePackageResponse(warehousePackage);
     }
 
+    /** Zmienia nazwę lub wagę paczki podczas zbierania lub produkcji braków, sprawdzając unikalność nazwy w zamówieniu. */
     async patchPackage(
         orderId: number,
         packageId: number,
@@ -116,6 +124,7 @@ export class PackageService {
         return toWarehousePackageResponse(warehousePackage);
     }
 
+    /** Trwale usuwa pustą paczkę podczas zbierania lub produkcji braków, a po usunięciu rekordu usuwa jej plik etykiety. */
     async deletePackage(
         orderId: number,
         packageId: number,
@@ -139,6 +148,10 @@ export class PackageService {
         return { message: 'Paczka została usunięta.' };
     }
 
+    /**
+     * Dodaje nieprzypisaną pozycję tego zamówienia do paczki; podczas produkcji braków zmienia wyłącznie przypisanie.
+     * Podczas zbierania oznacza ją jako zebraną i może scalić ilość z pasującą pozycją w paczce, zwracając jej rekord.
+     */
     async addItemToPackage(
         orderId: number,
         packageId: number,
@@ -166,6 +179,10 @@ export class PackageService {
         return toWarehousePackageItemResponse(item);
     }
 
+    /**
+     * Odpina pozycję od wskazanej paczki; podczas produkcji braków zachowuje status pozycji.
+     * Podczas zbierania cofa status zebrania i może scalić ilość z pasującą niezebraną pozycją, zwracając jej rekord.
+     */
     async removeItemFromPackage(
         orderId: number,
         packageId: number,
@@ -199,6 +216,7 @@ export class PackageService {
         return toWarehousePackageItemResponse(updatedItem);
     }
 
+    /** Oznacza niepustą paczkę jako gotową i zapisuje przesłaną wagę podczas zbierania lub produkcji braków. */
     async finishPackage(
         orderId: number,
         packageId: number,
@@ -329,6 +347,10 @@ export class PackageService {
         return toWarehousePackageResponse(updatedPackage);
     }
 
+    /**
+     * Tworzy oczekujące zadanie druku istniejącej etykiety paczki małego zamówienia dla aktywnego klienta magazynowego.
+     * Sprawdza plik etykiety, a po utworzeniu zadania osobnym zapisem przypisuje jego ID do paczki.
+     */
     async printPackageLabel(
         orderId: number,
         packageId: number,
@@ -568,6 +590,10 @@ export class PackageService {
         throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Nie znaleziono kontrahenta dla zamówienia.');
     }
 
+    /**
+     * Uzupełnia brakujące wymiary i, gdy nie podano wagi paczki, wagi produktów danymi z BaseLinkera.
+     * Zapisuje dane produktów przed generowaniem etykiety; brak produktu w integracji lub wymaganej dodatniej wagi zgłasza jako błąd.
+     */
     private async ensureInpostPackageProductsShippingData(
         warehousePackage: WarehousePackageWithDetails,
         hasManualPackageWeight: boolean,

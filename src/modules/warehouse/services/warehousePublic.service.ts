@@ -6,6 +6,7 @@ import type { PublicWarehouseOrderResponse } from '../types/responses/warehouseP
 const warehousePublicRepository = new WarehousePublicRepository();
 
 export class WarehousePublicService {
+    /** Zwraca publiczny widok zamówienia po tokenie zamienionym na małe litery; brak zamówienia zgłasza jako błąd. */
     async getOrder(publicToken: string): Promise<PublicWarehouseOrderResponse> {
         const order = await warehousePublicRepository.findOrderByPublicToken(publicToken.toLowerCase());
 

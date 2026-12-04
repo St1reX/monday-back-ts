@@ -71,6 +71,7 @@ const warehousePalletsService = new WarehousePalletsService();
 const packageService = new PackageService();
 
 export class WarehouseOrdersService {
+    /** Zwraca zamówienia według archiwizacji i opcjonalnego aktywnego statusu, od najnowszych. */
     async getOrders(
         query: GetWarehouseOrdersQuery,
     ): Promise<WarehouseOrderResponse[]> {
@@ -81,12 +82,18 @@ export class WarehouseOrdersService {
         return orders.map((order) => toWarehouseOrderResponse(order));
     }
 
+    /** Zwraca szczegółowy widok zamówienia; zgłasza błąd, jeśli zamówienie nie istnieje. */
     async getOrder(id: number): Promise<WarehouseOrderResponse> {
         const order = await this.ensureOrderExists(id);
 
         return toWarehouseOrderResponse(order, true);
     }
 
+    /**
+     * Dodaje produkt w statusie dozwolonym na obecnym etapie, sprawdzając wymagane przypisanie paczki lub palety.
+     * Dla pozycji produkcyjnych tworzy lub uzupełnia zamówienie działowe; gotowy dział nie przyjmuje pozycji „w produkcji”.
+     * Zamówienie oczekujące na transport cofa do produkcji braków; po zapisie powiadamia zmienione pozycje działowe socketami.
+     */
     async addItem(
         id: number,
         input: AddWarehouseOrderItemRequest,
@@ -224,6 +231,10 @@ export class WarehouseOrdersService {
         return toWarehouseOrderResponse(result.order, true);
     }
 
+    /**
+     * Potwierdza już zapisane przez Multera pliki po sprawdzeniu istnienia zamówienia pod blokadą wspólną ze scalaniem.
+     * Zwraca metadane plików; sprzątaniem świeżych plików po błędzie zajmuje się kontroler.
+     */
     async uploadOrderFiles(
         id: number,
         files: UploadedFile[],
@@ -237,6 +248,10 @@ export class WarehouseOrdersService {
         return { orderId: id, files };
     }
 
+    /**
+     * Przygotowuje katalog, nazwę ZIP-a i listę dokumentów zamówienia z rozróżnieniem powtarzających się nazw.
+     * Przy błędzie odczytu katalogu zwraca pustą listę; samo archiwum tworzy kod wywołujący.
+     */
     async getOrderFilesArchive(id: number): Promise<{
         archiveName: string;
         directory: string;
@@ -280,6 +295,7 @@ export class WarehouseOrdersService {
         };
     }
 
+    /** Zwraca aktywne globalne statusy pozycji magazynowych, uporządkowane według kolejności i ID. */
     async getItemStatuses(): Promise<StatusResponse[]> {
         const statuses = await warehouseOrdersRepository.findItemStatuses();
 
@@ -334,6 +350,7 @@ export class WarehouseOrdersService {
         return toWarehouseOrderResponse(order, true);
     }
 
+    /** Zwraca wynik walidacji pliku importu i mapowania kolumn bez tworzenia zamówienia ani produktów. */
     async validateImport(
         input: WarehouseOrderImportRequest,
         filePath: string,
@@ -341,6 +358,10 @@ export class WarehouseOrdersService {
         return warehouseOrderImportService.validate(input, filePath);
     }
 
+    /**
+     * Dobiera statusy i tworzy zamówienie z ponownie zweryfikowanego importu, zachowując dokument źródłowy.
+     * Zamówienie wewnętrzne kieruje od razu do produkcji; po utworzeniu powiadamia działy powiązanych zamówień.
+     */
     async createOrderFromImport(
         input: WarehouseOrderImportRequest,
         filePath: string,
@@ -387,6 +408,7 @@ export class WarehouseOrdersService {
         return toWarehouseOrderResponse(order, true);
     }
 
+    /** Przenosi nowe zamówienie do gotowych do zbierania; zamówienia wewnętrzne nie korzystają z tego etapu. */
     async sendToCollection(id: number, user: AppUser | undefined): Promise<WarehouseOrderResponse> {
         const order = await this.ensureOrderExists(id);
         this.ensureStatus(order.workflowStatus.code, warehouseOrderStatusCodes.new);
@@ -643,6 +665,11 @@ export class WarehouseOrdersService {
         return warehousePalletsService.finalizePalletsTransport(id, { pallets }, user);
     }
 
+    /**
+     * Oznacza zamówienie oczekujące na transport jako wysłane i archiwizuje je wraz z zamówieniami działowymi.
+     * Wewnętrzne może zarchiwizować już z etapu produkcji braków, jeśli wszystkie zamówienia działowe są ukończone.
+     * Po zapisie wysyła sockety zmiany do magazynu i powiązanych działów.
+     */
     async ship(
         id: number,
         user: AppUser | undefined,
@@ -686,6 +713,11 @@ export class WarehouseOrdersService {
         return toWarehouseOrderResponse(shippedOrder, true);
     }
 
+    /**
+     * Scala dwa nierozpoczęte zamówienia zewnętrzne o tym samym kontrahencie, typie i trybie pakowania.
+     * W transakcji sumuje ilości tych samych produktów i usuwa zamówienie źródłowe; potem tworzy XLSX i przenosi dokumenty.
+     * Błąd obsługi plików zwraca w filesError bez cofania scalenia bazy; wysyła sockety dla obu zamówień.
+     */
     async mergeOrders(
         targetOrderId: number,
         input: MergeWarehouseOrdersRequest,
@@ -780,6 +812,7 @@ export class WarehouseOrdersService {
         return { ...toWarehouseOrderResponse(order, true), filesError };
     }
 
+    /** Trwale usuwa niewysłane i niearchiwalne zamówienie wraz z zależnościami oraz zwalnia rezerwacje bufora. */
     async deleteOrder(id: number, user: AppUser | undefined): Promise<void> {
         const order = await this.ensureOrderExists(id);
         if (order.workflowStatus.code === warehouseOrderStatusCodes.shipped || order.archivedAt) {
@@ -854,6 +887,7 @@ export class WarehouseOrdersService {
         });
     }
 
+    /** Grupuje wyłącznie niezebrane pozycje według działu produktu, nadając nazwy przyszłym zamówieniom działowym. */
     private getUncollectedItemDistribution(order: WarehouseOrderWithDetails): Array<{
         departmentId: number;
         name: string;
@@ -926,6 +960,7 @@ export class WarehouseOrdersService {
         return products;
     }
 
+    /** Dopuszcza scalenie niepustego zamówienia zewnętrznego przed realizacją, bez nośników, produkcji i błędów pozycji. */
     private ensureOrderCanBeMerged(order: WarehouseOrderForMerge): void {
         const canMergeStatus = order.workflowStatus.code === warehouseOrderStatusCodes.new ||
             order.workflowStatus.code === warehouseOrderStatusCodes.readyForCollection;

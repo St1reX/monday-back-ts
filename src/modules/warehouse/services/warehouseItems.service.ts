@@ -49,6 +49,8 @@ export class WarehouseItemsService {
      * Important:
      *
      * - W trybie bez palet nie wolno pobierać palety z wejścia — wszystkie pozycje muszą trafić do tej samej wirtualnej palety M01.
+     * - Przy częściowym zebraniu zwraca pozostałą niezebraną część; zebraną ilość tworzy osobno lub scala z pasującą pozycją.
+     * - Przy zebraniu całej ilości scalenie z pasującą pozycją może zmienić ID zwracanego rekordu.
      */
     async collectItem(
         orderId: number,
@@ -111,6 +113,10 @@ export class WarehouseItemsService {
         return toWarehouseOrderItemResponse(updatedItem);
     }
 
+    /**
+     * Cofa zebranie pozycji wyłącznie podczas zbierania zamówienia, usuwając przypisanie paczki lub palety.
+     * Może scalić ilość z pasującą niezebraną pozycją i zwrócić jej rekord zamiast pierwotnego.
+     */
     async uncollectItem(orderId: number, itemId: number): Promise<WarehouseOrderItemResponse> {
         const item = await this.ensureItemExists(orderId, itemId);
         this.ensureCollectionInProgress(item);
@@ -125,6 +131,10 @@ export class WarehouseItemsService {
         return toWarehouseOrderItemResponse(updatedItem);
     }
 
+    /**
+     * W transakcji zwalnia rezerwacje bufora i usuwa pozycję magazynową wraz z powiązanymi pozycjami działowymi.
+     * Usuwa także zamówienie działowe, jeśli usuwana pozycja jest jego jedyną pozycją; powiadamia socketami zmienione zamówienia działowe.
+     */
     async deleteItem(
         orderId: number,
         itemId: number,
@@ -215,6 +225,10 @@ export class WarehouseItemsService {
         };
     }
 
+    /**
+     * Przypisuje pozycję w statusie błędu do palety magazynowej tego zamówienia podczas zbierania lub produkcji braków.
+     * Ustawia status zebrania, odpina paczkę i czyści przyczynę błędu; odrzuca równoległą zmianę pozycji lub etapu zamówienia.
+     */
     async addErrorItemToPallet(
         orderId: number,
         itemId: number,
