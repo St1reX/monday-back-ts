@@ -31,19 +31,26 @@ const permissionsRepository = new PermissionsRepository();
 const administratorRoleSlug = 'administrator';
 
 export class PermissionsService {
+    /** Zwraca moduły według filtra aktywności, uporządkowane według kolejności i ID. */
     async getModules(query: GetPermissionModulesQuery): Promise<PermissionModuleResponse[]> {
         return (await permissionsRepository.findModules(query)).map(toPermissionModuleResponse);
     }
 
+    /** Zwraca moduł, także nieaktywny; zgłasza błąd, jeśli moduł nie istnieje. */
     async getModule(id: number): Promise<PermissionModuleResponse> {
         return toPermissionModuleResponse(await this.ensureModuleExists(id));
     }
 
+    /** Tworzy moduł z unikalnym slugiem, bez automatycznego przypisywania go do ról. */
     async addModule(input: AddPermissionModuleRequest): Promise<PermissionModuleResponse> {
         await this.ensureModuleSlugIsAvailable(input.slug);
         return toPermissionModuleResponse(await permissionsRepository.createModule(input));
     }
 
+    /**
+     * Aktualizuje moduł po sprawdzeniu nowego slugu.
+     * Przy dezaktywacji usuwa dostępy ról do modułu i zwiększa accessVersion przypisanych do nich użytkowników.
+     */
     async patchModule(id: number, input: PatchPermissionModuleRequest): Promise<PermissionModuleResponse> {
         const currentModule = await this.ensureModuleExists(id);
         if (input.slug && input.slug !== currentModule.slug) await this.ensureModuleSlugIsAvailable(input.slug);
@@ -54,25 +61,33 @@ export class PermissionsService {
         return toPermissionModuleResponse(await permissionsRepository.updateModule(id, input));
     }
 
+    /** Dezaktywuje moduł, usuwa dostępy ról i unieważnia sesje ich użytkowników przez zwiększenie accessVersion. */
     async deleteModule(id: number): Promise<void> {
         await this.ensureModuleExists(id);
         await permissionsRepository.deactivateModule(id);
     }
 
+    /** Zwraca role wraz z dostępami do modułów, uporządkowane według nazwy. */
     async getRoles(): Promise<PermissionRoleResponse[]> {
         return (await permissionsRepository.findRoles()).map(toPermissionRoleResponse);
     }
 
+    /** Zwraca rolę z dostępami do modułów; zgłasza błąd, jeśli rola nie istnieje. */
     async getRole(id: number): Promise<PermissionRoleResponse> {
         return toPermissionRoleResponse(await this.ensureRoleExists(id));
     }
 
+    /** Tworzy rolę z unikalnym slugiem i dostępami do aktywnych modułów; odrzuca powtórzenia modułów. */
     async addRole(input: AddPermissionRoleRequest): Promise<PermissionRoleResponse> {
         await this.ensureRoleSlugIsAvailable(input.slug);
         await this.ensureModuleAccessesExist(input.moduleAccesses);
         return toPermissionRoleResponse(await permissionsRepository.createRole(input));
     }
 
+    /**
+     * Edytuje rolę inną niż administrator; przesłana lista dostępów w całości zastępuje poprzednią.
+     * Każdy zapis zwiększa accessVersion użytkowników tej roli, unieważniając ich sesje.
+     */
     async patchRole(id: number, input: PatchPermissionRoleRequest): Promise<PermissionRoleResponse> {
         const currentRole = await this.ensureRoleExists(id);
         this.ensureRoleIsEditable(currentRole);
@@ -81,6 +96,7 @@ export class PermissionsService {
         return toPermissionRoleResponse(await permissionsRepository.updateRole(id, input));
     }
 
+    /** Trwale usuwa rolę, jeśli nie jest rolą administratora i nie ma przypisanych użytkowników. */
     async deleteRole(id: number): Promise<void> {
         const currentRole = await this.ensureRoleExists(id);
         this.ensureRoleIsEditable(currentRole);
@@ -90,6 +106,7 @@ export class PermissionsService {
         await permissionsRepository.deleteRole(id);
     }
 
+    /** Zwraca aktywne działy i moduły oraz wszystkie role dostępne do konfiguracji uprawnień. */
     async getAccessOptions(): Promise<PermissionAccessOptionsResponse> {
         const options = await permissionsRepository.findAccessOptions();
         return {
@@ -99,10 +116,12 @@ export class PermissionsService {
         };
     }
 
+    /** Zwraca użytkowników z rolami i przypisaniami działów, uporządkowanych według loginu, bez hashy haseł. */
     async getUsers(): Promise<PermissionUserResponse[]> {
         return (await permissionsRepository.findUsers()).map(toPermissionUserResponse);
     }
 
+    /** Tworzy użytkownika z unikalnym loginem, hashem bcrypt, istniejącą rolą i niepowtarzającymi się aktywnymi działami. */
     async addUser(input: AddPermissionUserRequest): Promise<PermissionUserResponse> {
         await this.ensureUsernameIsAvailable(input.username);
         await this.ensureUserAccessesExist(input);
@@ -110,6 +129,10 @@ export class PermissionsService {
         return toPermissionUserResponse(await permissionsRepository.createUser({ ...input, passwordHash }));
     }
 
+    /**
+     * Aktualizuje użytkownika po sprawdzeniu loginu, roli i aktywnych działów.
+     * Zastępuje komplet przypisań działów i zwiększa accessVersion, unieważniając dotychczasowe sesje.
+     */
     async patchUser(id: number, input: PatchPermissionUserRequest): Promise<PermissionUserResponse> {
         const currentUser = await this.ensureUserExists(id);
         if (input.username && input.username !== currentUser.username) await this.ensureUsernameIsAvailable(input.username);
@@ -117,11 +140,13 @@ export class PermissionsService {
         return toPermissionUserResponse(await permissionsRepository.updateUser(id, input));
     }
 
+    /** Ustawia nowy hash hasła bcrypt bez sprawdzania starego hasła i zwiększa accessVersion, unieważniając sesje. */
     async patchUserPassword(id: number, input: PatchPermissionUserPasswordRequest): Promise<void> {
         await this.ensureUserExists(id);
         await permissionsRepository.updateUserPassword(id, await bcrypt.hash(input.password, 10));
     }
 
+    /** Trwale usuwa wskazane konto; blokuje usunięcie własnego konta przez użytkownika wykonującego operację. */
     async deleteUser(id: number, currentUserId: number): Promise<void> {
         if (id === currentUserId) throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Nie możesz usunąć własnego konta.');
         await this.ensureUserExists(id);
@@ -150,6 +175,7 @@ export class PermissionsService {
         throw new AppError(ErrorNames.CONFLICT, 409, 'Rola o takim slugu już istnieje.');
     }
 
+    /** Chroni rolę o slugu administrator przed edycją i usunięciem. */
     private ensureRoleIsEditable(role: PermissionRoleWithAccess): void {
         if (role.slug !== administratorRoleSlug) return;
         throw new AppError(ErrorNames.FORBIDDEN, 403, 'Rola Administrator jest chroniona i nie można jej edytować ani usunąć.');
@@ -166,6 +192,7 @@ export class PermissionsService {
         throw new AppError(ErrorNames.CONFLICT, 409, 'Użytkownik o takiej nazwie już istnieje.');
     }
 
+    /** Odrzuca powtórzone moduły oraz odwołania do modułów nieistniejących lub nieaktywnych. */
     private async ensureModuleAccessesExist(accesses: { moduleId: number }[]): Promise<void> {
         if (new Set(accesses.map(({ moduleId }) => moduleId)).size !== accesses.length) {
             throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Każdy moduł może wystąpić tylko raz.');
@@ -176,6 +203,7 @@ export class PermissionsService {
         }
     }
 
+    /** Sprawdza istnienie roli oraz brak powtórzeń i aktywność wszystkich wskazanych działów. */
     private async ensureUserAccessesExist(input: { roleId: number; departmentAccesses: { departmentId: number }[] }): Promise<void> {
         if (new Set(input.departmentAccesses.map(({ departmentId }) => departmentId)).size !== input.departmentAccesses.length) {
             throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Każdy dział może wystąpić tylko raz.');

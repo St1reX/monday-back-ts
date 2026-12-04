@@ -16,18 +16,24 @@ const statusesRepository = new StatusesRepository();
 const editableScopes = new Set<string>(editableStatusScopes);
 
 export class StatusesService {
+    /** Zwraca statusy według filtrów zakresu, działu i aktywności, uporządkowane według kolejności i ID. */
     async getStatuses(query: GetStatusesQuery): Promise<StatusResponse[]> {
         const statuses = await statusesRepository.findStatuses(query);
 
         return statuses.map(toStatusResponse);
     }
 
+    /** Zwraca status niezależnie od jego aktywności; zgłasza błąd, jeśli status nie istnieje. */
     async getStatus(id: number): Promise<StatusResponse> {
         const status = await this.ensureStatusExists(id);
 
         return toStatusResponse(status);
     }
 
+    /**
+     * Tworzy globalny status braku albo status pozycji wskazanego działu z wygenerowanym kodem.
+     * Sprawdza role biznesowe i ich konflikty; status archiwalny zapisuje również jako końcowy.
+     */
     async createStatus(input: CreateEditableStatusRequest): Promise<StatusResponse> {
         await this.ensureEditableScope(input.scope);
         await this.ensureDepartmentConfiguration(input.scope, input.departmentId);
@@ -53,6 +59,10 @@ export class StatusesService {
         return toStatusResponse(status);
     }
 
+    /**
+     * Edytuje konfigurowalny status braku lub pozycji działowej, sprawdzając konflikty ról.
+     * Blokuje zmianę roli statusu użytego w historii oraz dezaktywację statusu używanego przez niearchiwalne rekordy.
+     */
     async patchStatus(id: number, input: PatchEditableStatusRequest): Promise<StatusResponse> {
         const currentStatus = await this.ensureStatusExists(id);
         await this.ensureEditableScope(currentStatus.scope);
@@ -77,6 +87,7 @@ export class StatusesService {
         return toStatusResponse(status);
     }
 
+    /** Trwale usuwa konfigurowalny status wyłącznie wtedy, gdy nie jest używany, również w historii. */
     async deleteStatus(id: number): Promise<void> {
         const status = await this.ensureStatusExists(id);
         await this.ensureEditableScope(status.scope);
@@ -104,6 +115,7 @@ export class StatusesService {
         );
     }
 
+    /** Statusy braków muszą być globalne, a statusy pozycji działowych wymagają istniejącego działu. */
     private async ensureDepartmentConfiguration(scope: string, departmentId: number | null | undefined): Promise<void> {
         if (scope === statusScopes.shortage && (departmentId === null || departmentId === undefined)) return;
 
@@ -134,6 +146,7 @@ export class StatusesService {
         );
     }
 
+    /** Blokuje zmianę roli cięcia, ukończenia lub archiwizacji, jeśli status został już użyty. */
     private async ensureRoleChangeIsSafe(
         currentStatus: WorkflowStatus,
         nextStatus: { isCutStatus: boolean; isTerminal: boolean; isArchiveStatus: boolean },
@@ -153,6 +166,7 @@ export class StatusesService {
         );
     }
 
+    /** Pozwala dezaktywować używany status dopiero po zmianie statusu lub archiwizacji powiązanych rekordów. */
     private async ensureDeactivationIsSafe(
         currentStatus: WorkflowStatus,
         nextActive: boolean | undefined,
@@ -169,6 +183,10 @@ export class StatusesService {
         );
     }
 
+    /**
+     * Przy aktywacji lub nadaniu nowej roli sprawdza jej zajęcie w tym samym zakresie i dziale.
+     * Dla braków status archiwalny nie zajmuje roli zwykłego statusu końcowego.
+     */
     private async ensureRoleConflictsAreResolved(
         currentStatus: WorkflowStatus | null,
         nextStatus: {
@@ -203,6 +221,7 @@ export class StatusesService {
         }
     }
 
+    /** Odrzuca połączenie cięcia z ukończeniem oraz rolę archiwalną poza statusem braku. */
     private async ensureRoleCombination(input: {
         scope: string;
         isCutStatus?: boolean;

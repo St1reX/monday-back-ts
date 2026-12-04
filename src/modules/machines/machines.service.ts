@@ -24,18 +24,21 @@ const machinesRepository = new MachinesRepository();
 const locationsRepository = new LocationsRepository();
 
 export class MachinesService {
+    /** Zwraca maszyny z zakładami produkcyjnymi według filtrów typu i aktywności oraz kolejności i nazwy. */
     async getMachines(query: GetMachinesQuery): Promise<MachineResponse[]> {
         const machines = await machinesRepository.findMachines(query);
 
         return machines.map(toMachineResponse);
     }
 
+    /** Zwraca maszynę z zakładem produkcyjnym, także gdy jest nieaktywna; brak rekordu zgłasza jako błąd. */
     async getMachine(id: number): Promise<MachineResponse> {
         const machine = await this.ensureMachineExists(id);
 
         return toMachineResponse(machine);
     }
 
+    /** Tworzy maszynę z unikalną nazwą, przypisaną do istniejącego zakładu produkcyjnego. */
     async addMachine(input: AddMachineRequest): Promise<MachineResponse> {
         await this.ensureProductionSiteExists(input.productionSiteId);
         const existingMachine = await machinesRepository.findMachineByName(
@@ -54,6 +57,10 @@ export class MachinesService {
         return toMachineResponse(machine);
     }
 
+    /**
+     * Aktualizuje maszynę po sprawdzeniu nazwy i zakładu produkcyjnego; odrzuca puste żądanie.
+     * Zmiana typu jest zabroniona, gdy maszyna ma powiązania, również archiwalne.
+     */
     async patchMachine(
         id: number,
         input: PatchMachineRequest,
@@ -94,11 +101,16 @@ export class MachinesService {
         return toMachineResponse(machine);
     }
 
+    /** Dezaktywuje maszynę, zachowując jej rekord i istniejące powiązania. */
     async deleteMachine(id: number): Promise<void> {
         await this.ensureMachineExists(id);
         await machinesRepository.deactivateMachine(id);
     }
 
+    /**
+     * Łączy oczekujące pozycje zamówień i braki przypisane do aktywnego lasera.
+     * Zwraca wspólną kolejkę od najnowszej aktualizacji, bez pozycji już wyciętych.
+     */
     async getLaserOrders(laserId: number): Promise<LaserQueueItemResponse[]> {
         await this.ensureActiveLaserExists(laserId);
 
@@ -115,6 +127,10 @@ export class MachinesService {
         );
     }
 
+    /**
+     * Zwraca historię również nieaktywnego lasera: pozycje wycięte oraz braki wycięte lub ukończone w ostatnich dniach.
+     * Uwzględnia archiwum i sortuje malejąco po dacie cięcia, a przy jej braku po dacie aktualizacji.
+     */
     async getLaserHistory(
         laserId: number,
         days: number,

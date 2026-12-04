@@ -16,6 +16,7 @@ const passwordSaltRounds = 10;
 const authRepository = new AuthRepository();
 
 export class AuthService {
+    /** Zwraca dane użytkownika z rolą i dostępami, bez hasha hasła; brak użytkownika zgłasza jako błąd. */
     async getUser(userId: number): Promise<AppUser> {
         const user = await authRepository.findUserById(userId);
         if (!user) {
@@ -25,6 +26,10 @@ export class AuthService {
         return toAppUser(user);
     }
 
+    /**
+     * Unieważnia wszystkie sesje wskazanego użytkownika przez zwiększenie accessVersion i zapisuje operację w logu.
+     * Jeśli serwer socketów jest dostępny, wysyła żądanie wylogowania i rozłącza połączenia użytkownika.
+     */
     async logoutUser(userId: number, actorId: number): Promise<void> {
         const userExists = await authRepository.invalidateUserSessions(userId);
         if (!userExists) {
@@ -37,9 +42,17 @@ export class AuthService {
         socketClient?.getServer().in(room).disconnectSockets(true);
     }
 
+    /**
+     * Zwraca użytkowników z połączeniami socketowymi o aktualnej accessVersion, wraz z liczbą połączeń, według loginu.
+     * Zgłasza niedostępność listy, jeśli serwer socketów nie został zainicjalizowany.
+     */
     async getOnlineUsers(): Promise<OnlineUserResponse[]> {
         if (!socketClient) {
-            throw new AppError(ErrorNames.INTERNAL_SERVER_ERROR, 503, 'Lista użytkowników online jest niedostępna.');
+            throw new AppError(
+                ErrorNames.INTERNAL_SERVER_ERROR,
+                503,
+                'Lista użytkowników online jest niedostępna.',
+            );
         }
 
         const sockets = await socketClient.getServer().fetchSockets();
@@ -49,7 +62,9 @@ export class AuthService {
         });
         if (sessionUsers.length === 0) return [];
 
-        const users = await authRepository.findSessionUsersByIds([...new Set(sessionUsers.map((user) => user.id))]);
+        const users = await authRepository.findSessionUsersByIds([
+            ...new Set(sessionUsers.map((user) => user.id)),
+        ]);
         const currentUsers = new Map(users.map((user) => [user.id, user]));
         const onlineUsers = new Map<number, OnlineUserResponse>();
 
@@ -61,13 +76,20 @@ export class AuthService {
             if (onlineUser) {
                 onlineUser.connectionsCount += 1;
             } else {
-                onlineUsers.set(user.id, { id: user.id, username: user.username, connectionsCount: 1 });
+                onlineUsers.set(user.id, {
+                    id: user.id,
+                    username: user.username,
+                    connectionsCount: 1,
+                });
             }
         }
 
-        return [...onlineUsers.values()].sort((first, second) => first.username.localeCompare(second.username, 'pl'));
+        return [...onlineUsers.values()].sort((first, second) =>
+            first.username.localeCompare(second.username, 'pl'),
+        );
     }
 
+    /** Unieważnia sesje wszystkich użytkowników, loguje operację i, jeśli dostępne, rozłącza wszystkie sockety. */
     async logoutAll(actorId: number): Promise<void> {
         await authRepository.invalidateAllSessions();
         appLogger.info('Administrator invalidated all user sessions', { actorId });
@@ -75,6 +97,7 @@ export class AuthService {
         socketClient?.getServer().disconnectSockets(true);
     }
 
+    /** Tworzy użytkownika z unikalnym loginem i hasłem zahashowanym przez bcrypt; zwraca dane bez hasha. */
     async register(input: RegisterInput): Promise<AppUser> {
         const existingUser = await authRepository.findUserIdByUsername(input.username);
 
@@ -95,29 +118,23 @@ export class AuthService {
         return toAppUser(user);
     }
 
+    /** Weryfikuje login i hasło przez bcrypt oraz zwraca dane z dostępami; sesję ustanawia kod wywołujący. */
     async login(input: LoginInput): Promise<AppUser> {
         const user = await authRepository.findUserByUsername(input.username);
 
         if (!user) {
-            throw new AppError(
-                ErrorNames.UNAUTHORIZED,
-                401,
-                'Nieprawidłowy login lub hasło.',
-            );
+            throw new AppError(ErrorNames.UNAUTHORIZED, 401, 'Nieprawidłowy login lub hasło.');
         }
 
         const passwordMatches = await bcrypt.compare(input.password, user.passwordHash);
         if (!passwordMatches) {
-            throw new AppError(
-                ErrorNames.UNAUTHORIZED,
-                401,
-                'Nieprawidłowy login lub hasło.',
-            );
+            throw new AppError(ErrorNames.UNAUTHORIZED, 401, 'Nieprawidłowy login lub hasło.');
         }
 
         return toAppUser(user);
     }
 
+    /** Zwraca aktualne dane z dostępami; odrzuca sesję usuniętego użytkownika lub z nieaktualną accessVersion. */
     async getCurrentUser(userId: number, accessVersion: number): Promise<AppUser> {
         const user = await authRepository.findUserById(userId);
 
@@ -132,6 +149,7 @@ export class AuthService {
         return toAppUser(user);
     }
 
+    /** Po sprawdzeniu obecnego hasła zapisuje nowy hash bcrypt i zwiększa accessVersion, unieważniając sesje. */
     async changePassword(userId: number, input: ChangePasswordInput): Promise<void> {
         const user = await authRepository.findUserById(userId);
 
@@ -145,11 +163,7 @@ export class AuthService {
 
         const passwordMatches = await bcrypt.compare(input.currentPassword, user.passwordHash);
         if (!passwordMatches) {
-            throw new AppError(
-                ErrorNames.UNAUTHORIZED,
-                401,
-                'Obecne hasło jest nieprawidłowe.',
-            );
+            throw new AppError(ErrorNames.UNAUTHORIZED, 401, 'Obecne hasło jest nieprawidłowe.');
         }
 
         const passwordHash = await bcrypt.hash(input.newPassword, passwordSaltRounds);

@@ -16,22 +16,29 @@ const contractorsRepository = new ContractorsRepository();
 const geoapifyClient = new GeoapifyClient();
 
 export class ContractorsService {
+    /** Zwraca kontrahentów według filtra aktywności, uporządkowanych według kolejności i nazwy. */
     async getContractors(query: GetContractorsQuery): Promise<ContractorResponse[]> {
         const contractors = await contractorsRepository.findContractors(query);
 
         return contractors.map(toContractorResponse);
     }
 
+    /** Zwraca kontrahenta, także nieaktywnego; zgłasza błąd, jeśli kontrahent nie istnieje. */
     async getContractor(id: number): Promise<ContractorResponse> {
         const contractor = await this.ensureContractorExists(id);
 
         return toContractorResponse(contractor);
     }
 
+    /** Zwraca listę obsługiwanych kurierów z konfiguracji, bez odpytywania zewnętrznych usług. */
     getCourierOptions(): ContractorCourierResponse[] {
         return [...contractorCourierOptions];
     }
 
+    /**
+     * Tworzy kontrahenta z unikalną nazwą; dla pełnego adresu pobiera współrzędne z Geoapify przed zapisem.
+     * Ścieżka przesłanego zdjęcia ma pierwszeństwo przed wartością photo z danych żądania.
+     */
     async addContractor(
         input: AddContractorRequest,
         photo?: string | null,
@@ -47,6 +54,10 @@ export class ContractorsService {
         return toContractorResponse(contractor);
     }
 
+    /**
+     * Aktualizuje kontrahenta po sprawdzeniu nazwy i niepustego żądania; zmieniony pełny adres geokoduje przez Geoapify.
+     * Jeśli przekazano osobno ścieżkę nowego zdjęcia, po zapisie usuwa poprzedni plik zdjęcia.
+     */
     async patchContractor(
         id: number,
         input: PatchContractorRequest,
@@ -82,6 +93,10 @@ export class ContractorsService {
         return toContractorResponse(contractor);
     }
 
+    /**
+     * Dezaktywuje kontrahenta i usuwa jego plik zdjęcia, zachowując rekord w bazie.
+     * Blokuje operację, jeśli istnieją niearchiwalne zamówienia działowe lub magazynowe kontrahenta.
+     */
     async deleteContractor(id: number): Promise<void> {
         const contractor = await this.ensureContractorExists(id);
         const activeOrdersCount = await contractorsRepository.countActiveOrders(contractor.id);

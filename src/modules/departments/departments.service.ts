@@ -15,18 +15,24 @@ import type {
 const departmentsRepository = new DepartmentsRepository();
 
 export class DepartmentsService {
+    /** Zwraca działy o wskazanej aktywności, uporządkowane według nazwy i ID. */
     async getDepartments(query: GetDepartmentsQuery): Promise<DepartmentResponse[]> {
         const departments = await departmentsRepository.findDepartments(query);
 
         return departments.map(toDepartmentResponse);
     }
 
+    /** Zwraca dział, także nieaktywny; zgłasza błąd, jeśli dział nie istnieje. */
     async getDepartment(id: number): Promise<DepartmentResponse> {
         const department = await this.ensureDepartmentExists(id);
 
         return toDepartmentResponse(department);
     }
 
+    /**
+     * Tworzy dział z unikalnym slugiem i w tej samej transakcji przyznaje dostęp obecnym administratorom.
+     * Zwiększa ich accessVersion, unieważniając dotychczasowe sesje.
+     */
     async addDepartment(input: AddDepartmentRequest): Promise<DepartmentResponse> {
         await this.ensureDepartmentSlugIsAvailable(input.slug);
 
@@ -35,6 +41,10 @@ export class DepartmentsService {
         return toDepartmentResponse(department);
     }
 
+    /**
+     * Aktualizuje dane i ustawienia działu po sprawdzeniu slugu, odbiorcy powiadomień i wybranej aktywnej drukarki.
+     * Automatyczne tworzenie zadań druku dla braków wymaga ustawienia domyślnej drukarki.
+     */
     async patchDepartment(id: number, input: PatchDepartmentRequest): Promise<DepartmentSettingsResponse> {
         const currentDepartment = await this.ensureDepartmentSettingsExists(id);
 
@@ -70,11 +80,13 @@ export class DepartmentsService {
         return toDepartmentSettingsResponse(department);
     }
 
+    /** Dezaktywuje dział, zachowując jego rekord i istniejące powiązania. */
     async deleteDepartment(id: number): Promise<void> {
         await this.ensureDepartmentExists(id);
         await departmentsRepository.deactivateDepartment(id);
     }
 
+    /** Zwraca ustawienia wszystkich działów oraz listy użytkowników i aktywnych drukarek dostępnych do wyboru. */
     async getDepartmentSettings(): Promise<DepartmentSettingsOptionsResponse> {
         const [departments, options] = await Promise.all([
             departmentsRepository.findDepartmentSettings(),

@@ -11,6 +11,7 @@ import type {
 const userSettingsRepository = new UserSettingsRepository();
 
 export class UserSettingsService {
+    /** Zwraca zapisane ustawienia użytkownika jako mapę klucz–wartość; bez wpisów zwraca pusty obiekt. */
     async getSettings(userId: number): Promise<UserSettingsResponse> {
         const rows = await userSettingsRepository.findSettingsByUserId(userId);
 
@@ -20,6 +21,7 @@ export class UserSettingsService {
         }, {});
     }
 
+    /** Tworzy lub nadpisuje ustawienie użytkownika; wartość null jest zapisywana, a nie usuwana. */
     async saveSetting(userId: number, input: SaveUserSettingRequest): Promise<UserSettingResponse> {
         const setting = await userSettingsRepository.upsertSetting(userId, input.key, input.value);
 
@@ -29,6 +31,10 @@ export class UserSettingsService {
         };
     }
 
+    /**
+     * Zapisuje ścieżkę avatara z już przesłanego pliku i po udanym zapisie usuwa poprzedni plik.
+     * Jeśli aktualizacja w bazie zawiedzie, usuwa nowy plik przed przekazaniem błędu dalej.
+     */
     async uploadAvatar(userId: number, file: UploadedFile | null): Promise<UserAvatarResponse> {
         if (!file) {
             throw new Error('Avatar file is required.');

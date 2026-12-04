@@ -16,10 +16,12 @@ export type DepartmentAccessRequirement = {
     level?: AccessLevel;
 };
 
+/** Zwraca slugi działów przypisanych użytkownikowi w przekazanych danych dostępu. */
 export function getAccessibleDepartmentSlugs(user: AppUser): string[] {
     return user.access.departments.map((department) => department.departmentSlug);
 }
 
+/** Sprawdza samo przypisanie do działu; pole level nie wpływa na wynik, poziomy dostępu dotyczą modułów. */
 export function hasDepartmentAccess(
     user: AppUser,
     requirement: DepartmentAccessRequirement,
@@ -29,6 +31,7 @@ export function hasDepartmentAccess(
     );
 }
 
+/** Zgłasza błąd 403 przy braku przypisania do działu; przekazane level nie jest sprawdzane. */
 export function assertDepartmentAccess(
     user: AppUser,
     requirement: DepartmentAccessRequirement,
@@ -40,6 +43,7 @@ export function assertDepartmentAccess(
     throw new AppError(ErrorNames.FORBIDDEN, 403, 'Brak uprawnień do tego działu.');
 }
 
+/** Sprawdza dostęp do modułu na wymaganym lub wyższym poziomie; domyślnie wymaga poziomu read. */
 export function hasModuleAccess(
     user: AppUser,
     requirement: ModuleAccessRequirement,

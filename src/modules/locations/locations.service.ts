@@ -13,18 +13,21 @@ const locationsRepository = new LocationsRepository();
 const geoapifyClient = new GeoapifyClient();
 
 export class LocationsService {
+    /** Zwraca magazyny uporządkowane według nazwy i ID. */
     async getWarehouses(): Promise<LocationResponse[]> {
         const warehouses = await locationsRepository.findWarehouses();
 
         return warehouses.map(toLocationResponse);
     }
 
+    /** Zwraca magazyn; zgłasza błąd, jeśli wskazany rekord nie istnieje. */
     async getWarehouse(id: number): Promise<LocationResponse> {
         const warehouse = await this.ensureWarehouseExists(id);
 
         return toLocationResponse(warehouse);
     }
 
+    /** Tworzy magazyn z unikalnym slugiem; dla pełnego adresu pobiera współrzędne z Geoapify przed zapisem. */
     async addWarehouse(input: AddLocationRequest): Promise<LocationResponse> {
         await this.ensureWarehouseSlugIsAvailable(input.slug);
 
@@ -36,6 +39,7 @@ export class LocationsService {
         return toLocationResponse(warehouse);
     }
 
+    /** Aktualizuje magazyn, sprawdzając nowy slug; po zmianie na pełny adres pobiera współrzędne z Geoapify. */
     async patchWarehouse(id: number, input: PatchLocationRequest): Promise<LocationResponse> {
         const currentWarehouse = await this.ensureWarehouseExists(id);
         if (input.slug && input.slug !== currentWarehouse.slug) {
@@ -53,6 +57,7 @@ export class LocationsService {
         return toLocationResponse(warehouse);
     }
 
+    /** Trwale usuwa magazyn po sprawdzeniu, że nie ma przypisanych klientów druku, również nieaktywnych. */
     async deleteWarehouse(id: number): Promise<void> {
         await this.ensureWarehouseExists(id);
         const printClientsCount = await locationsRepository.countWarehousePrintClients(id);
@@ -68,18 +73,21 @@ export class LocationsService {
         await locationsRepository.deleteWarehouse(id);
     }
 
+    /** Zwraca zakłady produkcyjne uporządkowane według nazwy i ID. */
     async getProductionSites(): Promise<LocationResponse[]> {
         const productionSites = await locationsRepository.findProductionSites();
 
         return productionSites.map(toLocationResponse);
     }
 
+    /** Zwraca zakład produkcyjny; zgłasza błąd, jeśli wskazany rekord nie istnieje. */
     async getProductionSite(id: number): Promise<LocationResponse> {
         const productionSite = await this.ensureProductionSiteExists(id);
 
         return toLocationResponse(productionSite);
     }
 
+    /** Tworzy zakład z unikalnym slugiem; dla pełnego adresu pobiera współrzędne z Geoapify przed zapisem. */
     async addProductionSite(input: AddLocationRequest): Promise<LocationResponse> {
         await this.ensureProductionSiteSlugIsAvailable(input.slug);
 
@@ -91,6 +99,7 @@ export class LocationsService {
         return toLocationResponse(productionSite);
     }
 
+    /** Aktualizuje zakład, sprawdzając nowy slug; po zmianie na pełny adres pobiera współrzędne z Geoapify. */
     async patchProductionSite(id: number, input: PatchLocationRequest): Promise<LocationResponse> {
         const currentProductionSite = await this.ensureProductionSiteExists(id);
         if (input.slug && input.slug !== currentProductionSite.slug) {
@@ -108,6 +117,7 @@ export class LocationsService {
         return toLocationResponse(productionSite);
     }
 
+    /** Trwale usuwa zakład po sprawdzeniu, że nie ma przypisanych maszyn, również nieaktywnych. */
     async deleteProductionSite(id: number): Promise<void> {
         await this.ensureProductionSiteExists(id);
         const machinesCount = await locationsRepository.countProductionSiteMachines(id);
