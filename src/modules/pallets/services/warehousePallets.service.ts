@@ -328,7 +328,7 @@ export class WarehousePalletsService {
      *
      * Preconditions:
      *
-     * - Zalogowany użytkownik, paleta i zamówienie działowe należą do tego samego zamówienia magazynowego.
+     * - Użytkownik jest zalogowany, a paleta i niearchiwalne zamówienie działowe należą do tego samego zamówienia magazynowego.
      *
      * - Paleta pozostaje w statusie edytowalnym i nie ma już tego przypisania.
      *
@@ -448,7 +448,7 @@ export class WarehousePalletsService {
      *
      * Touches:
      *
-     * - Warehouse / Pallets / Sockets.
+     * - Warehouse / Pallets / Orders / Sockets.
      */
     async finalizePalletsTransport(
         orderId: number,
@@ -485,15 +485,17 @@ export class WarehousePalletsService {
      *
      * Preconditions:
      *
-     * - Zamówienie działa w trybie bez palet, a liczba deklaracji wag odpowiada wymaganym jednostkom transportowym.
+     * - Standardowe zamówienie działa w trybie bez palet i jest na etapie produkcji braków.
+     * - Wejście zawiera co najmniej jedną deklarację wagi, zgodnie ze schematem żądania.
      *
      * Side effects:
      *
-     * - Zapisuje deklaracje wag i przełącza zamówienie do oczekiwania na transport.
+     * - Zastępuje palety magazynowe nowymi paletami M01, M02 itd., po jednej na deklarację wagi, zachowując palety działowe.
+     * - Przypisuje wszystkie pozycje magazynowe do nowej M01, przełącza zamówienie do oczekiwania na transport i wysyła socket.
      *
      * Important:
      *
-     * - Nie należy mieszać tej ścieżki z fizycznymi paletami: pozycje są wtedy zbierane do wirtualnej palety M01.
+     * - Liczba deklaracji określa liczbę nowych palet magazynowych; nie jest porównywana z wcześniejszą liczbą palet.
      */
     async finalizeNoPalletsTransport(
         orderId: number,

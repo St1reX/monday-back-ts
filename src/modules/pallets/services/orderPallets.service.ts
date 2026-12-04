@@ -148,10 +148,11 @@ export class OrderPalletsService {
      * - Oznacza zakończenie produkcji i oczekiwanie na odbiór kierowcy, bez potwierdzania dostawy.
      *
      * - Wysyła sockety do widoku zamówienia działowego i powiązanego magazynu.
+     * - W tej samej transakcji może utworzyć automatyczne transporty kierowców, a po zapisie wysyła ich sockety.
      *
      * Touches:
      *
-     * - Pallets / Orders / Warehouse / Sockets.
+     * - Pallets / Orders / Warehouse / Drivers / Sockets.
      *
      * Important:
      *
@@ -216,7 +217,7 @@ export class OrderPalletsService {
     }
 
     /**
-     * Zastępuje skład palety wskazanym kompletem pozycji zamówienia.
+     * Zastępuje przypisania pozycji danego zamówienia na palecie wskazanym kompletem.
      *
      * Preconditions:
      *
@@ -226,7 +227,7 @@ export class OrderPalletsService {
      *
      * Side effects:
      *
-     * - Przypisuje i odpina pozycje w jednej operacji repozytorium.
+     * - Przypisuje i odpina pozycje tego zamówienia w jednej transakcji; zachowuje pozycje magazynowe i innych zamówień.
      *
      * - Powiadamia socketami o zmianie zawartości zarówno docelowej, jak i źródłowych palet.
      *
@@ -392,7 +393,7 @@ export class OrderPalletsService {
      *
      * Preconditions:
      *
-     * - Zamówienie jest edytowalne, a wersja pozycji jest aktualna.
+     * - Zamówienie jest edytowalne; jeśli podano expectedUpdatedAt, pozycja nie może być nowsza od tej wersji.
      *
      * - Pozycja nie może zostać przeniesiona z ukończonej palety.
      *

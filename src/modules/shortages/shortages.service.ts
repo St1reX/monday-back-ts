@@ -55,7 +55,7 @@ export class ShortagesService {
      *
      * Preconditions:
      *
-     * - Produkt, dział, status i opcjonalny laser istnieją.
+     * - Dział i status istnieją; produkt katalogowy jest opcjonalny, a wskazany laser musi istnieć.
      *
      * - Dla produktu lub kodu SKU nie istnieje świeży duplikat, chyba że został jawnie dopuszczony.
      *
@@ -64,10 +64,11 @@ export class ShortagesService {
      * - Tworzy brak wraz z datą cięcia lub zakończenia wynikającą ze statusu oraz, jeśli jest skonfigurowany, zadanie druku.
      *
      * - Wysyła zdarzenie socketowe do działu braku.
+     * - Tworzy powiadomienia dla pozostałych użytkowników działu; konfiguracja działu może zastąpić ilość wartością MOQ produktu.
      *
      * Touches:
      *
-     * - Shortages / Products / Departments / Sockets.
+     * - Shortages / Products / Departments / Print jobs / Notifications / Sockets.
      *
      * Why:
      *
@@ -158,27 +159,27 @@ export class ShortagesService {
     }
 
     /**
-     * Aktualizuje brak i, gdy pochodzi on z magazynu, odzwierciedla zmianę ukończenia w pozycji źródłowej.
+     * Aktualizuje brak, jego powiązanie z produktem i działem oraz daty workflow.
      *
      * Preconditions:
      *
-     * - Brak nie jest archiwalny, a przesłana wersja nie jest starsza od zapisanej.
+     * - Brak nie jest archiwalny; jeśli podano expectedUpdatedAt, przesłana wersja nie jest starsza od zapisanej.
      *
      * - Produkt katalogowy determinuje dział braku.
      *
      * Side effects:
      *
-     * - Aktualizuje brak, jego daty workflow oraz opcjonalnie status pozycji magazynowej.
+     * - Aktualizuje brak oraz daty cięcia i ukończenia wynikające ze zmiany statusu.
      *
      * - Wysyła zdarzenie socketowe do właściwego działu.
      *
      * Touches:
      *
-     * - Shortages / Warehouse / Products / Sockets.
+     * - Shortages / Products / Departments / Sockets.
      *
      * Important:
      *
-     * - Synchronizacja magazynu zachodzi wyłącznie przy przejściu między statusem końcowym i niekońcowym.
+     * - Wejście w status końcowy zapisuje ukończenie, a wyjście je usuwa. Metoda nie zmienia pozycji magazynowych.
      */
     async patchShortage(
         id: number,

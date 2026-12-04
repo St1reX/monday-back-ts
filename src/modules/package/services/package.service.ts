@@ -237,15 +237,16 @@ export class PackageService {
      *
      * - Tworzy przesyłkę w zewnętrznym API, zapisuje plik etykiety oraz numer śledzenia.
      *
-     * - Usuwa poprzedni plik etykiety po udanym zapisie nowego i emituje socket dla kontenerów magazynowych.
+     * - Usuwa poprzedni plik etykiety po udanym zapisie nowego. Metoda nie emituje socketów.
      *
      * Touches:
      *
-     * - Packages / Warehouse / GLS / InPost / Uploads / Sockets.
+     * - Packages / Warehouse / Products / GLS / InPost / Uploads.
      *
      * Important:
      *
      * - Poprzednia etykieta jest usuwana dopiero po udanej odpowiedzi przewoźnika i zapisie nowej ścieżki.
+     * - Dla InPost może wcześniej uzupełnić dane wysyłkowe produktów.
      */
     async generatePackageLabel(
         orderId: number,
@@ -378,6 +379,7 @@ export class PackageService {
      * Important:
      *
      * - Istniejąca etykieta jest zachowywana; generator uruchamia się tylko, gdy paczka jeszcze jej nie ma.
+     * - Operacje nie mają wspólnej transakcji; błąd etykiety lub druku nie cofa zakończenia paczki.
      */
     async finishPackageWithLabelPrint(
         orderId: number,
@@ -400,17 +402,18 @@ export class PackageService {
      *
      * Preconditions:
      *
-     * - Wejście zawiera dokładnie jedną wagę dla każdej paczki zamówienia.
+     * - Zestaw identyfikatorów wejściowych obejmuje wszystkie paczki zamówienia i nie zawiera obcych paczek.
      *
      * - Każda paczka zawiera pozycje.
      *
      * Side effects:
      *
      * - Generuje tylko brakujące etykiety przewozowe.
+     * - Zapisuje błędy poszczególnych paczek i kontynuuje przetwarzanie pozostałych; na końcu zgłasza zbiorczy błąd.
      *
      * Important:
      *
-     * - Pełna lista paczek zapobiega przygotowaniu transportu z pominiętą paczką bez zweryfikowanej wagi.
+     * - Ręczna waga jest przekazywana do generatora brakującej etykiety; metoda nie zapisuje wag paczek.
      */
     async prepareMissingLabelsForTransport(
         orderId: number,

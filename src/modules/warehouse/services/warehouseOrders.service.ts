@@ -293,11 +293,12 @@ export class WarehouseOrdersService {
      *
      * - Wszystkie produkty z wejścia istnieją.
      *
-     * - Numer zamówienia jest unikalny; przy braku numeru jest generowany dla kontrahenta.
+     * - Numer zamówienia jest unikalny; przy braku numeru jest generowany dla kontrahenta albo jako numer wewnętrzny.
      *
      * Side effects:
      *
      * - Tworzy zamówienie wraz z pozycjami w początkowych statusach workflow.
+     * - Zamówienie wewnętrzne kieruje od razu do produkcji, tworząc zamówienia działowe i powiadomienia dla działów.
      */
     async createOrder(
         input: CreateWarehouseOrderRequest,
@@ -414,7 +415,8 @@ export class WarehouseOrdersService {
      *
      * Side effects:
      *
-     * - Ustawia status zbierania, tworzy sesję oraz w trybie bez palet przygotowuje wirtualną paletę M01.
+     * - Ustawia status zbierania, opcjonalnie tworzy sesję oraz w trybie bez palet przygotowuje wirtualną paletę M01.
+     * - Przy pierwszym rozpoczęciu z inwersją oznacza wszystkie pozycje jako zebrane i przypisuje je do M01.
      *
      * Touches:
      *
@@ -489,9 +491,10 @@ export class WarehouseOrdersService {
      *
      * Side effects:
      *
-     * - Zamyka sesję zbierania i zmienia status zamówienia.
+     * - Zamyka sesję użytkownika, a przy wymuszeniu wszystkie aktywne sesje; status zamówienia zmienia po zakończeniu ostatniej sesji.
      *
      * - Tworzy zamówienia działowe dla niezebranych pozycji oraz oznacza je jako produkowane.
+     * - Po dystrybucji wysyła sockety i tworzy powiadomienia dla działów.
      *
      * Touches:
      *
@@ -573,11 +576,12 @@ export class WarehouseOrdersService {
      *
      * Side effects:
      *
-     * - Generuje brakujące etykiety paczek albo kończy workflow transportu palet.
+     * - Dla małych zamówień generuje brakujące etykiety, zapisuje wagi, oznacza paczki jako gotowe i tworzy zadania druku.
+     * - Dla pozostałych zapisuje wagi palet lub tworzy palety z deklaracji; przełącza zamówienie do oczekiwania na transport.
      *
      * Touches:
      *
-     * - Warehouse / Packages / Pallets / Orders.
+     * - Warehouse / Packages / Pallets / Orders / Print jobs.
      *
      * Important:
      *

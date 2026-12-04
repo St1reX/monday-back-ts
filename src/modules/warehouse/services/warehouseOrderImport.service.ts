@@ -34,11 +34,12 @@ export class WarehouseOrderImportService {
      *
      * Preconditions:
      *
-     * - Plik przechodzi pełną walidację, a wybrany kontrahent nadal istnieje.
+     * - Plik przechodzi pełną walidację; dla zamówień innych niż wewnętrzne wybrany kontrahent nadal istnieje.
      *
      * Side effects:
      *
      * - Tworzy zamówienie, pozycje oraz brakujące definicje produktów.
+     * - Dla zamówienia wewnętrznego tworzy również zamówienia działowe.
      *
      * - Przenosi zaimportowany plik do katalogu dokumentów zamówienia.
      *
@@ -139,7 +140,7 @@ export class WarehouseOrderImportService {
      *
      * Preconditions:
      *
-     * - Kontrahent istnieje, a zamówienie ma termin realizacji.
+     * - Zamówienie ma termin realizacji; dla zamówień innych niż wewnętrzne kontrahent musi istnieć.
      *
      * Side effects:
      *

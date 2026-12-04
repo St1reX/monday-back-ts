@@ -101,15 +101,16 @@ export class OrderItemsService {
      *
      * Preconditions:
      *
-     * - Zamówienie jest edytowalne, a wersja pozycji nie została zmieniona przez innego użytkownika.
+     * - Zamówienie jest edytowalne; jeśli podano expectedUpdatedAt, pozycja nie może być nowsza od tej wersji.
      *
-     * - Laser, użytkownik i statusy należą do właściwego kontekstu.
+     * - Wskazany użytkownik istnieje, status należy do działu, a zmieniana maszyna jest aktywnym laserem lub gilotyną.
      *
      * Side effects:
      *
-     * - Transakcyjnie aktualizuje dane pozycji i wspólne dane produktu, a także daty cięcia i ukończenia oraz status źródłowej pozycji magazynowej.
+     * - W jednej transakcji aktualizuje pozycję, jej daty workflow i zmienione ręczne wymiary produktu.
+     * - Jeśli przesłano status, osobnym zapisem synchronizuje status źródłowej pozycji magazynowej.
      *
-     * - Wysyła sockety dla zamówienia, magazynu i — przy zmianie wspólnych danych — produktu.
+     * - Powiadamia zamówienie; przy wejściu w status końcowy także magazyn, a przy zmianie wymiarów — odbiorców zmian produktu.
      *
      * Touches:
      *
@@ -117,7 +118,7 @@ export class OrderItemsService {
      *
      * Important:
      *
-     * - Przejście do statusu końcowego jest jednorazowe: tylko wtedy emituje zdarzenie ukończenia pozycji.
+     * - Zdarzenie ukończenia emituje przy przejściu ze statusu niekońcowego do końcowego, także po wcześniejszym cofnięciu ukończenia.
      */
     async patchItem(
         orderId: number,
@@ -278,7 +279,7 @@ export class OrderItemsService {
      *
      * Preconditions:
      *
-     * - Pozycja działowa pochodzi z zamówienia magazynowego.
+     * - Dla pozycji bez źródłowej pozycji magazynowej metoda kończy się bez zmian.
      *
      * Side effects:
      *
@@ -286,7 +287,7 @@ export class OrderItemsService {
      *
      * Important:
      *
-     * - Cofnięcie statusu nie może nadpisać pozycji, która została już oznaczona jako gotowa produkcyjnie przez inny proces.
+     * - Ukończenie ustawia gotowość produkcyjną; cofnięcie zmienia na „w produkcji” tylko pozycję aktualnie gotową produkcyjnie.
      */
     private async syncSourceWarehouseItemStatus(
         item: { sourceWarehouseOrderItem: { id: number } | null },

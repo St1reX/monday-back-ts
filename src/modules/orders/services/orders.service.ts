@@ -152,18 +152,20 @@ export class OrdersService {
      * - Zamówienie nie jest archiwalne ani wcześniej wysłane na magazyn.
      *
      * - Przy `noPallets` każda pozycja musi być ukończona; brakujące przypisania są
-     *   automatycznie uzupełniane edytowalną lub nową paletą działu. W pozostałych przypadkach
-     *   każda pozycja musi być przypisana do gotowej palety.
+     *   automatycznie uzupełniane edytowalną lub nową paletą działu. Dla zamówień korzystających
+     *   z palet każda pozycja musi być ukończona i przypisana, a widoczne palety nie mogą być w trakcie pracy.
+     *   Małe zamówienia bez trybu noPallets wymagają ukończenia pozycji, ale nie przypisania palet.
      *
      * Side effects:
      *
      * - Aktualizuje status zamówienia oraz źródłowych pozycji zamówienia magazynowego.
      *
      * - Wysyła zdarzenie socketowe do widoków zamówienia i magazynu.
+     * - Może utworzyć automatyczne transporty kierowców i wysłać ich sockety; przy dostępnej konfiguracji zleca e-mail o gotowości działu.
      *
      * Touches:
      *
-     * - Orders / Warehouse / Pallets / Sockets.
+     * - Orders / Warehouse / Pallets / Drivers / Email / Sockets.
      *
      * Important:
      *
@@ -298,15 +300,15 @@ export class OrdersService {
      *
      * Preconditions:
      *
-     * - Zamówienie istnieje.
+     * - Sprawdza istnienie zamówienia, brak archiwizacji i wcześniejszego przekazania oraz ukończenie wszystkich pozycji niepustego zamówienia.
      *
      * Side effects:
      *
-     * - Brak; w razie niespełnienia warunków zwraca błąd z danymi dla interfejsu.
+     * - Brak; przy niegotowych pozycjach lub paletach zgłasza błąd z danymi dla interfejsu.
      *
      * Important:
      *
-     * - Sprawdzane są wyłącznie palety widoczne dla zamówienia, również te zaimportowane z magazynu.
+     * - Przypisania i gotowość widocznych palet, również importowanych, sprawdza tylko dla zamówień korzystających z palet.
      */
     private async ensureOrderReadyForWarehouse(id: number, transaction?: Prisma.TransactionClient) {
         const order = await ordersRepository.findOrderReadySummary(id, transaction);
