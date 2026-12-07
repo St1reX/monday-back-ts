@@ -35,24 +35,21 @@ export class StatusesService {
      * Sprawdza role biznesowe i ich konflikty; status archiwalny zapisuje również jako końcowy.
      */
     async createStatus(input: CreateEditableStatusRequest): Promise<StatusResponse> {
-        await this.ensureEditableScope(input.scope);
-        await this.ensureDepartmentConfiguration(input.scope, input.departmentId);
-        await this.ensureRoleCombination(input);
-        await this.ensureRoleConflictsAreResolved(null, {
+        const nextStatus = {
             ...input,
             departmentId: input.departmentId ?? null,
-            active: input.active,
             isCutStatus: input.isCutStatus ?? false,
             isTerminal: input.isArchiveStatus ? true : input.isTerminal ?? false,
             isArchiveStatus: input.isArchiveStatus ?? false,
-        });
+        };
+
+        await this.ensureEditableScope(nextStatus.scope);
+        await this.ensureDepartmentConfiguration(nextStatus.scope, nextStatus.departmentId);
+        await this.ensureRoleCombination(nextStatus);
+        await this.ensureRoleConflictsAreResolved(null, nextStatus);
 
         const status = await statusesRepository.createStatus({
-            ...input,
-            departmentId: input.departmentId ?? null,
-            isCutStatus: input.isCutStatus ?? false,
-            isTerminal: input.isArchiveStatus ? true : input.isTerminal ?? false,
-            isArchiveStatus: input.isArchiveStatus ?? false,
+            ...nextStatus,
             code: `CUSTOM_${randomUUID().replaceAll('-', '').toUpperCase()}`,
         });
 

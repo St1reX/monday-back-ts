@@ -227,13 +227,16 @@ describe('StatusesService', () => {
             expect(repository.createStatus).not.toHaveBeenCalled();
         });
 
-        // Regresja: archiwizacja wymusza rolę końcową, więc również wyklucza rolę cięcia.
-        // Obecna implementacja sprawdza role przed tym wymuszeniem i przepuszcza ten przypadek.
-        it('odrzuca połączenie cięcia z archiwizacją, nawet bez jawnej roli końcowej', async () => {
-            await expect(service.createStatus(makeCreateInput({ isCutStatus: true, isArchiveStatus: true })))
-                .rejects.toMatchObject({ statusCode: 422 });
-            expect(repository.createStatus).not.toHaveBeenCalled();
-        });
+        it.each([undefined, false])(
+            'odrzuca połączenie cięcia z archiwizacją przy isTerminal = %s',
+            async (isTerminal) => {
+                await expect(service.createStatus(makeCreateInput({
+                    isCutStatus: true, isArchiveStatus: true, isTerminal,
+                }))).rejects.toMatchObject({ name: ErrorNames.VALIDATION_ERROR, statusCode: 422 });
+                expect(repository.findActiveRoleConflict).not.toHaveBeenCalled();
+                expect(repository.createStatus).not.toHaveBeenCalled();
+            },
+        );
 
         it('odrzuca rolę archiwalną dla statusu pozycji działowej', async () => {
             await expect(service.createStatus(makeCreateInput({
@@ -353,6 +356,17 @@ describe('StatusesService', () => {
             await expect(service.patchStatus(1, { isTerminal: true })).rejects.toMatchObject({ statusCode: 422 });
             expect(repository.updateStatus).not.toHaveBeenCalled();
         });
+
+        it.each([undefined, false])(
+            'odrzuca archiwizację statusu cięcia przy isTerminal = %s',
+            async (isTerminal) => {
+                repository.findStatusById.mockResolvedValue(makeStatus({ isCutStatus: true }));
+
+                await expect(service.patchStatus(1, { isArchiveStatus: true, isTerminal }))
+                    .rejects.toMatchObject({ name: ErrorNames.VALIDATION_ERROR, statusCode: 422 });
+                expect(repository.updateStatus).not.toHaveBeenCalled();
+            },
+        );
 
         it('odrzuca nadanie roli archiwalnej statusowi pozycji działowej', async () => {
             repository.findStatusById.mockResolvedValue(makeStatus({ scope: statusScopes.department_item, departmentId: 2 }));
