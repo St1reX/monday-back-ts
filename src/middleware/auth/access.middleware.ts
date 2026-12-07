@@ -12,6 +12,7 @@ type MiddlewareModuleAccessRequirement = {
     level?: AccessLevel;
 };
 
+/** Wymagania są alternatywami (OR): wystarczy spełnić jedno z nich. */
 export function requireModule(requirements: MiddlewareModuleAccessRequirement[]) {
     return async (req: Request, _res: Response, next: NextFunction) => {
         try {

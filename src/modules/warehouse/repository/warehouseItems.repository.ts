@@ -164,6 +164,11 @@ export class WarehouseItemsRepository {
         });
     }
 
+    /**
+     * Przy częściowej zmianie zwraca pozostałą część źródłowej pozycji.
+     * Przy scaleniu całej pozycji zwraca pozycję docelową, która ma inne ID.
+     * Zwraca null, jeśli po uzyskaniu blokady stan nie pozwala już na zmianę.
+     */
     async updateItemStatus(input: {
         item: WarehouseItemWithDetails;
         statusId: number;
@@ -174,6 +179,8 @@ export class WarehouseItemsRepository {
     }): Promise<WarehouseItemWithDetails | null> {
         return prisma.$transaction(async (transaction) => {
             await lockWarehouseOrder(transaction, input.item.warehouseOrderId);
+            // Stan odczytany przed transakcją mógł się zmienić podczas oczekiwania
+            // na blokadę. Ponowna kontrola zapobiega zapisowi na nieaktualnych danych.
             const itemStillCollectable = await transaction.warehouseOrderItem.findFirst({
                 where: {
                     id: input.item.id,
@@ -191,6 +198,8 @@ export class WarehouseItemsRepository {
             const targetPackageId = input.statusCode === warehouseItemStatusCodes.collected
                 ? input.packageId ?? input.item.packageId
                 : null;
+            // Zmienianą ilość przenosimy do pozycji o tym samym produkcie, docelowym
+            // statusie i pojemniku (palecie/paczce), a resztę pozostawiamy w źródłowej.
             if (
                 input.quantity &&
                 input.quantity < input.item.quantity
@@ -234,6 +243,8 @@ export class WarehouseItemsRepository {
                 });
             }
 
+            // Przy zmianie całej ilości scalamy zgodne pozycje tylko dla tych statusów.
+            // Po scaleniu źródłowa pozycja jest usuwana, a zwracana jest docelowa.
             if ([warehouseItemStatusCodes.notCollected, warehouseItemStatusCodes.collected].includes(input.statusCode as never)) {
                 const mergeTarget = await transaction.warehouseOrderItem.findFirst({
                     where: {

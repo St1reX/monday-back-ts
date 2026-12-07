@@ -10,6 +10,8 @@ export async function getCurrentSessionUser(req: Pick<Request, 'session'>): Prom
         throw new AppError(ErrorNames.UNAUTHORIZED, 401, 'Zaloguj się, aby kontynuować.');
     }
 
+    // Dane i uprawnienia użytkownika są zapisane w sesji. Zmiana uprawnień lub hasła
+    // zwiększa accessVersion w bazie, co unieważnia sesje ze starszą wersją danych.
     const user = await prisma.appUser.findUnique({
         where: { id: sessionUser.id },
         select: { accessVersion: true },
