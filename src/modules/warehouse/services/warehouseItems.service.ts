@@ -63,11 +63,14 @@ export class WarehouseItemsService {
             throw new AppError(ErrorNames.CONFLICT, 409, 'Można zebrać wyłącznie niezebraną pozycję.');
         }
         const status = await this.ensureStatusExists(warehouseItemStatusCodes.collected);
+        const packageId = item.warehouseOrder.orderType === warehouseOrderTypes.small
+            ? input.packageId ?? null
+            : null;
         if (item.warehouseOrder.orderType === warehouseOrderTypes.small) {
-            if (!input.packageId) {
+            if (!packageId) {
                 throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Do zebrania pozycji małego zamówienia wymagane jest wskazanie paczki.');
             }
-            if (!await warehouseItemsRepository.warehousePackageExists(orderId, input.packageId)) {
+            if (!await warehouseItemsRepository.warehousePackageExists(orderId, packageId)) {
                 throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Wskazana paczka nie należy do tego zamówienia magazynowego.');
             }
         }
@@ -104,7 +107,7 @@ export class WarehouseItemsService {
             statusCode: status.code,
             quantity: input.quantity,
             palletId,
-            packageId: input.packageId,
+            packageId,
         });
         if (!updatedItem) {
             throw new AppError(ErrorNames.CONFLICT, 409, 'Pozycja lub etap zbierania zmieniły się w trakcie operacji.');
