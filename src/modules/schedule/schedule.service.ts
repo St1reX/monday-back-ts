@@ -24,6 +24,7 @@ import type {
 const scheduleRepository = new ScheduleRepository();
 
 export class ScheduleService {
+    /** Zwraca aktywne działy przypisane użytkownikowi, uporządkowane według nazwy i ID. */
     async getDepartments(user: AppUser): Promise<ScheduleDepartmentResponse[]> {
         const departmentSlugs = getAccessibleDepartmentSlugs(user);
         const departments =
@@ -32,6 +33,10 @@ export class ScheduleService {
         return departments.map(toScheduleDepartmentResponse);
     }
 
+    /**
+     * Zwraca wpisy grafiku z działów dostępnych użytkownikowi, opcjonalnie dla jednego działu i zakresu dni włącznie.
+     * Granice dni normalizuje do północy UTC; wyniki porządkuje według dnia, minut rozpoczęcia, nazwy maszyny i ID.
+     */
     async getEntries(
         query: GetScheduleEntriesQuery,
         user: AppUser,
@@ -60,6 +65,10 @@ export class ScheduleService {
             .map(toScheduleEntryResponse);
     }
 
+    /**
+     * Tworzy wpis grafiku w aktywnym dziale po sprawdzeniu przypisania użytkownika do tego działu.
+     * Dzień zapisuje jako północ UTC, a timeMinutes jako sortOrder określający porę rozpoczęcia wpisu.
+     */
     async addEntry(
         input: AddScheduleEntryRequest,
         user: AppUser,
@@ -83,6 +92,10 @@ export class ScheduleService {
         return toScheduleEntryResponse(entry);
     }
 
+    /**
+     * Aktualizuje wpis po sprawdzeniu dostępu do obecnego działu; przeniesienie wymaga także dostępu do nowego aktywnego działu.
+     * Przesłany dzień normalizuje do północy UTC, a timeMinutes zapisuje jako sortOrder.
+     */
     async patchEntry(
         id: number,
         input: PatchScheduleEntryRequest,
@@ -122,6 +135,7 @@ export class ScheduleService {
         return toScheduleEntryResponse(entry);
     }
 
+    /** Trwale usuwa istniejący wpis grafiku po sprawdzeniu przypisania użytkownika do jego działu. */
     async deleteEntry(id: number, user: AppUser): Promise<void> {
         const entry = await this.ensureEntryExists(id);
         assertDepartmentAccess(user, {

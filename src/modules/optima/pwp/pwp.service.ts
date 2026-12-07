@@ -15,12 +15,14 @@ const pwpRepository = new PWPRepository();
 const optimaBridgeClient = new OptimaBridgeClient();
 
 export class PWPService {
+    /** Zwraca stronę lokalnej historii PWP od najnowszych, obejmując tylko operacje ze wszystkimi działami dostępnymi użytkownikowi. */
     async listPwp(query: ListPwpQuery, user: AppUser): Promise<PWPPageResponse> {
         const { items, total } = await pwpRepository.findPwpPage(query, getAccessibleDepartmentSlugs(user));
 
         return { items, total, page: query.page, pageSize: query.pageSize };
     }
 
+    /** Zwraca lokalnie zapisany status i pozycje PWP; brak operacji lub dostępów do któregokolwiek jej działu zgłasza jako 404. */
     async getPwp(operationId: string, user: AppUser): Promise<PWPResponse> {
         const pwp = await pwpRepository.findPwp(operationId);
         const accessibleDepartments = getAccessibleDepartmentSlugs(user);
@@ -31,14 +33,21 @@ export class PWPService {
         return response;
     }
 
+    /** Kolejkuje zwiększenie stanów PWP; zwraca potwierdzenie przyjęcia, a stan lokalny zwiększa dopiero po potwierdzonym Completed. */
     PWPAdd(input: PWPStockRequest, user: AppUser) {
         return this.queueOperation(input, OptimaBridgePwpKind.add, user);
     }
 
+    /** Kolejkuje ustawienie stanów PWP; zwraca potwierdzenie przyjęcia, a stan lokalny ustawia dopiero po potwierdzonym Completed. */
     PWPSet(input: PWPStockRequest, user: AppUser) {
         return this.queueOperation(input, OptimaBridgePwpKind.set, user);
     }
 
+    /**
+     * Sprawdza konfigurację magazynu, dostępność produktów, SKU i zakres zwiększanych stanów, po czym wysyła operację do optima-bridge.
+     * Każde wywołanie generuje nowy klucz idempotencji; po odpowiedzi osobno zapisuje historię i uruchamia odpytywanie w tle.
+     * Zlecenie zewnętrzne i zapis lokalny nie są objęte wspólną transakcją.
+     */
     private async queueOperation(input: PWPStockRequest, kind: OptimaBridgePwpKind, user: AppUser) {
         if (!env.OPTIMA_BRIDGE_WAREHOUSE_CODE) {
             throw new AppError(ErrorNames.INTERNAL_SERVER_ERROR, 503, 'Brakuje konfiguracji OPTIMA_BRIDGE_WAREHOUSE_CODE.');
@@ -81,6 +90,11 @@ export class PWPService {
         return queued;
     }
 
+    /**
+     * Co minutę odczytuje i zapisuje status operacji, ponawiając odczyt także po błędzie integracji lub zapisu statusu.
+     * Completed uruchamia aktualizację lokalnych stanów; jej błąd tylko loguje, bez ponowienia aktualizacji.
+     * Failed i NeedsReconciliation kończą odpytywanie bez zmiany stanów. Timer działa w pamięci procesu i nie podtrzymuje jego pracy.
+     */
     private pollOperation(
         operationId: string,
         products: PWPStockRequest['products'],

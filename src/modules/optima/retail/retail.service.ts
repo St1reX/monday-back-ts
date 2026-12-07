@@ -8,6 +8,11 @@ const retailRepository = new RetailRepository();
 const baseLinkerClient = new BaseLinkerClient();
 
 export class RetailService {
+    /**
+     * Pobiera potwierdzone zamówienie BaseLinker, sumuje ilości według SKU i transakcyjnie odejmuje je od lokalnych stanów.
+     * Pomija SKU spoza katalogu, a stan null traktuje jako zero; przekroczenie zakresu liczby całkowitej zgłasza jako błąd.
+     * Nie zapisuje informacji o obsłużeniu zamówienia — kolejne wywołanie ponownie odejmuje jego ilości.
+     */
     async subtractStock(input: RetailStockRequest): Promise<void> {
         const order = await baseLinkerClient.getOrderDetailsById(input.order);
         if (!order) {
