@@ -16,14 +16,17 @@ import type { DriverTriggerResponse } from '../types/responses/driverTriggers.re
 const driverTriggersRepository = new DriverTriggersRepository();
 
 export class DriverTriggersService {
+    /** Zwraca reguły automatycznego tworzenia transportów według filtrów zapytania. */
     async getTriggers(query: GetDriverTriggersQuery): Promise<DriverTriggerResponse[]> {
         return (await driverTriggersRepository.findTriggers(query)).map(toDriverTriggerResponse);
     }
 
+    /** Zwraca regułę, także nieaktywną; brak wskazanego rekordu zgłasza jako błąd. */
     async getTrigger(id: number): Promise<DriverTriggerResponse> {
         return toDriverTriggerResponse(await this.ensureTriggerExists(id));
     }
 
+    /** Tworzy regułę po sprawdzeniu trasy, typu, limitów, harmonogramu i powiązań; wysyła socket zmiany reguł. */
     async addTrigger(input: AddDriverTriggerRequest): Promise<DriverTriggerResponse> {
         await this.ensureTriggerIsValid(input);
         const trigger = await driverTriggersRepository.createTrigger(input);
@@ -31,6 +34,10 @@ export class DriverTriggersService {
         return toDriverTriggerResponse(trigger);
     }
 
+    /**
+     * Aktualizuje regułę po walidacji jej docelowej konfiguracji i wysyła socket zmiany reguł.
+     * Zmiana poza nazwą i priorytetem resetuje ostatni termin harmonogramu i zapisuje datę zmiany konfiguracji.
+     */
     async patchTrigger(id: number, input: PatchDriverTriggerRequest): Promise<DriverTriggerResponse> {
         const current = await this.ensureTriggerExists(id);
         await this.ensureTriggerIsValid({ ...current, ...input });
@@ -48,6 +55,7 @@ export class DriverTriggersService {
         return toDriverTriggerResponse(trigger);
     }
 
+    /** Dezaktywuje regułę, zachowując jej rekord, i powiadamia odbiorców socketem. */
     async deleteTrigger(id: number): Promise<void> {
         await this.ensureTriggerExists(id);
         await driverTriggersRepository.deactivateTrigger(id);
@@ -60,6 +68,10 @@ export class DriverTriggersService {
         throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Trigger nie istnieje.');
     }
 
+    /**
+     * Sprawdza trasę i powiązania oraz ograniczenia właściwe dla typu reguły i sposobu jej uruchamiania.
+     * Aktywna reguła harmonogramowa wymaga dni i godzin, a reguła zatwierdzania palet limitu liczby lub wagi.
+     */
     private async ensureTriggerIsValid(input: AddDriverTriggerRequest): Promise<void> {
         validateDriverRoute(input);
         if (input.type === driverTransportTypes.custom) {

@@ -35,6 +35,7 @@ const notificationsService = new NotificationsService();
 const printJobsService = new PrintJobsService();
 
 export class ShortagesService {
+    /** Zwraca braki według filtrów zapytania, ograniczone do działów przypisanych użytkownikowi. */
     async getShortages(query: GetShortagesQuery, user: AppUser): Promise<ShortageResponse[]> {
         const shortages = await shortagesRepository.findShortages(
             query,
@@ -44,6 +45,7 @@ export class ShortagesService {
         return shortages.map((shortage) => toShortageResponse(shortage));
     }
 
+    /** Zwraca aktywne globalne statusy braków z pominięciem archiwalnego, według kolejności i ID. */
     async getStatuses(): Promise<StatusResponse[]> {
         const statuses = await shortagesRepository.findStatuses();
 
@@ -57,7 +59,7 @@ export class ShortagesService {
      *
      * - Dział i status istnieją; produkt katalogowy jest opcjonalny, a wskazany laser musi istnieć.
      *
-     * - Dla produktu lub kodu SKU nie istnieje świeży duplikat, chyba że został jawnie dopuszczony.
+     * - Dla produktu lub SKU nie istnieje niearchiwalny albo niedawno aktualizowany lub archiwizowany duplikat, chyba że został jawnie dopuszczony.
      *
      * Side effects:
      *
@@ -72,7 +74,8 @@ export class ShortagesService {
      *
      * Why:
      *
-     * - Okno duplikatów chroni przed wielokrotnym utworzeniem tego samego braku przez integracje i szybkie ponowienia formularza.
+     * - Niearchiwalne duplikaty blokuje niezależnie od ich wieku; okno czasu obejmuje także niedawno aktualizowane lub archiwizowane wpisy.
+     * - Zadanie druku i powiadomienia powstają po zapisie braku, bez wspólnej transakcji; ich błąd nie cofa utworzenia braku.
      */
     async createShortage(
         input: CreateShortageRequest,
@@ -268,6 +271,7 @@ export class ShortagesService {
         return toShortageResponse(updatedShortage);
     }
 
+    /** Zmienia status przez wspólną ścieżkę edycji braku, zachowując jej walidację, aktualizację dat i powiadomienie socketowe. */
     async patchShortageStatus(
         id: number,
         input: PatchShortageStatusRequest,
@@ -322,6 +326,10 @@ export class ShortagesService {
         return toShortageResponse(archivedShortage);
     }
 
+    /**
+     * Zmienia lub usuwa ścieżkę zdjęcia ręcznego, niearchiwalnego braku po sprawdzeniu dostępu do działu i wysyła socket.
+     * Zdjęcia braków katalogowych obsługuje produkt; metoda zapisuje tylko ścieżkę, bez operacji na plikach.
+     */
     async setShortageImage(
         id: number,
         imagePath: string | null,
@@ -365,6 +373,7 @@ export class ShortagesService {
         throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Nie znaleziono braku.');
     }
 
+    /** Odrzuca starszą wersję braku tylko wtedy, gdy podano expectedUpdatedAt. */
     private ensureShortageVersion(updatedAt: Date, expectedUpdatedAt?: string): void {
         if (!expectedUpdatedAt || updatedAt.getTime() <= new Date(expectedUpdatedAt).getTime()) return;
 
@@ -404,6 +413,7 @@ export class ShortagesService {
         throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Brakuje aktywnego statusu archiwalnego dla braków.');
     }
 
+    /** Ręczne ustawienie statusu nie może archiwizować braku, a status cięcia wymaga przypisanego lasera. */
     private ensureStatusCanBeSetManually(status: WorkflowStatus, laserId: number | null | undefined): void {
         if (status.isArchiveStatus) {
             throw new AppError(
@@ -436,6 +446,7 @@ export class ShortagesService {
         throw new AppError(ErrorNames.BAD_REQUEST, 400, 'Użytkownik nie istnieje.');
     }
 
+    /** Blokuje duplikat po SKU lub produkcie, jeśli jest niearchiwalny albo był aktualizowany lub archiwizowany w oknie czasu. */
     private async ensureNoRecentDuplicate(input: { skuCode: string; productId?: number }): Promise<void> {
         const updatedAfter = new Date(Date.now() - recentShortageDuplicateWindowMs);
         const duplicate = await shortagesRepository.findRecentDuplicate({
@@ -451,6 +462,7 @@ export class ShortagesService {
         );
     }
 
+    /** Produkt po ID musi istnieć; nieznane lub niepodane SKU zwraca null, pozwalając utworzyć brak ręczny. */
     private async ensureProductExists(input: { productId?: number | null; skuCode?: string }): Promise<ShortageProduct | null> {
         const { productId, skuCode } = input;
 

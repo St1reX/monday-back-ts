@@ -19,6 +19,11 @@ const driverTransportCargoRepository = new DriverTransportCargoRepository();
 const creationService = new DriverTransportCreationService();
 
 export class DriverScheduledTransportsService {
+    /**
+     * Obsługuje bieżącą minutę harmonogramów w strefie Europe/Warsaw, bez nadrabiania pominiętych terminów.
+     * Każdą regułę sprawdza ponownie w transakcji; tworzy transport dla dostępnego ładunku i zapisuje termin także przy jego braku.
+     * Po zapisie wysyła sockety; błąd pojedynczej reguły loguje i przechodzi do następnej.
+     */
     async run(startedAt: Date): Promise<void> {
         const triggers = await driverTriggersRepository.findScheduledTriggers();
         for (const candidate of triggers) {

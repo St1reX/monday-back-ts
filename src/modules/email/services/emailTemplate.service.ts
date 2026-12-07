@@ -9,12 +9,14 @@ export class EmailTemplateService {
     private readonly compiledTemplates = new Map<string, Handlebars.TemplateDelegate>();
     private partialsInitialized: Promise<void> | null = null;
 
+    /** Zwraca HTML wiadomości o gotowości działu, inicjalizując wspólne fragmenty i korzystając z cache skompilowanego szablonu. */
     async renderDepartmentOrderReady(data: DepartmentOrderReadyTemplateData): Promise<string> {
         await this.initializePartials();
         const template = await this.getTemplate('department-order-ready');
         return template(data);
     }
 
+    /** Współdzieli jedną próbę rejestracji nagłówka i stopki w instancji, również między równoległymi wywołaniami. */
     private async initializePartials(): Promise<void> {
         this.partialsInitialized ??= Promise.all([
             this.registerPartial('email-header'),
@@ -29,6 +31,7 @@ export class EmailTemplateService {
         Handlebars.registerPartial(partialName, source);
     }
 
+    /** Odczytuje i kompiluje szablon Handlebars z escapowaniem HTML; gotowy szablon zachowuje w cache instancji. */
     private async getTemplate(templateName: string): Promise<Handlebars.TemplateDelegate> {
         const cachedTemplate = this.compiledTemplates.get(templateName);
         if (cachedTemplate) return cachedTemplate;

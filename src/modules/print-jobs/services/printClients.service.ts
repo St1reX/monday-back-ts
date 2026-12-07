@@ -18,6 +18,7 @@ import type {
 const printJobsRepository = new PrintJobsRepository();
 
 export class PrintClientsService {
+    /** Zwraca aktywnych klientów druku wraz z lokalizacjami i licznikami zadań według statusów. */
     async listClients(): Promise<PrintClientResponse[]> {
         const clients = await printJobsRepository.findClients();
 
@@ -26,12 +27,14 @@ export class PrintClientsService {
         ));
     }
 
+    /** Zwraca klienta, także nieaktywnego, z lokalizacją i licznikami zadań; brak klienta zgłasza jako błąd. */
     async getClient(id: number): Promise<PrintClientResponse> {
         const client = await this.ensureClientExists(id);
 
         return toPrintClientResponse(client, await this.getClientCounts(client.id));
     }
 
+    /** Tworzy aktywnego klienta dla wskazanego zakładu lub aktywnego magazynu, generując losowy klucz API i domyślną nazwę. */
     async createClient(input: CreatePrintClientRequest): Promise<PrintClientResponse> {
         const productionSite = input.productionSiteId
             ? await this.ensureProductionSiteExists(input.productionSiteId)
@@ -55,11 +58,13 @@ export class PrintClientsService {
         });
     }
 
+    /** Dezaktywuje klienta, zachowując jego rekord, klucz API i historię zadań w bazie. */
     async deleteClient(id: number): Promise<void> {
         await this.ensureClientExists(id);
         await printJobsRepository.deactivateClient(id);
     }
 
+    /** Zwraca historię zadań istniejącego klienta, także nieaktywnego, od najnowszych. */
     async listClientJobs(clientId: number): Promise<PrintJobResponse[]> {
         await this.ensureClientExists(clientId);
 

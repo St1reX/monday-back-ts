@@ -41,6 +41,11 @@ const cargoRepository = new DriverTransportCargoRepository();
 const transportsRepository = new DriverTransportsRepository();
 
 export class DriverTransportCreationService {
+    /**
+     * W transakcji przekazanej przez wywołującego tworzy oczekujący transport z rezerwacjami dostępnego ładunku.
+     * Sprawdza zgodność składu z typem, opcjonalny dostęp użytkownika i oczekiwane ilości; dla palet oblicza łączną wagę.
+     * Transport custom wymaga ręcznego źródła i opisu zamiast ładunku systemowego; metoda nie emituje socketów.
+     */
     async createTransport(
         transaction: Prisma.TransactionClient,
         data: TransportCreationData,
@@ -94,6 +99,7 @@ export class DriverTransportCreationService {
         });
     }
 
+    /** Po ponownym sprawdzeniu dostępności i ilości przywraca rezerwacje ładunku w przekazanej transakcji. */
     async restoreTransportCargo(
         transaction: Prisma.TransactionClient,
         transport: DriverTransportWithDetails,
@@ -102,6 +108,7 @@ export class DriverTransportCreationService {
         await cargoRepository.restoreCargo(transaction, transport.id);
     }
 
+    /** Sprawdza skład, brak duplikatów, dostępność ładunku i opcjonalny dostęp do działów; przygotowuje ilości i wagi rezerwacji. */
     private async prepareCargo(
         transaction: Prisma.TransactionClient,
         data: Pick<TransportCreationData, 'type' | 'departmentId' | 'pickupProductionSiteId'>,
@@ -175,6 +182,10 @@ export class DriverTransportCreationService {
         };
     }
 
+    /**
+     * Sprawdza bieżącą dostępność ładunku i zgodność ilości pozycji oraz braków z zapisanym transportem.
+     * ignoreCurrentReservation pozwala pominąć własną rezerwację transportu przy sprawdzaniu zajętości ładunku.
+     */
     async ensureTransportCargoAvailable(
         transaction: Prisma.TransactionClient,
         transport: DriverTransportWithDetails,

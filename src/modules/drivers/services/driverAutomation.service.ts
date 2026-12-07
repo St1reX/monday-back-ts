@@ -20,7 +20,12 @@ const driverTransportCargoRepository = new DriverTransportCargoRepository();
 const transportCreationService = new DriverTransportCreationService();
 
 export class DriverAutomationService {
-    // Called only inside a department confirmation transaction, never by warehouse operations.
+    /**
+     * Tworzy transporty palet w transakcji zatwierdzania palety lub zamówienia działowego, również przez cron.
+     * Dobiera pierwszą pasującą regułę według priorytetu i dzieli palety według limitów liczby lub wagi.
+     * flushOrderId pozwala wysłać także niepełną końcową grupę zawierającą paletę tego zamówienia.
+     * Zwraca utworzone transporty; sockety po zatwierdzeniu transakcji wysyła kod wywołujący.
+     */
     async createTransports(
         transaction: Prisma.TransactionClient,
         input: { departmentId: number; createdById: number | null; flushOrderId?: number },

@@ -55,16 +55,19 @@ const transportCreationService = new DriverTransportCreationService();
 const transportCargoRepository = new DriverTransportCargoRepository();
 
 export class DriverTransportsService {
+    /** Zwraca zamówienia dostępne do wyboru ładunku, ograniczone do działów użytkownika poza uprawnieniem drivers.manage. */
     async getCargoOrders(user: AppUser): Promise<DriverCargoOrderResponse[]> {
         return (await transportCargoRepository.findSelectableOrders(this.getAccessibleDepartmentIds(user))).map(
             toDriverCargoOrderResponse,
         );
     }
 
+    /** Zwraca działy dostępne do wyboru ładunku; uprawnienie drivers.manage znosi ograniczenie do przypisanych działów. */
     async getCargoDepartments(user: AppUser): Promise<DriverCargoDepartmentResponse[]> {
         return transportCargoRepository.findSelectableDepartments(this.getAccessibleDepartmentIds(user));
     }
 
+    /** Zwraca wybieralny ładunek według typu i działów użytkownika; dla formatek wymaga aktywnego lasera w zakładzie produkcyjnym. */
     async getCargo(query: GetDriverTransportCargoQuery, user: AppUser): Promise<DriverTransportCargoResponse[]> {
         const departmentIds = this.getAccessibleDepartmentIds(user);
         if (query.type === driverTransportTypes.cut_parts && !await transportCargoRepository.activeLaserExists(query.laserId)) {
@@ -76,6 +79,7 @@ export class DriverTransportsService {
         return toDriverTransportCargoResponse(await transportCargoRepository.findSelectableCargo(query, departmentIds));
     }
 
+    /** Łączy aktywne magazyny i zakłady produkcyjne w listę punktów trasy z oznaczeniem rodzaju lokalizacji. */
     async getTransportLocations(): Promise<DriverTransportLocationResponse[]> {
         const { warehouses, productionSites } = await driverTransportsRepository.findTransportLocations();
         return [
@@ -84,26 +88,35 @@ export class DriverTransportsService {
         ];
     }
 
+    /** Zwraca skrócone dane transportów ze statusem niekońcowym, od najstarszych. */
     async getActiveTransports(): Promise<ActiveDriverTransportResponse[]> {
         return (await driverTransportsRepository.findActiveTransports()).map(toActiveDriverTransportResponse);
     }
 
+    /** Zwraca aktywne globalne statusy transportów, uporządkowane według kolejności i ID. */
     async getStatuses(): Promise<StatusResponse[]> {
         return (await driverTransportsRepository.findStatuses()).map(toStatusResponse);
     }
 
+    /** Zwraca użytkowników z rolą driver, uporządkowanych według loginu. */
     async getDrivers(): Promise<DriverTransportUserResponse[]> {
         return driverTransportsRepository.findDrivers();
     }
 
+    /** Zwraca transporty według filtrów i limitu, od najnowszego ID; filtr mine wybiera transporty przypisane bieżącemu użytkownikowi. */
     async getTransports(query: GetDriverTransportsQuery, user: AppUser): Promise<DriverTransportResponse[]> {
         return (await driverTransportsRepository.findTransports(query, user.id)).map(toDriverTransportResponse);
     }
 
+    /** Zwraca transport z jego ładunkiem; brak wskazanego transportu zgłasza jako błąd. */
     async getTransport(id: number): Promise<DriverTransportResponse> {
         return toDriverTransportResponse(await this.ensureTransportExists(id));
     }
 
+    /**
+     * Waliduje trasę, lokalizacje i dostęp do działu, po czym transakcyjnie tworzy ręczny transport z rezerwacją ładunku.
+     * Weryfikuje opcjonalne podsumowanie ilości, a po zapisie wysyła socket utworzenia transportu.
+     */
     async addManualTransport(input: AddManualDriverTransportRequest, user: AppUser): Promise<DriverTransportResponse> {
         validateDriverRoute(input);
         const { department, warehouses, productionSites } = await driverTransportsRepository.findManualTransportReferences(input);
@@ -133,6 +146,10 @@ export class DriverTransportsService {
         return toDriverTransportResponse(transport);
     }
 
+    /**
+     * Przypisuje oczekujący transport użytkownikowi z rolą driver pod blokadą transakcyjną i wysyła socket przyjęcia.
+     * Ponowne przyjęcie przez tego samego kierowcę zwraca istniejący stan bez zapisu i socketu.
+     */
     async acceptTransport(id: number, user: AppUser): Promise<DriverTransportResponse> {
         this.ensureDriver(user);
         const { transport, changed } = await driverTransportsRepository.withTransportTransaction(id, async (transaction) => {
@@ -162,6 +179,10 @@ export class DriverTransportsService {
         return toDriverTransportResponse(transport);
     }
 
+    /**
+     * Potwierdza odbiór przyjętego transportu przez przypisanego kierowcę po sprawdzeniu składu, dostępności i ilości ładunku.
+     * W transakcji aktualizuje transport i wszystkie palety; po zapisie wysyła socket. Powtórzenie odbioru nie zmienia stanu.
+     */
     async pickupTransport(id: number, user: AppUser): Promise<DriverTransportResponse> {
         this.ensureDriver(user);
         const { transport, changed } = await driverTransportsRepository.withTransportTransaction(id, async (transaction) => {
@@ -198,6 +219,10 @@ export class DriverTransportsService {
         return toDriverTransportResponse(transport);
     }
 
+    /**
+     * Potwierdza dostawę odebranego transportu przez przypisanego kierowcę, aktualizując transport i palety w transakcji.
+     * Po zapisie wysyła socket; ponowne potwierdzenie istniejącej dostawy zwraca stan bez zmian.
+     */
     async deliverTransport(id: number, user: AppUser): Promise<DriverTransportResponse> {
         this.ensureDriver(user);
         const { transport, changed } = await driverTransportsRepository.withTransportTransaction(id, async (transaction) => {
@@ -233,6 +258,7 @@ export class DriverTransportsService {
         return toDriverTransportResponse(transport);
     }
 
+    /** Anuluje ręczny transport przed odbiorem, zwalniając rezerwacje ładunku; socket wysyła tylko przy zmianie stanu. */
     async cancelTransport(id: number, user: AppUser): Promise<DriverTransportResponse> {
         const { transport, changed } = await driverTransportsRepository.withTransportTransaction(id, async (transaction) => {
             const current = await this.ensureTransportExists(id, transaction);
@@ -256,6 +282,11 @@ export class DriverTransportsService {
         return toDriverTransportResponse(transport);
     }
 
+    /**
+     * Ustawia status i kierowcę transportu administracyjnie, synchronizując daty oraz statusy wszystkich palet w transakcji.
+     * Anulowanie przed odbiorem zwalnia rezerwacje, a wznowienie anulowanego transportu wymaga ponownej dostępności ładunku.
+     * Powtórzenie tego samego statusu i kierowcy pomija; po zmianie wysyła socket.
+     */
     async patchTransportStatus(id: number, input: PatchDriverTransportStatusRequest, user: AppUser): Promise<DriverTransportResponse> {
         const { transport, changed } = await driverTransportsRepository.withTransportTransaction(id, async (transaction) => {
             let current = await this.ensureTransportExists(id, transaction);
@@ -316,6 +347,7 @@ export class DriverTransportsService {
         return toDriverTransportResponse(transport);
     }
 
+    /** Zwraca undefined dla drivers.manage, co oznacza brak filtrowania działów; pozostali otrzymują własne przypisania. */
     private getAccessibleDepartmentIds(user: AppUser): number[] | undefined {
         return hasModuleAccess(user, { module: modules.drivers, level: accessLevels.manage })
             ? undefined
@@ -342,6 +374,7 @@ export class DriverTransportsService {
         }
     }
 
+    /** Wymaga składu właściwego dla typu transportu oraz niezwolnionych rezerwacji wszystkich jego pozycji. */
     private ensureTransportContentsValid(transport: DriverTransportWithDetails): void {
         const pallets = transport.pallets.length;
         const items = transport.orderItems.length;

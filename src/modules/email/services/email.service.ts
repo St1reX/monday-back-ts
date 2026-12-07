@@ -19,6 +19,10 @@ export class EmailService {
         },
     });
 
+    /**
+     * Renderuje i wysyła przez SMTP wiadomość o gotowości działu w wersji HTML i tekstowej, z osadzonym logo.
+     * Loguje wynik wysyłki i odrzuconych odbiorców; błędy renderowania lub wysyłki przekazuje wywołującemu.
+     */
     async sendDepartmentOrderReady(input: DepartmentOrderReadyEmailInput): Promise<void> {
         const { to, ...templateData } = input;
         const html = await emailTemplateService.renderDepartmentOrderReady(templateData);

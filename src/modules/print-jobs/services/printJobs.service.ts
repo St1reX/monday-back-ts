@@ -29,24 +29,31 @@ import type { StatusResponse } from '../../statuses/types/responses/statuses.res
 const printJobsRepository = new PrintJobsRepository();
 
 export class PrintJobsService {
+    /** Zwraca zakłady produkcyjne z liczbą aktywnych klientów druku, uporządkowane według nazwy. */
     async listProductionSites(): Promise<PrintProductionSiteResponse[]> {
         const productionSites = await printJobsRepository.findProductionSites();
 
         return productionSites.map(toPrintProductionSiteResponse);
     }
 
+    /** Zwraca magazyny z liczbą aktywnych klientów druku, uporządkowane według nazwy. */
     async listWarehouses(): Promise<PrintWarehouseResponse[]> {
         const warehouses = await printJobsRepository.findWarehouses();
 
         return warehouses.map(toPrintWarehouseResponse);
     }
 
+    /** Zwraca aktywne globalne statusy zadań druku, uporządkowane według kolejności i ID. */
     async listStatuses(): Promise<StatusResponse[]> {
         const statuses = await printJobsRepository.findStatuses();
 
         return statuses.map(toStatusResponse);
     }
 
+    /**
+     * Zwraca stronę zadań i podsumowanie liczby oczekujących, pobranych oraz ukończonych od północy czasu serwera.
+     * Liczniki dotyczą pełnego wyniku dla wybranego klienta, a nie tylko zwracanej strony.
+     */
     async listJobs(query: ListPrintJobsQuery): Promise<PrintJobsPageResponse> {
         const todayStart = new Date();
         todayStart.setHours(0, 0, 0, 0);
@@ -70,6 +77,10 @@ export class PrintJobsService {
         };
     }
 
+    /**
+     * Tworzy oczekujące zadanie dla aktywnego klienta druku, wymagając SKU lub ścieżki pliku; opcjonalnie wiąże je z brakiem.
+     * Ścieżka przesłanego pliku ma pierwszeństwo, a nazwę dobiera z żądania, produktu po SKU lub wartości domyślnej.
+     */
     async createJob(
         input: CreatePrintJobRequest,
         uploadedFilePath?: string | null,
@@ -99,6 +110,11 @@ export class PrintJobsService {
         return toPrintJobResponse(job);
     }
 
+    /**
+     * Zmienia status zadania i zapisuje datę pobrania lub ukończenia odpowiednią dla nowego statusu.
+     * Wejście w completed może w tej samej transakcji zakończyć powiązany niearchiwalny, nieukończony brak; jego socket wysyła po zapisie.
+     * Cofnięcie statusu zadania nie cofa ukończenia braku ani nie czyści wcześniejszych dat zadania.
+     */
     async updateJobStatus(
         jobId: number,
         input: PatchPrintJobStatusRequest,
@@ -136,6 +152,7 @@ export class PrintJobsService {
         return toPrintJobResponse(result.job);
     }
 
+    /** Pobiera oczekujące zadania wskazanego klienta, oznacza je jako claimed w transakcji i zwraca wraz z danymi klienta. */
     async claimJobs(client: PrintClientWithContext): Promise<ClaimPrintJobsResponse> {
         const pendingStatus = await this.ensureStatusExists(printJobStatusCodes.pending);
         const claimedStatus = await this.ensureStatusExists(printJobStatusCodes.claimed);
@@ -159,10 +176,12 @@ export class PrintJobsService {
         };
     }
 
+    /** Potwierdza ukończenie zadania należącego do klienta, korzystając ze wspólnej zmiany statusu i obsługi powiązanego braku. */
     async completeJob(jobId: number, client: PrintClientWithContext): Promise<PrintJobResponse> {
         return this.updateClientJobStatus(jobId, printJobStatusCodes.completed, client);
     }
 
+    /** Oznacza zadanie jako nieudane po sprawdzeniu, że należy do wskazanego klienta druku. */
     async failJob(jobId: number, client: PrintClientWithContext): Promise<PrintJobResponse> {
         return this.updateClientJobStatus(jobId, printJobStatusCodes.failed, client);
     }

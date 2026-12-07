@@ -15,12 +15,17 @@ import type { MaterialRollResponse } from './types/responses/materialInventory.r
 const materialInventoryRepository = new MaterialInventoryRepository();
 
 export class MaterialInventoryService {
+    /** Zwraca wałki aktywne lub archiwalne zgodnie z filtrem, uporządkowane według nazwy przypisanej maszyny i ID. */
     async getRolls(query: GetRollsQuery): Promise<MaterialRollResponse[]> {
         const rolls = await materialInventoryRepository.findRolls(query.archived);
 
         return rolls.map(toMaterialRollResponse);
     }
 
+    /**
+     * Tworzy wałek przypisany do wskazanej aktywnej maszyny.
+     * Bez wskazanej maszyny dobiera aktywny laser według konfiguracji szerokości i twardości materiału.
+     */
     async addRoll(input: AddRollRequest): Promise<MaterialRollResponse> {
         let assignedMachineId = input.assignedMachineId;
         if (assignedMachineId !== undefined) {
@@ -39,6 +44,7 @@ export class MaterialInventoryService {
         return toMaterialRollResponse(roll);
     }
 
+    /** Aktualizuje istniejący wałek, odrzucając puste żądanie; przy zmianie przypisania wymaga aktywnej maszyny. */
     async patchRoll(id: number, input: PatchRollRequest): Promise<MaterialRollResponse> {
         const currentRoll = await this.ensureRollExists(id);
 
@@ -59,6 +65,7 @@ export class MaterialInventoryService {
         return toMaterialRollResponse(roll);
     }
 
+    /** Trwale usuwa niezałożony wałek, a po usunięciu rekordu także jego dokument; założony wałek można archiwizować. */
     async deleteRoll(id: number): Promise<void> {
         const roll = await this.ensureRollExists(id);
         if (roll.installedMachineId !== null) {
@@ -72,6 +79,7 @@ export class MaterialInventoryService {
         await deleteUploadFileByPublicPath(roll.documentPath);
     }
 
+    /** Archiwizuje wałek, zachowując przypisanie do maszyny i dokument; ponowną archiwizację zgłasza jako konflikt. */
     async archiveRoll(id: number): Promise<MaterialRollResponse> {
         const roll = await this.ensureRollExists(id);
         if (roll.archivedAt) {
@@ -81,6 +89,7 @@ export class MaterialInventoryService {
         return toMaterialRollResponse(await materialInventoryRepository.archiveRoll(id));
     }
 
+    /** Przywraca wałek z archiwum bez zmiany przypisań; brak archiwizacji zgłasza jako konflikt. */
     async unarchiveRoll(id: number): Promise<MaterialRollResponse> {
         const roll = await this.ensureRollExists(id);
         if (!roll.archivedAt) {
@@ -90,6 +99,7 @@ export class MaterialInventoryService {
         return toMaterialRollResponse(await materialInventoryRepository.unarchiveRoll(id));
     }
 
+    /** Zapisuje metadane już przesłanego dokumentu wałka, a po zapisie usuwa poprzedni plik dokumentu. */
     async uploadDocument(id: number, document: UploadedFile): Promise<MaterialRollResponse> {
         const roll = await this.ensureRollExists(id);
         const updatedRoll = await materialInventoryRepository.updateDocument(id, {
@@ -102,6 +112,7 @@ export class MaterialInventoryService {
         return toMaterialRollResponse(updatedRoll);
     }
 
+    /** Czyści metadane dokumentu w bazie, a następnie usuwa dotychczasowy plik dokumentu. */
     async deleteDocument(id: number): Promise<MaterialRollResponse> {
         const roll = await this.ensureRollExists(id);
         const updatedRoll = await materialInventoryRepository.updateDocument(id, {
@@ -114,6 +125,11 @@ export class MaterialInventoryService {
         return toMaterialRollResponse(updatedRoll);
     }
 
+    /**
+     * Zakłada niearchiwalny, jeszcze niezałożony wałek na aktywną maszynę, zapisując datę instalacji.
+     * Przy częściowym założeniu transakcyjnie zmniejsza wagę źródła i tworzy osobny założony wałek, który zwraca.
+     * Waga częściowa musi być mniejsza od aktualnej; dokument źródłowego wałka nie jest kopiowany do nowej części.
+     */
     async installRoll(id: number, input: InstallRollRequest): Promise<MaterialRollResponse> {
         const roll = await this.ensureRollExists(id);
 
