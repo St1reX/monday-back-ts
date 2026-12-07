@@ -143,7 +143,7 @@ export class ProductFilesService {
 
     /**
      * Sprawdza dostęp i przynależność elementu, po czym przenosi DXF pod nazwę wynikającą z SKU i nazwy elementu.
-     * Zapisuje ścieżkę w bazie, a następnie zleca usunięcie pliku pod poprzednią ścieżką.
+     * Zapisuje ścieżkę w bazie, a poprzedni plik usuwa tylko wtedy, gdy ścieżka się zmieniła.
      */
     async setProductionElementDxfFile(
         productId: number,
@@ -172,7 +172,9 @@ export class ProductFilesService {
             storedFile.filePath,
         );
 
-        await deleteUploadFileByPublicPath(element.dxfFilePath);
+        if (element.dxfFilePath !== storedFile.filePath) {
+            await deleteUploadFileByPublicPath(element.dxfFilePath);
+        }
 
         return toProductProductionElementResponse(updatedElement);
     }
