@@ -18,10 +18,15 @@ const repository = new TodoListRepository();
 const notificationsService = new NotificationsService();
 
 export class TodoListService {
+    /** Zwraca użytkowników dostępnych do przypisania zadania, uporządkowanych według loginu. */
     async getUsers(): Promise<TodoUserResponse[]> {
         return repository.findUsers();
     }
 
+    /**
+     * Zwraca zadania według archiwizacji i źródła osobistego lub działowego, z niezrobionymi na początku.
+     * Bez uprawnienia zarządzania listą ogranicza wynik do zadań autora, przypisanego użytkownika lub jego działów.
+     */
     async getTasks(user: AppUser, query: GetTodoTasksQuery): Promise<TodoTaskResponse[]> {
         const tasks = await repository.findTasks({
             userId: user.id,
@@ -33,10 +38,16 @@ export class TodoListService {
         return tasks.map(toTodoTaskResponse);
     }
 
+    /** Zwraca zadanie po sprawdzeniu dostępu autora, przypisania użytkownika lub działu albo uprawnienia zarządzania listą. */
     async getTask(id: string, user: AppUser): Promise<TodoTaskResponse> {
         return toTodoTaskResponse(await this.ensureUserCanAccessTask(id, user));
     }
 
+    /**
+     * Tworzy zadanie z UUID po sprawdzeniu istnienia przypisanych użytkowników i działów.
+     * Po zapisie powiadamia użytkowników przypisanych działów lub, bez działów, wskazane osoby, pomijając autora.
+     * Błąd powiadomienia nie cofa zapisu zadania.
+     */
     async createTask(input: CreateTodoTaskRequest, user: AppUser): Promise<TodoTaskResponse> {
         await this.ensureUsersExist(input.assignees);
         await this.ensureDepartmentsExist(input.departmentIds);
@@ -68,6 +79,11 @@ export class TodoListService {
         return toTodoTaskResponse(task);
     }
 
+    /**
+     * Aktualizuje dostępne zadanie; zmiana obu list przypisań wymaga autora lub uprawnienia zarządzania listą.
+     * Archiwizuje tylko zadania wykonane, a cofnięcie wykonania usuwa archiwizację; zapis chroni warunek transakcyjny.
+     * Brak aktualizacji zgłasza jako konflikt wymagający odświeżenia zadania.
+     */
     async patchTask(
         id: string,
         input: PatchTodoTaskRequest,
@@ -109,6 +125,7 @@ export class TodoListService {
         return toTodoTaskResponse(updatedTask);
     }
 
+    /** Trwale usuwa dostępne zadanie, wymagając jego autora lub uprawnienia zarządzania listą. */
     async deleteTask(id: string, user: AppUser): Promise<void> {
         const task = await this.ensureUserCanAccessTask(id, user);
         if (task.createdBy !== user.id && !this.canManageTodoList(user)) {
@@ -122,6 +139,7 @@ export class TodoListService {
         return hasModuleAccess(user, { module: modules.todoList, level: accessLevels.manage });
     }
 
+    /** Dopuszcza autora, przypisanego użytkownika, członka przypisanego działu lub zarządzającego listą; pozostałych odrzuca błędem 403. */
     private async ensureUserCanAccessTask(id: string, user: AppUser) {
         const task = await repository.findTaskById(id);
         if (!task) {

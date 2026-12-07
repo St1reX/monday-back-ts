@@ -10,6 +10,7 @@ import { dailyMemeDirectory, dailyMemeExtensions } from './uploads/dailyMemes.up
 import type { DailyMemeEvent, DailyMemeUploadResponse } from './types/dailyMemes.response.types.js';
 
 export class DailyMemesService {
+    /** Sprawdza zgodność nagłówka PNG, JPEG lub GIF z rozszerzeniem przesłanego pliku, przenosi go do katalogu memów i zwraca publiczną ścieżkę. */
     async addImage(filePath: string): Promise<DailyMemeUploadResponse> {
         const file = await open(filePath, 'r');
         const header = Buffer.alloc(12);
@@ -36,6 +37,11 @@ export class DailyMemesService {
         return { filePath: toUploadPublicPath(destination) };
     }
 
+    /**
+     * Losuje obraz z katalogu memów i wysyła go socketem dla podanej daty; przy braku obrazów kończy bez wysyłki.
+     * Przed emisją rezerwuje klucz daty w Redisie przez NX na 48 godzin, ograniczając powtórzenia między instancjami.
+     * Klucz oznacza próbę emisji, bez potwierdzania odbioru przez klientów.
+     */
     async broadcastDailyMeme(date: string): Promise<void> {
         const files = await readdir(dailyMemeDirectory, { withFileTypes: true }).catch((error: NodeJS.ErrnoException) => {
             if (error.code === 'ENOENT') return [];

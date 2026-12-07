@@ -10,6 +10,7 @@ const announcementsRepository = new AnnouncementsRepository();
 const announcementsService = new AnnouncementsService();
 
 export class AnnouncementCommentsService {
+    /** Dodaje komentarz po sprawdzeniu widoczności ogłoszenia; odpowiedź wymaga komentarza nadrzędnego należącego do tego samego ogłoszenia. */
     async addComment(
         announcementId: number,
         input: AddAnnouncementCommentRequest,

@@ -24,6 +24,7 @@ import type { StatusResponse } from '../statuses/types/responses/statuses.respon
 const ticketsRepository = new TicketsRepository();
 
 export class TicketsService {
+    /** Zwraca zgłoszenia od najnowszych; uprawnienie tickets.manage udostępnia wszystkie, pozostali widzą własne. */
     async getTickets(user: AppUser): Promise<TicketResponse[]> {
         const tickets = await ticketsRepository.findTickets({
             userId: user.id,
@@ -33,12 +34,17 @@ export class TicketsService {
         return tickets.map(toTicketResponse);
     }
 
+    /** Zwraca aktywne globalne statusy zgłoszeń, uporządkowane według kolejności i ID. */
     async getStatuses(): Promise<StatusResponse[]> {
         const statuses = await ticketsRepository.findStatuses();
 
         return statuses.map(toStatusResponse);
     }
 
+    /**
+     * Tworzy zgłoszenie z wygenerowanym ID i pierwszą wiadomością w jednej transakcji po sprawdzeniu opcjonalnego działu.
+     * Używa aktywnego statusu domyślnego lub statusu new, a wiadomość oznacza jako administracyjną dla tickets.manage.
+     */
     async createTicket(input: CreateTicketRequest, user: AppUser): Promise<TicketResponse> {
         if (input.departmentId) {
             await this.ensureDepartmentExists(input.departmentId);
@@ -56,6 +62,7 @@ export class TicketsService {
         return toTicketResponse(ticket);
     }
 
+    /** Dodaje wiadomość autora zgłoszenia lub użytkownika z tickets.manage; odpowiedź zarządzającego zmienia status new na inProgress w tej samej transakcji. */
     async addTicketMessage(
         id: string,
         input: AddTicketMessageRequest,
@@ -78,6 +85,10 @@ export class TicketsService {
         return toTicketMessageResponse(message);
     }
 
+    /**
+     * Zmienia status dostępnego zgłoszenia; użytkownik bez tickets.manage może wybrać wyłącznie status końcowy.
+     * Status końcowy zapisuje bieżącą datę zamknięcia, a pozostałe ją usuwają.
+     */
     async patchTicketStatus(
         id: string,
         input: PatchTicketStatusRequest,
@@ -99,6 +110,7 @@ export class TicketsService {
         return toTicketResponse(ticket);
     }
 
+    /** Trwale usuwa istniejące zgłoszenie, wymagając uprawnienia tickets.manage. */
     async deleteTicket(id: string, user: AppUser): Promise<void> {
         if (!this.canManageTickets(user)) {
             throw new AppError(

@@ -9,6 +9,7 @@ const announcementsRepository = new AnnouncementsRepository();
 const announcementsService = new AnnouncementsService();
 
 export class AnnouncementReactionsService {
+    /** Po sprawdzeniu widoczności ustawia reakcję użytkownika lub usuwa identyczną, już istniejącą; zwraca aktualne liczniki i reakcję. */
     async toggleReaction(
         announcementId: number,
         input: ToggleAnnouncementReactionRequest,

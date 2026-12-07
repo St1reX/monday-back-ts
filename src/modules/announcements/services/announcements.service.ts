@@ -28,10 +28,12 @@ import type {
 const announcementsRepository = new AnnouncementsRepository();
 
 export class AnnouncementsService {
+    /** Zwraca użytkowników dostępnych do wskazania jako odbiorcy ogłoszenia, uporządkowanych według loginu. */
     async getTargets(): Promise<AnnouncementTargetResponse[]> {
         return announcementsRepository.findTargets();
     }
 
+    /** Zwraca widoczne ogłoszenia od najnowszych, uzupełniając odczyt użytkownika, reakcje i komentarze. */
     async getAnnouncements(user: AppUser): Promise<AnnouncementResponse[]> {
         const canManageAnnouncements = user.access.modules.some(
             (access) =>
@@ -70,6 +72,7 @@ export class AnnouncementsService {
         });
     }
 
+    /** Zwraca liczbę widocznych ogłoszeń bez zapisanego odczytu bieżącego użytkownika. */
     async getUnreadCount(user: AppUser): Promise<AnnouncementUnreadCountResponse> {
         const canManageAnnouncements = user.access.modules.some(
             (access) =>
@@ -84,6 +87,7 @@ export class AnnouncementsService {
         return { count: unreadAnnouncements.length };
     }
 
+    /** Zwraca widoczne, nieprzeczytane ogłoszenia od najnowszych, bez uzupełniania reakcji i komentarzy. */
     async getUnreadAnnouncements(user: AppUser): Promise<AnnouncementResponse[]> {
         const canManageAnnouncements = user.access.modules.some(
             (access) =>
@@ -98,6 +102,10 @@ export class AnnouncementsService {
         return unreadAnnouncements.map(toAnnouncementResponse);
     }
 
+    /**
+     * Tworzy ogłoszenie i odczyt autora w transakcji; sprawdza odbiorców, usuwa powtórzenia i pomija autora na ich liście.
+     * Pusta lista oznacza ogłoszenie ogólne; po zapisie wysyła socket wybranym odbiorcom albo wszystkim poza autorem.
+     */
     async createAnnouncement(
         input: AnnouncementRequest,
         user: AppUser,
@@ -124,6 +132,7 @@ export class AnnouncementsService {
         return response;
     }
 
+    /** Aktualizuje treść i zastępuje listę odbiorców po sprawdzeniu ich istnienia, pomijając autora; zachowuje wcześniejsze odczyty. */
     async updateAnnouncement(id: number, input: AnnouncementRequest): Promise<AnnouncementResponse> {
         const existingAnnouncement = await this.ensureAnnouncementExists(id);
         await this.ensureTargetUsersExist(input.targetUserIds);
@@ -140,17 +149,20 @@ export class AnnouncementsService {
         return toAnnouncementResponse(announcement);
     }
 
+    /** Trwale usuwa ogłoszenie po sprawdzeniu jego istnienia. */
     async deleteAnnouncement(id: number): Promise<void> {
         await this.ensureAnnouncementExists(id);
         await announcementsRepository.deleteAnnouncement(id);
 
     }
 
+    /** Po sprawdzeniu widoczności zapisuje odczyt ogłoszenia użytkownika; ponowny odczyt aktualizuje jego datę. */
     async markAsRead(id: number, user: AppUser): Promise<void> {
         await this.ensureUserCanSeeAnnouncement(id, user);
         await announcementsRepository.markAsRead(id, user.id);
     }
 
+    /** Zapisuje odczyt wszystkich aktualnie widocznych nieprzeczytanych ogłoszeń i zwraca ich liczbę. */
     async markAllAsRead(user: AppUser): Promise<AnnouncementMarkAllReadResponse> {
         const canManageAnnouncements = user.access.modules.some(
             (access) =>
@@ -171,6 +183,7 @@ export class AnnouncementsService {
         return { marked: unreadAnnouncements.length };
     }
 
+    /** Zwraca odczyty wskazanych odbiorców lub wszystkich użytkowników dla ogłoszenia ogólnego, najpierw przeczytane, potem według loginu. */
     async getAnnouncementStats(id: number): Promise<AnnouncementStatsResponse[]> {
         const announcement = await this.ensureAnnouncementExists(id);
         const users = await announcementsRepository.findStatsUsers({
@@ -186,6 +199,7 @@ export class AnnouncementsService {
             );
     }
 
+    /** Zlicza obsługiwane reakcje like, heart i sad dla jednego lub wszystkich ogłoszeń, grupując wynik według ID ogłoszenia. */
     async getReactionCounts(announcementId?: number): Promise<Record<number, AnnouncementReactionCountsResponse>> {
         const rows = await announcementsRepository.countReactions(announcementId);
         const reactions: Record<number, AnnouncementReactionCountsResponse> = {};
@@ -206,6 +220,11 @@ export class AnnouncementsService {
         return reactions;
     }
 
+    /**
+     * Zwraca ogłoszenie widoczne według odbiorców i uprawnienia announcements.manage.
+     * Dla manage dopuszcza ogłoszenia z autorem oraz skierowane do użytkownika; dla pozostałych ogólne oraz skierowane do użytkownika.
+     * Brak ogłoszenia zgłasza jako 404, a istniejące bez dostępu jako 403.
+     */
     async ensureUserCanSeeAnnouncement(id: number, user: AppUser): Promise<AnnouncementWithAuthor> {
         const canManageAnnouncements = user.access.modules.some(
             (access) =>

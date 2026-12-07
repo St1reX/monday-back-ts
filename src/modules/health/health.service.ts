@@ -5,6 +5,7 @@ import type { HealthResponse, ReadinessResponse } from './types/health.types.js'
 import type { HealthStatusResponse } from './types/health.response.types.js';
 import { socketClient } from '../../sockets/socketClientInstance.js';
 
+/** Zwraca wynik sprawdzenia bazy, Redisa i uruchomionego serwera socketów wraz z czasem działania procesu i datą sprawdzenia. */
 export async function getHealthStatus(): Promise<HealthStatusResponse> {
     const readiness = await getReadinessStatus();
     const server = socketClient?.getServer();
@@ -23,10 +24,12 @@ export async function getHealthStatus(): Promise<HealthStatusResponse> {
     };
 }
 
+/** Zwraca stałą odpowiedź o działaniu procesu, bez sprawdzania dostępności zależności. */
 export function getLiveStatus(): HealthResponse {
     return { status: componentStatuses.ok };
 }
 
+/** Wykonuje SELECT 1 w bazie oraz PING Redisa; błędy zależności zamienia na status error zamiast przekazywać wyjątki dalej. */
 export async function getReadinessStatus(): Promise<ReadinessResponse> {
     const components: ReadinessResponse['components'] = {
         database: componentStatuses.error,
