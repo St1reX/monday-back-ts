@@ -320,7 +320,6 @@ export class WarehousePalletsService {
         }
 
         const item = await this.ensureWarehouseItemExists(orderId, itemId);
-        broadcastWarehouseChange({ eventName: palletSocketEvents.changed, warehouseOrderId: orderId, palletId, actor: toSocketActor(user), sourceClientId, departmentOrderIds: pallet.assignments.map((assignment) => assignment.orderId) });
         if (item.palletId !== palletId) {
             throw new AppError(ErrorNames.CONFLICT, 409, 'Ta pozycja nie jest przypisana do wskazanej palety.');
         }
@@ -330,7 +329,7 @@ export class WarehousePalletsService {
             itemId,
             notCollectedStatusId: notCollectedStatus.id,
         });
-
+        broadcastWarehouseChange({ eventName: palletSocketEvents.changed, warehouseOrderId: orderId, palletId, actor: toSocketActor(user), sourceClientId, departmentOrderIds: pallet.assignments.map((assignment) => assignment.orderId) });
 
         return toPalletItemResponse(updatedItem, palletItemSourceTypes.warehouse);
     }

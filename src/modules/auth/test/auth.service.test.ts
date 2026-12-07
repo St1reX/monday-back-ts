@@ -3,8 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import type { AppUser } from '../../../types/appUser.types.js';
 import { AuthService } from '../auth.service.js';
-import type { AuthRepository, UserWithAccess } from '../repository/auth.repository.js';
+import type { AuthRepository } from '../repository/auth.repository.js';
 import { authSocketEvents } from '../sockets/authSocketEvents.const.js';
+import { credentials, makeUser, passwordChange } from './auth.fixtures.js';
 
 // Repozytorium powstaje przy imporcie serwisu, więc podmieniamy jego moduł przed załadowaniem.
 const repository = vi.hoisted(() => ({
@@ -69,49 +70,7 @@ vi.mock('../../../config/logger/appLogger.js', () => ({ appLogger: logger }));
 vi.mock('../../../config/env.js', () => ({ isDevelopment: false }));
 vi.mock('../../../config/logger/errorLogger.js', () => ({ errorLogger: { error: vi.fn() } }));
 
-function makeUser(overrides: Partial<UserWithAccess> = {}): UserWithAccess {
-    const date = new Date('2026-01-01T10:00:00.000Z');
-
-    return {
-        id: 1,
-        username: 'jan',
-        passwordHash: 'stored-password-hash',
-        accessVersion: 3,
-        roleId: 2,
-        department: null,
-        avatar: '/avatar.png',
-        createdAt: date,
-        departmentAccesses: [{
-            userId: 1,
-            departmentId: 4,
-            createdAt: date,
-            updatedAt: date,
-            department: { id: 4, slug: 'production', name: 'Produkcja' },
-        }],
-        role: {
-            id: 2,
-            slug: 'operator',
-            name: 'Operator',
-            description: null,
-            createdAt: date,
-            updatedAt: date,
-            moduleAccesses: [{
-                id: 5,
-                roleId: 2,
-                moduleId: 6,
-                accessLevel: 'write',
-                createdAt: date,
-                updatedAt: date,
-                module: { id: 6, slug: 'products', name: 'Produkty' },
-            }],
-        },
-        ...overrides,
-    };
-}
-
 const service = new AuthService();
-const credentials = { username: 'jan', password: 'TestPassword123!' };
-const passwordChange = { currentPassword: 'OldPassword123!', newPassword: 'NewPassword123!' };
 
 beforeEach(() => {
     vi.resetAllMocks();
