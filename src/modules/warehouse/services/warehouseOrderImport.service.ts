@@ -105,7 +105,7 @@ export class WarehouseOrderImportService {
                 orderNumber,
                 orderType: input.request.orderType,
                 dateTo: new Date(input.request.dateTo),
-                noPallets: input.request.noPallets,
+                noContainers: input.request.noContainers,
                 invertedPacking: input.request.invertedPacking,
                 createdBy: input.createdBy,
                 orderStatusId: input.orderStatusId,

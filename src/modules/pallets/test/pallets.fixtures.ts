@@ -23,7 +23,7 @@ export function makeOrder(overrides: Partial<OrderPalletContext> = {}): OrderPal
     };
 }
 export function makeWarehouse(overrides: Partial<WarehousePalletContext> = {}): WarehousePalletContext {
-    return { id: 20, statusId: 5, orderType: 'BULK', noPallets: false, readyAt: null, workflowStatus: makeStatus({ code: 'COLLECTING' }), ...overrides };
+    return { id: 20, statusId: 5, orderType: 'BULK', noContainers: false, readyAt: null, workflowStatus: makeStatus({ code: 'COLLECTING' }), ...overrides };
 }
 export function makePallet(overrides: Partial<PalletWithDetails> = {}): PalletWithDetails {
     return {
@@ -58,7 +58,7 @@ export function makeWarehouseOrder(): WarehouseOrderWithDetails {
     return {
         id: 20, orderNumber: 'MAG-20', publicShareToken: 'test-token', contractorId: null, orderType: 'BULK', statusId: 5,
         distributedAt: null, packingStartedAt: null, readyAt: null, archivedAt: null, dateTo: null,
-        noPallets: false, invertedPacking: false, createdBy: null, createdAt: testDate, updatedAt: testDate,
+        noContainers: false, invertedPacking: false, createdBy: null, createdAt: testDate, updatedAt: testDate,
         contractor: null, creator: null, workflowStatus: makeStatus({ code: 'WAITING_FOR_TRANSPORT' }),
         items: [], departmentOrders: [], pallets: [], packages: [], _count: { pallets: 0, packages: 0, departmentOrders: 0 },
     };

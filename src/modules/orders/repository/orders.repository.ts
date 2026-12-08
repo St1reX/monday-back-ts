@@ -27,7 +27,7 @@ const orderInclude = {
         select: {
             orderType: true,
             orderNumber: true,
-            noPallets: true,
+            noContainers: true,
         },
     },
     _count: {
@@ -50,7 +50,7 @@ const orderReadyInclude = {
     sourceWarehouseOrder: {
         select: {
             orderType: true,
-            noPallets: true,
+            noContainers: true,
         },
     },
     items: {

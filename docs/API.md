@@ -67,6 +67,29 @@ Integration-specific authentication:
 
 These exceptions do not replace session authentication on other endpoints.
 
+## Small warehouse orders without packages
+
+For `SMALL` orders, both `POST /warehouse/orders` and
+`POST /warehouse/orders/import` accept `noContainers`. Omit it or send `null`
+to choose **Bez paczek** in the web dialog when starting collection. An explicit
+`true` or `false` fixes the mode at creation and skips the dialog. With
+`false`, the order uses the regular package workflow.
+
+With `noContainers: true`, starting collection creates the virtual package
+`P01`. Collected items go to `P01` automatically, so clients can omit
+`packageId`. Items marked ready by production await transport preparation.
+
+- **Web** — `POST /warehouse/orders/{id}/mark-ready-for-transport` assigns all
+  items to `P01` and sets `WAITING_FOR_TRANSPORT`. There are no weights, labels
+  or print jobs to submit. A subsequent `POST /warehouse/orders/{id}/ship`
+  sets `SHIPPED` and archives the warehouse order and its department orders.
+- **Mobile shortcut** — Call `POST /warehouse/orders/{id}/ship` directly from
+  `IN_PRODUCTION_SHORTAGES` to ship and archive with the existing assignments.
+
+Both paths require every department order to be in a terminal status and reject
+orders with any item in `ERROR`. `P01` is read-only and hidden from the public
+order view.
+
 ## Optima stock operations
 
 PWP uses `POST /optima/pwp/add` and `POST /optima/pwp/set` with

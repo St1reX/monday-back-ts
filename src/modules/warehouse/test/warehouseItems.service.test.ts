@@ -62,7 +62,7 @@ describe('WarehouseItemsService', () => {
         });
 
         it('tryb bez palet ignoruje paletę wejściową i wybiera M01', async () => {
-            repository.findItemById.mockResolvedValue(makeItem({ warehouseOrder: { ...makeItem().warehouseOrder, noPallets: true } }));
+            repository.findItemById.mockResolvedValue(makeItem({ warehouseOrder: { ...makeItem().warehouseOrder, noContainers: true } }));
             await service.collectItem(20, 30, { palletId: 99 });
             expect(repository.warehousePalletExists).toHaveBeenCalledWith(20, 10);
             expect(repository.updateItemStatus).toHaveBeenCalledWith(expect.objectContaining({ palletId: 10 }));
@@ -76,8 +76,8 @@ describe('WarehouseItemsService', () => {
         });
 
         // Regresja: paczki są nośnikiem małych zamówień; wejściowe packageId nie może trafić do zamówienia paletowego.
-        it.each([false, true])('zamówienie paletowe nie przypisuje paczki z wejścia przy noPallets = %s', async (noPallets) => {
-            repository.findItemById.mockResolvedValue(makeItem({ warehouseOrder: { ...makeItem().warehouseOrder, noPallets } }));
+        it.each([false, true])('zamówienie paletowe nie przypisuje paczki z wejścia przy noContainers = %s', async (noContainers) => {
+            repository.findItemById.mockResolvedValue(makeItem({ warehouseOrder: { ...makeItem().warehouseOrder, noContainers } }));
             await service.collectItem(20, 30, { palletId: 10, packageId: 99 });
             const update = repository.updateItemStatus.mock.calls[0]![0];
             expect(update.palletId).toBe(10);
@@ -91,7 +91,7 @@ describe('WarehouseItemsService', () => {
             { reason: 'brak palety', code: 409, setup: () => {}, input: {} },
             { reason: 'obca paleta', code: 404, setup: () => repository.warehousePalletExists.mockResolvedValue(false), input: { palletId: 99 } },
             { reason: 'brak M01', code: 409, setup: () => {
-                repository.findItemById.mockResolvedValue(makeItem({ warehouseOrder: { ...makeItem().warehouseOrder, noPallets: true } }));
+                repository.findItemById.mockResolvedValue(makeItem({ warehouseOrder: { ...makeItem().warehouseOrder, noContainers: true } }));
                 repository.findVirtualPalletId.mockResolvedValue(null);
             }, input: {} },
             { reason: 'brak paczki', code: 422, setup: () => repository.findItemById.mockResolvedValue(makeItem({ warehouseOrder: { ...makeItem().warehouseOrder, orderType: 'SMALL' } })), input: {} },

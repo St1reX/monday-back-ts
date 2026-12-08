@@ -31,7 +31,7 @@ export const createWarehouseOrderSchema = z.object({
     contractorId: positiveIntSchema.optional(),
     orderType: z.enum([warehouseOrderTypes.bulk, warehouseOrderTypes.small, warehouseOrderTypes.internal]).default(warehouseOrderTypes.bulk),
     dateTo: z.coerce.date(),
-    noPallets: requestBooleanSchema.optional().default(false),
+    noContainers: requestBooleanSchema.nullable().default(null),
     invertedPacking: requestBooleanSchema.optional().default(false),
     items: z.array(createWarehouseOrderItemSchema).min(1),
 }).superRefine((input, context) => {
@@ -39,13 +39,7 @@ export const createWarehouseOrderSchema = z.object({
         context.addIssue({ code: 'custom', path: ['contractorId'], message: 'Wybierz kontrahenta.' });
     }
 
-    if (input.orderType === warehouseOrderTypes.internal && (input.noPallets || input.invertedPacking)) {
-        context.addIssue({
-            code: 'custom',
-            path: ['noPallets'],
-            message: 'Zamówienie wewnętrzne nie korzysta z palet ani trybu bez palet.',
-        });
-    }
+    validatePackingMode(input, context);
 });
 
 export const mergeWarehouseOrdersSchema = z.object({
@@ -62,7 +56,7 @@ export const addWarehouseOrderItemSchema = z.object({
 
 export const startWarehouseCollectionSchema = z.object({
     createSession: requestBooleanSchema.optional().default(true),
-    noPallets: requestBooleanSchema.optional(),
+    noContainers: requestBooleanSchema.optional(),
     invertedPacking: requestBooleanSchema.optional(),
 });
 
@@ -101,14 +95,27 @@ export const warehouseOrderImportSchema = z.object({
     contractorId: positiveIntSchema.optional(),
     orderType: z.enum([warehouseOrderTypes.bulk, warehouseOrderTypes.small, warehouseOrderTypes.internal]),
     dateTo: z.string().date(),
-    noPallets: requestBooleanSchema.optional().default(false),
+    noContainers: requestBooleanSchema.nullable().default(null),
     invertedPacking: requestBooleanSchema.optional().default(false),
     mapping: warehouseOrderImportMappingSchema,
 }).superRefine((input, context) => {
     if (input.orderType !== warehouseOrderTypes.internal && !input.contractorId) {
         context.addIssue({ code: 'custom', path: ['contractorId'], message: 'Wybierz kontrahenta.' });
     }
+    validatePackingMode(input, context);
 });
+
+function validatePackingMode(
+    input: { orderType: string; noContainers: boolean | null; invertedPacking: boolean },
+    context: z.RefinementCtx,
+): void {
+    if (input.orderType === warehouseOrderTypes.internal && input.noContainers) {
+        context.addIssue({ code: 'custom', path: ['noContainers'], message: 'Tryb bez paczek lub palet dotyczy zamówień zewnętrznych.' });
+    }
+    if (input.invertedPacking && (input.orderType !== warehouseOrderTypes.bulk || !input.noContainers)) {
+        context.addIssue({ code: 'custom', path: ['invertedPacking'], message: 'Inwersja jest dostępna tylko dla zamówień standardowych bez palet.' });
+    }
+}
 
 export const warehouseOrderImportFormDataSchema = z.preprocess((value) => {
     if (typeof value !== 'string') return value;

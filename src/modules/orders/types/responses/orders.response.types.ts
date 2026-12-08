@@ -32,7 +32,7 @@ export type OrderResponse = {
     contractor: OrderContractorResponse | null;
     sourceWarehouseOrderId: number | null;
     sourceWarehouseOrderType: WarehouseOrderType | null;
-    sourceWarehouseOrderNoPallets: boolean;
+    sourceWarehouseOrderNoContainers: boolean;
     status: StatusResponse | null;
     type: string;
     name: string | null;

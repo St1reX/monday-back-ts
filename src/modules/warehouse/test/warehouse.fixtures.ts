@@ -25,7 +25,7 @@ export function makeItem(overrides: Partial<ErrorWarehouseItemWithDetails> = {})
         workflowStatus: makeStatus({ scope: 'warehouse_item', code: 'NOT_COLLECTED' }),
         product: { id: 3, skuCode: 'SKU-3', model: 'Model', warehousePosition: null, department: { id: 1, slug: 'production', name: 'Produkcja' } },
         pallet: null, package: null, departmentOrderItems: [],
-        warehouseOrder: { id: 20, orderNumber: 'MAG-20', contractorId: 1, dateTo: testDate, noPallets: false, orderType: 'BULK', workflowStatus: { code: 'COLLECTING' } },
+        warehouseOrder: { id: 20, orderNumber: 'MAG-20', contractorId: 1, dateTo: testDate, noContainers: false, orderType: 'BULK', workflowStatus: { code: 'COLLECTING' } },
         ...overrides,
     };
 }
@@ -42,7 +42,7 @@ export function makeOrder(overrides: Partial<WarehouseOrderWithDetails> = {}): W
     return {
         id: 20, orderNumber: 'MAG-20', publicShareToken: 'public-token', contractorId: 1,
         orderType: 'BULK', statusId: 5, distributedAt: null, packingStartedAt: null, readyAt: null,
-        archivedAt: null, dateTo: testDate, noPallets: false, invertedPacking: false,
+        archivedAt: null, dateTo: testDate, noContainers: null, invertedPacking: false,
         createdBy: 1, createdAt: testDate, updatedAt: testDate,
         contractor: { name: 'Kontrahent' }, creator: { id: 1, username: 'jan' }, workflowStatus: makeStatus(),
         items: [makeItem()], departmentOrders: [], pallets: [], packages: [],
@@ -56,11 +56,11 @@ export function makePublicOrder(): PublicWarehouseOrder {
     return { ...makeOrder(), items: [], pallets: [], packages: [] };
 }
 export function makeCreateInput(overrides: Partial<CreateWarehouseOrderRequest> = {}): CreateWarehouseOrderRequest {
-    return { contractorId: 1, orderType: 'BULK', dateTo: testDate, noPallets: false, invertedPacking: false, items: [{ productId: 3, quantity: 10 }], ...overrides };
+    return { contractorId: 1, orderType: 'BULK', dateTo: testDate, noContainers: null, invertedPacking: false, items: [{ productId: 3, quantity: 10 }], ...overrides };
 }
 export function makeImportInput(overrides: Partial<WarehouseOrderImportRequest> = {}): WarehouseOrderImportRequest {
     return {
-        contractorId: 1, orderType: 'BULK', dateTo: '2026-01-10', noPallets: false, invertedPacking: false,
+        contractorId: 1, orderType: 'BULK', dateTo: '2026-01-10', noContainers: null, invertedPacking: false,
         mapping: { sheetIndex: 0, dataStartRow: 1, skuColumn: 0, quantityColumn: 1, departmentColumn: 2, modelColumn: 3 }, ...overrides,
     };
 }

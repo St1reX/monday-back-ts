@@ -35,6 +35,7 @@ async function findOrdersForCarrierPickup() {
         where: {
             archivedAt: null,
             orderType: warehouseOrderTypes.small,
+            noContainers: false,
             workflowStatus: { code: warehouseOrderStatusCodes.waitingForTransport },
             packages: { some: { trackingNumber: { not: null }, labelProvider: { not: null } } },
         },
@@ -64,6 +65,7 @@ async function confirmPickupsAndArchive(
                 id: orderId,
                 archivedAt: null,
                 orderType: warehouseOrderTypes.small,
+                noContainers: false,
                 workflowStatus: { code: warehouseOrderStatusCodes.waitingForTransport },
             },
             select: { statusId: true },

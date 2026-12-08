@@ -138,7 +138,7 @@ export type WarehousePalletContext = {
     id: number;
     statusId: number;
     orderType: WarehouseOrderType;
-    noPallets: boolean;
+    noContainers: boolean | null;
     readyAt: Date | null;
     workflowStatus: WorkflowStatus;
 };
@@ -205,7 +205,7 @@ export class PalletsRepository {
                 id: true,
                 statusId: true,
                 orderType: true,
-                noPallets: true,
+                noContainers: true,
                 readyAt: true,
                 workflowStatus: true,
             },

@@ -1,6 +1,7 @@
 import type { Department, Prisma, Product, WorkflowStatus } from '@prisma/client';
 import { prisma } from '../../../config/prisma.js';
 import {
+    virtualWarehousePackageName,
     warehouseItemStatusScope,
     warehouseItemStatusCodes,
     warehouseOrderTypes,
@@ -429,7 +430,7 @@ export class WarehouseOrdersRepository {
         orderNumber: string;
         orderType: CreateWarehouseOrderRequest['orderType'];
         dateTo: Date;
-        noPallets: boolean;
+        noContainers: boolean | null;
         invertedPacking: boolean;
         createdBy: number | null;
         orderStatusId: number;
@@ -467,7 +468,7 @@ export class WarehouseOrdersRepository {
                     contractorId: input.contractorId,
                     orderType: input.orderType,
                     dateTo: input.dateTo,
-                    noPallets: input.noPallets,
+                    noContainers: input.noContainers,
                     invertedPacking: input.invertedPacking,
                     distributedAt: input.orderType === warehouseOrderTypes.internal ? new Date() : null,
                     createdBy: input.createdBy,
@@ -546,6 +547,7 @@ export class WarehouseOrdersRepository {
         laserStatusId: number | null;
         departmentOrderIsTerminal: boolean | null;
         resetOrderStatusId: number | null;
+        resetVirtualPackageStatusId?: number;
     }): Promise<AddWarehouseOrderItemResult | 'order_status_changed' | 'department_ready'> {
         return prisma.$transaction(async (transaction) => {
             await lockWarehouseOrder(transaction, input.orderId);
@@ -579,6 +581,12 @@ export class WarehouseOrdersRepository {
                 await transaction.warehouseOrder.update({
                     where: { id: input.orderId },
                     data: { statusId: input.resetOrderStatusId, readyAt: null },
+                });
+            }
+            if (input.resetVirtualPackageStatusId !== undefined) {
+                await transaction.warehouseOrderPackage.update({
+                    where: { warehouseOrderId_name: { warehouseOrderId: input.orderId, name: virtualWarehousePackageName } },
+                    data: { statusId: input.resetVirtualPackageStatusId },
                 });
             }
             const mergeTarget = await transaction.warehouseOrderItem.findFirst({
@@ -735,7 +743,7 @@ export class WarehouseOrdersRepository {
                 contractorId: input.data.contractorId,
                 orderType: input.data.orderType,
                 dateTo: input.data.dateTo,
-                noPallets: input.data.noPallets,
+                noContainers: input.data.noContainers,
                 invertedPacking: input.data.invertedPacking,
                 createdBy: input.createdBy,
                 statusId: input.orderStatusId,
@@ -863,6 +871,7 @@ export class WarehouseOrdersRepository {
         sourceOrderId: number,
         items: Array<{ id: number; quantity: number; sortOrder: number }>,
         transaction: Prisma.TransactionClient,
+        noContainers: boolean | null,
     ): Promise<WarehouseOrderWithDetails> {
         for (const item of items) {
             await transaction.warehouseOrderItem.update({
@@ -879,7 +888,7 @@ export class WarehouseOrdersRepository {
         await transaction.warehouseOrder.delete({ where: { id: sourceOrderId } });
         return transaction.warehouseOrder.update({
             where: { id: targetOrderId },
-            data: { updatedAt: new Date() },
+            data: { updatedAt: new Date(), noContainers },
             include: warehouseOrderInclude,
         });
     }
@@ -900,10 +909,11 @@ export class WarehouseOrdersRepository {
         collectingStatusId: number;
         createSession: boolean;
         userId: number | null;
-        noPallets: boolean;
+        noContainers: boolean;
         invertedPacking: boolean;
         collectedItemStatusId: number | null;
         virtualPalletStatusId: number | null;
+        virtualPackageStatusId?: number;
     }): Promise<WarehouseOrderWithDetails | null> {
         return prisma.$transaction(async (transaction) => {
             await lockWarehouseOrder(transaction, input.orderId);
@@ -911,6 +921,8 @@ export class WarehouseOrdersRepository {
                 where: { id: input.orderId },
                 select: {
                     packingStartedAt: true,
+                    noContainers: true,
+                    invertedPacking: true,
                     workflowStatus: { select: { code: true } },
                 },
             });
@@ -919,8 +931,25 @@ export class WarehouseOrdersRepository {
                 return null;
             }
             const isFirstCollection = !currentOrder.packingStartedAt;
+            const containerModeLocked = currentOrder.noContainers !== null || !isFirstCollection;
+            if ((containerModeLocked && (currentOrder.noContainers ?? false) !== input.noContainers) ||
+                (!isFirstCollection && currentOrder.invertedPacking !== input.invertedPacking)) {
+                return null;
+            }
+            if (input.virtualPackageStatusId !== undefined) {
+                await transaction.warehouseOrderPackage.upsert({
+                    where: { warehouseOrderId_name: { warehouseOrderId: input.orderId, name: virtualWarehousePackageName } },
+                    create: {
+                        warehouseOrderId: input.orderId,
+                        name: virtualWarehousePackageName,
+                        statusId: input.virtualPackageStatusId,
+                        sortOrder: 0,
+                    },
+                    update: {},
+                });
+            }
             let virtualPalletId: number | null = null;
-            if (input.noPallets) {
+            if (input.virtualPalletStatusId !== null) {
                 const virtualPallet = await transaction.pallet.findFirst({
                     where: { warehouseOrderId: input.orderId, ownerDepartmentId: null, name: 'M01' },
                     select: { id: true },
@@ -932,7 +961,7 @@ export class WarehouseOrdersRepository {
                         data: {
                             warehouseOrderId: input.orderId,
                             name: 'M01',
-                            statusId: input.virtualPalletStatusId!,
+                            statusId: input.virtualPalletStatusId,
                             sortOrder: 0,
                         },
                         select: { id: true },
@@ -945,7 +974,7 @@ export class WarehouseOrdersRepository {
                 data: {
                     statusId: input.collectingStatusId,
                     packingStartedAt: currentOrder.packingStartedAt ?? new Date(),
-                    noPallets: isFirstCollection ? input.noPallets : undefined,
+                    noContainers: isFirstCollection ? input.noContainers : undefined,
                     invertedPacking: isFirstCollection ? input.invertedPacking : undefined,
                 },
             });
@@ -1164,13 +1193,33 @@ export class WarehouseOrdersRepository {
         });
     }
 
+    async prepareVirtualPackageTransport(input: {
+        orderId: number;
+        readyPackageStatusId: number;
+        waitingOrderStatusId: number;
+    }, transaction: Prisma.TransactionClient): Promise<WarehouseOrderWithDetails> {
+        const warehousePackage = await transaction.warehouseOrderPackage.update({
+            where: { warehouseOrderId_name: { warehouseOrderId: input.orderId, name: virtualWarehousePackageName } },
+            data: { statusId: input.readyPackageStatusId },
+        });
+        await transaction.warehouseOrderItem.updateMany({
+            where: { warehouseOrderId: input.orderId },
+            data: { packageId: warehousePackage.id },
+        });
+        return transaction.warehouseOrder.update({
+            where: { id: input.orderId },
+            data: { statusId: input.waitingOrderStatusId, readyAt: new Date() },
+            include: warehouseOrderInclude,
+        });
+    }
+
     async shipOrder(input: {
         orderId: number;
         shippedStatusId: number;
-    }): Promise<WarehouseOrderWithDetails> {
+    }, transaction?: Prisma.TransactionClient): Promise<WarehouseOrderWithDetails> {
         const archivedAt = new Date();
 
-        return prisma.$transaction(async (transaction) => {
+        const ship = async (transaction: Prisma.TransactionClient) => {
             await transaction.warehouseOrder.update({
                 where: { id: input.orderId },
                 data: {
@@ -1188,7 +1237,8 @@ export class WarehouseOrdersRepository {
                 where: { id: input.orderId },
                 include: warehouseOrderInclude,
             });
-        });
+        };
+        return transaction ? ship(transaction) : prisma.$transaction(ship);
     }
 
 }

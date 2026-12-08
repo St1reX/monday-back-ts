@@ -275,7 +275,7 @@ export class WarehouseOrdersController {
     ): Promise<void> {
         try {
             const params = warehouseOrderIdSchema.parse(req.params);
-            const input = markWarehouseOrderReadyForTransportSchema.parse(req.body);
+            const input = markWarehouseOrderReadyForTransportSchema.parse(req.body ?? {});
             const order = await warehouseOrdersService.markReadyForTransport(params.id, input, req.session.user);
 
             res.json(order);

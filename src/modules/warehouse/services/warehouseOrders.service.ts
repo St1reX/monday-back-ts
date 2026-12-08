@@ -149,16 +149,25 @@ export class WarehouseOrdersService {
         let palletId: number | null = null;
         let packageId: number | null = null;
         if (requiresCarrier && order.orderType === warehouseOrderTypes.small) {
-            if (!input.packageId) {
-                throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Wskaż paczkę dla dodawanej pozycji.');
+            if (order.noContainers) {
+                if (input.statusCode === warehouseItemStatusCodes.collected) {
+                    packageId = await warehouseItemsRepository.findVirtualPackageId(id);
+                    if (!packageId) {
+                        throw new AppError(ErrorNames.CONFLICT, 409, 'Brakuje paczki P01 dla trybu bez paczek.');
+                    }
+                }
+            } else {
+                if (!input.packageId) {
+                    throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Wskaż paczkę dla dodawanej pozycji.');
+                }
+                if (!await warehouseItemsRepository.warehousePackageExists(id, input.packageId)) {
+                    throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Wskazana paczka nie należy do tego zamówienia.');
+                }
+                packageId = input.packageId;
             }
-            if (!await warehouseItemsRepository.warehousePackageExists(id, input.packageId)) {
-                throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Wskazana paczka nie należy do tego zamówienia.');
-            }
-            packageId = input.packageId;
         }
         if (requiresCarrier && order.orderType === warehouseOrderTypes.bulk) {
-            palletId = order.noPallets
+            palletId = order.noContainers
                 ? await warehouseItemsRepository.findVirtualPalletId(id)
                 : input.palletId ?? null;
             if (!palletId) {
@@ -198,6 +207,9 @@ export class WarehouseOrdersService {
         const resetOrderStatus = orderStatus === warehouseOrderStatusCodes.waitingForTransport
             ? await this.ensureOrderStatusExists(warehouseOrderStatusCodes.inProductionShortages)
             : null;
+        const resetVirtualPackageStatus = resetOrderStatus && order.orderType === warehouseOrderTypes.small && order.noContainers
+            ? await this.ensurePackageStatusExists(warehousePackageStatusCodes.notReady)
+            : null;
 
         const result = await warehouseOrdersRepository.addItem({
             orderId: id,
@@ -212,6 +224,7 @@ export class WarehouseOrdersService {
             laserStatusId: laserStatus?.id ?? null,
             departmentOrderIsTerminal: createsDepartmentItem ? isProductionReady : null,
             resetOrderStatusId: resetOrderStatus?.id ?? null,
+            ...(resetVirtualPackageStatus && { resetVirtualPackageStatusId: resetVirtualPackageStatus.id }),
         });
         if (result === 'department_ready') {
             throw new AppError(ErrorNames.CONFLICT, 409, 'Dział zgłosił już gotowość. Możesz dodać wyłącznie pozycję gotową na produkcji.');
@@ -437,7 +450,7 @@ export class WarehouseOrdersService {
      *
      * Side effects:
      *
-     * - Ustawia status zbierania, opcjonalnie tworzy sesję oraz w trybie bez palet przygotowuje wirtualną paletę M01.
+     * - Ustawia status zbierania, opcjonalnie tworzy sesję oraz przygotowuje P01 lub M01 w trybie bez paczek lub palet.
      * - Przy pierwszym rozpoczęciu z inwersją oznacza wszystkie pozycje jako zebrane i przypisuje je do M01.
      *
      * Touches:
@@ -446,7 +459,7 @@ export class WarehouseOrdersService {
      *
      * Important:
      *
-     * - Po rozpoczęciu pakowania nie można zmienić trybu palet ani inwersji; inaczej pozycje mogłyby trafić do niespójnej struktury pakowania.
+     * - Deklaracja z momentu tworzenia blokuje wybór trybu. Po rozpoczęciu zbierania nie można już zmienić trybu ani inwersji.
      */
     async startCollection(
         id: number,
@@ -462,16 +475,20 @@ export class WarehouseOrdersService {
             throw new AppError(ErrorNames.CONFLICT, 409, 'Zbieranie można rozpocząć wyłącznie dla zamówienia gotowego do zbierania.');
         }
         if (input.createSession && !user) throw new AppError(ErrorNames.UNAUTHORIZED, 401, 'Sesja zbierania wymaga zalogowanego użytkownika.');
-        const noPallets = input.noPallets ?? order.noPallets;
+        const noContainers = input.noContainers ?? order.noContainers ?? false;
         const invertedPacking = input.invertedPacking ?? order.invertedPacking;
-        if (order.orderType === warehouseOrderTypes.small && (noPallets || invertedPacking)) {
-            throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Tryby bez palet i inwersji nie są dostępne dla małego zamówienia.');
+        const isSmallOrder = order.orderType === warehouseOrderTypes.small;
+        if (isSmallOrder && invertedPacking) {
+            throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Inwersja jest dostępna tylko dla zamówień standardowych.');
         }
-        if (invertedPacking && !noPallets) {
+        if (order.noContainers !== null && !order.packingStartedAt && noContainers !== order.noContainers) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Nie można zmienić trybu pakowania zadeklarowanego przy tworzeniu zamówienia.');
+        }
+        if (invertedPacking && !noContainers) {
             throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Inwersja pakowania jest dostępna tylko w trybie bez palet.');
         }
         if (order.packingStartedAt && (
-            noPallets !== order.noPallets ||
+            noContainers !== (order.noContainers ?? false) ||
             invertedPacking !== order.invertedPacking
         )) {
             throw new AppError(ErrorNames.CONFLICT, 409, 'Tryb pakowania można wybrać wyłącznie przy pierwszym rozpoczęciu zbierania.');
@@ -480,21 +497,25 @@ export class WarehouseOrdersService {
         const collectedItemStatus = invertedPacking
             ? await this.ensureItemStatusExists(warehouseItemStatusCodes.collected)
             : null;
-        const virtualPalletStatus = noPallets
+        const virtualPalletStatus = noContainers && !isSmallOrder
             ? await warehouseOrdersRepository.findPalletStatusByCode(palletStatusCodes.inProgress)
             : null;
-        if (noPallets && !virtualPalletStatus) {
+        if (noContainers && !isSmallOrder && !virtualPalletStatus) {
             throw new AppError(ErrorNames.INTERNAL_SERVER_ERROR, 500, 'Brakuje statusu początkowego palety magazynowej.');
         }
+        const virtualPackageStatus = noContainers && isSmallOrder
+            ? await this.ensurePackageStatusExists(warehousePackageStatusCodes.notReady)
+            : null;
         const updatedOrder = await warehouseOrdersRepository.startCollection({
             orderId: id,
             collectingStatusId: collectingStatus.id,
             createSession: input.createSession,
             userId: user?.id ?? null,
-            noPallets,
+            noContainers,
             invertedPacking,
             collectedItemStatusId: collectedItemStatus?.id ?? null,
             virtualPalletStatusId: virtualPalletStatus?.id ?? null,
+            ...(virtualPackageStatus && { virtualPackageStatusId: virtualPackageStatus.id }),
         });
         if (!updatedOrder) {
             throw new AppError(ErrorNames.CONFLICT, 409, 'Zbieranie można rozpocząć wyłącznie dla zamówienia gotowego do zbierania.');
@@ -598,7 +619,8 @@ export class WarehouseOrdersService {
      *
      * Side effects:
      *
-     * - Dla małych zamówień generuje brakujące etykiety, zapisuje wagi, oznacza paczki jako gotowe i tworzy zadania druku.
+     * - W trybie bez paczek przypisuje wszystkie pozycje do P01 i oznacza paczkę jako gotową.
+     * - Dla fizycznych paczek generuje brakujące etykiety, zapisuje wagi i tworzy zadania druku.
      * - Dla pozostałych zapisuje wagi palet lub tworzy palety z deklaracji; przełącza zamówienie do oczekiwania na transport.
      *
      * Touches:
@@ -612,6 +634,23 @@ export class WarehouseOrdersService {
     async markReadyForTransport(id: number, input: MarkWarehouseOrderReadyForTransportRequest, user: AppUser | undefined): Promise<WarehouseOrderResponse> {
         const order = await this.ensureOrderExists(id);
         this.ensureStatus(order.workflowStatus.code, warehouseOrderStatusCodes.inProductionShortages);
+        if (order.orderType === warehouseOrderTypes.small && order.noContainers) {
+            const [waitingStatus, readyPackageStatus] = await Promise.all([
+                this.ensureOrderStatusExists(warehouseOrderStatusCodes.waitingForTransport),
+                this.ensurePackageStatusExists(warehousePackageStatusCodes.ready),
+            ]);
+            const updatedOrder = await warehouseOrdersRepository.withCollectionTransaction(id, async (transaction) => {
+                const currentOrder = await this.ensureOrderExists(id, transaction);
+                this.ensureStatus(currentOrder.workflowStatus.code, warehouseOrderStatusCodes.inProductionShortages);
+                this.ensureVirtualPackageOrderCanShip(currentOrder);
+                return warehouseOrdersRepository.prepareVirtualPackageTransport({
+                    orderId: id,
+                    readyPackageStatusId: readyPackageStatus.id,
+                    waitingOrderStatusId: waitingStatus.id,
+                }, transaction);
+            });
+            return toWarehouseOrderResponse(updatedOrder, true);
+        }
         const pendingDepartmentOrders = order.departmentOrders.some(
             (departmentOrder) => !departmentOrder.workflowStatus?.isTerminal,
         );
@@ -644,12 +683,12 @@ export class WarehouseOrdersService {
             throw new AppError(
                 ErrorNames.VALIDATION_ERROR,
                 422,
-                order.noPallets
+                order.noContainers
                     ? 'Dodaj co najmniej jedną deklarację wagi palety.'
                     : 'Uzupełnij ręczne wagi wszystkich palet.',
             );
         }
-        if (order.noPallets) {
+        if (order.noContainers) {
             return warehousePalletsService.finalizeNoPalletsTransport(
                 id,
                 { pallets: input.pallets.map(({ manualWeightKg }) => ({ manualWeightKg })) },
@@ -667,7 +706,7 @@ export class WarehouseOrdersService {
 
     /**
      * Oznacza zamówienie oczekujące na transport jako wysłane i archiwizuje je wraz z zamówieniami działowymi.
-     * Wewnętrzne może zarchiwizować już z etapu produkcji braków, jeśli wszystkie zamówienia działowe są ukończone.
+     * Wewnętrzne i małe bez paczek można zamknąć już z etapu produkcji braków po ukończeniu zamówień działowych.
      * Po zapisie wysyła sockety zmiany do magazynu i powiązanych działów.
      */
     async ship(
@@ -679,7 +718,8 @@ export class WarehouseOrdersService {
         const canArchiveInternalOrder =
             order.orderType === warehouseOrderTypes.internal &&
             order.workflowStatus.code === warehouseOrderStatusCodes.inProductionShortages;
-        if (!canArchiveInternalOrder) {
+        const isVirtualPackageOrder = order.orderType === warehouseOrderTypes.small && order.noContainers;
+        if (!canArchiveInternalOrder && !isVirtualPackageOrder) {
             this.ensureStatus(order.workflowStatus.code, warehouseOrderStatusCodes.waitingForTransport);
         }
         if (canArchiveInternalOrder && order.departmentOrders.some(
@@ -695,10 +735,20 @@ export class WarehouseOrdersService {
         const shippedStatus = await this.ensureOrderStatusExists(
             warehouseOrderStatusCodes.shipped,
         );
-        const shippedOrder = await warehouseOrdersRepository.shipOrder({
+        const shipInput = {
             orderId: id,
             shippedStatusId: shippedStatus.id,
-        });
+        };
+        const shippedOrder = isVirtualPackageOrder
+            ? await warehouseOrdersRepository.withCollectionTransaction(id, async (transaction) => {
+                const currentOrder = await this.ensureOrderExists(id, transaction);
+                if (currentOrder.workflowStatus.code !== warehouseOrderStatusCodes.waitingForTransport) {
+                    this.ensureStatus(currentOrder.workflowStatus.code, warehouseOrderStatusCodes.inProductionShortages);
+                }
+                this.ensureVirtualPackageOrderCanShip(currentOrder);
+                return warehouseOrdersRepository.shipOrder(shipInput, transaction);
+            })
+            : await warehouseOrdersRepository.shipOrder(shipInput);
         broadcastWarehouseDepartmentOrdersChange({
             eventName: orderSocketEvents.ordersChanged,
             warehouseOrderId: order.id,
@@ -711,6 +761,15 @@ export class WarehouseOrdersService {
         });
 
         return toWarehouseOrderResponse(shippedOrder, true);
+    }
+
+    private ensureVirtualPackageOrderCanShip(order: WarehouseOrderWithDetails): void {
+        if (order.departmentOrders.some((departmentOrder) => !departmentOrder.workflowStatus?.isTerminal)) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Wszystkie zamówienia działowe muszą osiągnąć status terminalny.');
+        }
+        if (order.items.some((item) => item.workflowStatus.code === warehouseItemStatusCodes.error)) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Rozwiąż błędy pozycji przed przygotowaniem transportu lub wysyłką.');
+        }
     }
 
     /**
@@ -738,7 +797,7 @@ export class WarehouseOrdersService {
             if (target.contractorId !== source.contractorId) {
                 throw new AppError(ErrorNames.CONFLICT, 409, 'Zamówienia muszą mieć tego samego kontrahenta.');
             }
-            if (target.orderType !== source.orderType || target.noPallets !== source.noPallets || target.invertedPacking !== source.invertedPacking) {
+            if (target.orderType !== source.orderType || (target.noContainers ?? false) !== (source.noContainers ?? false) || target.invertedPacking !== source.invertedPacking) {
                 throw new AppError(ErrorNames.CONFLICT, 409, 'Zamówienia muszą mieć ten sam typ i ustawienia pakowania.');
             }
 
@@ -754,7 +813,10 @@ export class WarehouseOrdersService {
                     itemsByProduct.set(item.productId, { id: item.id, quantity: item.quantity, sortOrder: itemsByProduct.size });
                 }
             }
-            return warehouseOrdersRepository.mergeOrders(target.id, source.id, [...itemsByProduct.values()], transaction);
+            return warehouseOrdersRepository.mergeOrders(
+                target.id, source.id, [...itemsByProduct.values()], transaction,
+                target.noContainers ?? source.noContainers,
+            );
         });
         // The database merge is committed. File errors do not undo it.
         let filesError: string | null = null;

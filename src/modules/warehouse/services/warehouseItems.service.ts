@@ -63,26 +63,31 @@ export class WarehouseItemsService {
             throw new AppError(ErrorNames.CONFLICT, 409, 'Można zebrać wyłącznie niezebraną pozycję.');
         }
         const status = await this.ensureStatusExists(warehouseItemStatusCodes.collected);
-        const packageId = item.warehouseOrder.orderType === warehouseOrderTypes.small
-            ? input.packageId ?? null
+        const { orderType, noContainers } = item.warehouseOrder;
+        const isSmallOrder = orderType === warehouseOrderTypes.small;
+        const packageId = isSmallOrder
+            ? noContainers ? await warehouseItemsRepository.findVirtualPackageId(orderId) : input.packageId ?? null
             : null;
-        if (item.warehouseOrder.orderType === warehouseOrderTypes.small) {
+        if (isSmallOrder) {
             if (!packageId) {
+                if (noContainers) {
+                    throw new AppError(ErrorNames.CONFLICT, 409, 'Brakuje paczki P01 dla trybu bez paczek.');
+                }
                 throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Do zebrania pozycji małego zamówienia wymagane jest wskazanie paczki.');
             }
-            if (!await warehouseItemsRepository.warehousePackageExists(orderId, packageId)) {
+            if (!noContainers && !await warehouseItemsRepository.warehousePackageExists(orderId, packageId)) {
                 throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Wskazana paczka nie należy do tego zamówienia magazynowego.');
             }
         }
-        const palletId = item.warehouseOrder.orderType === warehouseOrderTypes.small
+        const palletId = isSmallOrder
             ? null
-            : item.warehouseOrder.noPallets
+            : noContainers
             ? await warehouseItemsRepository.findVirtualPalletId(orderId)
             : input.palletId;
-        if (item.warehouseOrder.orderType !== warehouseOrderTypes.small && item.warehouseOrder.noPallets && !palletId) {
+        if (!isSmallOrder && noContainers && !palletId) {
             throw new AppError(ErrorNames.CONFLICT, 409, 'Brakuje automatycznej palety M01 dla trybu bez palet.');
         }
-        if (item.warehouseOrder.orderType !== warehouseOrderTypes.small && !item.warehouseOrder.noPallets && !palletId) {
+        if (!isSmallOrder && !noContainers && !palletId) {
             throw new AppError(ErrorNames.CONFLICT, 409, 'Do zebrania pozycji w trybie paletowym wymagane jest wskazanie palety.');
         }
         if (palletId && !await warehouseItemsRepository.warehousePalletExists(orderId, palletId)) {

@@ -12,6 +12,7 @@ import type { PublicWarehouseOrderResponse } from '../types/responses/warehouseP
 export function toPublicWarehouseOrderResponse(
     order: PublicWarehouseOrder,
 ): PublicWarehouseOrderResponse {
+    const publicPackages = order.noContainers ? [] : order.packages;
     const readyItems = order.items.filter(
         (item) =>
             item.workflowStatus.code === warehouseItemStatusCodes.collected ||
@@ -25,7 +26,7 @@ export function toPublicWarehouseOrderResponse(
         orderType: order.orderType,
         isSmallOrder: order.orderType === warehouseOrderTypes.small,
         isInternalOrder: order.orderType === warehouseOrderTypes.internal,
-        noPallets: order.noPallets,
+        noContainers: order.noContainers ?? false,
         status: order.workflowStatus.code,
         statusLabel: order.workflowStatus.label,
         dateTo: order.dateTo ? moment(order.dateTo).toISOString() : null,
@@ -45,8 +46,8 @@ export function toPublicWarehouseOrderResponse(
         summary: {
             palletCount: order.pallets.length,
             readyPalletCount: order.pallets.filter((pallet) => pallet.ready).length,
-            packageCount: order.packages.length,
-            readyPackageCount: order.packages.filter(
+            packageCount: publicPackages.length,
+            readyPackageCount: publicPackages.filter(
                 (warehousePackage) =>
                     warehousePackage.workflowStatus.code ===
                     warehousePackageStatusCodes.ready,
@@ -62,7 +63,7 @@ export function toPublicWarehouseOrderResponse(
                 ? publicWarehouseItemReadiness.ready
                 : publicWarehouseItemReadiness.production,
             palletName: item.pallet?.name ?? null,
-            packageName: item.package?.name ?? null,
+            packageName: order.noContainers ? null : item.package?.name ?? null,
         })),
         pallets: order.pallets.map((pallet) => ({
             name: pallet.name,
@@ -78,7 +79,7 @@ export function toPublicWarehouseOrderResponse(
                 ),
             ),
         })),
-        packages: order.packages.map((warehousePackage) => ({
+        packages: publicPackages.map((warehousePackage) => ({
             name: warehousePackage.name,
             status: warehousePackage.workflowStatus.code,
             statusLabel: warehousePackage.workflowStatus.label,

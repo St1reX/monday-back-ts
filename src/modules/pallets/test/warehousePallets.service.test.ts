@@ -235,7 +235,7 @@ describe('WarehousePalletsService', () => {
         });
 
         it('tryb bez palet przekazuje deklaracje wag bez porównywania liczby dotychczasowych palet', async () => {
-            repository.findWarehouseContext.mockResolvedValue(makeWarehouse({ noPallets: true, workflowStatus: makeStatus({ code: 'IN_PRODUCTION_SHORTAGES' }) }));
+            repository.findWarehouseContext.mockResolvedValue(makeWarehouse({ noContainers: true, workflowStatus: makeStatus({ code: 'IN_PRODUCTION_SHORTAGES' }) }));
             await service.finalizeNoPalletsTransport(20, { pallets: [{ manualWeightKg: 10 }, { manualWeightKg: 20 }] }, user);
             expect(repository.findPalletsForWarehouseOrder).not.toHaveBeenCalled();
             expect(repository.finalizeWarehouseNoPalletsTransport).toHaveBeenCalledWith({ orderId: 20, weights: [10, 20], initialPalletStatusId: 6, waitingForTransportStatusId: 8 });

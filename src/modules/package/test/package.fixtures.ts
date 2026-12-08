@@ -10,7 +10,7 @@ export function makeStatus(overrides: Partial<WorkflowStatus> = {}): WorkflowSta
     };
 }
 export function makeOrder(overrides: Partial<WarehouseSmallOrder> = {}): WarehouseSmallOrder {
-    return { id: 20, orderNumber: 'MAG-20', contractorId: 1, orderType: 'SMALL', workflowStatus: { code: 'COLLECTING' }, ...overrides };
+    return { id: 20, orderNumber: 'MAG-20', contractorId: 1, orderType: 'SMALL', noContainers: false, workflowStatus: { code: 'COLLECTING' }, ...overrides };
 }
 export function makeItem(overrides: Partial<WarehousePackageItem> = {}): WarehousePackageItem {
     return {

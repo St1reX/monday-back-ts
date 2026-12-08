@@ -173,7 +173,7 @@ describe('OrdersService', () => {
 
         it('małe zamówienie nie wymaga przypisania pozycji do palety', async () => {
             repository.findOrderReadySummary.mockResolvedValue(makeReadyOrder({
-                sourceWarehouseOrder: { orderType: 'SMALL', noPallets: false },
+                sourceWarehouseOrder: { orderType: 'SMALL', noContainers: false },
                 items: [makeItem({ workflowStatus: makeStatus(), palletId: null })],
             }));
 
@@ -183,9 +183,9 @@ describe('OrdersService', () => {
             expect(repository.markReadyForWarehouse).toHaveBeenCalledOnce();
         });
 
-        it('tryb noPallets wybiera automatyczne przypisanie palety', async () => {
+        it('tryb noContainers wybiera automatyczne przypisanie palety', async () => {
             repository.findOrderReadySummary.mockResolvedValue(makeReadyOrder({
-                sourceWarehouseOrder: { orderType: 'BULK', noPallets: true },
+                sourceWarehouseOrder: { orderType: 'BULK', noContainers: true },
                 items: [makeItem({ workflowStatus: makeStatus(), palletId: null })],
             }));
 
@@ -199,7 +199,7 @@ describe('OrdersService', () => {
         });
 
         it('blokuje automatyczne przypisanie bez wymaganych statusów palet', async () => {
-            repository.findOrderReadySummary.mockResolvedValue(makeReadyOrder({ sourceWarehouseOrder: { orderType: 'BULK', noPallets: true } }));
+            repository.findOrderReadySummary.mockResolvedValue(makeReadyOrder({ sourceWarehouseOrder: { orderType: 'BULK', noContainers: true } }));
             repository.findPalletStatusByCode.mockResolvedValue(null);
 
             await expect(service.markReadyForWarehouse(1, user)).rejects.toMatchObject({ statusCode: 400 });

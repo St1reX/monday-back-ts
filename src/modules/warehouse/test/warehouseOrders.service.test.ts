@@ -33,6 +33,7 @@ const repository = vi.hoisted(() => ({
     completeCollectionWithoutShortages: vi.fn<WarehouseOrdersRepository['completeCollectionWithoutShortages']>(),
     distributeUncollectedItems: vi.fn<WarehouseOrdersRepository['distributeUncollectedItems']>(),
     markSmallOrderReadyForTransport: vi.fn<WarehouseOrdersRepository['markSmallOrderReadyForTransport']>(),
+    prepareVirtualPackageTransport: vi.fn<WarehouseOrdersRepository['prepareVirtualPackageTransport']>(),
     shipOrder: vi.fn<WarehouseOrdersRepository['shipOrder']>(),
     deleteOrderWithDependencies: vi.fn<WarehouseOrdersRepository['deleteOrderWithDependencies']>(),
     withMergeTransaction: vi.fn<WarehouseOrdersRepository['withMergeTransaction']>(),
@@ -44,7 +45,7 @@ const packing = vi.hoisted(() => ({
     warehousePalletExists: vi.fn<WarehouseItemsRepository['warehousePalletExists']>(),
     findVirtualPalletId: vi.fn<WarehouseItemsRepository['findVirtualPalletId']>(),
     pallets: vi.fn<WarehousePalletsService['finalizePalletsTransport']>(),
-    noPallets: vi.fn<WarehousePalletsService['finalizeNoPalletsTransport']>(),
+    noContainers: vi.fn<WarehousePalletsService['finalizeNoPalletsTransport']>(),
     labels: vi.fn<PackageService['prepareMissingLabelsForTransport']>(),
 }));
 const effects = vi.hoisted(() => ({ notify: vi.fn(), warehouse: vi.fn(), departments: vi.fn(), items: vi.fn(), error: vi.fn() }));
@@ -75,6 +76,7 @@ vi.mock('../repository/warehouseOrders.repository.js', () => ({
         completeCollectionWithoutShortages = repository.completeCollectionWithoutShortages;
         distributeUncollectedItems = repository.distributeUncollectedItems;
         markSmallOrderReadyForTransport = repository.markSmallOrderReadyForTransport;
+        prepareVirtualPackageTransport = repository.prepareVirtualPackageTransport;
         shipOrder = repository.shipOrder;
         deleteOrderWithDependencies = repository.deleteOrderWithDependencies;
         withMergeTransaction = repository.withMergeTransaction;
@@ -89,7 +91,7 @@ vi.mock('../repository/warehouseItems.repository.js', () => ({ WarehouseItemsRep
 } }));
 vi.mock('../../pallets/services/warehousePallets.service.js', () => ({ WarehousePalletsService: class {
     finalizePalletsTransport = packing.pallets;
-    finalizeNoPalletsTransport = packing.noPallets;
+    finalizeNoPalletsTransport = packing.noContainers;
 } }));
 vi.mock('../../package/services/package.service.js', () => ({ PackageService: class { prepareMissingLabelsForTransport = packing.labels; } }));
 vi.mock('../../notifications/services/notifications.service.js', () => ({ NotificationsService: class { createForDepartments = effects.notify; } }));
@@ -131,6 +133,7 @@ beforeEach(() => {
     repository.withCollectionTransaction.mockImplementation(async <T>(_id: number, operation: (tx: Prisma.TransactionClient) => Promise<T>) => operation(transaction));
     repository.finishCollectionSession.mockResolvedValue(0);
     repository.markSmallOrderReadyForTransport.mockResolvedValue({ order: makeOrder() });
+    repository.prepareVirtualPackageTransport.mockResolvedValue(makeOrder());
     repository.withMergeTransaction.mockImplementation(async <T>(_target: number, _source: number, operation: (tx: Prisma.TransactionClient) => Promise<T>) => operation(transaction));
     repository.findOrderForMerge.mockImplementation(async (id) => makeMergeOrder({ id }));
     repository.mergeOrders.mockResolvedValue(makeOrder());
@@ -138,7 +141,7 @@ beforeEach(() => {
     packing.warehousePalletExists.mockResolvedValue(true);
     packing.findVirtualPalletId.mockResolvedValue(10);
     packing.pallets.mockResolvedValue(toWarehouseOrderResponse(makeOrder(), true));
-    packing.noPallets.mockResolvedValue(toWarehouseOrderResponse(makeOrder(), true));
+    packing.noContainers.mockResolvedValue(toWarehouseOrderResponse(makeOrder(), true));
     files.readdir.mockResolvedValue([]);
 });
 
@@ -174,9 +177,9 @@ describe('WarehouseOrdersService', () => {
             { reason: 'archiwalne', order: makeOrder({ archivedAt: testDate }), input: { createSession: true }, code: 409 },
             { reason: 'wewnętrzne', order: makeOrder({ orderType: 'INTERNAL' }), input: { createSession: true }, code: 409 },
             { reason: 'niewłaściwy etap', order: makeOrder(), input: { createSession: true }, code: 409 },
-            { reason: 'inwersja bez noPallets', order: makeOrder({ workflowStatus: makeStatus({ code: 'READY_FOR_COLLECTION' }) }), input: { createSession: true, invertedPacking: true }, code: 422 },
-            { reason: 'małe bez palet', order: makeOrder({ orderType: 'SMALL', workflowStatus: makeStatus({ code: 'READY_FOR_COLLECTION' }) }), input: { createSession: true, noPallets: true }, code: 422 },
-            { reason: 'zmiana trybu po rozpoczęciu', order: makeOrder({ packingStartedAt: testDate, workflowStatus: makeStatus({ code: 'COLLECTING' }) }), input: { createSession: true, noPallets: true }, code: 409 },
+            { reason: 'inwersja bez noContainers', order: makeOrder({ workflowStatus: makeStatus({ code: 'READY_FOR_COLLECTION' }) }), input: { createSession: true, invertedPacking: true }, code: 422 },
+            { reason: 'inwersja małego zamówienia', order: makeOrder({ orderType: 'SMALL', workflowStatus: makeStatus({ code: 'READY_FOR_COLLECTION' }) }), input: { createSession: true, noContainers: true, invertedPacking: true }, code: 422 },
+            { reason: 'zmiana trybu po rozpoczęciu', order: makeOrder({ packingStartedAt: testDate, workflowStatus: makeStatus({ code: 'COLLECTING' }) }), input: { createSession: true, noContainers: true }, code: 409 },
         ])('odrzuca rozpoczęcie: $reason', async ({ order, input, code }) => {
             repository.findOrderById.mockResolvedValue(order);
             await expect(service.startCollection(20, input, user)).rejects.toMatchObject({ statusCode: code });
@@ -190,9 +193,30 @@ describe('WarehouseOrdersService', () => {
             expect(repository.startCollection).toHaveBeenCalledWith(expect.objectContaining({ createSession: false, userId: null }));
         });
 
-        it('inwersja w trybie noPallets przekazuje statusy zebrania i wirtualnej palety', async () => {
-            await service.startCollection(20, { createSession: true, noPallets: true, invertedPacking: true }, user);
-            expect(repository.startCollection).toHaveBeenCalledWith({ orderId: 20, collectingStatusId: 6, createSession: true, userId: 1, noPallets: true, invertedPacking: true, collectedItemStatusId: 7, virtualPalletStatusId: 11 });
+        it('inwersja w trybie noContainers przekazuje statusy zebrania i wirtualnej palety', async () => {
+            await service.startCollection(20, { createSession: true, noContainers: true, invertedPacking: true }, user);
+            expect(repository.startCollection).toHaveBeenCalledWith({ orderId: 20, collectingStatusId: 6, createSession: true, userId: 1, noContainers: true, invertedPacking: true, collectedItemStatusId: 7, virtualPalletStatusId: 11 });
+        });
+
+        it.each([null, true])('tryb bez paczek tworzy P01 przy rozpoczęciu zbierania (wartość początkowa: %s)', async (noContainers) => {
+            repository.findOrderById.mockResolvedValue(makeOrder({
+                orderType: 'SMALL', noContainers,
+                workflowStatus: makeStatus({ code: 'READY_FOR_COLLECTION' }),
+            }));
+            await service.startCollection(20, { createSession: true, noContainers: noContainers === null ? true : undefined }, user);
+            expect(repository.startCollection).toHaveBeenCalledWith(expect.objectContaining({
+                noContainers: true, virtualPalletStatusId: null, virtualPackageStatusId: 12,
+            }));
+        });
+
+        it.each([false, true])('odrzuca zmianę zadeklarowanego trybu noContainers = %s', async (noContainers) => {
+            repository.findOrderById.mockResolvedValue(makeOrder({
+                orderType: 'SMALL', noContainers,
+                workflowStatus: makeStatus({ code: 'READY_FOR_COLLECTION' }),
+            }));
+            await expect(service.startCollection(20, { createSession: true, noContainers: !noContainers }, user))
+                .rejects.toMatchObject({ statusCode: 409 });
+            expect(repository.startCollection).not.toHaveBeenCalled();
         });
 
         it('obsługuje konflikt etapu wykryty podczas zapisu', async () => {
@@ -264,16 +288,28 @@ describe('WarehouseOrdersService', () => {
             expect(packing.pallets).not.toHaveBeenCalled();
         });
 
-        it.each([false, true])('dobiera finalizację palet dla noPallets = %s', async (noPallets) => {
-            repository.findOrderById.mockResolvedValue(makeOrder({ noPallets, workflowStatus: makeStatus({ code: 'IN_PRODUCTION_SHORTAGES' }) }));
+        it.each([false, true])('dobiera finalizację palet dla noContainers = %s', async (noContainers) => {
+            repository.findOrderById.mockResolvedValue(makeOrder({ noContainers, workflowStatus: makeStatus({ code: 'IN_PRODUCTION_SHORTAGES' }) }));
             await service.markReadyForTransport(20, transportInput, user);
-            if (noPallets) expect(packing.noPallets).toHaveBeenCalledWith(20, { pallets: [{ manualWeightKg: 20 }] }, user);
+            if (noContainers) expect(packing.noContainers).toHaveBeenCalledWith(20, { pallets: [{ manualWeightKg: 20 }] }, user);
             else expect(packing.pallets).toHaveBeenCalledWith(20, { pallets: transportInput.pallets }, user);
         });
 
         it('małe zamówienie wymaga drukarki przed generowaniem etykiet', async () => {
             repository.findOrderById.mockResolvedValue(makeOrder({ orderType: 'SMALL', workflowStatus: makeStatus({ code: 'IN_PRODUCTION_SHORTAGES' }) }));
             await expect(service.markReadyForTransport(20, { pallets: [], packages: [] }, user)).rejects.toMatchObject({ statusCode: 422 });
+            expect(packing.labels).not.toHaveBeenCalled();
+        });
+
+        it('przygotowuje P01 bez wagi, etykiety i klienta druku', async () => {
+            repository.findOrderById.mockResolvedValue(makeOrder({
+                orderType: 'SMALL', noContainers: true,
+                workflowStatus: makeStatus({ code: 'IN_PRODUCTION_SHORTAGES' }),
+            }));
+            await service.markReadyForTransport(20, { pallets: [], packages: [] }, user);
+            expect(repository.prepareVirtualPackageTransport).toHaveBeenCalledWith(
+                { orderId: 20, readyPackageStatusId: 12, waitingOrderStatusId: 6 }, transaction,
+            );
             expect(packing.labels).not.toHaveBeenCalled();
         });
 
@@ -315,6 +351,33 @@ describe('WarehouseOrdersService', () => {
     });
 
     describe('ship', () => {
+        it('wysyła zamówienie bez paczek prosto z produkcji bez przygotowania P01', async () => {
+            repository.findOrderById.mockResolvedValue(makeOrder({
+                orderType: 'SMALL', noContainers: true,
+                workflowStatus: makeStatus({ code: 'IN_PRODUCTION_SHORTAGES' }),
+                items: [makeItem({ workflowStatus: makeStatus({ code: 'PRODUCTION_READY' }) })],
+                departmentOrders: [makeDepartmentOrder({ workflowStatus: makeStatus({ isTerminal: true }) })],
+            }));
+            await service.ship(20, user);
+            expect(repository.shipOrder).toHaveBeenCalledWith({ orderId: 20, shippedStatusId: 6 }, transaction);
+            expect(repository.prepareVirtualPackageTransport).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            { items: [makeItem({ workflowStatus: makeStatus({ code: 'ERROR' }) })] },
+            { departmentOrders: [makeDepartmentOrder()] },
+        ])('blokuje przygotowanie i bezpośrednią wysyłkę niedokończonego zamówienia', async (overrides) => {
+            repository.findOrderById.mockResolvedValue(makeOrder({
+                orderType: 'SMALL', noContainers: true,
+                workflowStatus: makeStatus({ code: 'IN_PRODUCTION_SHORTAGES' }),
+                ...overrides,
+            }));
+            await expect(service.markReadyForTransport(20, { pallets: [], packages: [] }, user)).rejects.toMatchObject({ statusCode: 409 });
+            await expect(service.ship(20, user)).rejects.toMatchObject({ statusCode: 409 });
+            expect(repository.prepareVirtualPackageTransport).not.toHaveBeenCalled();
+            expect(repository.shipOrder).not.toHaveBeenCalled();
+        });
+
         it('standardowe zamówienie wymaga oczekiwania na transport', async () => {
             await expect(service.ship(20, user)).rejects.toMatchObject({ statusCode: 409 });
             expect(repository.shipOrder).not.toHaveBeenCalled();
@@ -342,7 +405,7 @@ describe('WarehouseOrdersService', () => {
 
         it.each([
             makeMergeOrder({ contractorId: 2 }), makeMergeOrder({ orderType: 'SMALL' }),
-            makeMergeOrder({ noPallets: true }), makeMergeOrder({ archivedAt: testDate }),
+            makeMergeOrder({ noContainers: true }), makeMergeOrder({ archivedAt: testDate }),
             makeMergeOrder({ packingStartedAt: testDate }), makeMergeOrder({ items: [] }),
             makeMergeOrder({ items: [makeItem({ palletId: 10 })] }),
         ])('odrzuca niezgodne lub rozpoczęte zamówienia', async (source) => {
@@ -354,7 +417,7 @@ describe('WarehouseOrdersService', () => {
         it('sumuje ilości wspólnych produktów, zachowując ID pierwszej pozycji', async () => {
             repository.findOrderForMerge.mockImplementation(async (id) => makeMergeOrder({ id, items: [makeItem({ id: id === 20 ? 30 : 31, quantity: id === 20 ? 10 : 2 })] }));
             await service.mergeOrders(20, { sourceOrderId: 21 }, user);
-            expect(repository.mergeOrders).toHaveBeenCalledWith(20, 21, [{ id: 30, quantity: 12, sortOrder: 0 }], transaction);
+            expect(repository.mergeOrders).toHaveBeenCalledWith(20, 21, [{ id: 30, quantity: 12, sortOrder: 0 }], transaction, null);
         });
 
         it('odrzuca sumę przekraczającą zakres ilości w bazie', async () => {

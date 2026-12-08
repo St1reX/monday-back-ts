@@ -30,6 +30,8 @@ export const warehousePackageStatusCodes = {
     ready: 'READY',
 } as const;
 
+export const virtualWarehousePackageName = 'P01';
+
 export const warehouseOrderTypes = {
     bulk: 'BULK',
     small: 'SMALL',

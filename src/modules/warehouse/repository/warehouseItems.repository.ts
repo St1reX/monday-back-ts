@@ -6,6 +6,7 @@ import {
 } from '../../orders/constants/orders.const.js';
 import { ProductStockBufferRepository } from '../../products/repository/productStockBuffer.repository.js';
 import {
+    virtualWarehousePackageName,
     warehouseItemStatusCodes,
     warehouseItemStatusScope,
     warehouseOrderStatusCodes,
@@ -72,7 +73,7 @@ const warehouseItemInclude = {
     warehouseOrder: {
         select: {
             workflowStatus: { select: { code: true } },
-            noPallets: true,
+            noContainers: true,
             orderType: true,
         },
     },
@@ -86,7 +87,7 @@ const errorWarehouseItemInclude = {
             orderNumber: true,
             contractorId: true,
             dateTo: true,
-            noPallets: true,
+            noContainers: true,
             orderType: true,
             workflowStatus: { select: { code: true } },
         },
@@ -129,6 +130,14 @@ export class WarehouseItemsRepository {
         });
 
         return pallet?.id ?? null;
+    }
+
+    async findVirtualPackageId(orderId: number): Promise<number | null> {
+        const warehousePackage = await prisma.warehouseOrderPackage.findUnique({
+            where: { warehouseOrderId_name: { warehouseOrderId: orderId, name: virtualWarehousePackageName } },
+            select: { id: true },
+        });
+        return warehousePackage?.id ?? null;
     }
 
     async findStatusByCode(code: string): Promise<WorkflowStatus | null> {

@@ -925,7 +925,7 @@ model WarehouseOrder {
   readyAt          DateTime?                      @map("ready_at")
   archivedAt       DateTime?                      @map("archived_at")
   dateTo           DateTime?                      @map("date_to")
-  noPallets        Boolean                        @default(false) @map("no_pallets")
+  noContainers     Boolean?                       @map("no_containers")
   invertedPacking  Boolean                        @default(false) @map("inverted_packing")
   createdBy        Int?                           @map("created_by_id")
   createdAt        DateTime                       @default(now()) @map("created_at")

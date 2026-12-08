@@ -468,7 +468,7 @@ export class WarehousePalletsService {
     ) {
         const order = await this.ensureWarehouseOrderCanUsePallets(orderId);
 
-        if (order.noPallets) {
+        if (order.noContainers) {
             throw new AppError(ErrorNames.CONFLICT, 409, 'To zamówienie jest w trybie bez palet.');
         }
 
@@ -515,7 +515,7 @@ export class WarehousePalletsService {
     ) {
         const order = await this.ensureWarehouseOrderCanUsePallets(orderId);
 
-        if (!order.noPallets) {
+        if (!order.noContainers) {
             throw new AppError(ErrorNames.CONFLICT, 409, 'To zamówienie nie jest w trybie bez palet.');
         }
 

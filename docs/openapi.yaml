@@ -2246,7 +2246,7 @@ paths:
             summary: Merge a source warehouse order into the target and delete the source
             description: >-
                 Requires warehouse manage access. Both orders must be NEW or READY_FOR_COLLECTION,
-                have the same non-null contractorId, orderType, noPallets and invertedPacking,
+                have the same non-null contractorId, orderType and compatible packing settings,
                 and have no collection sessions, production orders (including archived ones),
                 pallets, packages or collected items. INTERNAL orders are excluded.
                 Quantities are summed by productId. The target number, status and deadline remain unchanged.
@@ -2292,6 +2292,7 @@ paths:
         post:
             tags: [Warehouse]
             summary: Start collecting a warehouse order
+            description: Accepts a container mode on first collection for orders that were created without a declaration. A conflicting value for a declared mode returns 409.
             security: [{ sessionCookie: [] }]
             parameters: [{ $ref: '#/components/parameters/PositiveId' }]
             requestBody:
@@ -2307,7 +2308,7 @@ paths:
                                             properties:
                                                 {
                                                     createSession: { type: boolean, default: true },
-                                                    noPallets: { type: boolean },
+                                                    noContainers: { type: boolean },
                                                     invertedPacking: { type: boolean },
                                                 },
                                         },
@@ -2485,12 +2486,13 @@ paths:
     /warehouse/orders/{id}/mark-ready-for-transport:
         post:
             tags: [Warehouse]
-            summary: Mark order ready for transport and set container weights
+            summary: Mark order ready for transport
+            description: For a SMALL order with noContainers enabled, this assigns all items to P01 and requires no weights, labels or print client. Unfinished department orders and item errors block the transition.
             security: [{ sessionCookie: [] }]
             parameters: [{ $ref: '#/components/parameters/PositiveId' }]
             requestBody:
                 {
-                    required: true,
+                    required: false,
                     content:
                         {
                             application/json:
@@ -2505,6 +2507,7 @@ paths:
         post:
             tags: [Warehouse]
             summary: Mark a warehouse order as shipped
+            description: For a SMALL order with noContainers enabled, this also accepts IN_PRODUCTION_SHORTAGES when all department orders are terminal and no items are in ERROR. It archives the order without changing package assignments.
             security: [{ sessionCookie: [] }]
             parameters: [{ $ref: '#/components/parameters/PositiveId' }]
             responses: { '200': { $ref: '#/components/responses/WarehouseOrder' } }
@@ -5744,7 +5747,10 @@ components:
                     description: Active contractor ID. Required for BULK and SMALL orders; optional for INTERNAL.
                 orderType: { type: string, enum: [BULK, SMALL, INTERNAL], default: BULK }
                 dateTo: { type: string, format: date-time }
-                noPallets: { type: boolean, default: false }
+                noContainers:
+                    type: [boolean, 'null']
+                    default: null
+                    description: Explicit true or false fixes the container mode for an external order. Null allows selection at first collection. True enables P01 for SMALL orders or the no-pallet workflow for BULK orders.
                 invertedPacking: { type: boolean, default: false }
                 items:
                     type: array
@@ -5764,7 +5770,7 @@ components:
                 file: { type: string, format: binary }
                 import:
                     type: string
-                    description: JSON-encoded import configuration. `dateTo` is required and must be an ISO date (`YYYY-MM-DD`).
+                    description: JSON-encoded import configuration. `dateTo` is required and must be an ISO date (`YYYY-MM-DD`). A boolean `noContainers` fixes the mode for an external order. Null or omission allows selection at first collection.
         ReadyForTransportRequest:
             type: object
             properties:
@@ -5908,7 +5914,7 @@ components:
                 - contractor
                 - sourceWarehouseOrderId
                 - sourceWarehouseOrderType
-                - sourceWarehouseOrderNoPallets
+                - sourceWarehouseOrderNoContainers
                 - status
                 - type
                 - name
@@ -5947,7 +5953,7 @@ components:
                               - SMALL
                               - INTERNAL
                         - type: "null"
-                sourceWarehouseOrderNoPallets:
+                sourceWarehouseOrderNoContainers:
                     type: boolean
                 status:
                     anyOf:
@@ -6261,7 +6267,7 @@ components:
                 - readyAt
                 - archivedAt
                 - dateTo
-                - noPallets
+                - noContainers
                 - invertedPacking
                 - createdBy
                 - creatorName
@@ -6324,8 +6330,9 @@ components:
                         - string
                         - "null"
                     format: date-time
-                noPallets:
-                    type: boolean
+                noContainers:
+                    type: [boolean, 'null']
+                    description: Null indicates the container mode is awaiting selection.
                 invertedPacking:
                     type: boolean
                 createdBy:

@@ -54,6 +54,7 @@ export type WarehouseSmallOrder = {
     orderNumber: string;
     contractorId: number | null;
     orderType: import('@prisma/client').WarehouseOrderType;
+    noContainers: boolean | null;
     workflowStatus: { code: string };
 };
 
@@ -66,6 +67,7 @@ export class PackageRepository {
                 orderNumber: true,
                 contractorId: true,
                 orderType: true,
+                noContainers: true,
                 workflowStatus: { select: { code: true } },
             },
         });

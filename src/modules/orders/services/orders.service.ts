@@ -166,10 +166,10 @@ export class OrdersService {
      *
      * - Zamówienie nie jest archiwalne ani wcześniej wysłane na magazyn.
      *
-     * - Przy `noPallets` każda pozycja musi być ukończona; brakujące przypisania są
+     * - Przy `noContainers` każda pozycja musi być ukończona; brakujące przypisania są
      *   automatycznie uzupełniane edytowalną lub nową paletą działu. Dla zamówień korzystających
      *   z palet każda pozycja musi być ukończona i przypisana, a widoczne palety nie mogą być w trakcie pracy.
-     *   Małe zamówienia bez trybu noPallets wymagają ukończenia pozycji, ale nie przypisania palet.
+     *   Małe zamówienia bez trybu noContainers wymagają ukończenia pozycji, ale nie przypisania palet.
      *
      * Side effects:
      *
@@ -200,7 +200,8 @@ export class OrdersService {
         const warehouseReadyStatus = await ordersRepository.findWarehouseItemStatusByCode(
             warehouseItemStatusCodes.productionReady,
         );
-        const automaticallyAssignPallet = order.sourceWarehouseOrder?.noPallets === true;
+        const automaticallyAssignPallet = order.sourceWarehouseOrder?.noContainers === true &&
+            warehouseOrderUsesPallets(order.sourceWarehouseOrder.orderType);
         const [palletInProgressStatus, palletWaitingForPickupStatus] = automaticallyAssignPallet
             ? await Promise.all([
                 ordersRepository.findPalletStatusByCode(palletStatusCodes.inProgress),
@@ -344,7 +345,7 @@ export class OrdersService {
         }
 
         const notReadyItems = order.items.filter((item) => !item.workflowStatus?.isTerminal);
-        const usesPallets = order.sourceWarehouseOrder?.noPallets !== true && (
+        const usesPallets = order.sourceWarehouseOrder?.noContainers !== true && (
             !order.sourceWarehouseOrder ||
             warehouseOrderUsesPallets(order.sourceWarehouseOrder.orderType)
         );

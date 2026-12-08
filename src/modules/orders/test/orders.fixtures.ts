@@ -27,7 +27,7 @@ export function makeOrder(overrides: Partial<OrderWithDetails> = {}): OrderWithD
         createdAt: testDate, updatedAt: testDate,
         department: { id: 1, slug: 'production', name: 'Produkcja', shortcut: 'PRO' },
         contractor: null, workflowStatus: null,
-        sourceWarehouseOrder: { orderType: 'BULK', orderNumber: 'MAG-20', noPallets: false },
+        sourceWarehouseOrder: { orderType: 'BULK', orderNumber: 'MAG-20', noContainers: false },
         _count: { items: 1 }, ...overrides,
     };
 }

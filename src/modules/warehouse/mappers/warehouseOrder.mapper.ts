@@ -93,7 +93,7 @@ export function toWarehouseOrderResponse(
             ? moment(order.archivedAt).toISOString()
             : null,
         dateTo: order.dateTo ? moment(order.dateTo).toISOString() : null,
-        noPallets: order.noPallets,
+        noContainers: order.noContainers,
         invertedPacking: order.invertedPacking,
         createdBy: order.createdBy,
         creatorName: order.creator?.username || null,

@@ -84,7 +84,7 @@ export type WarehouseOrderResponse = {
     readyAt: string | null;
     archivedAt: string | null;
     dateTo: string | null;
-    noPallets: boolean;
+    noContainers: boolean | null;
     invertedPacking: boolean;
     createdBy: number | null;
     creatorName: string | null;

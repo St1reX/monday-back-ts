@@ -84,7 +84,7 @@ export class PackageService {
         user: AppUser | undefined,
         sourceClientId?: string,
     ): Promise<WarehousePackageResponse> {
-        const order = await this.ensureSmallOrderExists(orderId);
+        const order = await this.ensurePhysicalPackageOrder(orderId);
         this.ensurePackageManagementAllowed(order.workflowStatus.code);
         const notReadyStatus = await this.ensurePackageStatusExists(warehousePackageStatusCodes.notReady);
         const warehousePackage = await packageRepository.createPackage({
@@ -109,7 +109,7 @@ export class PackageService {
         user: AppUser | undefined,
         sourceClientId?: string,
     ): Promise<WarehousePackageResponse> {
-        const order = await this.ensureSmallOrderExists(orderId);
+        const order = await this.ensurePhysicalPackageOrder(orderId);
         this.ensurePackageManagementAllowed(order.workflowStatus.code);
         await this.ensurePackageExists(orderId, packageId);
         if (input.name) await this.ensurePackageNameAvailable(orderId, input.name, packageId);
@@ -131,7 +131,7 @@ export class PackageService {
         user: AppUser | undefined,
         sourceClientId?: string,
     ): Promise<DeleteWarehousePackageResponse> {
-        const order = await this.ensureSmallOrderExists(orderId);
+        const order = await this.ensurePhysicalPackageOrder(orderId);
         this.ensurePackageManagementAllowed(order.workflowStatus.code);
         const warehousePackage = await this.ensurePackageExists(orderId, packageId);
 
@@ -159,7 +159,7 @@ export class PackageService {
         user: AppUser | undefined,
         sourceClientId?: string,
     ): Promise<WarehousePackageItemResponse> {
-        const order = await this.ensureSmallOrderExists(orderId);
+        const order = await this.ensurePhysicalPackageOrder(orderId);
         this.ensurePackageManagementAllowed(order.workflowStatus.code);
         await this.ensurePackageExists(orderId, packageId);
         const warehouseItem = await this.ensureWarehouseItemExists(orderId, input.itemId);
@@ -190,7 +190,7 @@ export class PackageService {
         user: AppUser | undefined,
         sourceClientId?: string,
     ): Promise<WarehousePackageItemResponse> {
-        const order = await this.ensureSmallOrderExists(orderId);
+        const order = await this.ensurePhysicalPackageOrder(orderId);
         this.ensurePackageManagementAllowed(order.workflowStatus.code);
         await this.ensurePackageExists(orderId, packageId);
         const item = await this.ensureWarehouseItemExists(orderId, itemId);
@@ -224,7 +224,7 @@ export class PackageService {
         user: AppUser | undefined,
         sourceClientId?: string,
     ): Promise<WarehousePackageResponse> {
-        const order = await this.ensureSmallOrderExists(orderId);
+        const order = await this.ensurePhysicalPackageOrder(orderId);
         this.ensurePackageManagementAllowed(order.workflowStatus.code);
         const warehousePackage = await this.ensurePackageExists(orderId, packageId);
         if (warehousePackage.items.length === 0) {
@@ -273,7 +273,7 @@ export class PackageService {
         user: AppUser | undefined,
         sourceClientId?: string,
     ): Promise<WarehousePackageResponse> {
-        const order = await this.ensureSmallOrderExists(orderId);
+        const order = await this.ensurePhysicalPackageOrder(orderId);
         this.ensurePackageManagementAllowed(order.workflowStatus.code);
         let warehousePackage = await this.ensurePackageExists(orderId, packageId);
         const contractor = await this.ensureContractorExists(order.contractorId);
@@ -357,7 +357,7 @@ export class PackageService {
         printClientId: number,
         user: AppUser | undefined,
     ): Promise<PrintWarehousePackageLabelResponse> {
-        const order = await this.ensureSmallOrderExists(orderId);
+        const order = await this.ensurePhysicalPackageOrder(orderId);
         const warehousePackage = await this.ensurePackageExists(orderId, packageId);
 
         if (!warehousePackage.labelPath) {
@@ -447,7 +447,7 @@ export class PackageService {
         }>,
         user: AppUser | undefined,
     ): Promise<void> {
-        await this.ensureSmallOrderExists(orderId);
+        await this.ensurePhysicalPackageOrder(orderId);
         const existingPackages = await packageRepository.findPackages(orderId);
         const submittedPackageIds = new Set(packages.map((warehousePackage) => warehousePackage.packageId));
 
@@ -515,6 +515,14 @@ export class PackageService {
         if (warehouseOrderUsesPackages(order.orderType)) return order;
 
         throw new AppError(ErrorNames.CONFLICT, 409, 'Paczki są dostępne tylko dla małych zamówień magazynowych.');
+    }
+
+    private async ensurePhysicalPackageOrder(orderId: number) {
+        const order = await this.ensureSmallOrderExists(orderId);
+        if (order.noContainers) {
+            throw new AppError(ErrorNames.CONFLICT, 409, 'Paczka P01 jest zarządzana automatycznie w trybie bez paczek.');
+        }
+        return order;
     }
 
     private ensurePackageManagementAllowed(statusCode: string): void {

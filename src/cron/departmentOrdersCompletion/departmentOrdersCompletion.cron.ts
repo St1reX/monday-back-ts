@@ -33,7 +33,7 @@ type DepartmentOrderCandidate = {
         id: number;
         orderNumber: string;
         orderType: WarehouseOrderType;
-        noPallets: boolean;
+        noContainers: boolean | null;
     };
 };
 
@@ -49,11 +49,11 @@ function orderLabel(order: DepartmentOrderCandidate): string {
 }
 
 function requiresManualConfirmation(order: DepartmentOrderCandidate): boolean {
-    return order.sourceWarehouseOrder.orderType === WarehouseOrderType.BULK && !order.sourceWarehouseOrder.noPallets;
+    return order.sourceWarehouseOrder.orderType === WarehouseOrderType.BULK && !order.sourceWarehouseOrder.noContainers;
 }
 
 function requiresAutomaticPallet(order: DepartmentOrderCandidate): boolean {
-    return order.sourceWarehouseOrder.orderType === WarehouseOrderType.BULK && order.sourceWarehouseOrder.noPallets;
+    return order.sourceWarehouseOrder.orderType === WarehouseOrderType.BULK && order.sourceWarehouseOrder.noContainers === true;
 }
 
 async function findCandidates(): Promise<DepartmentOrderCandidate[]> {
@@ -79,7 +79,7 @@ async function findCandidates(): Promise<DepartmentOrderCandidate[]> {
                     id: true,
                     orderNumber: true,
                     orderType: true,
-                    noPallets: true,
+                    noContainers: true,
                 },
             },
         },
