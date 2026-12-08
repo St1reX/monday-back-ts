@@ -615,12 +615,13 @@ export class WarehouseOrdersService {
      *
      * - Wszystkie zamówienia działowe powiązane z brakami są zakończone.
      *
-     * - Dla małego zamówienia podano wagę każdej paczki; dla pozostałych — wagę każdej palety lub deklarację trybu bez palet.
+     * - Dla małego zamówienia podano wagi paczek wymagających przygotowania i klienta druku, jeśli są takie paczki.
+     * - Dla pozostałych podano wagi palet lub deklarację trybu bez palet.
      *
      * Side effects:
      *
      * - W trybie bez paczek przypisuje wszystkie pozycje do P01 i oznacza paczkę jako gotową.
-     * - Dla fizycznych paczek generuje brakujące etykiety, zapisuje wagi i tworzy zadania druku.
+     * - Dla fizycznych paczek, które nie są gotowe, generuje brakujące etykiety, zapisuje wagi i tworzy zadania druku.
      * - Dla pozostałych zapisuje wagi palet lub tworzy palety z deklaracji; przełącza zamówienie do oczekiwania na transport.
      *
      * Touches:
@@ -658,22 +659,32 @@ export class WarehouseOrdersService {
             throw new AppError(ErrorNames.CONFLICT, 409, 'Wszystkie zamówienia działowe muszą osiągnąć status terminalny.');
         }
         if (order.orderType === warehouseOrderTypes.small) {
-            if (!input.printClientId) {
+            const needsPackagePreparation = order.packages.some(
+                (warehousePackage) => warehousePackage.workflowStatus.code !== warehousePackageStatusCodes.ready,
+            );
+            const printClientId = input.printClientId;
+            if (needsPackagePreparation && !printClientId) {
                 throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Wybierz klienta druku dla etykiet paczek.');
             }
-            await packageService.prepareMissingLabelsForTransport(id, input.packages, user);
-            const [waitingOrderStatus, readyPackageStatus, pendingPrintStatus] = await Promise.all([
-                this.ensureOrderStatusExists(warehouseOrderStatusCodes.waitingForTransport),
-                this.ensurePackageStatusExists(warehousePackageStatusCodes.ready),
-                this.ensurePrintJobStatusExists(printJobStatusCodes.pending),
-            ]);
+            const waitingOrderStatus = await this.ensureOrderStatusExists(warehouseOrderStatusCodes.waitingForTransport);
+            let packagePreparation;
+            if (needsPackagePreparation && printClientId) {
+                const [readyPackageStatus, pendingPrintStatus] = await Promise.all([
+                    this.ensurePackageStatusExists(warehousePackageStatusCodes.ready),
+                    this.ensurePrintJobStatusExists(printJobStatusCodes.pending),
+                ]);
+                await packageService.prepareMissingLabelsForTransport(id, input.packages, user);
+                packagePreparation = {
+                    printClientId,
+                    readyPackageStatusId: readyPackageStatus.id,
+                    pendingPrintStatusId: pendingPrintStatus.id,
+                };
+            }
             const result = await warehouseOrdersRepository.markSmallOrderReadyForTransport({
                 orderId: id,
                 packages: input.packages,
-                printClientId: input.printClientId,
                 waitingOrderStatusId: waitingOrderStatus.id,
-                readyPackageStatusId: readyPackageStatus.id,
-                pendingPrintStatusId: pendingPrintStatus.id,
+                packagePreparation,
             });
             const updatedOrder = this.getSmallOrderTransportResult(result);
 
@@ -983,10 +994,13 @@ export class WarehouseOrdersService {
         if ('order' in result) return result.order;
 
         const errors = {
-            missing_package_weights: [ErrorNames.VALIDATION_ERROR, 422, 'Podaj ręczną wagę każdej paczki zamówienia.'],
+            order_status_changed: [ErrorNames.CONFLICT, 409, 'Status zamówienia zmienił się w trakcie przygotowania transportu.'],
+            no_packages: [ErrorNames.VALIDATION_ERROR, 422, 'Dodaj co najmniej jedną paczkę przed przygotowaniem transportu.'],
+            missing_package_weights: [ErrorNames.VALIDATION_ERROR, 422, 'Podaj ręczną wagę każdej paczki, która nie jest gotowa.'],
+            missing_print_client: [ErrorNames.VALIDATION_ERROR, 422, 'Wybierz klienta druku dla etykiet paczek.'],
             unassigned_collected_items: [ErrorNames.CONFLICT, 409, 'Wszystkie zebrane pozycje muszą być przypisane do paczek.'],
             pending_department_orders: [ErrorNames.CONFLICT, 409, 'Wszystkie zamówienia działowe muszą osiągnąć status terminalny.'],
-            incomplete_packages: [ErrorNames.CONFLICT, 409, 'Każda paczka musi zawierać pozycje i mieć wygenerowaną etykietę.'],
+            incomplete_packages: [ErrorNames.CONFLICT, 409, 'Każda paczka musi zawierać pozycje. Paczki wymagające przygotowania muszą mieć etykiety.'],
             inactive_print_client: [ErrorNames.CONFLICT, 409, 'Wybrany klient druku nie jest aktywnym klientem magazynu.'],
         } as const;
         const [name, status, message] = errors[result.reason];

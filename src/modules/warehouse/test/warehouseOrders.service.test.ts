@@ -281,6 +281,12 @@ describe('WarehouseOrdersService', () => {
     });
 
     describe('markReadyForTransport', () => {
+        const smallOrder = makeOrder({
+            orderType: 'SMALL',
+            workflowStatus: makeStatus({ code: 'IN_PRODUCTION_SHORTAGES' }),
+            packages: [{ workflowStatus: { code: 'NOT_READY' } }],
+        });
+
         beforeEach(() => repository.findOrderById.mockResolvedValue(makeOrder({ workflowStatus: makeStatus({ code: 'IN_PRODUCTION_SHORTAGES' }) })));
         it('wymaga ukończenia wszystkich zamówień działowych', async () => {
             repository.findOrderById.mockResolvedValue(makeOrder({ workflowStatus: makeStatus({ code: 'IN_PRODUCTION_SHORTAGES' }), departmentOrders: [makeDepartmentOrder()] }));
@@ -296,8 +302,23 @@ describe('WarehouseOrdersService', () => {
         });
 
         it('małe zamówienie wymaga drukarki przed generowaniem etykiet', async () => {
-            repository.findOrderById.mockResolvedValue(makeOrder({ orderType: 'SMALL', workflowStatus: makeStatus({ code: 'IN_PRODUCTION_SHORTAGES' }) }));
+            repository.findOrderById.mockResolvedValue(smallOrder);
             await expect(service.markReadyForTransport(20, { pallets: [], packages: [] }, user)).rejects.toMatchObject({ statusCode: 422 });
+            expect(packing.labels).not.toHaveBeenCalled();
+        });
+
+        it('przekazuje gotowe paczki do transportu bez wag i klienta druku', async () => {
+            repository.findOrderById.mockResolvedValue({
+                ...smallOrder,
+                packages: [{ workflowStatus: { code: 'READY' } }],
+            });
+
+            await service.markReadyForTransport(20, { pallets: [], packages: [] }, user);
+
+            expect(repository.markSmallOrderReadyForTransport).toHaveBeenCalledExactlyOnceWith({
+                orderId: 20, packages: [], waitingOrderStatusId: 6, packagePreparation: undefined,
+            });
+            expect(repository.findPrintJobStatusByCode).not.toHaveBeenCalled();
             expect(packing.labels).not.toHaveBeenCalled();
         });
 
@@ -314,15 +335,18 @@ describe('WarehouseOrdersService', () => {
         });
 
         it('małe zamówienie przygotowuje etykiety przed finalizacją i przekazuje wagi oraz drukarkę', async () => {
-            repository.findOrderById.mockResolvedValue(makeOrder({ orderType: 'SMALL', workflowStatus: makeStatus({ code: 'IN_PRODUCTION_SHORTAGES' }) }));
+            repository.findOrderById.mockResolvedValue(smallOrder);
             const packages = [{ packageId: 10, manualWeightKg: 12 }];
             await service.markReadyForTransport(20, { pallets: [], packages, printClientId: 9 }, user);
-            expect(repository.markSmallOrderReadyForTransport).toHaveBeenCalledWith({ orderId: 20, packages, printClientId: 9, waitingOrderStatusId: 6, readyPackageStatusId: 12, pendingPrintStatusId: 13 });
+            expect(repository.markSmallOrderReadyForTransport).toHaveBeenCalledWith({
+                orderId: 20, packages, waitingOrderStatusId: 6,
+                packagePreparation: { printClientId: 9, readyPackageStatusId: 12, pendingPrintStatusId: 13 },
+            });
             expect(packing.labels.mock.invocationCallOrder[0]).toBeLessThan(repository.markSmallOrderReadyForTransport.mock.invocationCallOrder[0]!);
         });
 
         it('błąd etykiet nie pozwala sfinalizować transportu paczek', async () => {
-            repository.findOrderById.mockResolvedValue(makeOrder({ orderType: 'SMALL', workflowStatus: makeStatus({ code: 'IN_PRODUCTION_SHORTAGES' }) }));
+            repository.findOrderById.mockResolvedValue(smallOrder);
             const error = new Error('Błąd etykiet');
             packing.labels.mockRejectedValue(error);
             await expect(service.markReadyForTransport(20, { pallets: [], packages: [], printClientId: 9 }, user)).rejects.toBe(error);
@@ -330,7 +354,7 @@ describe('WarehouseOrdersService', () => {
         });
 
         it.each(['missing_package_weights', 'unassigned_collected_items', 'pending_department_orders', 'incomplete_packages', 'inactive_print_client'] as const)('obsługuje konflikt finalizacji: %s', async (reason) => {
-            repository.findOrderById.mockResolvedValue(makeOrder({ orderType: 'SMALL', workflowStatus: makeStatus({ code: 'IN_PRODUCTION_SHORTAGES' }) }));
+            repository.findOrderById.mockResolvedValue(smallOrder);
             repository.markSmallOrderReadyForTransport.mockResolvedValue({ reason });
             await expect(service.markReadyForTransport(20, { pallets: [], packages: [], printClientId: 9 }, user)).rejects.toMatchObject({ statusCode: reason === 'missing_package_weights' ? 422 : 409 });
         });

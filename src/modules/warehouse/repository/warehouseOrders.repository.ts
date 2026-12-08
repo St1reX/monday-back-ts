@@ -7,6 +7,7 @@ import {
     warehouseOrderTypes,
     warehouseOrderStatusCodes,
     warehouseOrderStatusScope,
+    warehousePackageStatusCodes,
 } from '../constants/warehouse.const.js';
 import { lockWarehouseOrder } from './warehouseOrder.lock.js';
 import { palletStatusScope } from '../../pallets/constants/pallets.const.js';
@@ -157,7 +158,10 @@ type AddWarehouseOrderItemResult = {
 };
 
 export type SmallOrderTransportResult =
+    | { reason: 'order_status_changed' }
+    | { reason: 'no_packages' }
     | { reason: 'missing_package_weights' }
+    | { reason: 'missing_print_client' }
     | { reason: 'unassigned_collected_items' }
     | { reason: 'pending_department_orders' }
     | { reason: 'incomplete_packages' }
@@ -1102,19 +1106,27 @@ export class WarehouseOrdersRepository {
     async markSmallOrderReadyForTransport(input: {
         orderId: number;
         packages: Array<{ packageId: number; manualWeightKg: number }>;
-        printClientId: number;
         waitingOrderStatusId: number;
-        readyPackageStatusId: number;
-        pendingPrintStatusId: number;
+        packagePreparation?: {
+            printClientId: number;
+            readyPackageStatusId: number;
+            pendingPrintStatusId: number;
+        };
     }): Promise<SmallOrderTransportResult> {
-        return prisma.$transaction(async (transaction) => {
+        return this.withCollectionTransaction<SmallOrderTransportResult>(input.orderId, async (transaction) => {
             const order = await transaction.warehouseOrder.findUniqueOrThrow({
                 where: { id: input.orderId },
-                include: { packages: { include: { items: true } }, items: { include: { workflowStatus: true } } },
+                include: {
+                    workflowStatus: true,
+                    packages: { include: { items: true, workflowStatus: true } },
+                    items: { include: { workflowStatus: true } },
+                },
             });
-            const submittedWeights = new Map(input.packages.map((warehousePackage) => [warehousePackage.packageId, warehousePackage.manualWeightKg]));
-            if (!order.packages.length || submittedWeights.size !== order.packages.length || order.packages.some((warehousePackage) => !submittedWeights.has(warehousePackage.id))) {
-                return { reason: 'missing_package_weights' };
+            if (order.workflowStatus.code !== warehouseOrderStatusCodes.inProductionShortages) {
+                return { reason: 'order_status_changed' };
+            }
+            if (!order.packages.length) {
+                return { reason: 'no_packages' };
             }
             if (order.items.some(
                 (item) => item.workflowStatus.code === warehouseItemStatusCodes.collected && !item.packageId,
@@ -1131,42 +1143,58 @@ export class WarehouseOrdersRepository {
             if (pendingDepartmentOrders) {
                 return { reason: 'pending_department_orders' };
             }
-            if (order.packages.some((warehousePackage) => !warehousePackage.items.length || !warehousePackage.labelPath)) {
+            const packagesToPrepare = order.packages.filter(
+                (warehousePackage) => warehousePackage.workflowStatus.code !== warehousePackageStatusCodes.ready,
+            );
+            if (order.packages.some((warehousePackage) => !warehousePackage.items.length)) {
                 return { reason: 'incomplete_packages' };
             }
-            const printClient = await transaction.printClient.findFirst({
-                where: { id: input.printClientId, warehouseId: { not: null }, active: 1 },
-                select: { id: true },
-            });
-            if (!printClient) {
-                return { reason: 'inactive_print_client' };
-            }
-            await Promise.all(order.packages.map((warehousePackage) => transaction.warehouseOrderPackage.update({
-                where: { id: warehousePackage.id },
-                data: { weightKg: submittedWeights.get(warehousePackage.id)!, statusId: input.readyPackageStatusId },
-            })));
-            for (const warehousePackage of order.packages) {
-                if (warehousePackage.printJobId !== null) continue;
+            if (packagesToPrepare.length) {
+                const preparation = input.packagePreparation;
+                if (!preparation) return { reason: 'missing_print_client' };
 
-                const printJob = await transaction.printJob.create({
-                    data: {
-                        printClientId: printClient.id,
-                        productName: `Etykieta ${order.orderNumber} ${warehousePackage.name}`,
-                        filePath: warehousePackage.labelPath!,
-                        quantity: 1,
-                        isColor: 0,
-                        printSize: printSizes.medium,
-                        statusId: input.pendingPrintStatusId,
-                    },
+                const submittedWeights = new Map(input.packages.map(({ packageId, manualWeightKg }) => [packageId, manualWeightKg]));
+                if (packagesToPrepare.some((warehousePackage) => !submittedWeights.has(warehousePackage.id))) {
+                    return { reason: 'missing_package_weights' };
+                }
+                if (packagesToPrepare.some((warehousePackage) => !warehousePackage.labelPath)) {
+                    return { reason: 'incomplete_packages' };
+                }
+                const printClient = await transaction.printClient.findFirst({
+                    where: { id: preparation.printClientId, warehouseId: { not: null }, active: 1 },
                     select: { id: true },
                 });
-                await transaction.warehouseOrderPackage.update({
-                    where: { id: warehousePackage.id },
-                    data: { printJobId: printJob.id },
-                });
+                if (!printClient) return { reason: 'inactive_print_client' };
+
+                for (const warehousePackage of packagesToPrepare) {
+                    const printJobId = warehousePackage.printJobId ?? (await transaction.printJob.create({
+                        data: {
+                            printClientId: printClient.id,
+                            productName: `Etykieta ${order.orderNumber} ${warehousePackage.name}`,
+                            filePath: warehousePackage.labelPath!,
+                            quantity: 1,
+                            isColor: 0,
+                            printSize: printSizes.medium,
+                            statusId: preparation.pendingPrintStatusId,
+                        },
+                        select: { id: true },
+                    })).id;
+                    await transaction.warehouseOrderPackage.update({
+                        where: { id: warehousePackage.id },
+                        data: {
+                            printJobId,
+                            weightKg: submittedWeights.get(warehousePackage.id)!,
+                            statusId: preparation.readyPackageStatusId,
+                        },
+                    });
+                }
             }
-            await transaction.warehouseOrder.update({ where: { id: input.orderId }, data: { statusId: input.waitingOrderStatusId, readyAt: new Date() } });
-            return { order: await transaction.warehouseOrder.findUniqueOrThrow({ where: { id: input.orderId }, include: warehouseOrderInclude }) };
+            const updatedOrder = await transaction.warehouseOrder.update({
+                where: { id: input.orderId },
+                data: { statusId: input.waitingOrderStatusId, readyAt: new Date() },
+                include: warehouseOrderInclude,
+            });
+            return { order: updatedOrder };
         });
     }
 

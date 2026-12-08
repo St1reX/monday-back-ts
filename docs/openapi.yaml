@@ -2487,7 +2487,11 @@ paths:
         post:
             tags: [Warehouse]
             summary: Mark order ready for transport
-            description: For a SMALL order with noContainers enabled, this assigns all items to P01 and requires no weights, labels or print client. Unfinished department orders and item errors block the transition.
+            description: >-
+                For a SMALL order with physical packages, send a weight for each package that is not READY
+                and a print client if any package needs preparation. READY packages retain their existing data.
+                With noContainers enabled, the operation assigns all items to P01 without weights, labels
+                or a print client. Unfinished department orders and item errors block the P01 transition.
             security: [{ sessionCookie: [] }]
             parameters: [{ $ref: '#/components/parameters/PositiveId' }]
             requestBody:

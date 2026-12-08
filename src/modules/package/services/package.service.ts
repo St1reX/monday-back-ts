@@ -449,19 +449,25 @@ export class PackageService {
     ): Promise<void> {
         await this.ensurePhysicalPackageOrder(orderId);
         const existingPackages = await packageRepository.findPackages(orderId);
+        const existingPackageIds = new Set(existingPackages.map((warehousePackage) => warehousePackage.id));
         const submittedPackageIds = new Set(packages.map((warehousePackage) => warehousePackage.packageId));
 
         if (
-            submittedPackageIds.size !== existingPackages.length ||
-            existingPackages.some((warehousePackage) => !submittedPackageIds.has(warehousePackage.id))
+            packages.some(({ packageId }) => !existingPackageIds.has(packageId)) ||
+            existingPackages.some((warehousePackage) =>
+                warehousePackage.workflowStatus.code !== warehousePackageStatusCodes.ready &&
+                !submittedPackageIds.has(warehousePackage.id),
+            )
         ) {
-            throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Podaj ręczną wagę każdej paczki zamówienia.');
+            throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Podaj ręczną wagę każdej paczki, która nie jest gotowa.');
         }
 
         const failedPackageNames: string[] = [];
 
         for (const input of packages) {
             const warehousePackage = await this.ensurePackageExists(orderId, input.packageId);
+            if (warehousePackage.workflowStatus.code === warehousePackageStatusCodes.ready) continue;
+
             try {
                 if (!warehousePackage.items.length) {
                     throw new AppError(ErrorNames.CONFLICT, 409, `Paczka ${warehousePackage.name} nie ma przypisanych pozycji.`);

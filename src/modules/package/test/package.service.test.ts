@@ -293,6 +293,20 @@ describe('PackageService', () => {
     });
 
     describe('prepareMissingLabelsForTransport', () => {
+        it('generuje etykietę tylko dla niegotowej paczki w zamówieniu mieszanym', async () => {
+            const pendingPackage = makePackage();
+            repository.findPackages.mockResolvedValue([
+                pendingPackage,
+                makePackage({ id: 11, workflowStatus: makeStatus({ code: 'READY' }) }),
+            ]);
+            const generate = vi.spyOn(service, 'generatePackageLabel')
+                .mockResolvedValue(toWarehousePackageResponse(pendingPackage));
+
+            await service.prepareMissingLabelsForTransport(20, [{ packageId: 10, manualWeightKg: 12 }], undefined);
+
+            expect(generate).toHaveBeenCalledExactlyOnceWith(20, 10, expect.objectContaining({ packageWeightKg: 12 }), undefined);
+        });
+
         it('zachowuje istniejącą etykietę bez tworzenia kolejnej przesyłki', async () => {
             repository.findPackageById.mockResolvedValue(makePackage({ labelPath: '/uploads/existing.pdf' }));
             const generate = vi.spyOn(service, 'generatePackageLabel');
