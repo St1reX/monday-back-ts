@@ -76,7 +76,7 @@ export class InpostClient {
 
     private createShipmentRequest(input: InpostShipmentInput): InpostShipmentRequest {
         const { contractor, package: shipmentPackage } = input;
-        const countryCode = contractor.country?.trim();
+        const countryCode = contractor.country?.trim().toUpperCase();
         const missingAddressFields = [
             ['phone', contractor.phone],
             ['street', contractor.street],
@@ -107,11 +107,7 @@ export class InpostClient {
             }),
             { lengthCm: 0, widthCm: 0, heightCm: 0 },
         ) : inpostFallbackDimensionsCm;
-        const productsWeightKg = shipmentPackage.items.reduce(
-            (sum, item) => sum + (item.product.weightKg || 0) * item.quantity,
-            0,
-        );
-        const weightKg = shipmentPackage.weightKg ?? productsWeightKg;
+        const weightKg = shipmentPackage.weightKg;
 
         if (!Number.isFinite(weightKg) || weightKg <= 0) {
             throw new AppError(
@@ -131,7 +127,7 @@ export class InpostClient {
                     building_number: contractor.buildingNumber,
                     city: contractor.city,
                     post_code: contractor.postalCode,
-                    country_code: countryCode.toUpperCase(),
+                    country_code: countryCode,
                 },
             },
             parcels: [
@@ -144,7 +140,7 @@ export class InpostClient {
                         unit: 'mm',
                     },
                     weight: {
-                        amount: String(Math.min(weightKg, 25)),
+                        amount: String(weightKg),
                         unit: 'kg',
                     },
                     is_non_standard: Math.max(dimensions.lengthCm, dimensions.widthCm, dimensions.heightCm) > 120

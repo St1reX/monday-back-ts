@@ -84,11 +84,12 @@ export class GlsClient {
     }
 
     private async createShipmentInGls(input: GlsShipmentInput): Promise<GlsShipmentResult> {
+        const request = this.createPreparingBoxRequest(input);
         const sessionId = await this.loginUser();
 
         try {
             const shipmentId = await this.insertPreparingBox({
-                ...this.createPreparingBoxRequest(input),
+                ...request,
                 session: sessionId,
             });
             const label = await this.getConsignLabel(sessionId, shipmentId);
@@ -215,13 +216,15 @@ export class GlsClient {
             throw new AppError(ErrorNames.CONFLICT, 409, 'Paczka musi mieć dodatnią wagę przed wygenerowaniem etykiety GLS.');
         }
 
+        const countryCode = receiver.country!.trim().toUpperCase();
+
         const phone = receiver.phone?.trim();
         const email = receiver.email?.trim();
 
         return {
             consign_prep_data: {
                 rname1: receiver.name.trim(),
-                rcountry: receiver.country!.trim().toUpperCase(),
+                rcountry: countryCode,
                 rzipcode: receiver.postalCode!.trim(),
                 rcity: receiver.city!.trim(),
                 rstreet: `${receiver.street!.trim()} ${receiver.buildingNumber!.trim()}`,
@@ -229,7 +232,7 @@ export class GlsClient {
                 ...(email ? { rcontact: email.slice(0, 80) } : {}),
                 references: reference,
                 quantity: 1,
-                weight: Math.min(weightKg, 30),
+                weight: weightKg,
             },
         };
     }

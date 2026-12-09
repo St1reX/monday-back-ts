@@ -71,7 +71,15 @@ vi.mock('../../../config/multer.js', () => ({
     deleteUploadFileByPublicPath: files.remove, getUploadDirectory: () => '/test-uploads/labels',
     toUploadPublicPath: () => '/uploads/new-label.pdf', uploadsPublicPath: '/uploads', uploadsRootPath: '/test-uploads',
 }));
-vi.mock('../../../config/env.js', () => ({ isDevelopment: false }));
+vi.mock('../../../config/env.js', () => ({
+    isDevelopment: false,
+    env: {
+        GLS_MAX_WEIGHT_KG_PL: 30.5,
+        GLS_MAX_WEIGHT_KG_INTERNATIONAL: 40,
+        INPOST_MAX_WEIGHT_KG_PL: 30,
+        INPOST_MAX_WEIGHT_KG_INTERNATIONAL: 25,
+    },
+}));
 vi.mock('../../../config/logger/errorLogger.js', () => ({ errorLogger: { error: vi.fn() } }));
 
 const service = new PackageService();
@@ -126,6 +134,22 @@ describe('PackageService', () => {
     it('odrzuca konflikt nazwy podczas tworzenia paczki', async () => {
         repository.createPackage.mockResolvedValue(null);
         await expect(service.addPackage(20, { name: 'P01' }, undefined)).rejects.toMatchObject({ statusCode: 409 });
+    });
+
+    it('sprawdza limit GLS przed utworzeniem paczki i akceptuje wagę równą limitowi', async () => {
+        await expect(service.addPackage(20, { weightKg: 30.51 }, undefined)).rejects.toMatchObject({ statusCode: 409 });
+        expect(repository.createPackage).not.toHaveBeenCalled();
+
+        await service.addPackage(20, { weightKg: 30.5 }, undefined);
+        expect(repository.createPackage).toHaveBeenCalledWith(expect.objectContaining({ weightKg: 30.5 }));
+    });
+
+    it('przy edycji ręcznej wagi stosuje limit kuriera z istniejącej etykiety', async () => {
+        repository.findContractorById.mockResolvedValue(makeContractor({ country: 'DE' }));
+        repository.findPackageById.mockResolvedValue(makePackage({ labelPath: '/uploads/old.pdf', labelProvider: 'inpost' }));
+
+        await expect(service.patchPackage(20, 10, { weightKg: 26 }, undefined)).rejects.toMatchObject({ statusCode: 409 });
+        expect(repository.updatePackage).not.toHaveBeenCalled();
     });
 
     it('odrzuca nazwę innej paczki, ale pozwala zachować własną', async () => {
@@ -185,6 +209,13 @@ describe('PackageService', () => {
 
         it('odrzuca zakończenie pustej paczki', async () => {
             repository.findPackageById.mockResolvedValue(makePackage({ items: [] }));
+            await expect(service.finishPackage(20, 10, {}, undefined)).rejects.toMatchObject({ statusCode: 409 });
+            expect(repository.finishPackage).not.toHaveBeenCalled();
+        });
+
+        it('odrzuca zakończenie paczki z zapisaną wcześniej nadwagą', async () => {
+            repository.findPackageById.mockResolvedValue(makePackage({ weightKg: 31 }));
+
             await expect(service.finishPackage(20, 10, {}, undefined)).rejects.toMatchObject({ statusCode: 409 });
             expect(repository.finishPackage).not.toHaveBeenCalled();
         });
@@ -280,6 +311,17 @@ describe('PackageService', () => {
     });
 
     describe('finishPackageWithLabelPrint', () => {
+        it('odrzuca nadwagę u wybranego kuriera przed zakończeniem paczki', async () => {
+            repository.findContractorById.mockResolvedValue(makeContractor({ country: 'DE' }));
+
+            await expect(service.finishPackageWithLabelPrint(20, 10, {
+                provider: 'inpost', weightKg: 26, printClientId: 9,
+            }, undefined)).rejects.toMatchObject({ statusCode: 409 });
+            expect(repository.finishPackage).not.toHaveBeenCalled();
+            expect(carriers.inpost).not.toHaveBeenCalled();
+            expect(repository.createLabelPrintJob).not.toHaveBeenCalled();
+        });
+
         it.each([null, '/uploads/existing.pdf'])('generuje etykietę tylko przy jej braku (%s)', async (labelPath) => {
             repository.findPackageById.mockResolvedValue(makePackage({ labelPath }));
             const response = toWarehousePackageResponse(makePackage());
@@ -308,12 +350,27 @@ describe('PackageService', () => {
         });
 
         it('zachowuje istniejącą etykietę bez tworzenia kolejnej przesyłki', async () => {
-            repository.findPackageById.mockResolvedValue(makePackage({ labelPath: '/uploads/existing.pdf' }));
+            repository.findPackages.mockResolvedValue([makePackage({ labelPath: '/uploads/existing.pdf' })]);
             const generate = vi.spyOn(service, 'generatePackageLabel');
             await service.prepareMissingLabelsForTransport(20, [{ packageId: 10, manualWeightKg: 12 }], undefined);
             expect(generate).not.toHaveBeenCalled();
             expect(carriers.gls).not.toHaveBeenCalled();
             expect(carriers.inpost).not.toHaveBeenCalled();
+        });
+
+        it('sprawdza wagi wszystkich paczek przed utworzeniem pierwszej etykiety', async () => {
+            repository.findContractorById.mockResolvedValue(makeContractor({ country: 'DE' }));
+            repository.findPackages.mockResolvedValue([
+                makePackage(),
+                makePackage({ id: 11, name: 'P02', labelPath: '/uploads/existing.pdf', labelProvider: 'inpost' }),
+            ]);
+            const generate = vi.spyOn(service, 'generatePackageLabel');
+
+            await expect(service.prepareMissingLabelsForTransport(20, [
+                { packageId: 10, manualWeightKg: 40 },
+                { packageId: 11, manualWeightKg: 26, provider: 'gls' },
+            ], undefined)).rejects.toMatchObject({ statusCode: 409, message: expect.stringContaining('P02') });
+            expect(generate).not.toHaveBeenCalled();
         });
 
         it.each([{ packages: [] }, { packages: [{ packageId: 99, manualWeightKg: 12 }] }])('odrzuca niekompletny lub obcy zestaw paczek', async ({ packages }) => {
@@ -325,7 +382,6 @@ describe('PackageService', () => {
         it('po błędzie jednej etykiety kontynuuje kolejne i zgłasza błąd zbiorczy', async () => {
             const packages = [makePackage(), makePackage({ id: 11, name: 'P02' })];
             repository.findPackages.mockResolvedValue(packages);
-            repository.findPackageById.mockImplementation(async (_orderId, id) => packages.find((item) => item.id === id) ?? null);
             const generate = vi.spyOn(service, 'generatePackageLabel')
                 .mockRejectedValueOnce(new Error('Błąd przewoźnika'))
                 .mockResolvedValueOnce(toWarehousePackageResponse(packages[1]!));

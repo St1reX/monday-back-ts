@@ -6,11 +6,9 @@ export type InpostShipmentInput = {
     orderNumber: string;
     package: {
         name: string;
-        weightKg: number | null;
+        weightKg: number;
         items: Array<{
-            quantity: number;
             product: {
-                weightKg: number | null;
                 heightCm: number | null;
                 lengthCm: number | null;
                 widthCm: number | null;

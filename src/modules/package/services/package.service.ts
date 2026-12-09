@@ -1,9 +1,10 @@
-import type { OrderContractorCourier } from '@prisma/client';
+import type { OrderContractor, OrderContractorCourier } from '@prisma/client';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 
 import { AppError, ErrorNames } from '../../../errors/errors.js';
+import { env } from '../../../config/env.js';
 import {
     deleteUploadFileByPublicPath,
     getUploadDirectory,
@@ -13,7 +14,7 @@ import {
 } from '../../../config/multer.js';
 import { printJobStatusCodes } from '../../print-jobs/constants/printJobs.const.js';
 import type { AppUser } from '../../../types/appUser.types.js';
-import { contractorCouriers } from '../../contractors/constants/contractorCouriers.const.js';
+import { contractorCourierLabels, contractorCouriers } from '../../contractors/constants/contractorCouriers.const.js';
 import {
     warehouseItemStatusCodes,
     warehousePackageStatusCodes,
@@ -86,6 +87,10 @@ export class PackageService {
     ): Promise<WarehousePackageResponse> {
         const order = await this.ensurePhysicalPackageOrder(orderId);
         this.ensurePackageManagementAllowed(order.workflowStatus.code);
+        if (input.weightKg != null) {
+            const contractor = await this.ensureContractorExists(order.contractorId);
+            this.ensurePackageWeightWithinLimit(input.weightKg, contractor);
+        }
         const notReadyStatus = await this.ensurePackageStatusExists(warehousePackageStatusCodes.notReady);
         const warehousePackage = await packageRepository.createPackage({
             orderId,
@@ -111,17 +116,26 @@ export class PackageService {
     ): Promise<WarehousePackageResponse> {
         const order = await this.ensurePhysicalPackageOrder(orderId);
         this.ensurePackageManagementAllowed(order.workflowStatus.code);
-        await this.ensurePackageExists(orderId, packageId);
+        const warehousePackage = await this.ensurePackageExists(orderId, packageId);
         if (input.name) await this.ensurePackageNameAvailable(orderId, input.name, packageId);
+        if (input.weightKg != null) {
+            const contractor = await this.ensureContractorExists(order.contractorId);
+            this.ensurePackageWeightWithinLimit(
+                input.weightKg,
+                contractor,
+                warehousePackage.labelPath ? warehousePackage.labelProvider : null,
+                warehousePackage.name,
+            );
+        }
 
-        const warehousePackage = await packageRepository.updatePackage({
+        const updatedPackage = await packageRepository.updatePackage({
             packageId,
             name: input.name,
             weightKg: input.weightKg,
         });
 
 
-        return toWarehousePackageResponse(warehousePackage);
+        return toWarehousePackageResponse(updatedPackage);
     }
 
     /** Trwale usuwa pustą paczkę podczas zbierania lub produkcji braków, a po usunięciu rekordu usuwa jej plik etykiety. */
@@ -220,7 +234,7 @@ export class PackageService {
     async finishPackage(
         orderId: number,
         packageId: number,
-        input: FinishWarehousePackageRequest,
+        input: FinishWarehousePackageRequest & Pick<GenerateWarehousePackageLabelRequest, 'provider'>,
         user: AppUser | undefined,
         sourceClientId?: string,
     ): Promise<WarehousePackageResponse> {
@@ -230,6 +244,19 @@ export class PackageService {
         if (warehousePackage.items.length === 0) {
             throw new AppError(ErrorNames.CONFLICT, 409, 'Paczka nie ma przypisanych pozycji.');
         }
+
+        const manualWeightKg = input.weightKg === undefined ? warehousePackage.weightKg : input.weightKg;
+        const weightKg = manualWeightKg ?? warehousePackage.items.reduce(
+            (sum, item) => sum + (item.product.weightKg ?? 0) * item.quantity,
+            0,
+        );
+        const contractor = await this.ensureContractorExists(order.contractorId);
+        this.ensurePackageWeightWithinLimit(
+            weightKg,
+            contractor,
+            warehousePackage.labelPath ? warehousePackage.labelProvider : input.provider,
+            warehousePackage.name,
+        );
 
         const readyStatus = await this.ensurePackageStatusExists(warehousePackageStatusCodes.ready);
         const updatedPackage = await packageRepository.finishPackage({
@@ -278,6 +305,9 @@ export class PackageService {
         let warehousePackage = await this.ensurePackageExists(orderId, packageId);
         const contractor = await this.ensureContractorExists(order.contractorId);
         const provider = input.provider || contractor.preferredCourier;
+        if (provider !== contractorCouriers.gls && provider !== contractorCouriers.inpost) {
+            throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Nieprawidłowy kurier paczki.');
+        }
 
         if (provider === contractorCouriers.inpost) {
             await this.ensureInpostPackageProductsShippingData(
@@ -287,17 +317,15 @@ export class PackageService {
             warehousePackage = await this.ensurePackageExists(orderId, packageId);
         }
 
-        const labelPackage = input.packageWeightKg === undefined
-            ? warehousePackage
-            : { ...warehousePackage, weightKg: input.packageWeightKg };
+        const weightKg = input.packageWeightKg ?? warehousePackage.weightKg ?? warehousePackage.items.reduce(
+            (sum, item) => sum + (item.product.weightKg ?? 0) * item.quantity,
+            0,
+        );
+        this.ensurePackageWeightWithinLimit(weightKg, contractor, provider, warehousePackage.name);
         let labelBase64: string;
         let shipmentId: string | null = null;
         let trackingNumber: string | null = null;
         if (provider === contractorCouriers.gls) {
-            const productsWeightKg = labelPackage.items.reduce(
-                (sum, item) => sum + (item.product.weightKg || 0) * item.quantity,
-                0,
-            );
             const shipment = await glsClient.createShipment({
                 receiver: {
                     name: contractor.name,
@@ -310,23 +338,21 @@ export class PackageService {
                     email: contractor.email,
                 },
                 reference: input.references || order.orderNumber,
-                weightKg: labelPackage.weightKg ?? productsWeightKg,
+                weightKg,
             });
             labelBase64 = shipment.labelBase64;
             shipmentId = shipment.shipmentId;
             trackingNumber = shipment.trackingNumber;
-        } else if (provider === contractorCouriers.inpost) {
+        } else {
             const shipment = await inpostClient.createShipment({
                 orderNumber: order.orderNumber,
-                package: labelPackage,
+                package: { ...warehousePackage, weightKg },
                 contractor,
                 references: input.references,
             });
             labelBase64 = shipment.labelBase64;
             shipmentId = shipment.shipmentId;
             trackingNumber = shipment.trackingNumber;
-        } else {
-            throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Nieprawidłowy kurier paczki.');
         }
 
         const labelPath = await this.savePackageLabel(orderId, warehousePackage.name, labelBase64);
@@ -401,7 +427,7 @@ export class PackageService {
      * Important:
      *
      * - Istniejąca etykieta jest zachowywana; generator uruchamia się tylko, gdy paczka jeszcze jej nie ma.
-     * - Operacje nie mają wspólnej transakcji; błąd etykiety lub druku nie cofa zakończenia paczki.
+     * - Waga jest sprawdzana przed zakończeniem paczki. Późniejszy błąd etykiety lub druku nie cofa zakończenia.
      */
     async finishPackageWithLabelPrint(
         orderId: number,
@@ -425,6 +451,7 @@ export class PackageService {
      * Preconditions:
      *
      * - Zestaw identyfikatorów wejściowych obejmuje wszystkie paczki zamówienia i nie zawiera obcych paczek.
+     * - Wagi wszystkich przygotowywanych paczek mieszczą się w limitach przewoźników.
      *
      * - Każda paczka zawiera pozycje.
      *
@@ -447,13 +474,17 @@ export class PackageService {
         }>,
         user: AppUser | undefined,
     ): Promise<void> {
-        await this.ensurePhysicalPackageOrder(orderId);
+        const order = await this.ensurePhysicalPackageOrder(orderId);
         const existingPackages = await packageRepository.findPackages(orderId);
-        const existingPackageIds = new Set(existingPackages.map((warehousePackage) => warehousePackage.id));
-        const submittedPackageIds = new Set(packages.map((warehousePackage) => warehousePackage.packageId));
+        const existingPackagesById = new Map(existingPackages.map((warehousePackage) => [warehousePackage.id, warehousePackage]));
+        const submittedPackageIds = new Set(packages.map(({ packageId }) => packageId));
+
+        if (submittedPackageIds.size !== packages.length) {
+            throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Podaj wagę każdej paczki tylko raz.');
+        }
 
         if (
-            packages.some(({ packageId }) => !existingPackageIds.has(packageId)) ||
+            packages.some(({ packageId }) => !existingPackagesById.has(packageId)) ||
             existingPackages.some((warehousePackage) =>
                 warehousePackage.workflowStatus.code !== warehousePackageStatusCodes.ready &&
                 !submittedPackageIds.has(warehousePackage.id),
@@ -462,12 +493,25 @@ export class PackageService {
             throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Podaj ręczną wagę każdej paczki, która nie jest gotowa.');
         }
 
+        const pendingPackages = packages
+            .map((input) => ({ input, warehousePackage: existingPackagesById.get(input.packageId)! }))
+            .filter(({ warehousePackage }) => warehousePackage.workflowStatus.code !== warehousePackageStatusCodes.ready);
+        if (!pendingPackages.length) return;
+
+        const contractor = await this.ensureContractorExists(order.contractorId);
+        for (const { input, warehousePackage } of pendingPackages) {
+            const provider = warehousePackage.labelPath ? warehousePackage.labelProvider : input.provider;
+            this.ensurePackageWeightWithinLimit(
+                input.manualWeightKg,
+                contractor,
+                provider,
+                warehousePackage.name,
+            );
+        }
+
         const failedPackageNames: string[] = [];
 
-        for (const input of packages) {
-            const warehousePackage = await this.ensurePackageExists(orderId, input.packageId);
-            if (warehousePackage.workflowStatus.code === warehousePackageStatusCodes.ready) continue;
-
+        for (const { input, warehousePackage } of pendingPackages) {
             try {
                 if (!warehousePackage.items.length) {
                     throw new AppError(ErrorNames.CONFLICT, 409, `Paczka ${warehousePackage.name} nie ma przypisanych pozycji.`);
@@ -602,6 +646,29 @@ export class PackageService {
         if (contractor) return contractor;
 
         throw new AppError(ErrorNames.RESOURCE_NOT_FOUND, 404, 'Nie znaleziono kontrahenta dla zamówienia.');
+    }
+
+    private ensurePackageWeightWithinLimit(
+        weightKg: number,
+        contractor: Pick<OrderContractor, 'country' | 'preferredCourier'>,
+        provider?: OrderContractorCourier | null,
+        packageName?: string,
+    ): void {
+        const courier = provider ?? contractor.preferredCourier;
+        const country = contractor.country.trim().toUpperCase();
+        const limits = {
+            gls: { pl: env.GLS_MAX_WEIGHT_KG_PL, international: env.GLS_MAX_WEIGHT_KG_INTERNATIONAL },
+            inpost: { pl: env.INPOST_MAX_WEIGHT_KG_PL, international: env.INPOST_MAX_WEIGHT_KG_INTERNATIONAL },
+        }[courier];
+        const maxWeightKg = country === 'PL' ? limits.pl : limits.international;
+        if (weightKg > maxWeightKg) {
+            const parcel = packageName ? `paczki ${packageName}` : 'paczki';
+            throw new AppError(
+                ErrorNames.CONFLICT,
+                409,
+                `Maksymalna waga ${parcel} dla ${contractorCourierLabels[courier]} do kraju ${country} to ${String(maxWeightKg).replace('.', ',')} kg.`,
+            );
+        }
     }
 
     /**
