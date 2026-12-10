@@ -1801,6 +1801,26 @@ paths:
             summary: Delete a product
             security: [{ sessionCookie: [] }]
             responses: { '200': { $ref: '#/components/responses/Message' } }
+    /products/{id}/stock-settings:
+        parameters: [{ $ref: '#/components/parameters/PositiveId' }]
+        patch:
+            tags: [Products]
+            summary: Update product MOQ and stock thresholds
+            description: Requires write access to Products and the product's department. Send at least one field. Use null to clear a value.
+            security: [{ sessionCookie: [] }]
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            minProperties: 1
+                            additionalProperties: false
+                            properties:
+                                moq: { type: [integer, 'null'], minimum: 0 }
+                                minStock: { type: [integer, 'null'], minimum: 0 }
+                                maxStock: { type: [integer, 'null'], minimum: 0 }
+            responses: { '200': { $ref: '#/components/responses/Product' } }
     /products/{id}/assignment:
         parameters: [{ $ref: '#/components/parameters/PositiveId' }]
         put:

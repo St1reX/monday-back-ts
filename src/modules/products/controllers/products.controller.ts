@@ -3,6 +3,7 @@ import {
     addProductSchema,
     getProductsQuerySchema,
     patchProductSchema,
+    patchProductStockSettingsSchema,
     productIdSchema,
 } from '../schemas/products.schema.js';
 import { ProductsService } from '../services/products.service.js';
@@ -69,6 +70,18 @@ export class ProductsController {
                 req.session.user!,
                 req.header('x-client-id'),
             );
+
+            res.json(product);
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async patchProductStockSettings(req: Request, res: Response<ProductResponse>, next: NextFunction): Promise<void> {
+        try {
+            const { id } = productIdSchema.parse(req.params);
+            const input = patchProductStockSettingsSchema.parse(req.body);
+            const product = await productsService.patchProduct(id, input, req.session.user!, req.header('x-client-id'));
 
             res.json(product);
         } catch (error) {

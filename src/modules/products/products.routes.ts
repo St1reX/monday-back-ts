@@ -48,6 +48,7 @@ productsRouter.post(
     productsController.addProduct,
 );
 productsRouter.patch('/:id', canWriteProducts, productsController.patchProduct);
+productsRouter.patch('/:id/stock-settings', canWriteProducts, productsController.patchProductStockSettings);
 productsRouter.delete('/:id', canManageProducts, productsController.deleteProduct);
 
 productsRouter.put('/:id/assignment', canWriteProducts, productAssignmentsController.setSkuAssignment);

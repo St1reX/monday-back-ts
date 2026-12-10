@@ -110,6 +110,12 @@ export const addProductSchema = z.object({
 
 export const patchProductSchema = nonEmptyPatchSchema(addProductSchema);
 
+export const patchProductStockSettingsSchema = nonEmptyPatchSchema(addProductSchema.pick({
+    moq: true,
+    minStock: true,
+    maxStock: true,
+}).strict());
+
 export const setProductAssignmentSchema = z.object({
     assignedToId: positiveIntSchema.nullable(),
 });
