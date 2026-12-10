@@ -19,6 +19,7 @@ OpenAPI is an incremental contract. It covers these modules:
 | Shortages | `/shortages` |
 | Health checks | `/health` |
 | Daily meme uploads | `/daily-memes` |
+| Machines and laser queues | `/machines` |
 | Driver transports and automation triggers | `/drivers` |
 | Department orders and items | `/orders` |
 | Products, production elements and files | `/products` |
@@ -90,11 +91,27 @@ Both paths require every department order to be in a terminal status and reject
 orders with any item in `ERROR`. `P01` is read-only and hidden from the public
 order view.
 
+## Stock effects when collection ends
+
+`POST /warehouse/orders/{id}/finish-collection` closes the caller's session.
+`POST /warehouse/orders/{id}/finish-collection/force` requires `warehouse:manage`
+and closes all sessions. The final session transitions the order to
+`IN_PRODUCTION_SHORTAGES`. The same database transaction subtracts collected
+quantities from Monday's product stock, treating an unset stock as zero, and
+increases the production buffer for uncollected items sent to departments.
+
+After the transaction commits, the backend makes one `PWPAdd` request for the
+dispatched quantities, grouped by product. The automatic PWP updates Optima only.
+If the backend cannot confirm that Optima accepted the document, the endpoint
+still returns `200` with the updated order and `pwpError`. The web UI displays a
+warning, and the backend logs the cause. The submission is not retried automatically.
+Orders with no new production items have no PWP submission.
+
 ## Optima stock operations
 
 PWP uses `POST /optima/pwp/add` and `POST /optima/pwp/set` with
 `{ "products": [{ "productId": 123, "quantity": 2 }] }`. Both require
-`products:manage` and access to every product's department. Product IDs must be
+`warehouse:manage` and access to every product's department. Product IDs must be
 unique and quantities must be nonnegative 32-bit integers. Unknown or inaccessible
 products are rejected before submission. Adding treats an unset stock as zero;
 setting replaces the stock, after the bridge operation completes.
@@ -122,23 +139,30 @@ The response contains `id`, `operationId`, `kind` (`add` or `set`), `state`,
 Product edits or deletion do not change these historical values. For `add`, quantity
 is the requested addition; for `set`, it is the requested target stock, not the
 quantity produced by the bridge. Older PWP operations have an empty `items` array.
-It requires `products:read`
+It requires `warehouse:read`
 and access to every department involved in the PWP. Missing or inaccessible
 operations return `404`.
 
+`GET /optima/pwp` lists stored operations newest first. It requires `warehouse:read`
+and applies the same department filter. Use `page` (default `1`) and `pageSize`
+(default `25`, maximum `100`). The response contains `items`, `total`, `page`
+and `pageSize`. List entries include `departmentSlugs`. Product positions are
+available in the operation details.
+
 An in-memory timer polls `GET /api/operations/{operationId}` in the background
 at one-minute intervals. `Queued`, `Validating` and `CreatingPwp`
-are saved in the database and continue polling. `Completed` applies the original local ADD/SET quantities and
-stops polling. The local update runs in one database transaction. The
-bridge's `pwpResults` are typed and validated; their quantities
-do not alter the existing local ADD/SET behavior. `Failed` and
+are saved in the database and continue polling. For manually submitted PWP,
+`Completed` applies the original local ADD/SET quantities in one database
+transaction. For PWP triggered by warehouse collection, `Completed` only updates
+the operation history. Both paths stop polling on `Completed`. The successful
+bridge `pwpResults` are validated. `Failed` and
 `NeedsReconciliation` stop polling, log an error and leave local stock unchanged.
 All terminal states save `finishedAt`.
 
 Status request errors are logged and retried after one minute. A local database
 failure after `Completed` is logged and stops processing. Polling is not persisted
 and ends when the backend process stops. Each HTTP request times out after 30
-seconds. Submission errors are returned to the caller without automatic resubmission.
+seconds. Manual submission errors are returned to the caller without automatic resubmission.
 Stored status remains available after restart, but polling is not resumed.
 
 BaseLinker retail uses this compatibility endpoint:
@@ -177,6 +201,14 @@ any reverse proxy access logs need their own handling of URL credentials.
   responses have no body, including errors.
 - Uploads use `multipart/form-data`; field names and file restrictions are defined
   by each operation. Product production-element DXF upload uses the `dxf` field.
+- `PATCH /products/{id}/stock-settings` accepts a non-empty subset of `moq`,
+  `minStock` and `maxStock`. Omitted fields keep their values, and `null` clears a
+  field. The operation requires write access to Products and the current department.
+- Package weight limits depend on the selected courier and destination. By
+  default, the domestic and international limits are respectively 30.5 and 40 kg
+  for GLS, and 30 and 25 kg for InPost. The `GLS_MAX_WEIGHT_KG_*` and
+  `INPOST_MAX_WEIGHT_KG_*` settings override these limits. A package weight over
+  the applicable limit returns `409`.
 - Creating a department-order pallet requires both `type` and `ownerUserId`.
   `/orders/{orderId}/pallets/owners` returns eligible owners. Warehouse-pallet
   creation uses a different request without `ownerUserId`.
@@ -201,7 +233,6 @@ adding them to OpenAPI.
 | --- | --- |
 | Announcements | `/announcements` |
 | Order chat | `/chat/orders` |
-| Lasers | `/lasers` |
 | Notifications | `/notifications` |
 | Todo list | `/todo-list` |
 | Schedule | `/schedule` |
