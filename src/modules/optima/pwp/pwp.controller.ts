@@ -26,7 +26,7 @@ export class PWPController {
     async PWPAdd(req: Request, res: Response, next: NextFunction): Promise<void> {
         try {
             const input = pwpStockSchema.parse(req.body);
-            res.status(202).json(await pwpService.PWPAdd(input, req.session.user!));
+            res.status(202).json(await pwpService.PWPAdd(input, { user: req.session.user! }));
         } catch (error) {
             next(error);
         }

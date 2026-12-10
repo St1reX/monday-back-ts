@@ -40,6 +40,7 @@ import type {
     WarehouseOrderImportRequest,
 } from '../types/requests/warehouseOrders.request.types.js';
 import type {
+    FinishWarehouseCollectionResponse,
     WarehouseOrderResponse,
     WarehouseOrderMergeResponse,
 } from '../types/responses/warehouseOrders.response.types.js';
@@ -58,6 +59,7 @@ import {
 import { broadcastOrderItemsChanged } from '../../orders/sockets/orderItemSockets.js';
 import { WarehouseItemsRepository } from '../repository/warehouseItems.repository.js';
 import { laserStatusCodes, orderStatusCodes } from '../../orders/constants/orders.const.js';
+import { PWPService } from '../../optima/pwp/pwp.service.js';
 
 const mergedOrderFilePrefix = 'warehouse-merge--';
 
@@ -69,6 +71,7 @@ const warehouseOrderImportService = new WarehouseOrderImportService(
 );
 const warehousePalletsService = new WarehousePalletsService();
 const packageService = new PackageService();
+const pwpService = new PWPService();
 
 export class WarehouseOrdersService {
     /** Zwraca zamówienia według archiwizacji i opcjonalnego aktywnego statusu, od najnowszych. */
@@ -537,6 +540,7 @@ export class WarehouseOrdersService {
      * - Zamyka sesję użytkownika, a przy wymuszeniu wszystkie aktywne sesje; status zamówienia zmienia po zakończeniu ostatniej sesji.
      *
      * - Tworzy zamówienia działowe dla niezebranych pozycji oraz oznacza je jako produkowane.
+     * - Odejmuje zebrane ilości od lokalnego stanu i po zatwierdzeniu transakcji wysyła jedno PWP do Optimy.
      * - Po dystrybucji wysyła sockety i tworzy powiadomienia dla działów.
      *
      * Touches:
@@ -552,10 +556,10 @@ export class WarehouseOrdersService {
         input: FinishWarehouseCollectionRequest,
         user: AppUser | undefined,
         sourceClientId?: string,
-    ): Promise<WarehouseOrderResponse> {
+    ): Promise<FinishWarehouseCollectionResponse> {
         if (!input.force && !user) throw new AppError(ErrorNames.UNAUTHORIZED, 401, 'Zakończenie sesji wymaga zalogowanego użytkownika.');
 
-        const { order, dispatched } = await warehouseOrdersRepository.withCollectionTransaction(id, async (transaction) => {
+        const { order, dispatchedItems } = await warehouseOrdersRepository.withCollectionTransaction(id, async (transaction) => {
             const currentOrder = await this.ensureOrderExists(id, transaction);
             this.ensureStatus(currentOrder.workflowStatus.code, warehouseOrderStatusCodes.collecting);
             const pendingSessions = await warehouseOrdersRepository.finishCollectionSession(
@@ -564,13 +568,13 @@ export class WarehouseOrdersService {
             if (pendingSessions === null) {
                 throw new AppError(ErrorNames.CONFLICT, 409, 'Nie masz aktywnej sesji zbierania dla tego zamówienia.');
             }
-            if (pendingSessions > 0) return { order: currentOrder, dispatched: false };
+            if (pendingSessions > 0) return { order: currentOrder, dispatchedItems: null };
 
             const orderStatus = await this.ensureOrderStatusExists(warehouseOrderStatusCodes.inProductionShortages, transaction);
             const departmentOrders = this.getUncollectedItemDistribution(currentOrder);
             if (!departmentOrders.length) {
                 const order = await warehouseOrdersRepository.completeCollectionWithoutShortages(id, orderStatus.id, transaction);
-                return { order, dispatched: false };
+                return { order, dispatchedItems: null };
             }
 
             const itemStatus = await this.ensureItemStatusExists(warehouseItemStatusCodes.inProduction, transaction);
@@ -580,7 +584,7 @@ export class WarehouseOrdersService {
                 throw new AppError(ErrorNames.INTERNAL_SERVER_ERROR, 500, 'Brakuje statusów wymaganych do przekazania pozycji do produkcji.');
             }
 
-            const order = await warehouseOrdersRepository.distributeUncollectedItems({
+            return warehouseOrdersRepository.distributeUncollectedItems({
                 orderId: id,
                 orderStatusId: orderStatus.id,
                 warehouseItemStatusId: itemStatus.id,
@@ -590,9 +594,26 @@ export class WarehouseOrdersService {
                 dateTo: currentOrder.dateTo,
                 departmentOrders,
             }, transaction);
-            return { order, dispatched: true };
         });
-        if (!dispatched) return toWarehouseOrderResponse(order, true);
+        if (!dispatchedItems) return toWarehouseOrderResponse(order, true);
+
+        let pwpError: string | undefined;
+        if (dispatchedItems.length) {
+            const quantities = new Map<number, number>();
+            for (const { productId, quantity } of dispatchedItems) {
+                quantities.set(productId, (quantities.get(productId) ?? 0) + quantity);
+            }
+            const products = [...quantities].map(([productId, quantity]) => ({ productId, quantity }));
+            try {
+                await pwpService.PWPAdd({ products }, { updateLocalStock: false });
+            } catch (error) {
+                pwpError = 'Nie udało się potwierdzić przyjęcia PWP w Optimie.';
+                appLogger.error('Nie udało się potwierdzić przyjęcia PWP po zakończeniu zbierania.', {
+                    warehouseOrderId: id,
+                    cause: error instanceof Error ? error.message : String(error),
+                });
+            }
+        }
 
         broadcastWarehouseDepartmentOrdersChange({
             eventName: orderSocketEvents.ordersChanged,
@@ -605,7 +626,7 @@ export class WarehouseOrdersService {
             sourceClientId,
         });
         await this.notifyDepartmentsAboutWarehouseTransfer(order, user?.id);
-        return toWarehouseOrderResponse(order, true);
+        return { ...toWarehouseOrderResponse(order, true), ...(pwpError && { pwpError }) };
     }
 
     /**

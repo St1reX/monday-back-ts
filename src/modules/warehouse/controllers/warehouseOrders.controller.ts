@@ -16,7 +16,7 @@ import {
     warehouseOrderImportFormDataSchema,
 } from '../schemas/warehouseOrders.schema.js';
 import { WarehouseOrdersService } from '../services/warehouseOrders.service.js';
-import type { WarehouseOrderResponse, WarehouseOrderMergeResponse } from '../types/responses/warehouseOrders.response.types.js';
+import type { FinishWarehouseCollectionResponse, WarehouseOrderResponse, WarehouseOrderMergeResponse } from '../types/responses/warehouseOrders.response.types.js';
 import type { WarehouseOrderFilesUploadResponse } from '../types/responses/warehouseOrderFiles.response.types.js';
 
 const warehouseOrdersService = new WarehouseOrdersService();
@@ -246,7 +246,7 @@ export class WarehouseOrdersController {
 
     async finishCollection(
         req: Request,
-        res: Response<WarehouseOrderResponse>,
+        res: Response<FinishWarehouseCollectionResponse>,
         next: NextFunction,
     ): Promise<void> {
         try {

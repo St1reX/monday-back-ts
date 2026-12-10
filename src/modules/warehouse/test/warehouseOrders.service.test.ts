@@ -48,7 +48,7 @@ const packing = vi.hoisted(() => ({
     noContainers: vi.fn<WarehousePalletsService['finalizeNoPalletsTransport']>(),
     labels: vi.fn<PackageService['prepareMissingLabelsForTransport']>(),
 }));
-const effects = vi.hoisted(() => ({ notify: vi.fn(), warehouse: vi.fn(), departments: vi.fn(), items: vi.fn(), error: vi.fn() }));
+const effects = vi.hoisted(() => ({ notify: vi.fn(), warehouse: vi.fn(), departments: vi.fn(), items: vi.fn(), error: vi.fn(), pwpAdd: vi.fn() }));
 const files = vi.hoisted(() => ({ mkdir: vi.fn(), write: vi.fn(), readdir: vi.fn() }));
 vi.mock('../repository/warehouseOrders.repository.js', () => ({
     WarehouseOrdersRepository: class {
@@ -94,6 +94,7 @@ vi.mock('../../pallets/services/warehousePallets.service.js', () => ({ Warehouse
     finalizeNoPalletsTransport = packing.noContainers;
 } }));
 vi.mock('../../package/services/package.service.js', () => ({ PackageService: class { prepareMissingLabelsForTransport = packing.labels; } }));
+vi.mock('../../optima/pwp/pwp.service.js', () => ({ PWPService: class { PWPAdd = effects.pwpAdd; } }));
 vi.mock('../../notifications/services/notifications.service.js', () => ({ NotificationsService: class { createForDepartments = effects.notify; } }));
 vi.mock('../services/warehouseOrderImport.service.js', () => ({ WarehouseOrderImportService: class {
     createOrderNumber = () => Promise.resolve('GENERATED');
@@ -128,7 +129,8 @@ beforeEach(() => {
     repository.findPalletStatusByCode.mockResolvedValue(makeStatus({ id: 11 }));
     repository.findPackageStatusByCode.mockResolvedValue(makeStatus({ id: 12 }));
     repository.findPrintJobStatusByCode.mockResolvedValue(makeStatus({ id: 13 }));
-    for (const create of [repository.createOrder, repository.createInternalOrder, repository.setReadyForCollection, repository.startCollection, repository.completeCollectionWithoutShortages, repository.distributeUncollectedItems, repository.shipOrder]) create.mockResolvedValue(makeOrder());
+    for (const create of [repository.createOrder, repository.createInternalOrder, repository.setReadyForCollection, repository.startCollection, repository.completeCollectionWithoutShortages, repository.shipOrder]) create.mockResolvedValue(makeOrder());
+    repository.distributeUncollectedItems.mockResolvedValue({ order: makeOrder(), dispatchedItems: [] });
     repository.addItem.mockResolvedValue({ order: makeOrder(), changedDepartmentOrderItems: [] });
     repository.withCollectionTransaction.mockImplementation(async <T>(_id: number, operation: (tx: Prisma.TransactionClient) => Promise<T>) => operation(transaction));
     repository.finishCollectionSession.mockResolvedValue(0);
@@ -257,11 +259,28 @@ describe('WarehouseOrdersService', () => {
             }), transaction);
         });
 
-        it('po udanej dystrybucji powiadamia działy z pominięciem autora operacji', async () => {
-            repository.distributeUncollectedItems.mockResolvedValue(makeOrder({ departmentOrders: [makeDepartmentOrder()] }));
+        it('po udanej dystrybucji wysyła jedno PWP i powiadamia działy z pominięciem autora operacji', async () => {
+            repository.distributeUncollectedItems.mockResolvedValue({
+                order: makeOrder({ departmentOrders: [makeDepartmentOrder()] }),
+                dispatchedItems: [{ productId: 1, quantity: 2 }, { productId: 1, quantity: 3 }],
+            });
             await service.finishCollection(20, { force: false }, user, 'client-1');
+            expect(effects.pwpAdd).toHaveBeenCalledExactlyOnceWith({ products: [{ productId: 1, quantity: 5 }] }, { updateLocalStock: false });
             expect(effects.departments).toHaveBeenCalledWith(expect.objectContaining({ warehouseOrderId: 20, departmentOrders: [{ id: 40, departmentSlug: 'production' }], sourceClientId: 'client-1' }));
             expect(effects.notify).toHaveBeenCalledWith(expect.objectContaining({ departmentIds: [1], excludeUserId: 1 }));
+        });
+
+        it('zwraca zakończone zbieranie z ostrzeżeniem, gdy PWP nie zostało potwierdzone', async () => {
+            repository.distributeUncollectedItems.mockResolvedValue({
+                order: makeOrder({ workflowStatus: makeStatus({ code: 'IN_PRODUCTION_SHORTAGES' }) }),
+                dispatchedItems: [{ productId: 1, quantity: 91 }],
+            });
+            effects.pwpAdd.mockRejectedValue(new Error('Błąd Optima Bridge'));
+
+            await expect(service.finishCollection(20, { force: false }, user)).resolves.toMatchObject({
+                status: { code: 'IN_PRODUCTION_SHORTAGES' },
+                pwpError: 'Nie udało się potwierdzić przyjęcia PWP w Optimie.',
+            });
         });
 
         it('bez niezebranych pozycji kończy zbieranie bez tworzenia zamówień działowych', async () => {

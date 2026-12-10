@@ -2338,14 +2338,14 @@ paths:
                                 },
                         },
                 }
-            responses: { '200': { $ref: '#/components/responses/WarehouseOrder' } }
+            responses: { '200': { $ref: '#/components/responses/FinishWarehouseCollection' } }
     /warehouse/orders/{id}/finish-collection/force:
         post:
             tags: [Warehouse]
             summary: Force finish collection (requires warehouse manage access)
             security: [{ sessionCookie: [] }]
             parameters: [{ $ref: '#/components/parameters/PositiveId' }]
-            responses: { '200': { $ref: '#/components/responses/WarehouseOrder' } }
+            responses: { '200': { $ref: '#/components/responses/FinishWarehouseCollection' } }
     /warehouse/orders/{id}/items:
         post:
             tags: [Warehouse]
@@ -3752,6 +3752,16 @@ components:
             description: Warehouse order.
             content:
                 { application/json: { schema: { $ref: '#/components/schemas/WarehouseOrder' } } }
+        FinishWarehouseCollection:
+            description: Updated warehouse order. Includes pwpError when Optima Bridge acceptance could not be confirmed.
+            content:
+                application/json:
+                    schema:
+                        allOf:
+                            - $ref: '#/components/schemas/WarehouseOrder'
+                            - type: object
+                              properties:
+                                  pwpError: { type: string }
         WarehouseOrderList:
             description: Warehouse orders.
             content:

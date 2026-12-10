@@ -58,9 +58,9 @@ export class PWPRepository {
         });
     }
 
-    findAccessibleProducts(productIds: number[], departmentSlugs: string[]) {
+    findProducts(productIds: number[], departmentSlugs?: string[]) {
         return prisma.product.findMany({
-            where: { id: { in: productIds }, department: { slug: { in: departmentSlugs } } },
+            where: { id: { in: productIds }, department: departmentSlugs ? { slug: { in: departmentSlugs } } : undefined },
             select: { id: true, skuCode: true, model: true, currentStock: true, department: { select: { slug: true } } },
         });
     }

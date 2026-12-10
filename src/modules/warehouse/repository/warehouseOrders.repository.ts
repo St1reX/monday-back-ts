@@ -1046,7 +1046,7 @@ export class WarehouseOrdersRepository {
             name: string;
             warehouseItemIds: number[];
         }>;
-    }, transaction: Prisma.TransactionClient): Promise<WarehouseOrderWithDetails> {
+    }, transaction: Prisma.TransactionClient) {
         const dispatchedItems: Array<{ productId: number; quantity: number }> = [];
         for (const departmentOrder of input.departmentOrders) {
             const items = await transaction.warehouseOrderItem.updateManyAndReturn({
@@ -1095,12 +1095,14 @@ export class WarehouseOrdersRepository {
             });
             dispatchedItems.push(...items);
         }
+        await this.subtractCollectedStock(input.orderId, transaction);
         await productStockBufferRepository.add(transaction, dispatchedItems);
-        return transaction.warehouseOrder.update({
+        const order = await transaction.warehouseOrder.update({
             where: { id: input.orderId },
             data: { statusId: input.orderStatusId, distributedAt: new Date() },
             include: warehouseOrderInclude,
         });
+        return { order, dispatchedItems };
     }
 
     async markSmallOrderReadyForTransport(input: {
@@ -1214,11 +1216,34 @@ export class WarehouseOrdersRepository {
     }
 
     async completeCollectionWithoutShortages(orderId: number, statusId: number, transaction: Prisma.TransactionClient): Promise<WarehouseOrderWithDetails> {
+        await this.subtractCollectedStock(orderId, transaction);
         return transaction.warehouseOrder.update({
             where: { id: orderId },
             data: { statusId },
             include: warehouseOrderInclude,
         });
+    }
+
+    private async subtractCollectedStock(orderId: number, transaction: Prisma.TransactionClient): Promise<void> {
+        const products = await transaction.warehouseOrderItem.groupBy({
+            by: ['productId'],
+            where: { warehouseOrderId: orderId, workflowStatus: { code: warehouseItemStatusCodes.collected } },
+            _sum: { quantity: true },
+            orderBy: { productId: 'asc' },
+        });
+
+        for (const { productId, _sum } of products) {
+            const quantity = _sum.quantity ?? 0;
+            await transaction.product.updateMany({
+                where: { id: productId, currentStock: null },
+                data: { currentStock: 0 },
+            });
+            await transaction.product.update({
+                where: { id: productId },
+                data: { currentStock: { decrement: quantity } },
+                select: { id: true },
+            });
+        }
     }
 
     async prepareVirtualPackageTransport(input: {

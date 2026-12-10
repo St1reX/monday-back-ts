@@ -14,6 +14,8 @@ import type { PWPPageResponse, PWPResponse } from './types/pwp.response.types.js
 const pwpRepository = new PWPRepository();
 const optimaBridgeClient = new OptimaBridgeClient();
 
+type PwpOptions = { user: AppUser; updateLocalStock?: true } | { updateLocalStock: false };
+
 export class PWPService {
     /** Zwraca stronę lokalnej historii PWP od najnowszych, obejmując tylko operacje ze wszystkimi działami dostępnymi użytkownikowi. */
     async listPwp(query: ListPwpQuery, user: AppUser): Promise<PWPPageResponse> {
@@ -33,14 +35,13 @@ export class PWPService {
         return response;
     }
 
-    /** Kolejkuje zwiększenie stanów PWP; zwraca potwierdzenie przyjęcia, a stan lokalny zwiększa dopiero po potwierdzonym Completed. */
-    PWPAdd(input: PWPStockRequest, user: AppUser) {
-        return this.queueOperation(input, OptimaBridgePwpKind.add, user);
+    PWPAdd(input: PWPStockRequest, options: PwpOptions) {
+        return this.queueOperation(input, OptimaBridgePwpKind.add, options);
     }
 
     /** Kolejkuje ustawienie stanów PWP; zwraca potwierdzenie przyjęcia, a stan lokalny ustawia dopiero po potwierdzonym Completed. */
     PWPSet(input: PWPStockRequest, user: AppUser) {
-        return this.queueOperation(input, OptimaBridgePwpKind.set, user);
+        return this.queueOperation(input, OptimaBridgePwpKind.set, { user });
     }
 
     /**
@@ -48,12 +49,12 @@ export class PWPService {
      * Każde wywołanie generuje nowy klucz idempotencji; po odpowiedzi osobno zapisuje historię i uruchamia odpytywanie w tle.
      * Zlecenie zewnętrzne i zapis lokalny nie są objęte wspólną transakcją.
      */
-    private async queueOperation(input: PWPStockRequest, kind: OptimaBridgePwpKind, user: AppUser) {
+    private async queueOperation(input: PWPStockRequest, kind: OptimaBridgePwpKind, options: PwpOptions) {
         if (!env.OPTIMA_BRIDGE_WAREHOUSE_CODE) {
             throw new AppError(ErrorNames.INTERNAL_SERVER_ERROR, 503, 'Brakuje konfiguracji OPTIMA_BRIDGE_WAREHOUSE_CODE.');
         }
-        const departmentSlugs = getAccessibleDepartmentSlugs(user);
-        const products = await pwpRepository.findAccessibleProducts(
+        const departmentSlugs = options.updateLocalStock === false ? undefined : getAccessibleDepartmentSlugs(options.user);
+        const products = await pwpRepository.findProducts(
             input.products.map(({ productId }) => productId),
             departmentSlugs,
         );
@@ -64,7 +65,7 @@ export class PWPService {
         const productsById = new Map(products.map((product) => [product.id, product]));
         const items = input.products.map(({ productId, quantity }) => {
             const product = productsById.get(productId)!;
-            if (kind === OptimaBridgePwpKind.add && (product.currentStock ?? 0) + quantity > 2_147_483_647) {
+            if (departmentSlugs && kind === OptimaBridgePwpKind.add && (product.currentStock ?? 0) + quantity > 2_147_483_647) {
                 throw new AppError(ErrorNames.VALIDATION_ERROR, 422, 'Wynikowy stan produktu przekracza dopuszczalny zakres.');
             }
             if (!product.skuCode.trim()) {
@@ -99,7 +100,7 @@ export class PWPService {
         operationId: string,
         products: PWPStockRequest['products'],
         kind: OptimaBridgePwpKind,
-        departmentSlugs: string[],
+        departmentSlugs: string[] | undefined,
     ): void {
         const timer = setTimeout(async () => {
             let result;
@@ -117,6 +118,7 @@ export class PWPService {
             }
 
             if (result.state === OptimaBridgePwpState.Completed) {
+                if (!departmentSlugs) return;
                 try {
                     await pwpRepository.updateStock(products, kind, departmentSlugs);
                 } catch (error) {
