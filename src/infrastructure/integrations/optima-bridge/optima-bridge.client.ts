@@ -2,8 +2,10 @@ import type { OptimaBridgePwpKind } from '@prisma/client';
 import { readFileSync } from 'node:fs';
 import type { IncomingMessage } from 'node:http';
 import { request as httpsRequest } from 'node:https';
+import { setTimeout as sleep } from 'node:timers/promises';
 
 import { env } from '../../../config/env.js';
+import { appLogger } from '../../../config/logger/appLogger.js';
 import { AppError, ErrorNames } from '../../../errors/errors.js';
 import {
     createIntegrationExceptionError,
@@ -28,16 +30,33 @@ export class OptimaBridgeClient {
         input: OptimaBridgePwpRequest,
         idempotencyKey: string,
     ): Promise<OptimaBridgeQueuedResponse> {
-        const payload = await this.request(`/api/documents/pwp/${operation}`, 202, {
-            method: 'POST',
+        const options = {
+            method: 'POST' as const,
             headers: { 'Idempotency-Key': idempotencyKey },
             body: JSON.stringify(input),
-        });
-        const result = optimaBridgeQueuedSchema.safeParse(payload);
-        if (!result.success) {
-            throw new AppError(ErrorNames.INTERNAL_SERVER_ERROR, 502, 'optima-bridge zwrócił nieprawidłowe potwierdzenie zakolejkowania PWP.');
+        };
+        while (true) {
+            try {
+                const payload = await this.request(`/api/documents/pwp/${operation}`, 202, options);
+                const result = optimaBridgeQueuedSchema.safeParse(payload);
+                if (!result.success) {
+                    throw new AppError(ErrorNames.INTERNAL_SERVER_ERROR, 502, 'optima-bridge zwrócił nieprawidłowe potwierdzenie zakolejkowania PWP.');
+                }
+                return result.data;
+            } catch (error) {
+                const providerStatus = error instanceof AppError ? error.details?.providerStatus : undefined;
+                if (typeof providerStatus !== 'number' || providerStatus < 400 || providerStatus >= 500) {
+                    throw error;
+                }
+                appLogger.warn({
+                    message: 'optima-bridge odrzucił PWP. Ponowienie za minutę.',
+                    operation,
+                    idempotencyKey,
+                    providerStatus,
+                });
+                await sleep(60_000, undefined, { ref: false });
+            }
         }
-        return result.data;
     }
 
     async getOperation(operationId: string): Promise<OptimaBridgeOperationResponse> {
