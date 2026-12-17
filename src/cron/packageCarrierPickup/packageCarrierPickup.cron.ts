@@ -1,4 +1,4 @@
-import type { WarehouseOrderPackage } from '@prisma/client';
+import type { Prisma, WarehouseOrderPackage } from '@prisma/client';
 
 import { orderSocketEvents } from '../../modules/orders/sockets/ordersSocketEvents.const.js';
 import { packageSocketEvents } from '../../modules/package/sockets/packageSocketEvents.const.js';
@@ -8,6 +8,7 @@ import { GlsClient } from '../../infrastructure/integrations/gls/gls.client.js';
 import { InpostClient } from '../../infrastructure/integrations/inpost/inpost.client.js';
 import { contractorCouriers } from '../../modules/contractors/constants/contractorCouriers.const.js';
 import {
+    warehouseItemStatusCodes,
     warehouseOrderStatusCodes,
     warehouseOrderTypes,
 } from '../../modules/warehouse/constants/warehouse.const.js';
@@ -30,19 +31,49 @@ const warehouseOrdersRepository = new WarehouseOrdersRepository();
 const inpostClient = new InpostClient();
 const glsClient = new GlsClient();
 
-async function findOrdersForCarrierPickup() {
-    return prisma.warehouseOrder.findMany({
-        where: {
-            archivedAt: null,
-            orderType: warehouseOrderTypes.small,
-            noContainers: false,
-            workflowStatus: { code: warehouseOrderStatusCodes.waitingForTransport },
-            packages: { some: { trackingNumber: { not: null }, labelProvider: { not: null } } },
+const carrierLabelWhere = { trackingNumber: { not: null }, labelProvider: { not: null } };
+const smallOrderShipmentWhere: Prisma.WarehouseOrderWhereInput = {
+    archivedAt: null,
+    orderType: warehouseOrderTypes.small,
+    workflowStatus: {
+        code: { in: [warehouseOrderStatusCodes.waitingForTransport, warehouseOrderStatusCodes.inProductionShortages] },
+    },
+    AND: [
+        {
+            OR: [
+                { noContainers: true },
+                { noContainers: false, packages: { some: carrierLabelWhere } },
+            ],
         },
+        {
+            OR: [
+                { noContainers: false, workflowStatus: { code: warehouseOrderStatusCodes.waitingForTransport } },
+                {
+                    items: {
+                        some: {},
+                        every: {
+                            workflowStatus: { code: { in: [warehouseItemStatusCodes.collected, warehouseItemStatusCodes.productionReady] } },
+                        },
+                    },
+                    departmentOrders: {
+                        none: {
+                            isArchived: false,
+                            OR: [{ workflowStatus: null }, { workflowStatus: { isTerminal: false } }],
+                        },
+                    },
+                },
+            ],
+        },
+    ],
+};
+
+async function findOrdersForShipment() {
+    return prisma.warehouseOrder.findMany({
+        where: smallOrderShipmentWhere,
         select: {
             id: true,
             packages: {
-                where: { pickedUpByCarrierAt: null, trackingNumber: { not: null }, labelProvider: { not: null } },
+                where: { ...carrierLabelWhere, pickedUpByCarrierAt: null, warehouseOrder: { noContainers: false } },
                 select: { id: true, trackingNumber: true, labelProvider: true },
                 orderBy: { id: 'asc' },
             },
@@ -61,19 +92,13 @@ async function confirmPickupsAndArchive(
         await lockWarehouseOrder(transaction, orderId);
         // Recheck eligibility after the carrier requests, before saving their results.
         const order = await transaction.warehouseOrder.findFirst({
-            where: {
-                id: orderId,
-                archivedAt: null,
-                orderType: warehouseOrderTypes.small,
-                noContainers: false,
-                workflowStatus: { code: warehouseOrderStatusCodes.waitingForTransport },
-            },
-            select: { statusId: true },
+            where: { ...smallOrderShipmentWhere, id: orderId },
+            select: { statusId: true, noContainers: true },
         });
         if (!order) return { updatedPackages: 0, archivedOrder: null };
 
         let updatedPackages = 0;
-        for (const shipmentPackage of packages) {
+        for (const shipmentPackage of order.noContainers ? [] : packages) {
             // A regenerated label must not inherit pickup confirmation for the old shipment.
             const result = await transaction.warehouseOrderPackage.updateMany({
                 where: {
@@ -92,9 +117,9 @@ async function confirmPickupsAndArchive(
             where: {
                 id: orderId,
                 archivedAt: null,
-                // Archive only if the order still has the verified WAITING_FOR_TRANSPORT status.
                 statusId: order.statusId,
-                packages: { some: {}, every: { pickedUpByCarrierAt: { not: null } } },
+                noContainers: order.noContainers,
+                packages: order.noContainers ? undefined : { some: {}, every: { pickedUpByCarrierAt: { not: null } } },
             },
             data: { archivedAt: new Date(), statusId: shippedStatusId },
         });
@@ -120,7 +145,7 @@ async function synchronizeCarrierPickups(date: string): Promise<void> {
     const shippedStatus = await warehouseOrdersRepository.findOrderStatusByCode(warehouseOrderStatusCodes.shipped);
     if (!shippedStatus) throw new Error('Brakuje aktywnego statusu SHIPPED zamówień magazynowych.');
 
-    const orders = await findOrdersForCarrierPickup();
+    const orders = await findOrdersForShipment();
     let pickedUpCount = 0;
     let archivedCount = 0;
     const pickupDate = new Date(`${date}T00:00:00.000Z`);
