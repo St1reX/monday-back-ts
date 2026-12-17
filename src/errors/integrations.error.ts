@@ -24,6 +24,7 @@ type IntegrationExceptionInput = IntegrationErrorInput & {
 type ParsedIntegrationError = {
     message: string;
     providerCode?: string;
+    isValidationError?: boolean;
     validationIssues?: string[];
 };
 
@@ -33,9 +34,9 @@ type ParsedIntegrationError = {
  */
 export function createIntegrationResponseError(input: IntegrationErrorInput): AppError {
     const parsedError = parseIntegrationError(input.provider, input.payload, input.fallbackMessage);
-    const isClientError = input.providerStatus !== undefined
+    const isClientError = parsedError.isValidationError || (input.providerStatus !== undefined
         && input.providerStatus >= 400
-        && input.providerStatus < 500;
+        && input.providerStatus < 500);
 
     return new AppError(
         isClientError ? ErrorNames.VALIDATION_ERROR : ErrorNames.INTERNAL_SERVER_ERROR,
@@ -135,11 +136,25 @@ function parseGeoapifyError(payload: unknown, fallbackMessage: string): ParsedIn
 }
 
 function parseGlsError(payload: unknown, fallbackMessage: string): ParsedIntegrationError {
-    const message = findGlsFaultMessage(payload);
+    const response = toRecord(payload);
+    const root = toRecord(response?.root) ?? response;
+    const envelope = toRecord(root?.Envelope);
+    const body = toRecord(envelope?.Body);
+    const fault = toRecord(body?.Fault ?? root?.Fault) ?? root;
+    const faultCode = getSoapText(fault?.faultcode ?? toRecord(fault?.Code)?.Value);
+    const faultMessage = getSoapText(fault?.faultstring ?? fault?.faultString ?? toRecord(fault?.Reason)?.Text);
+    const message = faultMessage || findGlsFaultMessage(payload);
 
     return {
         message: message ? `GLS: ${message}` : fallbackMessage,
+        providerCode: faultCode || undefined,
+        isValidationError: /(?:^|:)(?:Client|Sender)(?:\.|$)/i.test(faultCode ?? '')
+            || /rzipcode|\bzip\b|zip[\s_-]*code|post(?:al)?[\s_-]*code|kod[\s_-]+pocztow/i.test(faultMessage ?? ''),
     };
+}
+
+function getSoapText(value: unknown): string | null {
+    return getString(value) || getString(toRecord(value)?.$value);
 }
 
 function findGlsFaultMessage(value: unknown): string | null {
