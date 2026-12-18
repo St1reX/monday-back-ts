@@ -9,6 +9,7 @@ export type PWPResponse = PWPSummary & { items: PWPItemResponse[] };
 export type PWPPageResponse = {
     items: (PWPSummary & Pick<OptimaBridgePwp, 'departmentSlugs'>)[];
     total: number;
+    stats: { inProgress: number; completed: number; needsAttention: number };
     page: number;
     pageSize: number;
 };

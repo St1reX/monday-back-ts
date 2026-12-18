@@ -5664,7 +5664,7 @@ components:
                                       description: Requested addition for add, requested target stock for set; not the bridge's produced quantity.
         OptimaBridgePwpPage:
             type: object
-            required: [items, total, page, pageSize]
+            required: [items, total, stats, page, pageSize]
             properties:
                 items:
                     type: array
@@ -5676,6 +5676,14 @@ components:
                               properties:
                                   departmentSlugs: { type: array, items: { type: string } }
                 total: { type: integer, minimum: 0 }
+                stats:
+                    type: object
+                    description: Status counts across all operations accessible to the caller.
+                    required: [inProgress, completed, needsAttention]
+                    properties:
+                        inProgress: { type: integer, minimum: 0 }
+                        completed: { type: integer, minimum: 0 }
+                        needsAttention: { type: integer, minimum: 0 }
                 page: { type: integer, minimum: 1 }
                 pageSize: { type: integer, minimum: 1, maximum: 100 }
         OptimaStockRequest:

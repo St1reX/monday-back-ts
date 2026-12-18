@@ -18,7 +18,7 @@ const pwpItems = { productId: true, skuCode: true, model: true, quantity: true }
 export class PWPRepository {
     async findPwpPage(query: ListPwpQuery, departmentSlugs: string[]) {
         // Prisma does not support checking whether an array is a subset of another array.
-        const [items, counts] = await prisma.$transaction([
+        const [items, [counts]] = await prisma.$transaction([
             prisma.$queryRaw<PWPPageResponse['items']>`
                 SELECT id, operation_id AS "operationId", kind, state,
                     department_slugs AS "departmentSlugs", created_at AS "createdAt",
@@ -28,14 +28,25 @@ export class PWPRepository {
                 ORDER BY created_at DESC, id DESC
                 LIMIT ${query.pageSize} OFFSET ${(query.page - 1) * query.pageSize}
             `,
-            prisma.$queryRaw<Array<{ total: bigint }>>`
-                SELECT COUNT(*) AS total
+            prisma.$queryRaw<[{ total: bigint; inProgress: bigint; completed: bigint; needsAttention: bigint }]>`
+                SELECT COUNT(*) AS total,
+                    COUNT(*) FILTER (WHERE state IN ('Queued', 'Validating', 'CreatingPwp')) AS "inProgress",
+                    COUNT(*) FILTER (WHERE state = 'Completed') AS completed,
+                    COUNT(*) FILTER (WHERE state IN ('Failed', 'NeedsReconciliation')) AS "needsAttention"
                 FROM optima_bridge_pwp
                 WHERE department_slugs <@ ${departmentSlugs}::text[]
             `,
-        ]);
+        ], { isolationLevel: 'RepeatableRead' });
 
-        return { items, total: Number(counts[0]!.total) };
+        return {
+            items,
+            total: Number(counts.total),
+            stats: {
+                inProgress: Number(counts.inProgress),
+                completed: Number(counts.completed),
+                needsAttention: Number(counts.needsAttention),
+            },
+        };
     }
 
     createPwp(input: Prisma.OptimaBridgePwpCreateInput, transaction: Prisma.TransactionClient = prisma) {

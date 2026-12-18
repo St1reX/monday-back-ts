@@ -17,9 +17,9 @@ type PwpOptions = { user: AppUser; updateLocalStock?: true } | { updateLocalStoc
 export class PWPService {
     /** Zwraca stronę lokalnej historii PWP od najnowszych, obejmując tylko operacje ze wszystkimi działami dostępnymi użytkownikowi. */
     async listPwp(query: ListPwpQuery, user: AppUser): Promise<PWPPageResponse> {
-        const { items, total } = await pwpRepository.findPwpPage(query, getAccessibleDepartmentSlugs(user));
+        const result = await pwpRepository.findPwpPage(query, getAccessibleDepartmentSlugs(user));
 
-        return { items, total, page: query.page, pageSize: query.pageSize };
+        return { ...result, page: query.page, pageSize: query.pageSize };
     }
 
     /** Zwraca lokalnie zapisany status i pozycje PWP; brak operacji lub dostępów do któregokolwiek jej działu zgłasza jako 404. */

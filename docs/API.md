@@ -145,9 +145,11 @@ operations return `404`.
 
 `GET /optima/pwp` lists stored operations newest first. It requires `warehouse:read`
 and applies the same department filter. Use `page` (default `1`) and `pageSize`
-(default `25`, maximum `100`). The response contains `items`, `total`, `page`
-and `pageSize`. List entries include `departmentSlugs`. Product positions are
-available in the operation details.
+(default `25`, maximum `100`). The response contains `items`, `total`, `page`,
+`pageSize` and `stats`. The `total` and `stats` counts cover all accessible
+documents. The `stats` fields are `inProgress`, `completed` and `needsAttention`.
+List entries include `departmentSlugs`. Product positions are available in the
+operation details.
 
 The worker claims due jobs on startup, after a local enqueue, and at the next
 scheduled attempt. A once-per-minute fallback finds work if a wakeup is missed.
