@@ -100,12 +100,10 @@ and closes all sessions. The final session transitions the order to
 quantities from Monday's product stock, treating an unset stock as zero, and
 increases the production buffer for uncollected items sent to departments.
 
-After the transaction commits, the backend makes one `PWPAdd` request for the
-dispatched quantities, grouped by product. The automatic PWP updates Optima only.
-If the backend cannot confirm that Optima accepted the document, the endpoint
-still returns `200` with the updated order and `pwpError`. The web UI displays a
-warning, and the backend logs the cause. The submission is not retried automatically.
-Orders with no new production items have no PWP submission.
+The same transaction also queues one Optima-only PWP for the dispatched
+quantities, grouped by product. If the queue write fails, the transaction rolls
+back. The worker sends the PWP after commit. Orders with no new production items
+have no PWP submission.
 
 ## Optima stock operations
 
@@ -126,10 +124,12 @@ hostname verification remain enabled. Include the `certs` directory when deployi
 the backend and restart the process after replacing the certificate.
 The JSON body is
 `{ "warehouseCode": "MAGAZYN GŁÓWNY", "items": [{ "sku": "4116101-3", "quantity": 2 }] }`.
-The bridge must return HTTP `202` with `{ "operationId": "BELLADONNA123", "state": "Queued" }`.
-Monday saves the accepted PWP in `optima_bridge_pwp` together with its product
-positions in `optima_bridge_pwp_items` in one transaction, returns the same object
-with HTTP `202` and starts polling in memory. No local stock is changed at this stage.
+The bridge returns HTTP `202` with its operation ID and `Queued` state. Replaying
+the same idempotency key and payload must return the original operation ID.
+Monday's endpoints return HTTP `202` once they store the job and its items in
+PostgreSQL. The response is `{ "operationId": "<Monday operation ID>", "state": "Queued" }`.
+Monday's operation ID stays the same throughout processing. The worker stores
+the bridge operation ID separately.
 
 `GET /optima/pwp/{operationId}` reads the PWP status from Monday's database,
 without calling optima-bridge. Use the `operationId` from the `202` response.
@@ -149,21 +149,27 @@ and applies the same department filter. Use `page` (default `1`) and `pageSize`
 and `pageSize`. List entries include `departmentSlugs`. Product positions are
 available in the operation details.
 
-An in-memory timer polls `GET /api/operations/{operationId}` in the background
-at one-minute intervals. `Queued`, `Validating` and `CreatingPwp`
-are saved in the database and continue polling. For manually submitted PWP,
-`Completed` applies the original local ADD/SET quantities in one database
-transaction. For PWP triggered by warehouse collection, `Completed` only updates
-the operation history. Both paths stop polling on `Completed`. The successful
-bridge `pwpResults` are validated. `Failed` and
-`NeedsReconciliation` stop polling, log an error and leave local stock unchanged.
-All terminal states save `finishedAt`.
+The worker claims due jobs on startup, after a local enqueue, and at the next
+scheduled attempt. A once-per-minute fallback finds work if a wakeup is missed.
+The backend runs one worker in production. It limits itself to four jobs in
+flight and one batch per second in memory. PostgreSQL stores the job claims,
+which expire after two minutes. Each HTTP request times out after 30 seconds.
+The worker backs off status checks for long-running PWP and retries temporary
+failures with a growing delay. A permanent submission rejection ends in
+`Failed`, while an uncertain outcome after retries ends in `NeedsReconciliation`.
 
-Status request errors are logged and retried after one minute. A local database
-failure after `Completed` is logged and stops processing. Polling is not persisted
-and ends when the backend process stops. Each HTTP request times out after 30
-seconds. Manual submission errors are returned to the caller without automatic resubmission.
-Stored status remains available after restart, but polling is not resumed.
+For manual PWP, the worker stores bridge confirmation, then applies the original
+ADD/SET quantities and marks the operation `Completed` in one local transaction.
+Failed local writes can be retried from that confirmation. For warehouse PWP,
+`Completed` updates the operation history. Terminal states save `finishedAt`.
+Existing open operations resume status checks using their original bridge ID.
+When the bridge confirms a historical open SET with stored items, Monday applies
+the requested stock quantities. Confirmed historical ADDs and SETs without
+stored items are marked `NeedsReconciliation`.
+
+For rollout, stop all old backend instances before applying the queue migration.
+The migration backfills jobs created by the old submission path. Start the new
+backend after the migration and Prisma Client generation.
 
 BaseLinker retail uses this compatibility endpoint:
 

@@ -2,10 +2,12 @@ import type { OptimaBridgePwp, OptimaBridgePwpItem } from '@prisma/client';
 
 export type PWPItemResponse = Pick<OptimaBridgePwpItem, 'productId' | 'skuCode' | 'model' | 'quantity'>;
 
-export type PWPResponse = Omit<OptimaBridgePwp, 'departmentSlugs'> & { items: PWPItemResponse[] };
+export type PWPSummary = Pick<OptimaBridgePwp, 'id' | 'operationId' | 'kind' | 'state' | 'createdAt' | 'updatedAt' | 'finishedAt'>;
+
+export type PWPResponse = PWPSummary & { items: PWPItemResponse[] };
 
 export type PWPPageResponse = {
-    items: OptimaBridgePwp[];
+    items: (PWPSummary & Pick<OptimaBridgePwp, 'departmentSlugs'>)[];
     total: number;
     page: number;
     pageSize: number;

@@ -1656,7 +1656,7 @@ paths:
         post:
             tags: [Optima]
             summary: PWPAdd
-            description: Requires warehouse:manage and access to each product's department. Queues PWP in optima-bridge and returns HTTP 202. Status is polled in the background every minute. Only Completed adds the original quantities locally, treating an unset stock as zero. Failed and NeedsReconciliation stop polling without updating stock.
+            description: Requires warehouse:manage and access to each product's department. Stores a PWP job in Monday and returns HTTP 202. The worker submits it to optima-bridge and checks its status. After the bridge confirms completion, Monday adds the original quantities locally and completes the job in one transaction. An unset stock is treated as zero.
             security:
                 - sessionCookie: []
             requestBody:
@@ -1675,15 +1675,13 @@ paths:
                     $ref: "#/components/responses/NotFound"
                 "422":
                     description: Invalid request or resulting stock outside the supported integer range.
-                "502":
-                    description: optima-bridge returned an unexpected status or the request failed. Local stock was not changed.
                 "503":
                     description: optima-bridge configuration is missing.
     /optima/pwp/set:
         post:
             tags: [Optima]
             summary: PWPSet
-            description: Requires warehouse:manage and access to each product's department. Queues PWP in optima-bridge and returns HTTP 202. Status is polled in the background every minute. Only Completed sets the original quantities locally. Failed and NeedsReconciliation stop polling without updating stock. Result quantities from optima-bridge do not modify this behavior.
+            description: Requires warehouse:manage and access to each product's department. Stores a PWP job in Monday and returns HTTP 202. The worker submits it to optima-bridge and checks its status. After the bridge confirms completion, Monday sets the original requested quantities locally and completes the job in one transaction.
             security:
                 - sessionCookie: []
             requestBody:
@@ -1702,8 +1700,6 @@ paths:
                     $ref: "#/components/responses/NotFound"
                 "422":
                     $ref: "#/components/responses/ValidationError"
-                "502":
-                    description: optima-bridge returned an unexpected status or the request failed. Local stock was not changed.
                 "503":
                     description: optima-bridge configuration is missing.
     /optima/pwp/{operationId}:
@@ -2358,10 +2354,10 @@ paths:
         post:
             tags: [Warehouse]
             summary: Finish collecting a warehouse order
-            description: Requires warehouse:write. Closes the caller's active session. Closing the final session subtracts collected quantities from local stock and transfers uncollected items to production. The backend then submits one Optima-only PWP for the dispatched quantities. An unconfirmed PWP submission is reported as pwpError in the successful response.
+            description: Requires warehouse:write. Closes the caller's active session. Closing the final session subtracts collected quantities from local stock, transfers uncollected items to production and queues one Optima-only PWP for the dispatched quantities in the same transaction.
             security: [{ sessionCookie: [] }]
             parameters: [{ $ref: '#/components/parameters/PositiveId' }]
-            responses: { '200': { $ref: '#/components/responses/FinishWarehouseCollection' } }
+            responses: { '200': { $ref: '#/components/responses/WarehouseOrder' } }
     /warehouse/orders/{id}/finish-collection/force:
         post:
             tags: [Warehouse]
@@ -2369,7 +2365,7 @@ paths:
             description: Closes all active sessions and applies the same stock, production and PWP effects as closing the final session via the regular endpoint.
             security: [{ sessionCookie: [] }]
             parameters: [{ $ref: '#/components/parameters/PositiveId' }]
-            responses: { '200': { $ref: '#/components/responses/FinishWarehouseCollection' } }
+            responses: { '200': { $ref: '#/components/responses/WarehouseOrder' } }
     /warehouse/orders/{id}/items:
         post:
             tags: [Warehouse]
@@ -3645,14 +3641,14 @@ components:
             schema: { type: integer, minimum: 1 }
     responses:
         OptimaBridgePwpQueued:
-            description: PWP accepted by optima-bridge. Background polling tracks completion; local stock has not been updated yet.
+            description: PWP queued in Monday for background submission to optima-bridge. The operation ID identifies the job in Monday.
             content:
                 application/json:
                     schema:
                         type: object
                         required: [operationId, state]
                         properties:
-                            operationId: { type: string, example: BELLADONNA123 }
+                            operationId: { type: string, example: 91529db8-cb56-4a2d-b1ef-7004a3c2a678 }
                             state: { type: string, enum: [Queued] }
         BadRequest:
             description: Request cannot be processed because a referenced resource or state is invalid.
@@ -3790,16 +3786,6 @@ components:
             description: Warehouse order.
             content:
                 { application/json: { schema: { $ref: '#/components/schemas/WarehouseOrder' } } }
-        FinishWarehouseCollection:
-            description: Updated warehouse order. Includes pwpError when Optima Bridge acceptance could not be confirmed.
-            content:
-                application/json:
-                    schema:
-                        allOf:
-                            - $ref: '#/components/schemas/WarehouseOrder'
-                            - type: object
-                              properties:
-                                  pwpError: { type: string }
         WarehouseOrderList:
             description: Warehouse orders.
             content:

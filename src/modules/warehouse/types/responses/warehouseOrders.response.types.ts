@@ -69,10 +69,6 @@ export type WarehouseOrderMergeResponse = WarehouseOrderResponse & {
     filesError: string | null;
 };
 
-export type FinishWarehouseCollectionResponse = WarehouseOrderResponse & {
-    pwpError?: string;
-};
-
 export type WarehouseOrderResponse = {
     id: number;
     orderNumber: string;

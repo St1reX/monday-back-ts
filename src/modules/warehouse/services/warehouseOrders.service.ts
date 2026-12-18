@@ -40,7 +40,6 @@ import type {
     WarehouseOrderImportRequest,
 } from '../types/requests/warehouseOrders.request.types.js';
 import type {
-    FinishWarehouseCollectionResponse,
     WarehouseOrderResponse,
     WarehouseOrderMergeResponse,
 } from '../types/responses/warehouseOrders.response.types.js';
@@ -60,6 +59,7 @@ import { broadcastOrderItemsChanged } from '../../orders/sockets/orderItemSocket
 import { WarehouseItemsRepository } from '../repository/warehouseItems.repository.js';
 import { laserStatusCodes, orderStatusCodes } from '../../orders/constants/orders.const.js';
 import { PWPService } from '../../optima/pwp/pwp.service.js';
+import { wakePwpWorker } from '../../optima/pwp/worker/pwp.worker.js';
 
 const mergedOrderFilePrefix = 'warehouse-merge--';
 
@@ -540,7 +540,7 @@ export class WarehouseOrdersService {
      * - Zamyka sesję użytkownika, a przy wymuszeniu wszystkie aktywne sesje; status zamówienia zmienia po zakończeniu ostatniej sesji.
      *
      * - Tworzy zamówienia działowe dla niezebranych pozycji oraz oznacza je jako produkowane.
-     * - Odejmuje zebrane ilości od lokalnego stanu i po zatwierdzeniu transakcji wysyła jedno PWP do Optimy.
+     * - Odejmuje zebrane ilości od lokalnego stanu i zapisuje zlecenie PWP w tej samej transakcji.
      * - Po dystrybucji wysyła sockety i tworzy powiadomienia dla działów.
      *
      * Touches:
@@ -556,7 +556,7 @@ export class WarehouseOrdersService {
         input: FinishWarehouseCollectionRequest,
         user: AppUser | undefined,
         sourceClientId?: string,
-    ): Promise<FinishWarehouseCollectionResponse> {
+    ): Promise<WarehouseOrderResponse> {
         if (!input.force && !user) throw new AppError(ErrorNames.UNAUTHORIZED, 401, 'Zakończenie sesji wymaga zalogowanego użytkownika.');
 
         const { order, dispatchedItems } = await warehouseOrdersRepository.withCollectionTransaction(id, async (transaction) => {
@@ -584,7 +584,7 @@ export class WarehouseOrdersService {
                 throw new AppError(ErrorNames.INTERNAL_SERVER_ERROR, 500, 'Brakuje statusów wymaganych do przekazania pozycji do produkcji.');
             }
 
-            return warehouseOrdersRepository.distributeUncollectedItems({
+            const result = await warehouseOrdersRepository.distributeUncollectedItems({
                 orderId: id,
                 orderStatusId: orderStatus.id,
                 warehouseItemStatusId: itemStatus.id,
@@ -594,26 +594,18 @@ export class WarehouseOrdersService {
                 dateTo: currentOrder.dateTo,
                 departmentOrders,
             }, transaction);
+            if (result.dispatchedItems.length) {
+                const quantities = new Map<number, number>();
+                for (const { productId, quantity } of result.dispatchedItems) {
+                    quantities.set(productId, (quantities.get(productId) ?? 0) + quantity);
+                }
+                const products = [...quantities].map(([productId, quantity]) => ({ productId, quantity }));
+                await pwpService.PWPAdd({ products }, { updateLocalStock: false, transaction });
+            }
+            return result;
         });
         if (!dispatchedItems) return toWarehouseOrderResponse(order, true);
-
-        let pwpError: string | undefined;
-        if (dispatchedItems.length) {
-            const quantities = new Map<number, number>();
-            for (const { productId, quantity } of dispatchedItems) {
-                quantities.set(productId, (quantities.get(productId) ?? 0) + quantity);
-            }
-            const products = [...quantities].map(([productId, quantity]) => ({ productId, quantity }));
-            try {
-                await pwpService.PWPAdd({ products }, { updateLocalStock: false });
-            } catch (error) {
-                pwpError = 'Nie udało się potwierdzić przyjęcia PWP w Optimie.';
-                appLogger.error('Nie udało się potwierdzić przyjęcia PWP po zakończeniu zbierania.', {
-                    warehouseOrderId: id,
-                    cause: error instanceof Error ? error.message : String(error),
-                });
-            }
-        }
+        if (dispatchedItems.length) wakePwpWorker();
 
         broadcastWarehouseDepartmentOrdersChange({
             eventName: orderSocketEvents.ordersChanged,
@@ -626,7 +618,7 @@ export class WarehouseOrdersService {
             sourceClientId,
         });
         await this.notifyDepartmentsAboutWarehouseTransfer(order, user?.id);
-        return { ...toWarehouseOrderResponse(order, true), ...(pwpError && { pwpError }) };
+        return toWarehouseOrderResponse(order, true);
     }
 
     /**

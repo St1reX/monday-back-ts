@@ -26,14 +26,15 @@ async function main(): Promise<void> {
     const completed = OptimaBridgePwpState.Completed;
     const failed = OptimaBridgePwpState.Failed;
     const matchingItems = { skuCode: { in: skuCodes } };
-    const matchingPwp = { items: { some: matchingItems } };
-    const pwpToComplete = values.all ? { state: { not: completed } } : { ...matchingPwp, state: failed };
+    const historicalPwp = { warehouseCode: null };
+    const matchingPwp = { ...historicalPwp, items: { some: matchingItems } };
+    const pwpToComplete = values.all ? { ...historicalPwp, state: { not: completed } } : { ...matchingPwp, state: failed };
 
     try {
         if (values.apply) {
             const { count } = await prisma.optimaBridgePwp.updateMany({
                 where: pwpToComplete,
-                data: { state: completed, finishedAt: new Date() },
+                data: { state: completed, finishedAt: new Date(), nextAttemptAt: null, leaseToken: null },
             });
             console.log(`Ustawiono status „Zakończono” dla ${count} PWP.`);
             return;
@@ -46,7 +47,7 @@ async function main(): Promise<void> {
                 _count: { _all: true },
                 orderBy: { state: 'asc' },
             });
-            console.log('Podgląd (dry run) dla wszystkich PWP');
+            console.log('Podgląd (dry run) dla historycznych PWP');
             console.log('Status\tPWP do zamknięcia');
             for (const { state, _count } of countsByState) {
                 console.log(`${state}\t${_count._all}`);

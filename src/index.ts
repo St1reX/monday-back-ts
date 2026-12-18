@@ -5,6 +5,7 @@ import { appLogger } from './config/logger/appLogger.js';
 import { closeRedisClient } from './config/redisClient.js';
 import { prisma } from './config/prisma.js';
 import { startCrons, stopCrons } from './cron/index.js';
+import { startPwpWorker, stopPwpWorker } from './modules/optima/pwp/worker/pwp.worker.js';
 import { setupGracefulShutdown } from './shared/utils/application/gracefulShutdown.js';
 import { SocketClient } from './sockets/SocketClient.js';
 import { setSocketClient } from './sockets/socketClientInstance.js';
@@ -14,6 +15,7 @@ const server = http.createServer(app);
 const socketClient = new SocketClient(server, sessionMiddleware);
 setSocketClient(socketClient);
 startCrons();
+startPwpWorker();
 
 server.listen(apiPort, () => {
     appLogger.info(`Server is running on ${apiUrl}:${apiPort}`);
@@ -41,6 +43,10 @@ setupGracefulShutdown({
         {
             name: 'crons',
             close: async () => stopCrons(),
+        },
+        {
+            name: 'pwp-worker',
+            close: stopPwpWorker,
         },
         {
             name: 'prisma',

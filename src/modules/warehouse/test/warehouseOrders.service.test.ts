@@ -48,7 +48,7 @@ const packing = vi.hoisted(() => ({
     noContainers: vi.fn<WarehousePalletsService['finalizeNoPalletsTransport']>(),
     labels: vi.fn<PackageService['prepareMissingLabelsForTransport']>(),
 }));
-const effects = vi.hoisted(() => ({ notify: vi.fn(), warehouse: vi.fn(), departments: vi.fn(), items: vi.fn(), error: vi.fn(), pwpAdd: vi.fn() }));
+const effects = vi.hoisted(() => ({ notify: vi.fn(), warehouse: vi.fn(), departments: vi.fn(), items: vi.fn(), error: vi.fn(), pwpAdd: vi.fn(), wakePwp: vi.fn() }));
 const files = vi.hoisted(() => ({ mkdir: vi.fn(), write: vi.fn(), readdir: vi.fn() }));
 vi.mock('../repository/warehouseOrders.repository.js', () => ({
     WarehouseOrdersRepository: class {
@@ -95,6 +95,7 @@ vi.mock('../../pallets/services/warehousePallets.service.js', () => ({ Warehouse
 } }));
 vi.mock('../../package/services/package.service.js', () => ({ PackageService: class { prepareMissingLabelsForTransport = packing.labels; } }));
 vi.mock('../../optima/pwp/pwp.service.js', () => ({ PWPService: class { PWPAdd = effects.pwpAdd; } }));
+vi.mock('../../optima/pwp/worker/pwp.worker.js', () => ({ wakePwpWorker: effects.wakePwp }));
 vi.mock('../../notifications/services/notifications.service.js', () => ({ NotificationsService: class { createForDepartments = effects.notify; } }));
 vi.mock('../services/warehouseOrderImport.service.js', () => ({ WarehouseOrderImportService: class {
     createOrderNumber = () => Promise.resolve('GENERATED');
@@ -259,28 +260,30 @@ describe('WarehouseOrdersService', () => {
             }), transaction);
         });
 
-        it('po udanej dystrybucji wysyła jedno PWP i powiadamia działy z pominięciem autora operacji', async () => {
+        it('zapisuje jedno zlecenie PWP w transakcji dystrybucji i powiadamia działy', async () => {
             repository.distributeUncollectedItems.mockResolvedValue({
                 order: makeOrder({ departmentOrders: [makeDepartmentOrder()] }),
                 dispatchedItems: [{ productId: 1, quantity: 2 }, { productId: 1, quantity: 3 }],
             });
             await service.finishCollection(20, { force: false }, user, 'client-1');
-            expect(effects.pwpAdd).toHaveBeenCalledExactlyOnceWith({ products: [{ productId: 1, quantity: 5 }] }, { updateLocalStock: false });
+            expect(effects.pwpAdd).toHaveBeenCalledExactlyOnceWith({ products: [{ productId: 1, quantity: 5 }] }, { updateLocalStock: false, transaction });
+            expect(effects.wakePwp).toHaveBeenCalledExactlyOnceWith();
             expect(effects.departments).toHaveBeenCalledWith(expect.objectContaining({ warehouseOrderId: 20, departmentOrders: [{ id: 40, departmentSlug: 'production' }], sourceClientId: 'client-1' }));
             expect(effects.notify).toHaveBeenCalledWith(expect.objectContaining({ departmentIds: [1], excludeUserId: 1 }));
         });
 
-        it('zwraca zakończone zbieranie z ostrzeżeniem, gdy PWP nie zostało potwierdzone', async () => {
+        it('przerywa zakończenie zbierania, gdy zapis zlecenia PWP się nie powiedzie', async () => {
             repository.distributeUncollectedItems.mockResolvedValue({
                 order: makeOrder({ workflowStatus: makeStatus({ code: 'IN_PRODUCTION_SHORTAGES' }) }),
                 dispatchedItems: [{ productId: 1, quantity: 91 }],
             });
-            effects.pwpAdd.mockRejectedValue(new Error('Błąd Optima Bridge'));
+            const error = new Error('Błąd zapisu PWP');
+            effects.pwpAdd.mockRejectedValue(error);
 
-            await expect(service.finishCollection(20, { force: false }, user)).resolves.toMatchObject({
-                status: { code: 'IN_PRODUCTION_SHORTAGES' },
-                pwpError: 'Nie udało się potwierdzić przyjęcia PWP w Optimie.',
-            });
+            await expect(service.finishCollection(20, { force: false }, user)).rejects.toBe(error);
+            expect(effects.wakePwp).not.toHaveBeenCalled();
+            expect(effects.departments).not.toHaveBeenCalled();
+            expect(effects.notify).not.toHaveBeenCalled();
         });
 
         it('bez niezebranych pozycji kończy zbieranie bez tworzenia zamówień działowych', async () => {

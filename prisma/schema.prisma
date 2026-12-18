@@ -725,16 +725,25 @@ enum OptimaBridgePwpState {
 }
 
 model OptimaBridgePwp {
-  id              Int                  @id @default(autoincrement())
-  operationId     String               @unique @map("operation_id")
-  kind            OptimaBridgePwpKind
-  state           OptimaBridgePwpState
-  departmentSlugs String[]             @map("department_slugs")
-  createdAt       DateTime             @default(now()) @map("created_at")
-  updatedAt       DateTime             @updatedAt @map("updated_at")
-  finishedAt      DateTime?            @map("finished_at")
-  items           OptimaBridgePwpItem[]
+  id                 Int                  @id @default(autoincrement())
+  operationId        String               @unique @map("operation_id")
+  bridgeOperationId  String?              @unique @map("bridge_operation_id")
+  kind               OptimaBridgePwpKind
+  state              OptimaBridgePwpState
+  departmentSlugs    String[]             @map("department_slugs")
+  createdAt          DateTime             @default(now()) @map("created_at")
+  updatedAt          DateTime             @updatedAt @map("updated_at")
+  finishedAt         DateTime?            @map("finished_at")
+  warehouseCode      String?              @map("warehouse_code")
+  updateLocalStock   Boolean?             @map("update_local_stock")
+  bridgeCompletedAt  DateTime?            @map("bridge_completed_at")
+  nextAttemptAt      DateTime?            @map("next_attempt_at")
+  leaseToken         String?              @map("lease_token")
+  failureCount       Int                  @default(0) @map("failure_count")
+  pollCount          Int                  @default(0) @map("poll_count")
+  items              OptimaBridgePwpItem[]
 
+  @@index([nextAttemptAt, id])
   @@map("optima_bridge_pwp")
 }
 
