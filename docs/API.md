@@ -254,7 +254,8 @@ routes and are not included in the domain contract.
 
 ## Local backend configuration
 
-Install dependencies with `npm install` and copy `.env.example` to `.env`.
+Use Node.js 24 LTS (at least 24.15.0), run `npm ci` and copy `.env.example` to `.env` for a new installation.
+See the [Node 24 release and deployment guide](NODE24.md) for existing installations.
 Configure PostgreSQL (`DATABASE_URL`), Redis sessions (`REDIS_URL`), BullMQ
 (`BULLMQ_REDIS_URL`), the session secret, API addresses/ports, SMTP settings,
 notification recipients and `GEOAPIFY_API_KEY`. `src/config/env.ts` is the complete
@@ -272,7 +273,9 @@ Relevant commands (listed here for manual use):
 | --- | --- |
 | `npm run prisma:full` | Deploy existing Prisma migrations and generate the client |
 | `npm run dev` | Start the backend with automatic restart |
-| `npm run build` | Compile TypeScript and copy email templates |
+| `npm run prisma:generate` | Generate the client without applying migrations |
+| `npm run type-check` | Check application types without emitting JavaScript |
+| `npm run build` | Generate Prisma Client, compile TypeScript and copy email templates and assets |
 | `npm start` | Run the built backend |
 
 Allowed browser origins are declared in `src/config/cors.ts`; setting

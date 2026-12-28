@@ -24,7 +24,7 @@ export async function getRedisClient(): Promise<RedisClientType> {
 
 export async function closeRedisClient(): Promise<void> {
     if (redisClient?.isOpen) {
-        await redisClient.quit();
+        await redisClient.close();
         appLogger.info('Redis connection closed');
     }
 }

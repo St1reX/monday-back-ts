@@ -1,3 +1,4 @@
+import { mountRouter } from '../../shared/utils/application/loadRoutes.js';
 import { Router } from 'express';
 import warehouseItemsRouter from './routes/warehouseItems.router.js';
 import warehouseOrdersRouter from './routes/warehouseOrders.router.js';
@@ -7,10 +8,10 @@ import warehousePublicRouter from './routes/warehousePublic.router.js';
 
 const warehouseRouter = Router();
 
-warehouseRouter.use('/public', warehousePublicRouter);
-warehouseRouter.use('/orders/:id/packages', packageRouter);
-warehouseRouter.use('/orders/:id/pallets', warehousePalletsRouter);
-warehouseRouter.use('/orders/:id/items', warehouseItemsRouter);
-warehouseRouter.use('/orders', warehouseOrdersRouter);
+mountRouter(warehouseRouter, '/public', warehousePublicRouter);
+mountRouter(warehouseRouter, '/orders/:id/packages', packageRouter);
+mountRouter(warehouseRouter, '/orders/:id/pallets', warehousePalletsRouter);
+mountRouter(warehouseRouter, '/orders/:id/items', warehouseItemsRouter);
+mountRouter(warehouseRouter, '/orders', warehouseOrdersRouter);
 
 export default warehouseRouter;

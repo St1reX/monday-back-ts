@@ -1,7 +1,7 @@
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
 import fg from 'fast-glob';
-import type { Express } from 'express';
+import type { Express, Router } from 'express';
 import { appLogger } from '../../../config/logger/appLogger.js';
 import { toKebabCase } from '../string/stringUtils.js';
 
@@ -11,17 +11,9 @@ type RouteLayer = {
     route?: {
         methods: Record<string, boolean>;
         path: string;
-        stack?: RouteLayer[];
     };
     name?: string;
-    regexp?: RegExp & {
-        fast_slash?: boolean;
-        fast_star?: boolean;
-    };
-    keys?: Array<{ name: string }>;
-    handle?: {
-        stack?: RouteLayer[];
-    };
+    handle?: { stack?: RouteLayer[] };
 };
 
 function getRoutePath(file: string, modulesPath: string): string {
@@ -34,21 +26,12 @@ function getRoutePath(file: string, modulesPath: string): string {
     return toKebabCase(moduleName);
 }
 
-function getLayerPath(layer: RouteLayer): string {
-    if (!layer.regexp || layer.regexp.fast_slash) return '';
+// Express 5 no longer exposes mount paths via layer.regexp.
+const mountPaths = new WeakMap<object, string>();
 
-    const keys = [...(layer.keys || [])];
-    const routePath = layer.regexp.source
-        .replace(/^\^\\\//, '/')
-        .replace(/\\\/\?\(\?=\\\/\|\$\)$/, '')
-        .replace(/\\\//g, '/')
-        .replace(/\(\?:\(\[\^\/]\+\?\)\)/g, () => {
-            const key = keys.shift();
-
-            return key ? `:${key.name}` : '';
-        });
-
-    return routePath.startsWith('/') ? routePath : `/${routePath}`;
+export function mountRouter(parent: Router, prefix: string, child: Router): void {
+    parent.use(prefix, child);
+    mountPaths.set(child, prefix);
 }
 
 function joinUrlPath(...parts: string[]): string {
@@ -73,7 +56,7 @@ function logRoutes(layers: RouteLayer[], routePath: string, parentPath = ''): vo
         }
 
         if (layer.name === 'router' && layer.handle?.stack) {
-            logRoutes(layer.handle.stack, routePath, `${parentPath}${getLayerPath(layer)}`);
+            logRoutes(layer.handle.stack, routePath, `${parentPath}${mountPaths.get(layer.handle) ?? ''}`);
         }
     });
 }

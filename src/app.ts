@@ -18,6 +18,7 @@ export async function createApp() {
 
     app.disable('x-powered-by');
     app.set('trust proxy', 1);
+    app.set('query parser', 'extended');
 
     app.use(requestId);
     app.use(securityMiddleware);
@@ -33,6 +34,11 @@ export async function createApp() {
     app.use(trafficLog);
     app.use(express.json({ limit: '50mb' }));
     app.use(express.urlencoded({ extended: true, limit: '50mb' }));
+    // Express 5 leaves the body undefined when no parser handles the request.
+    app.use((req, _res, next) => {
+        if (req.body === undefined) req.body = {};
+        next();
+    });
     app.use(uploadsPublicPath, uploadsStaticMiddleware());
     app.use(metricsMiddleware);
 

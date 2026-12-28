@@ -26,18 +26,13 @@ setupGracefulShutdown({
     processName: 'api',
     tasks: [
         {
-            name: 'http-server',
+            // Socket.IO closes its transports and the attached HTTP server.
+            name: 'socket.io',
             close: () => new Promise<void>((resolve, reject) => {
-                server.close((error) => {
+                void socketClient.getServer().close((error) => {
                     if (error) reject(error);
                     else resolve();
                 });
-            }),
-        },
-        {
-            name: 'socket.io',
-            close: () => new Promise<void>((resolve) => {
-                socketClient.getServer().close(() => resolve());
             }),
         },
         {

@@ -1,4 +1,4 @@
-import client from 'prom-client';
+import client from '@prometheus-io/client';
 import type { NextFunction, Request, Response } from 'express';
 
 export const metricsRegister = new client.Registry();
