@@ -1765,6 +1765,33 @@ paths:
                 '403': { description: Insufficient permissions }
                 '404': { $ref: '#/components/responses/NotFound' }
                 '422': { $ref: '#/components/responses/ValidationError' }
+    /dxf-library/assign:
+        post:
+            tags: [DXF library]
+            summary: Move a library DXF to a product and add it as an attachment
+            description: Requires write access to Products and access to the product's department.
+            security: [{ sessionCookie: [] }]
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required: [productId, path]
+                            properties:
+                                productId: { type: integer, minimum: 1 }
+                                path: { type: string, description: Relative file path returned by GET /dxf-library }
+            responses:
+                '201':
+                    description: Created product DXF attachment
+                    content:
+                        application/json:
+                            schema: { $ref: '#/components/schemas/ProductFile' }
+                '401': { $ref: '#/components/responses/Unauthorized' }
+                '403': { description: Insufficient permissions }
+                '404': { $ref: '#/components/responses/NotFound' }
+                '409': { $ref: '#/components/responses/Conflict' }
+                '422': { $ref: '#/components/responses/ValidationError' }
     /products:
         get:
             tags: [Products]

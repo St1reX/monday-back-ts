@@ -204,7 +204,7 @@ any reverse proxy access logs need their own handling of URL credentials.
 
 ## DXF library
 
-Both endpoints require read access to Products. Place DXF files in the
+The two GET endpoints require read access to Products. Place DXF files in the
 `dxf-library` directory alongside `UPLOADS_ROOT_PATH` (default
 `public/dxf-library`). Keep this directory outside static file serving.
 
@@ -213,6 +213,12 @@ links, dotfiles, hidden directories starting with a dot and non-DXF files.
 Pass the returned relative file path as the URL-encoded `path` query parameter
 to `GET /dxf-library/file` to fetch the original bytes for preview or download.
 No database import, preview files or CSV catalog are required.
+
+`POST /dxf-library/assign` takes the same relative `path` and a `productId`.
+It requires write access to Products and membership in the product's department.
+The library and product uploads must share a filesystem for the atomic move.
+The operation preserves the original filename in the new product attachment
+and keeps existing DXFs. Refresh the tree after success or a missing file conflict.
 
 ## Request and response details
 

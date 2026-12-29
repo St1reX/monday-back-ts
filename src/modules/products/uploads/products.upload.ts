@@ -62,14 +62,19 @@ export function parseProductCreateUploads(req: Request): AddProductFilesRequest 
     };
 }
 
-export async function moveProductUpload(file: { filePath: string; originalName?: string | null; mimeType?: string | null }, skuCode: string, folder: 'photos' | 'dxfs' | 'manufacturing-instructions' | 'production-elements', filename?: string) {
+type ProductUploadFolder = 'photos' | 'dxfs' | 'manufacturing-instructions' | 'production-elements';
+
+export async function prepareProductUploadPath(skuCode: string, folder: ProductUploadFolder, extension: string, filename?: string) {
+    const directory = getUploadDirectory('products', sanitizeSegment(skuCode), folder);
+    await fs.mkdir(directory, { recursive: true });
+    return path.join(directory, filename || `${randomUUID()}${extension}`);
+}
+
+export async function moveProductUpload(file: { filePath: string; originalName?: string | null; mimeType?: string | null }, skuCode: string, folder: ProductUploadFolder, filename?: string) {
     const sourcePath = getUploadFilePathByPublicPath(file.filePath);
     if (!sourcePath) throw new Error('Nieprawidłowa ścieżka pliku produktu.');
-    const safeSku = sanitizeSegment(skuCode);
-    const targetDirectory = getUploadDirectory('products', safeSku, folder);
     const extension = path.extname(file.originalName || sourcePath).toLowerCase();
-    const targetPath = path.join(targetDirectory, filename || `${randomUUID()}${extension}`);
-    await fs.mkdir(targetDirectory, { recursive: true });
+    const targetPath = await prepareProductUploadPath(skuCode, folder, extension, filename);
     await fs.rm(targetPath, { force: true });
     await fs.rename(sourcePath, targetPath);
     return { ...file, filePath: toUploadPublicPath(targetPath) };
