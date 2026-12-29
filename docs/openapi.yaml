@@ -17,6 +17,7 @@ tags:
     - name: Daily memes
     - name: Orders
     - name: Products
+    - name: DXF library
     - name: Optima
     - name: Warehouse
     - name: Packages
@@ -1728,6 +1729,42 @@ paths:
                     $ref: '#/components/responses/NotFound'
                 "422":
                     $ref: '#/components/responses/ValidationError'
+    /dxf-library:
+        get:
+            tags: [DXF library]
+            summary: List folders and DXF files recursively
+            description: Requires read access to Products. Returns an empty array if the library is missing or empty.
+            security: [{ sessionCookie: [] }]
+            responses:
+                '200':
+                    description: Library tree with paths relative to its root
+                    content:
+                        application/json:
+                            schema: { type: array, items: { $ref: '#/components/schemas/DxfLibraryEntry' } }
+                '401': { $ref: '#/components/responses/Unauthorized' }
+                '403': { description: Insufficient permissions }
+    /dxf-library/file:
+        get:
+            tags: [DXF library]
+            summary: Download a DXF file for preview or saving
+            description: Requires read access to Products.
+            security: [{ sessionCookie: [] }]
+            parameters:
+                - name: path
+                  in: query
+                  required: true
+                  description: Relative file path returned by GET /dxf-library
+                  schema: { type: string, example: '01 Motoryzacja/Progi/Próg.dxf' }
+            responses:
+                '200':
+                    description: Original DXF file
+                    content:
+                        application/octet-stream:
+                            schema: { type: string, format: binary }
+                '401': { $ref: '#/components/responses/Unauthorized' }
+                '403': { description: Insufficient permissions }
+                '404': { $ref: '#/components/responses/NotFound' }
+                '422': { $ref: '#/components/responses/ValidationError' }
     /products:
         get:
             tags: [Products]
@@ -6061,6 +6098,21 @@ components:
                 updatedAt:
                     type: string
                     format: date-time
+        DxfLibraryEntry:
+            type: object
+            required: [type, name, path]
+            properties:
+                type: { type: string, enum: [folder, file] }
+                name: { type: string }
+                path: { type: string, description: Relative path using forward slashes }
+                children:
+                    type: array
+                    items: { $ref: '#/components/schemas/DxfLibraryEntry' }
+            if:
+                properties:
+                    type: { const: folder }
+            then:
+                required: [children]
         Product:
             type: object
             required:

@@ -23,6 +23,7 @@ OpenAPI is an incremental contract. It covers these modules:
 | Driver transports and automation triggers | `/drivers` |
 | Department orders and items | `/orders` |
 | Products, production elements and files | `/products` |
+| Unassigned DXF files and folders | `/dxf-library` |
 | Optima PWP and retail stock operations | `/optima` |
 | Warehouse orders, collection, imports and public order views | `/warehouse` |
 | Pallets and cutting pallets | Nested under orders |
@@ -200,6 +201,18 @@ automatic actions. Every successful repeat subtracts again; there is no request
 deduplication. Responses use `Cache-Control: no-store`. An empty or missing
 `BASELINKER_RETAIL_TOKEN` disables access. Application traffic logs mask `token`;
 any reverse proxy access logs need their own handling of URL credentials.
+
+## DXF library
+
+Both endpoints require read access to Products. Place DXF files in the
+`dxf-library` directory alongside `UPLOADS_ROOT_PATH` (default
+`public/dxf-library`). Keep this directory outside static file serving.
+
+`GET /dxf-library` reads the folder tree on each request. It skips symbolic
+links, dotfiles, hidden directories starting with a dot and non-DXF files.
+Pass the returned relative file path as the URL-encoded `path` query parameter
+to `GET /dxf-library/file` to fetch the original bytes for preview or download.
+No database import, preview files or CSV catalog are required.
 
 ## Request and response details
 
