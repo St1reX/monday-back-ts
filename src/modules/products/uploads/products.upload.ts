@@ -11,6 +11,7 @@ import {
     toUploadPublicPath,
 } from '../../../config/multer.js';
 import type { AddProductFilesRequest } from '../types/requests/products.request.types.js';
+import { sanitizeSegment } from './productPath.js';
 
 export const productUploadsStagingDirectory = getUploadDirectory('products', '_staging');
 
@@ -151,11 +152,6 @@ export async function getProductFilesArchive(product: ProductFilesForArchive): P
 export function getProductionElementDxfFilename(skuCode: string, elementName: string): string {
     return `${sanitizeSegment(skuCode)}_${sanitizeSegment(elementName)}.dxf`;
 }
-
-function sanitizeSegment(value: string): string {
-    return value.trim().replace(/[^a-zA-Z0-9._-]/g, '_').replace(/_+/g, '_').replace(/^\.+/, '').slice(0, 120) || 'unknown';
-}
-
 
 export async function deleteProductCreateUploads(req: Request): Promise<void> {
     const files = !req.files || Array.isArray(req.files) ? {} : req.files;

@@ -4,6 +4,7 @@ import fsSync from 'node:fs';
 import path from 'node:path';
 import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
+import { sanitizeSegment as segment } from '../../src/modules/products/uploads/productPath.js';
 
 const apply = process.argv.includes('--apply');
 const root = path.resolve(process.cwd(), process.env.UPLOADS_ROOT_PATH || 'public/uploads');
@@ -63,7 +64,6 @@ function existingFile(value: string | null): string | null {
     return relative.startsWith('..') || path.isAbsolute(relative) || !fsSync.existsSync(file) || !fsSync.statSync(file).isFile() ? null : file;
 }
 function publicPath(file: string): string { return `${publicRoot}/${path.relative(root, file).replaceAll(path.sep, '/')}`; }
-function segment(value: string): string { return value.trim().replace(/[^a-zA-Z0-9._-]/g, '_').replace(/_+/g, '_').replace(/^\.+/, '').slice(0, 120) || 'unknown'; }
 function ensureUniqueTargets(operations: Operation[]): void { const seen = new Set<string>(); for (const item of operations) { if (seen.has(item.target)) throw new Error(`Target collision: ${item.target}`); seen.add(item.target); } }
 
 main().catch((error) => { console.error(error); process.exitCode = 1; }).finally(async () => prisma.$disconnect());
